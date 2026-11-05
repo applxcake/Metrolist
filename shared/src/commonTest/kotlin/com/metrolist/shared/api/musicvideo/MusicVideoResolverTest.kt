@@ -24,6 +24,38 @@ import kotlin.time.Instant
 
 class MusicVideoResolverTest {
     @Test
+    fun nothingOnMeAlbumTrackMatchesSearchWhenNextHasNoCounterpart() =
+        runBlocking {
+            val video =
+                song(
+                    "4CmYE-fbVWc",
+                    "The Skinner Brothers - Nothing on Me (Official Music Video)",
+                    "The Skinner Brothers",
+                    "MUSIC_VIDEO_TYPE_OMV",
+                ).copy(duration = 163L)
+            val track = song("obGydj8nf7o", "NOTHING ON ME", "The Skinner Brothers", "MUSIC_VIDEO_TYPE_ATV").copy(duration = 160L)
+            var nextLookups = 0
+            val searches = mutableListOf<Pair<String, SearchFilter>>()
+            val resolver =
+                MusicVideoResolver(
+                    counterpartLookup = {
+                        nextLookups++
+                        null
+                    },
+                    search = { query, filter ->
+                        searches += query to filter
+                        SearchResultPage(listOf(video, track))
+                    },
+                    songLookup = { error("Search results already contain track metadata") },
+                    settings = Settings(MapSettings()),
+                )
+
+            assertEquals(MusicTrackResult.Found(track), resolver.resolveMusicTrack(video))
+            assertEquals(1, nextLookups)
+            assertEquals(listOf("${video.title} The Skinner Brothers" to SearchFilter.SONG), searches)
+        }
+
+    @Test
     fun returnedOnlineFailuresAreRetriedWithoutCachingEvenOnWideSearch() =
         runBlocking {
             for (failWide in listOf(false, true)) {

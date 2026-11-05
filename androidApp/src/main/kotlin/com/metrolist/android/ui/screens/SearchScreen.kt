@@ -464,6 +464,13 @@ fun SearchScreen(
                         onQueryChange = searchViewModel.shared::onQueryChange,
                         onSearch = submitSearch,
                         onBack = returnToMainSearch,
+                        onVideoItemClick = { item ->
+                            dismissKeyboardAndFocus()
+                            if (item is SongItem) {
+                                searchViewModel.shared.addPlayedSearchSong(item)
+                                playSong(item, playerConnection, scope, startVideo = true)
+                            }
+                        },
                         onItemClick = { item ->
                             dismissKeyboardAndFocus()
                             when (item) {

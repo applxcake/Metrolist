@@ -53,7 +53,6 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.YtGridItem
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.SongMenu
-import com.metrolist.android.ui.utils.playQueue
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.shared.constants.GridRowSpacing
@@ -75,6 +74,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.UserPlaylist
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
+import com.metrolist.shared.model.isVideoShelf
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PopupContent
@@ -108,6 +108,7 @@ fun HomeSectionScreen(
     val uiState by viewModel.shared.uiState.collectAsState()
     val items = uiState.itemsForSection(sectionKey, title)
     val songs = remember(items) { items.filterIsInstance<SongItem>() }
+    val isVideoShelf = sectionKey != "speed_dial" && items.isVideoShelf()
     val showSongActions = songs.isNotEmpty() && songs.size == items.size
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
@@ -163,7 +164,7 @@ fun HomeSectionScreen(
             if (showSongActions) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     HomeSectionActions(
-                        onPlayAll = { playQueue(songs, 0, playerConnection, queueTitle = title) },
+                        onPlayAll = { playerConnection?.playQueue(songs, queueTitle = title, startVideo = false) },
                         onShuffle = { playerConnection?.shuffleQueue(songs, queueTitle = title) },
                     )
                 }
@@ -231,6 +232,7 @@ fun HomeSectionScreen(
                                     scope,
                                     onNavigateToBrowse,
                                     items.filterIsInstance<SongItem>(),
+                                    startVideo = isVideoShelf,
                                 )
                             },
                             modifier = Modifier.fillMaxWidth().tvFocusHighlight(),

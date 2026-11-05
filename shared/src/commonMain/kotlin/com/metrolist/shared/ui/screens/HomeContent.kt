@@ -151,6 +151,7 @@ fun HomeContent(
     uiState: HomeUiState,
     text: HomeContentText,
     onItemClick: (YTItem) -> Unit,
+    onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onItemLongClick: ((YTItem) -> Unit)?,
     onShuffleSongs: ((List<SongItem>) -> Unit)? = null,
     onLibraryClick: (() -> Unit)? = null,
@@ -193,6 +194,7 @@ fun HomeContent(
                 shelves = effectiveShelves,
                 shuffleLabel = text.shuffle,
                 onItemClick = onItemClick,
+                onVideoItemClick = onVideoItemClick,
                 onItemLongClick = onItemLongClick,
                 onShuffleSongs = onShuffleSongs,
                 onLibraryClick = onLibraryClick,
@@ -292,6 +294,7 @@ fun LazyListScope.renderHomeShelves(
     shelves: List<HomeShelf>,
     shuffleLabel: String,
     onItemClick: (YTItem) -> Unit,
+    onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onItemLongClick: ((YTItem) -> Unit)?,
     onShuffleSongs: ((List<SongItem>) -> Unit)?,
     onLibraryClick: (() -> Unit)?,
@@ -373,6 +376,7 @@ fun LazyListScope.renderHomeShelves(
                             shelf = current,
                             shuffleLabel = shuffleLabel,
                             onItemClick = onItemClick,
+                            onVideoItemClick = onVideoItemClick,
                             onItemLongClick = onItemLongClick,
                             onShuffleSongs = onShuffleSongs,
                             onLibraryClick = onLibraryClick,
@@ -403,6 +407,7 @@ internal fun DefaultHomeShelf(
     shelf: HomeShelf,
     shuffleLabel: String,
     onItemClick: (YTItem) -> Unit,
+    onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onItemLongClick: ((YTItem) -> Unit)?,
     onShuffleSongs: ((List<SongItem>) -> Unit)?,
     onLibraryClick: (() -> Unit)?,
@@ -423,13 +428,23 @@ internal fun DefaultHomeShelf(
 ) {
     // Only the Mo style highlights the current track in home shelves.
     val activeSongId = currentSongId.takeUnless { Settings.shared.uiEnhancements }
+    val isVideoShelf = shelf.style != HomeShelfStyle.SPEED_DIAL && shelf.items.isVideoShelf()
     Column(Modifier.fillMaxWidth()) {
-        HomeShelfHeader(shelf, shuffleLabel, onItemClick, onShuffleSongs, onLibraryClick, onLocalShelfClick, isItemEnabled, isWide)
+        HomeShelfHeader(
+            shelf,
+            shuffleLabel,
+            if (isVideoShelf) onVideoItemClick else onItemClick,
+            onShuffleSongs,
+            onLibraryClick,
+            onLocalShelfClick,
+            isItemEnabled,
+            isWide,
+        )
 
-        if (shelf.style != HomeShelfStyle.SPEED_DIAL && shelf.items.isVideoShelf()) {
+        if (isVideoShelf) {
             VideoShelf(
                 items = shelf.items,
-                onItemClick = onItemClick,
+                onItemClick = onVideoItemClick,
                 onItemLongClick = onItemLongClick,
                 isWide = isWide,
                 currentSongId = activeSongId,

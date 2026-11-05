@@ -201,6 +201,16 @@ internal suspend fun animateLyricsItemAppearance(
 }
 
 @Composable
+internal fun resolveLyricsTextColor(textColor: Color): Color =
+    if (Settings.shared.lyricsNeutralColor) {
+        if (textColor.luminance() > 0.5f) Color.White else Color.Black
+    } else {
+        MaterialTheme.colorScheme.run {
+            if (textColor.luminance() > 0.5f) primaryFixed else onPrimaryFixedVariant
+        }
+    }
+
+@Composable
 fun LyricsView(
     noLyricsText: String,
     translationErrorText: String? = null,
@@ -228,12 +238,7 @@ fun LyricsView(
     isVisible: Boolean = true,
     isLiquidBackground: Boolean = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.LIQUID,
 ) {
-    val textColor =
-        if (Settings.shared.lyricsNeutralColor) {
-            if (textColor.luminance() > 0.5f) Color.White else Color.Black
-        } else {
-            textColor
-        }
+    val textColor = resolveLyricsTextColor(textColor)
     val effectiveOffsetMs = LyricsUtils.combinedLyricsOffsetMs(timingOffsetMs, Settings.shared.globalLyricsOffsetMs)
     val isPlusLighter = isLiquidBackground && Settings.shared.lyricsPlusLighter
     val selection = selectionState ?: remember(songId, lyrics) { LyricsSelectionState() }

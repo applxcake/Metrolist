@@ -189,6 +189,16 @@ internal class AndroidVideoModeController(
         if ((_isVideoModeActive.value || _isVideoModeResolving.value) && song?.id != videoModeSongId) clearVideoMode()
     }
 
+    fun selectVideoForQueue(song: SongItem) {
+        if (!song.isVideoSong || song.isPodcast || !Settings.shared.musicVideoPlaybackEnabled || song.isLocal ||
+            song.id.startsWith("local_")
+        ) {
+            return
+        }
+        clearVideoMode()
+        setVideoViewerVisible(true)
+    }
+
     fun onQueuePlaybackStarted(
         song: SongItem,
         hasVideo: Boolean,

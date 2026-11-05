@@ -153,6 +153,7 @@ import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
+import com.metrolist.shared.ui.components.lyrics.resolveLyricsTextColor
 import com.metrolist.shared.ui.components.rememberTrackMarquee
 import com.metrolist.shared.ui.components.vintageOnButtonColor
 import com.metrolist.shared.ui.haptics.HapticEvent
@@ -1825,14 +1826,15 @@ internal fun ActiveLyricsLine(
                         val isActive by remember(line, displayedLineEndTime, lyricsPositionState) {
                             derivedStateOf(structuralEqualityPolicy()) { lyricsPositionState.value in line.time..displayedLineEndTime }
                         }
+                        val baseTextColor = if (hasBackground) Color.White else textColor
                         ActiveLyricsLineContent(
                             entry = line,
                             isActive = isActive,
                             positionProvider = { lyricsPositionState.value },
                             lineEndTimeMs = displayedLineEndTime,
                             isPlaying = isPlaying,
-                            textColor = if (hasBackground) Color.White else textColor,
-                            useFixedTone = true,
+                            textColor = resolveLyricsTextColor(baseTextColor),
+                            useFixedTone = false,
                             lyricStyle = style,
                             textMeasurer = rememberTextMeasurer(),
                             maxLines = 2,

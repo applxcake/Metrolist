@@ -405,6 +405,7 @@ class MusicService :
                     streamRecoveryVideoId = null
                     streamRecoveryBudget = null
                 },
+                onVideoSelected = { song -> videoMode.selectVideoForQueue(song) },
             )
         transitions =
             AndroidQueueTransitions(
@@ -2165,6 +2166,7 @@ class MusicService :
         songsOnly: Boolean = false,
         startPositionMs: Long = 0L,
         startPlaying: Boolean = true,
+        startVideo: Boolean = false,
     ) {
         playbackBenchmark.cancel()
         queueCoordinator.playQueue(
@@ -2178,6 +2180,7 @@ class MusicService :
             songsOnly,
             startPositionMs,
             startPlaying,
+            startVideo,
         )
     }
 

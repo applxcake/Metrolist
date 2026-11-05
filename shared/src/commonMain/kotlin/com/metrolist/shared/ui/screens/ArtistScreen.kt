@@ -191,9 +191,11 @@ fun ArtistScreen(
     errorMessage: String?,
     onRefresh: () -> Unit,
     onItemClick: (YTItem) -> Unit,
+    onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onAlbumArtworkClick: ((AlbumItem, String) -> Unit)? = null,
     onItemLongClick: (YTItem) -> Unit,
     onSectionClick: ((String, String?, String) -> Unit)? = null,
+    onVideoSectionClick: ((String, String?, String) -> Unit)? = onSectionClick,
     onPlayItem: ((YTItem) -> Unit)? = null,
     isSongLiked: ((String) -> Boolean)? = null,
     onLikeSong: ((SongItem) -> Unit)? = null,
@@ -238,9 +240,11 @@ fun ArtistScreen(
                 loadableSections = loadableSections,
                 sectionContinuation = sectionContinuation,
                 onItemClick = onItemClick,
+                onVideoItemClick = onVideoItemClick,
                 onAlbumArtworkClick = onAlbumArtworkClick,
                 onItemLongClick = onItemLongClick,
                 onSectionClick = onSectionClick,
+                onVideoSectionClick = onVideoSectionClick,
                 onPlayItem = onPlayItem,
                 isSongLiked = isSongLiked,
                 onLikeSong = onLikeSong,
@@ -372,9 +376,11 @@ private fun ArtistScreenContent(
     loadableSections: Set<String>,
     sectionContinuation: (@Composable (String) -> Unit)?,
     onItemClick: (YTItem) -> Unit,
+    onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onAlbumArtworkClick: ((AlbumItem, String) -> Unit)? = null,
     onItemLongClick: (YTItem) -> Unit,
     onSectionClick: ((String, String?, String) -> Unit)?,
+    onVideoSectionClick: ((String, String?, String) -> Unit)? = onSectionClick,
     onPlayItem: ((YTItem) -> Unit)? = null,
     isSongLiked: ((String) -> Boolean)? = null,
     onLikeSong: ((SongItem) -> Unit)? = null,
@@ -453,9 +459,11 @@ private fun ArtistScreenContent(
                 loadableSections = loadableSections,
                 sectionContinuation = sectionContinuation,
                 onItemClick = onItemClick,
+                onVideoItemClick = onVideoItemClick,
                 onAlbumArtworkClick = onAlbumArtworkClick,
                 onItemLongClick = onItemLongClick,
                 onSectionClick = onSectionClick,
+                onVideoSectionClick = onVideoSectionClick,
                 onPlayItem = onPlayItem,
                 isSongLiked = isSongLiked,
                 onLikeSong = onLikeSong,
@@ -548,9 +556,11 @@ private fun LazyListScope.renderArtistSections(
     loadableSections: Set<String>,
     sectionContinuation: (@Composable (String) -> Unit)?,
     onItemClick: (YTItem) -> Unit,
+    onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onAlbumArtworkClick: ((AlbumItem, String) -> Unit)? = null,
     onItemLongClick: (YTItem) -> Unit,
     onSectionClick: ((String, String?, String) -> Unit)?,
+    onVideoSectionClick: ((String, String?, String) -> Unit)? = onSectionClick,
     onPlayItem: ((YTItem) -> Unit)?,
     isSongLiked: ((String) -> Boolean)? = null,
     onLikeSong: ((SongItem) -> Unit)? = null,
@@ -565,6 +575,7 @@ private fun LazyListScope.renderArtistSections(
         if (items.isNotEmpty() && title != "header") {
             val browseTarget = sectionBrowseIds[title]
             val browseId = browseTarget?.first
+            val onBrowse = if (items.isVideoShelf(allowUntypedSongs = title in videoSections)) onVideoSectionClick else onSectionClick
             item(key = "section_$title", contentType = "section") {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Column(modifier = Modifier.widthIn(max = 1400.dp).fillMaxWidth().padding(top = 15.dp)) {
@@ -580,8 +591,8 @@ private fun LazyListScope.renderArtistSections(
                             seeAllLabel = stringResource(Res.string.see_all),
                             showSeeAllLabel = false,
                             onClick =
-                                if (browseId != null && onSectionClick != null) {
-                                    { onSectionClick(browseId, browseTarget.second, sectionTitle) }
+                                if (browseId != null && onBrowse != null) {
+                                    { onBrowse(browseId, browseTarget.second, sectionTitle) }
                                 } else {
                                     null
                                 },
@@ -607,6 +618,7 @@ private fun LazyListScope.renderArtistSections(
                                     null
                                 },
                             onItemClick = onItemClick,
+                            onVideoItemClick = onVideoItemClick,
                             onAlbumArtworkClick = onAlbumArtworkClick,
                             onItemLongClick = onItemLongClick,
                             onPlayItem = onPlayItem,
@@ -1048,6 +1060,7 @@ private fun ArtistSectionContent(
     onItemsVisible: ((List<YTItem>) -> Unit)?,
     continuationContent: (@Composable () -> Unit)?,
     onItemClick: (YTItem) -> Unit,
+    onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onAlbumArtworkClick: ((AlbumItem, String) -> Unit)? = null,
     onItemLongClick: (YTItem) -> Unit,
     onPlayItem: ((YTItem) -> Unit)?,
@@ -1136,7 +1149,7 @@ private fun ArtistSectionContent(
     } else if (isVideoShelf) {
         VideoShelf(
             items = items,
-            onItemClick = onItemClick,
+            onItemClick = onVideoItemClick,
             onItemLongClick = onItemLongClick,
             isWide = isSpacious,
             contentPadding = PaddingValues(horizontal = horizontalPadding),

@@ -117,10 +117,11 @@ fun handleItemClick(
     scope: CoroutineScope,
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     songs: List<SongItem> = emptyList(),
+    startVideo: Boolean = false,
 ) {
     when (item) {
         is SongItem -> {
-            playSong(item, playerConnection, scope, songs)
+            playSong(item, playerConnection, scope, songs, startVideo = startVideo)
         }
 
         is AlbumItem -> {
