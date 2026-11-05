@@ -276,7 +276,7 @@ fun PlaylistScreen(
             val coversDir = File(context.filesDir, "playlist_covers").apply { mkdirs() }
             val dest = File(coversDir, "${id}_${System.currentTimeMillis()}.jpg")
             dest.outputStream().use { output -> output.write(bytes) }
-            coverFiles(id).filter { it.absolutePath != dest.absolutePath }.forEach { runCatching { it.delete() } }
+            coverFiles(id).filter { it.absolutePath != dest.absolutePath }.forEach { val _ = runCatching { it.delete() } }
             dest.absolutePath
         }.getOrNull()
 
@@ -287,7 +287,7 @@ fun PlaylistScreen(
     fun handleRemoveCover() {
         val info = playlistInfo ?: return
         viewModel.removePlaylistCover { result ->
-            result.onSuccess { coverFiles(info.id).forEach { runCatching { it.delete() } } }
+            result.onSuccess { coverFiles(info.id).forEach { val _ = runCatching { it.delete() } } }
             result.onFailure {
                 Toast.makeText(context, coverUpdateFailedText, Toast.LENGTH_SHORT).show()
             }

@@ -369,9 +369,7 @@ private fun CompactSettingsHome(
                             )
                         }
 
-                        else -> {
-                            Unit
-                        }
+                        else -> {}
                     }
                 },
                 navigationIcon = {

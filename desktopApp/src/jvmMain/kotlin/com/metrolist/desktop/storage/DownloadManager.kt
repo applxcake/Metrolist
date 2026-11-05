@@ -764,7 +764,7 @@ object DownloadManager {
                                 }
                             }
                             audioPath = destination.absolutePath
-                            runCatching { Files.deleteIfExists(sourceFile.toPath()) }
+                            val _ = runCatching { Files.deleteIfExists(sourceFile.toPath()) }
                         } catch (e: Throwable) {
                             destination.delete()
                             throw e

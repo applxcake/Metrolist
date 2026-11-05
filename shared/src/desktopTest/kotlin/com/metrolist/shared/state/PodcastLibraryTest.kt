@@ -263,14 +263,14 @@ class PodcastLibraryTest {
                 assertNull(database.dao().podcast(podcast.id).first())
 
                 fail = false
-                PodcastLibrary.setPodcastSaved(database, podcast, true, repository).getOrThrow()
+                val _ = PodcastLibrary.setPodcastSaved(database, podcast, true, repository).getOrThrow()
                 val saved = assertNotNull(database.dao().podcast(podcast.id).first())
                 assertNotNull(saved.bookmarkedAt)
                 assertEquals(podcast.title, saved.title)
                 assertEquals(podcast.channelId, saved.channelId)
                 assertEquals(listOf(saved), database.dao().subscribedPodcasts().first())
 
-                PodcastLibrary.setPodcastSaved(database, podcast, true, repository).getOrThrow()
+                val _ = PodcastLibrary.setPodcastSaved(database, podcast, true, repository).getOrThrow()
                 assertEquals(
                     saved.bookmarkedAt,
                     database

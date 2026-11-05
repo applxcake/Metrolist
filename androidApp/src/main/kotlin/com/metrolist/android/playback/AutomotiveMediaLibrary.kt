@@ -341,7 +341,9 @@ internal class AutomotiveMediaLibrary(
         )
 
     suspend fun refreshLikedSongs() {
-        if (!signedOutLocalLibrary && isNetworkConnected()) refreshLikes()
+        if (!signedOutLocalLibrary && isNetworkConnected()) {
+            val _ = refreshLikes()
+        }
     }
 
     suspend fun observeLikedSongs(onChanged: (Int) -> Unit) {

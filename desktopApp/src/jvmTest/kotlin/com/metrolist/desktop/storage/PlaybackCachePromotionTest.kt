@@ -41,7 +41,7 @@ class PlaybackCachePromotionTest {
                 exchange.use {
                     it.responseHeaders.add("Content-Type", "audio/mp4")
                     it.sendResponseHeaders(200, 0)
-                    runCatching { it.responseBody.write(ByteArray(2 * 1024 * 1024)) }
+                    val _ = runCatching { it.responseBody.write(ByteArray(2 * 1024 * 1024)) }
                 }
             }
             server.start()

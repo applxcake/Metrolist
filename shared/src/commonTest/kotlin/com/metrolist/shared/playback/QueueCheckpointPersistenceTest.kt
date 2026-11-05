@@ -70,7 +70,7 @@ class QueueCheckpointPersistenceTest {
         assertEquals(1, checkpoint.currentIndex)
         assertEquals(5000L, checkpoint.positionMs)
         val interrupted = QueueCheckpointPersistence({ stored = it }, { error("killed") })
-        runCatching { interrupted.persist(initial.copy(queueTitle = "new queue")) }
+        val _ = runCatching { interrupted.persist(initial.copy(queueTitle = "new queue")) }
         val restored = Json.decodeFromString(QueuePlaybackState.serializer(), stored)
         assertEquals(2, restored.queue.displayedItems.size)
         assertTrue(restored.revision != checkpoint.revision)
@@ -117,7 +117,7 @@ class QueueCheckpointPersistenceTest {
         assertEquals(4321L, decodeQueuePlaybackState(full, invalidIndex).positionMs)
         val stored = full
         val failedWriter = QueueCheckpointPersistence({ error("before snapshot commit") }, { error("checkpoint must not be reached") })
-        runCatching { failedWriter.persist(old.copy(queueTitle = "new")) }
+        val _ = runCatching { failedWriter.persist(old.copy(queueTitle = "new")) }
         assertEquals(snapshot, decodeQueuePlaybackState(stored, stale).queue)
     }
 
@@ -136,7 +136,7 @@ class QueueCheckpointPersistenceTest {
                     writes += "position:$it"
                 },
             )
-        runCatching { writer.persist(null) }
+        val _ = runCatching { writer.persist(null) }
         writer.persist(null)
         repeat(10) { writer.persist(null) }
         assertEquals(listOf("queue:", "queue:", "position:"), writes)

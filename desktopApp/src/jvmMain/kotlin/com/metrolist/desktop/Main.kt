@@ -615,31 +615,33 @@ private fun startupRuntimeAvailable(): Boolean {
         System.err.println(message)
         error.printStackTrace(System.err)
         if (!GraphicsEnvironment.isHeadless()) {
-            runCatching {
-                JOptionPane.showMessageDialog(
-                    null,
-                    message,
-                    "Metrolist startup error",
-                    JOptionPane.ERROR_MESSAGE,
-                )
-            }
+            val _ =
+                runCatching {
+                    JOptionPane.showMessageDialog(
+                        null,
+                        message,
+                        "Metrolist startup error",
+                        JOptionPane.ERROR_MESSAGE,
+                    )
+                }
         }
         false
     } finally {
-        probe?.let { runCatching { Files.deleteIfExists(it) } }
+        probe?.let { val _ = runCatching { Files.deleteIfExists(it) } }
     }
 }
 
 private fun configureLinuxWindowIdentity() {
     if (!OsUtil.isLinux) return
     System.setProperty("awt.app.id", "Metrolist")
-    runCatching {
-        val xToolkit = Class.forName("sun.awt.X11.XToolkit")
-        xToolkit.getDeclaredField("awtAppClassName").apply {
-            isAccessible = true
-            set(null, "Metrolist")
+    val _ =
+        runCatching {
+            val xToolkit = Class.forName("sun.awt.X11.XToolkit")
+            xToolkit.getDeclaredField("awtAppClassName").apply {
+                isAccessible = true
+                set(null, "Metrolist")
+            }
         }
-    }
 }
 
 private fun shutdownApp(onComplete: () -> Unit) {
@@ -651,22 +653,22 @@ private fun shutdownApp(onComplete: () -> Unit) {
                 withContext(Dispatchers.Main) { uiVisible = false }
                 uiDisposed.await()
             }
-            val deviceConnectRelease = launch { runCatching { DesktopDeviceConnect.manager.release() } }
-            runCatching { PlayerState.release() }
-            runCatching { DiscordRpcManager.destroy() }
-            runCatching { ComposeTrayManager.cleanup() }
-            runCatching { SongCacheManager.release() }
-            runCatching { DownloadManager.release() }
-            runCatching { SystemMediaManager.shutdown() }
-            runCatching { AppState.release() }
-            runCatching { PlayerState.player.release() }
-            runCatching { DesktopImageLoader.release() }
-            runCatching { SentryManager.shutdown() }
+            val deviceConnectRelease = launch { val _ = runCatching { DesktopDeviceConnect.manager.release() } }
+            val _ = runCatching { PlayerState.release() }
+            val _ = runCatching { DiscordRpcManager.destroy() }
+            val _ = runCatching { ComposeTrayManager.cleanup() }
+            val _ = runCatching { SongCacheManager.release() }
+            val _ = runCatching { DownloadManager.release() }
+            val _ = runCatching { SystemMediaManager.shutdown() }
+            val _ = runCatching { AppState.release() }
+            val _ = runCatching { PlayerState.player.release() }
+            val _ = runCatching { DesktopImageLoader.release() }
+            val _ = runCatching { SentryManager.shutdown() }
             deviceConnectRelease.join()
-            runCatching { applicationScope.coroutineContext[Job]?.cancelAndJoin() }
-            runCatching { stopKoin() }
+            val _ = runCatching { applicationScope.coroutineContext[Job]?.cancelAndJoin() }
+            val _ = runCatching { stopKoin() }
             runCatching { flushDesktopSettings() }.onFailure { it.printStackTrace() }
-            runCatching { AppLogger.shutdown() }
+            val _ = runCatching { AppLogger.shutdown() }
         } finally {
             DesktopSingleInstance.release()
             EventQueue.invokeLater(onComplete)
@@ -683,7 +685,7 @@ internal fun runBoundedShutdown(
     val isTerminating = AtomicBoolean(false)
     val terminateOnce = { if (isTerminating.compareAndSet(false, true)) terminate() }
     Thread({
-        runCatching { Thread.sleep(timeoutMillis) }
+        val _ = runCatching { Thread.sleep(timeoutMillis) }
         forceTerminate()
     }, "ShutdownWatchdog").apply {
         priority = Thread.MAX_PRIORITY
@@ -711,8 +713,8 @@ private fun installGracefulShutdownSignals() {
                 forceTerminate = { Runtime.getRuntime().halt(0) },
             )
         }
-    runCatching { Signal.handle(Signal("TERM"), handler) }
-    runCatching { Signal.handle(Signal("INT"), handler) }
+    val _ = runCatching { Signal.handle(Signal("TERM"), handler) }
+    val _ = runCatching { Signal.handle(Signal("INT"), handler) }
 }
 
 fun main() {
@@ -730,7 +732,7 @@ fun main(args: Array<String>) {
     DesktopCrashRecovery.install()
     try {
         NativeMemoryTrimmer.limitArenasByReexec()
-        runCatching { System.getProperty("metrolist.cds.cache")?.let { File(it).mkdirs() } }
+        val _ = runCatching { System.getProperty("metrolist.cds.cache")?.let { File(it).mkdirs() } }
         runDesktopApp(args)
     } catch (error: Throwable) {
         Thread.getDefaultUncaughtExceptionHandler()?.uncaughtException(Thread.currentThread(), error)
@@ -742,9 +744,10 @@ private fun runDesktopApp(args: Array<String>) {
         val message = runBlocking { getString(Res.string.desktop_platform_unsupported) }
         System.err.println(message)
         if (!GraphicsEnvironment.isHeadless()) {
-            runCatching {
-                JOptionPane.showMessageDialog(null, message, runBlocking { getString(Res.string.app_name) }, JOptionPane.ERROR_MESSAGE)
-            }
+            val _ =
+                runCatching {
+                    JOptionPane.showMessageDialog(null, message, runBlocking { getString(Res.string.app_name) }, JOptionPane.ERROR_MESSAGE)
+                }
         }
         exitProcess(1)
     }
@@ -1115,15 +1118,16 @@ private fun runDesktopApp(args: Array<String>) {
             icon = dynamicIcon,
         ) {
             LaunchedEffect(window) {
-                runCatching {
-                    val icon =
-                        Thread
-                            .currentThread()
-                            .contextClassLoader
-                            .getResourceAsStream("logo.png")
-                            ?.use(ImageIO::read)
-                    if (icon != null) (window as? Frame)?.iconImage = icon
-                }
+                val _ =
+                    runCatching {
+                        val icon =
+                            Thread
+                                .currentThread()
+                                .contextClassLoader
+                                .getResourceAsStream("logo.png")
+                                ?.use(ImageIO::read)
+                        if (icon != null) (window as? Frame)?.iconImage = icon
+                    }
             }
 
             if (OsUtil.isMac) {

@@ -279,15 +279,15 @@ android {
     }
 
     sourceSets {
-        getByName("test").resources.srcDir(
+        getByName("test").resources.directories +=
             rootProject
                 .project(
                     ":shared",
                 ).layout.buildDirectory
                 .dir("generated/assets/copyAndroidMainComposeResourcesToAndroidAssets")
                 .get()
-                .asFile,
-        )
+                .asFile
+                .path
         getByName("benchmark") {
             kotlin.directories += "src/release/kotlin"
             manifest.srcFile("src/benchmark/AndroidManifest.xml")

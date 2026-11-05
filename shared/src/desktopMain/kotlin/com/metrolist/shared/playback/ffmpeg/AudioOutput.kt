@@ -48,7 +48,9 @@ internal fun openAudioLine(
                 if (error !is LineUnavailableException && error !is IllegalArgumentException) throw error
                 failure = error
             } finally {
-                if (!opened) runCatching { line?.close() }
+                if (!opened) {
+                    val _ = runCatching { line?.close() }
+                }
             }
         }
     }

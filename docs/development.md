@@ -6,6 +6,8 @@ Use Eclipse Temurin 25, including for the IDE's Gradle JVM. The build requires t
 
 `gradle.properties` caps the Gradle daemon at 4 GB of heap and 1 GB of metaspace, runs Kotlin in that daemon, limits builds to 4 parallel workers and stops idle daemons after 30 minutes. Android lint and Kotlin/Native compilation run inside the Gradle daemon, so a full Android, desktop and iOS check run with more workers or less heap can fail with `GC overhead limit exceeded` even when the machine has free memory. Override these values in `~/.gradle/gradle.properties` rather than editing the shared file for one machine.
 
+Kotlin and the Compose compiler share the catalog's `kotlin` version. The former `kotlin.internal.incremental.enableUnsafeOptimizationsForMultiplatform` property has no effect in Kotlin 2.5. Leave its replacement, `kotlin.jvm.enableIncrementalCompilationOfCommonSources`, at the compiler default: enabling it produced `EXPECT_ACTUAL_IR_MISMATCH` after source edits on both JVM targets. If combined checks exhaust the 4 GB heap, increase `org.gradle.jvmargs` for that invocation and use `--no-parallel`.
+
 From the repository root:
 
 ```bash

@@ -1226,7 +1226,7 @@ class AudioCacheManager(
             source.delete()
             return targetUri.toString()
         } catch (e: Exception) {
-            runCatching { DocumentsContract.deleteDocument(context.contentResolver, targetUri) }
+            val _ = runCatching { DocumentsContract.deleteDocument(context.contentResolver, targetUri) }
             throw e
         }
     }

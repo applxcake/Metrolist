@@ -458,7 +458,7 @@ fun FrameWindowScope.WindowsWindowFrame(
     }
 
     DisposableEffect(procedure.windowHandle) {
-        onDispose { runCatching { WindowsThumbnailToolbar.unregister(window) } }
+        onDispose { val _ = runCatching { WindowsThumbnailToolbar.unregister(window) } }
     }
 
     LaunchedEffect(
@@ -1015,9 +1015,6 @@ fun FrameWindowScope.WindowsMiniPlayerWindowFrame(
         val oldStyle = user32.GetWindowLong(hwnd, WinUser.GWL_STYLE)
         val newStyle = oldStyle and (WinUser.WS_THICKFRAME or WinUser.WS_MAXIMIZEBOX).inv()
         user32.SetWindowLong(hwnd, WinUser.GWL_STYLE, newStyle)
-
-        (WinUser.WS_CAPTION) and
-            (WinUser.WS_THICKFRAME or WinUser.WS_MAXIMIZEBOX).inv()
     }
 
     Box(
