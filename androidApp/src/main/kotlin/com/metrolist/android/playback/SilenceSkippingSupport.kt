@@ -45,6 +45,8 @@ internal class SilenceSkippingSupport(
 ) {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val detector = SilenceDetectorAudioProcessor()
+    private val audioPositionDiagnostics = AudioPositionDiagnostics()
+    val positionDiagnostics: Map<String, String> get() = audioPositionDiagnostics.details
     val renderersFactory =
         object : DefaultRenderersFactory(context) {
             override fun buildAudioSink(
@@ -56,6 +58,7 @@ internal class SilenceSkippingSupport(
                     context,
                     enableAudioOutputPlaybackParams,
                     musicAudioProcessorChain(EqualizerAudioProcessor(), *extraProcessors, detector),
+                    outputProvider = { audioPositionDiagnostics.wrap(AudioTrackAudioOutputProvider.Builder(context).build()) },
                 )
         }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
 

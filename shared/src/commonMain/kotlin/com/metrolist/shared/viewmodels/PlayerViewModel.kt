@@ -179,6 +179,9 @@ class PlayerViewModel(
 ) {
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+
+    fun currentPositionMs(): Long = playerConnection.currentPositionMs()
+
     val currentPosition: StateFlow<Long> = playerConnection.currentPosition
     val bufferedPosition: StateFlow<Long> = playerConnection.bufferedPosition
     val playbackSpeed: StateFlow<Float> = playerConnection.playbackSpeedFlow

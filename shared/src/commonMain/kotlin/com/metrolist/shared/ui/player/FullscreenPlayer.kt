@@ -103,6 +103,7 @@ import com.metrolist.shared.generated.resources.reset
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsInPipMode
@@ -626,10 +627,12 @@ private fun SubtitleOverlay(
     val lyrics = uiState.lyrics
     if (!LyricsUtils.hasPlaybackTiming(lyrics)) return
     val lyricsOffsetMs = uiState.lyricsOffsetMs
+    val playerSession = LocalPlayerSession.current
     val lyricsPositionState =
         rememberCaptionLyricsPositionState(
             lyrics = lyrics,
             currentPositionFlow = currentPositionFlow,
+            positionReader = playerSession?.let { it::currentPositionMs },
             isPlaying = isPlaying,
             enabled = LocalPlayerContentActive.current,
             songId = uiState.currentSong?.id,

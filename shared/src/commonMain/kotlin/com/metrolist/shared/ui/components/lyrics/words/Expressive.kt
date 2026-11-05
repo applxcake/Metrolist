@@ -209,40 +209,14 @@ internal fun ExpressiveWordAnimation(
     val gradientWidth = fontSizePx * 0.4f
     val extraPaddingPx = minOf(fontSizePx * 0.4f, with(density) { LYRICS_LINE_HORIZONTAL_PADDING.toPx() })
 
-    var frameSmoothPosition by remember { mutableLongStateOf(positionProvider()) }
     var frameWallTimeMs by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(isActiveLine, isPlaying) {
         if (!isActiveLine) {
-            frameSmoothPosition = latestPosition()
             return@LaunchedEffect
         }
-        var lastProviderPos = latestPosition()
-        var lastProviderMark = TimeSource.Monotonic.markNow()
-        frameSmoothPosition = lastProviderPos
         while (true) {
-            withFrameNanos { nanos ->
-                frameWallTimeMs = nanos / 1_000_000L
-                val rawPos = latestPosition()
-                if (rawPos != lastProviderPos) {
-                    lastProviderPos = rawPos
-                    lastProviderMark = TimeSource.Monotonic.markNow()
-                }
-                val speed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
-                val elapsed =
-                    if (isPlaying) {
-                        (lastProviderMark.elapsedNow().inWholeMilliseconds * speed).toLong().coerceAtMost(200L)
-                    } else {
-                        0L
-                    }
-                val candidate = lastProviderPos + elapsed
-                frameSmoothPosition =
-                    if (isPlaying && candidate < frameSmoothPosition && frameSmoothPosition - candidate <= 30L) {
-                        frameSmoothPosition
-                    } else {
-                        candidate
-                    }
-            }
+            withFrameNanos { nanos -> frameWallTimeMs = nanos / 1_000_000L }
         }
     }
 
@@ -719,7 +693,7 @@ internal fun ExpressiveWordAnimation(
                 return@Canvas
             }
 
-            val smoothPosition = if (isPlaying) frameSmoothPosition else latestPosition()
+            val smoothPosition = latestPosition()
             val wallTimeMs = frameWallTimeMs
 
             val effectiveCount = effectiveWords.size
@@ -1197,7 +1171,6 @@ private fun OgRtlExpressiveWordAnimation(
         val effectiveEndTimeMs = adjustedEndTimeMs ?: lineEndTime
 
         val animState = remember(mainText) { LyricAnimationState() }
-        val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
         val activeSylIdxState = rememberActiveSyllableIdxState(alignedSyllables) { currentPositionProvider() }
         val activeInfoState =
             rememberActiveSylInfoState(activeSylIdxState, alignedSyllables, textLayoutResult, formattedMainText)
@@ -1215,14 +1188,11 @@ private fun OgRtlExpressiveWordAnimation(
             }
         }
 
-        LaunchWiperAnimation(
+        val curGX by rememberWiperPosition(
             animState = animState,
             isActiveLine = isActiveLine,
             alignedSyllables = alignedSyllables,
             sylBounds = sylBounds,
-            totalWidth = totalWidth,
-            isPlaying = isPlaying,
-            playbackSpeed = playbackSpeed,
             activeSylIdxState = activeSylIdxState,
             currentPositionProvider = { currentPositionProvider() },
             lineEndX = lineEndX,
@@ -1239,7 +1209,6 @@ private fun OgRtlExpressiveWordAnimation(
 
         LaunchedEffect(Unit) { animState.isFirstRun = false }
 
-        val curGX by animState.globalX.asState()
         val finishing = { !isActiveLine && reachedLineEnd && lastSylIdx >= 0 && curGX in 1f..(lineEndX - 0.5f) }
         val curColorState by animState.colorState.asState()
         val curSimpleState by animState.simpleState.asState()

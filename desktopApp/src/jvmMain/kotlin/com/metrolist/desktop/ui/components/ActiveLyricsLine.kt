@@ -79,6 +79,7 @@ fun ActiveLyricsLine(
         rememberCaptionLyricsPositionState(
             lyrics = lyrics,
             currentPositionFlow = PlayerState.playbackPosition,
+            positionReader = PlayerState::currentMediaPositionMs,
             isPlaying = isPlaying,
             songId = PlayerState.currentTrack?.id,
             timingOffsetMs = timingOffsetMs,

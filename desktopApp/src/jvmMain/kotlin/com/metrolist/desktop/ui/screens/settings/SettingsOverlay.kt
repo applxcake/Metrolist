@@ -369,6 +369,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                 currentSongwriters = LyricsState.currentLyricsSongwriters,
                                 currentProvider = LyricsState.currentLyricsProvider,
                                 currentPosition = PlayerState.playbackPosition,
+                                positionReader = PlayerState::currentMediaPositionMs,
                                 timingOffsetMs = LyricsState.currentLyricsOffsetMs,
                                 isPlaying = PlayerState.isPlaying,
                                 isCasting = castState.isConnected,

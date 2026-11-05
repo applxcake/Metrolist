@@ -397,6 +397,7 @@ private fun VideoPlayerArea(
                     rememberCaptionLyricsPositionState(
                         lyrics = LyricsState.currentLyricsEntries,
                         currentPositionFlow = PlayerState.playbackPosition,
+                        positionReader = PlayerState::currentMediaPositionMs,
                         timingOffsetMs = LyricsState.currentLyricsOffsetMs,
                         isPlaying = PlayerState.isPlaying,
                         songId = PlayerState.currentTrack?.id,

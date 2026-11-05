@@ -333,12 +333,10 @@ internal fun BraccatoWordAnimation(
     val glowRadiusPx = remember(density) { with(density) { (GLOW_RADIUS_REM * 16f).dp.toPx() } }
 
     val runtime = remember { BraccatoRuntime() }
-    var frameSmoothPosition by remember { mutableLongStateOf(positionProvider()) }
     var frameWallTimeMs by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(isActiveLine, isPlaying) {
         if (!isActiveLine) {
-            frameSmoothPosition = latestPosition()
             if (runtime.hadActive) {
                 val mark = TimeSource.Monotonic.markNow()
                 while (runtime.hadActive && mark.elapsedNow().inWholeMilliseconds < MAX_EXIT_MS) {
@@ -347,32 +345,8 @@ internal fun BraccatoWordAnimation(
             }
             return@LaunchedEffect
         }
-        var lastProviderPos = latestPosition()
-        var lastProviderMark = TimeSource.Monotonic.markNow()
-        frameSmoothPosition = lastProviderPos
         while (true) {
-            withFrameNanos { nanos ->
-                frameWallTimeMs = nanos / 1_000_000L
-                val rawPos = latestPosition()
-                if (rawPos != lastProviderPos) {
-                    lastProviderPos = rawPos
-                    lastProviderMark = TimeSource.Monotonic.markNow()
-                }
-                val speed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
-                val elapsed =
-                    if (isPlaying) {
-                        (lastProviderMark.elapsedNow().inWholeMilliseconds * speed).toLong().coerceAtMost(200L)
-                    } else {
-                        0L
-                    }
-                val candidate = lastProviderPos + elapsed
-                frameSmoothPosition =
-                    if (isPlaying && candidate < frameSmoothPosition && frameSmoothPosition - candidate <= 30L) {
-                        frameSmoothPosition
-                    } else {
-                        candidate
-                    }
-            }
+            withFrameNanos { nanos -> frameWallTimeMs = nanos / 1_000_000L }
         }
     }
 
@@ -612,7 +586,7 @@ internal fun BraccatoWordAnimation(
                 runtime.hadActive = true
                 runtime.exitPos = -1L
                 runtime.exitWall = -1L
-                pos = if (isPlaying) frameSmoothPosition else latestPosition()
+                pos = latestPosition()
                 runtime.lastPos = pos
                 fxPos = pos
                 mode = 1

@@ -392,6 +392,7 @@ fun SettingsScreen(
                             currentSongwriters = playerState.lyricsSongwriters,
                             currentProvider = playerState.lyricsProvider,
                             currentPosition = viewModel.currentPosition,
+                            positionReader = viewModel::currentPositionMs,
                             timingOffsetMs = playerState.lyricsOffsetMs,
                             isPlaying = playerState.isPlaying,
                             isCasting = castState?.isConnected == true,

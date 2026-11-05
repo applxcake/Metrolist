@@ -7,7 +7,6 @@ package com.metrolist.shared.ui.components.lyrics.words
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -19,7 +18,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
@@ -51,11 +49,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.WordTimestamp
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.round
-import kotlin.time.TimeSource
 
 internal data class RomanizedWordCluster(
     val wordIndex: Int,
@@ -1715,78 +1711,72 @@ internal fun rememberActiveSylProgressState(
         }
     }
 
+internal fun syllableWipePosition(
+    positionMs: Long,
+    startMs: Long,
+    endMs: Long,
+    startX: Float,
+    endX: Float,
+): Float {
+    val durationMs = maxOf(1L, endMs - startMs)
+    val progress = (positionMs - startMs).coerceIn(0L, durationMs).toFloat() / durationMs
+    return startX + (endX - startX) * progress
+}
+
 @Composable
-internal fun LaunchWiperAnimation(
+internal fun rememberWiperPosition(
     animState: LyricAnimationState,
     isActiveLine: Boolean,
     alignedSyllables: List<AlignedSyllable>,
     sylBounds: SyllableBounds,
-    totalWidth: Float,
-    isPlaying: Boolean,
-    playbackSpeed: Float,
     activeSylIdxState: State<Int>,
     currentPositionProvider: () -> Long,
     lineEndX: Float,
     reachedLineEnd: Boolean,
-) {
-    LaunchedEffect(isActiveLine, alignedSyllables, sylBounds, totalWidth, isPlaying, playbackSpeed) {
-        if (!isActiveLine) return@LaunchedEffect
-        var firstEmission = animState.isFirstRun
-        animState.isFirstRun = false
-        val startMark = TimeSource.Monotonic.markNow()
-        snapshotFlow {
-            WiperAnimationSample(activeSylIdxState.value, currentPositionProvider(), startMark.elapsedNow().inWholeMilliseconds)
-        }.wiperAnimationStarts(if (isPlaying) playbackSpeed else 0f)
-            .collectLatest { (activeSylIdx) ->
-                val currentPosition = currentPositionProvider()
-                val isFirstRun = firstEmission
-                firstEmission = false
-                if (activeSylIdx == -1) {
-                    if (isFirstRun || !isPlaying) {
-                        animState.globalX.snapTo(0f)
-                    } else {
-                        animState.globalX.animateTo(
-                            0f,
-                            spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy),
-                        )
-                    }
-                } else {
-                    val s = alignedSyllables[activeSylIdx]
-                    val ssMs = (s.syllable.startTime * 1000).toLong()
-                    val seMs = (s.syllable.endTime * 1000).toLong()
-                    val sgStart = sylBounds.startX[activeSylIdx]
-                    val sgEnd = sylBounds.endX[activeSylIdx]
-                    val dur = maxOf(1L, seMs - ssMs)
-                    val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
-                    val progress = elapsed.toFloat() / dur.toFloat()
-                    val startValue = sgStart + (sgEnd - sgStart) * progress
-
-                    animState.globalX.snapTo(startValue)
-
-                    val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
-                    if (isPlaying && remainingMs > 0) {
-                        withContext(FixedMotionDurationScale) {
-                            animState.globalX.animateTo(
-                                sgEnd,
-                                tween(durationMillis = remainingMs, easing = LinearEasing),
+): State<Float> {
+    val lastActiveX = remember(alignedSyllables, sylBounds) { floatArrayOf(0f) }
+    val position =
+        remember(isActiveLine, alignedSyllables, sylBounds, activeSylIdxState) {
+            derivedStateOf {
+                if (isActiveLine) {
+                    val index = activeSylIdxState.value
+                    val syllable = alignedSyllables.getOrNull(index)?.syllable
+                    val x =
+                        if (syllable == null) {
+                            0f
+                        } else {
+                            syllableWipePosition(
+                                currentPositionProvider(),
+                                (syllable.startTime * 1000).toLong(),
+                                (syllable.endTime * 1000).toLong(),
+                                sylBounds.startX[index],
+                                sylBounds.endX[index],
                             )
                         }
-                    }
+                    lastActiveX[0] = x
+                    x
+                } else {
+                    animState.globalX.value
                 }
             }
-    }
-
+        }
     LaunchedEffect(isActiveLine, reachedLineEnd, lineEndX) {
-        if (isActiveLine || animState.isFirstRun) return@LaunchedEffect
-        val gx = animState.globalX.value
-        if (reachedLineEnd && gx in 1f..(lineEndX - 0.5f)) {
+        if (isActiveLine) {
+            animState.isFirstRun = false
+            return@LaunchedEffect
+        }
+        if (animState.isFirstRun) return@LaunchedEffect
+        val x = lastActiveX[0]
+        animState.globalX.snapTo(x)
+        if (reachedLineEnd && x in 1f..(lineEndX - 0.5f)) {
             withContext(FixedMotionDurationScale) {
                 animState.globalX.animateTo(lineEndX, tween(durationMillis = 180, easing = LinearOutSlowInEasing))
             }
-        } else if (!reachedLineEnd && gx != 0f) {
+        } else {
             animState.globalX.snapTo(0f)
         }
     }
+    return position
 }
 
 @Composable

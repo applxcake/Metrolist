@@ -177,7 +177,6 @@ internal fun SimpleWordAnimation(
         val activeSylProgressState =
             rememberActiveSylProgressState(activeSylIdxState, alignedSyllables) { currentPositionProvider() }
 
-        val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
         val lineEndX = if (alignedSyllables.isEmpty()) 0f else globalX(alignedSyllables.last().endOffset)
         val lastSylIdx = alignedSyllables.lastIndex
         val lineStartMs =
@@ -189,21 +188,17 @@ internal fun SimpleWordAnimation(
             }
         }
 
-        LaunchWiperAnimation(
+        val curGX by rememberWiperPosition(
             animState = animState,
             isActiveLine = isActiveLine,
             alignedSyllables = alignedSyllables,
             sylBounds = sylBounds,
-            totalWidth = totalWidth,
-            isPlaying = isPlaying,
-            playbackSpeed = playbackSpeed,
             activeSylIdxState = activeSylIdxState,
             currentPositionProvider = { currentPositionProvider() },
             lineEndX = lineEndX,
             reachedLineEnd = reachedLineEnd,
         )
 
-        val curGX by animState.globalX.asState()
         val litColorCache = remember { ColorAlphaCache() }
         val unlitColorCache = remember { ColorAlphaCache() }
         val pastBrushCache = remember { SolidColorCache() }
