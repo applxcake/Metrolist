@@ -99,7 +99,7 @@ InnerTubeX selects High by bitrate among usable original/default audio tracks in
 
 ### Video audio diagnostics
 
-Canvas and artwork video players never output audio: Android's artwork players disable audio tracks and desktop's `VideoPlayer` disables audio decoding. Playback event logs include each event's media ID, the video viewer and Canvas settings, and the target, queue request and position of Canvas lookups, video-mode requests and main/next player preparation and commits. A stream opening without a matching main-player commit does not mean its audio became audible. InnerTubeX logs the bootstrap's audio MIME type for SABR video tracks, so `sabrMime=audio/webm` on a video track is a logging artifact.
+Canvas and artwork video players never output audio: Android's artwork players disable audio tracks and desktop's `VideoPlayer` disables audio decoding. Playback event logs include each event's media ID, the video viewer and Canvas settings, and the target, queue request and position of Canvas lookups, video-mode requests and main/next player preparation and commits. A stream opening without a matching main-player commit does not mean its audio became audible. InnerTubeX v0.11.3 still logs the bootstrap's audio MIME type and length for SABR video tracks, so `sabrMime=audio/webm` on a video track is a logging artifact. This release updates QuackJS to 0.1.3 without changing the cipher API.
 
 ### Tokenless stream renewal
 
