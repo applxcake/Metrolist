@@ -112,6 +112,7 @@ import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.menu.blockArtistMenuAction
 import com.metrolist.shared.ui.menu.dislikeMenuAction
 import com.metrolist.shared.ui.menu.equalizerMenuAction
+import com.metrolist.shared.ui.menu.rememberDeleteUploadAction
 import com.metrolist.shared.ui.menu.songPrimaryActions
 import com.metrolist.shared.ui.menu.suggestToHostMenuAction
 import com.metrolist.shared.ui.menu.tempoPitchMenuAction
@@ -157,6 +158,7 @@ fun PlayerMenu(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val database: MusicDatabase = koinInject()
+    val deleteUploadAction = currentSong?.toSongItem()?.let { rememberDeleteUploadAction(it, database, onDismiss) }
     val downloadManager: SongDownloadManager = koinInject()
     val audioCacheManager: AudioCacheManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
@@ -347,6 +349,10 @@ fun PlayerMenu(
                                 ),
                         )
                     }
+                }
+
+                deleteUploadAction?.let { action ->
+                    item { PlayerMenuActionGroup(actions = listOf(action)) }
                 }
 
                 // View Artist, View Album, Song Details

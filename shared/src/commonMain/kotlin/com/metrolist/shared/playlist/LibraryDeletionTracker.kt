@@ -59,6 +59,13 @@ object LibraryDeletionTracker {
         persist()
     }
 
+    fun trackDeletedSong(id: String) =
+        synchronized(lock) {
+            ensureLoaded()
+            deletedKeysWithTimestamp["song:$id"] = Clock.System.now().toEpochMilliseconds()
+            persist()
+        }
+
     fun isDeleted(
         key: String,
         now: Long = Clock.System.now().toEpochMilliseconds(),

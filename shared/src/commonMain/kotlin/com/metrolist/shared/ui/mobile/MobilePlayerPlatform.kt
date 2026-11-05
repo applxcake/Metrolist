@@ -52,6 +52,7 @@ import com.metrolist.shared.ui.menu.LyricsMenu
 import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.equalizerMenuAction
+import com.metrolist.shared.ui.menu.rememberDeleteUploadAction
 import com.metrolist.shared.ui.menu.songMediaMenuModel
 import com.metrolist.shared.ui.menu.tempoPitchMenuAction
 import com.metrolist.shared.ui.playback.LocalPlaybackController
@@ -161,6 +162,7 @@ internal class MobilePlayerPlatform(
     ) {
         val uiState by viewModel.uiState.collectAsState()
         val song = uiState.currentSong?.toSongItem() ?: return onDismiss()
+        val deleteUploadAction = rememberDeleteUploadAction(song, database, onDismiss)
         val isDownloaded = song.id in downloadedSongIds()
         val playerSession = LocalPlayerSession.current
         val isGuest = isListenTogetherGuest()
@@ -228,6 +230,7 @@ internal class MobilePlayerPlatform(
             MediaMenuSheetContent(
                 songMediaMenuModel(
                     song = song,
+                    deleteUploadAction = deleteUploadAction,
                     isLiked = uiState.isLiked,
                     isDisliked = SongLikeState.isDisliked(song.id),
                     isGuest = isGuest,
@@ -413,6 +416,7 @@ internal class MobilePlayerPlatform(
             MediaMenuSheetContent(
                 songMediaMenuModel(
                     song = song,
+                    deleteUploadAction = rememberDeleteUploadAction(song, database, onDismiss),
                     onDismiss = onDismiss,
                     isLiked = isLiked,
                     isGuest = isListenTogetherGuest(),

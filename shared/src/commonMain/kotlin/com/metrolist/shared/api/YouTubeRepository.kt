@@ -208,6 +208,7 @@ data class LibraryItemsResult(
     val items: List<YTItem>,
     val complete: Boolean,
     val unresolvedPlaylistEditabilityIds: Set<String> = emptySet(),
+    val uploadedSongs: List<SongItem>? = null,
 )
 
 fun Map<String, List<YTItem>>.playlistSongs(): List<SongItem> {
@@ -495,10 +496,18 @@ class YouTubeRepository(
                 }
             }
         requireCurrentSession(requestSession)
+        val uploadedSongs =
+            results
+                .first()
+                .getOrNull()
+                ?.items
+                ?.filterIsInstance<SongItem>()
+        val uploadedIds = uploadedSongs?.mapTo(mutableSetOf()) { it.id }
         return LibraryItemsResult(
-            items = items,
+            items = items.filterNot { it is SongItem && it.isUploaded && uploadedIds != null && it.id !in uploadedIds },
             complete = results.all { it.getOrNull()?.complete == true } && unresolvedPlaylistEditabilityIds.isEmpty(),
             unresolvedPlaylistEditabilityIds = unresolvedPlaylistEditabilityIds,
+            uploadedSongs = uploadedSongs,
         )
     }
 
@@ -537,8 +546,9 @@ class YouTubeRepository(
 
     suspend fun getLibraryUploadSongsResult(limit: Int? = 100): Result<List<SongItem>> =
         try {
-            if (!innerTube.hasSapCookieAuth() || limit == 0) return Result.success(emptyList())
+            if (limit == 0) return Result.success(emptyList())
             val requestSession = innerTube.sessionSnapshot()
+            check(innerTube.hasSapCookieAuth(requestSession)) { "Upload browse requires authentication" }
 
             suspend fun browseUploads(continuation: String? = null): BrowseResponse {
                 requireCurrentSession(requestSession)

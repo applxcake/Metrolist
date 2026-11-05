@@ -58,6 +58,7 @@ import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_romanization_below_lyrics
 import com.metrolist.shared.generated.resources.ai_translation
@@ -125,6 +126,7 @@ import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.menu.blockArtistMenuAction
 import com.metrolist.shared.ui.menu.dislikeMenuAction
 import com.metrolist.shared.ui.menu.equalizerMenuAction
+import com.metrolist.shared.ui.menu.rememberDeleteUploadAction
 import com.metrolist.shared.ui.menu.songPrimaryActions
 import com.metrolist.shared.ui.menu.suggestToHostMenuAction
 import com.metrolist.shared.ui.menu.tempoPitchMenuAction
@@ -136,6 +138,7 @@ import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.ShareUrls
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.core.context.GlobalContext
 import java.awt.EventQueue
 import java.awt.event.InputEvent
 
@@ -606,6 +609,10 @@ fun PlayerMenuPanel(
     isFullscreen: Boolean = false,
 ) {
     val currentTrack = PlayerState.currentTrack
+    val deleteUploadAction =
+        currentTrack?.takeIf { expanded }?.let {
+            rememberDeleteUploadAction(it, remember { GlobalContext.get().get<MusicDatabase>() }, onDismiss)
+        }
     val artistAction = artistNavigationMenuAction(currentTrack?.artists.orEmpty(), ArtistState::fetchArtistData, onDismiss)
     val listenTogetherManager = ListenTogetherState.listenTogetherManager
     val isInListenTogetherRoom by listenTogetherManager.isInRoom.collectAsState()
@@ -689,6 +696,7 @@ fun PlayerMenuPanel(
                     ),
                 ),
                 listOfNotNull(
+                    deleteUploadAction,
                     dislikeMenuAction(
                         currentTrack?.let { PlayerState.isDisliked(it.id) } == true,
                         onDismiss,

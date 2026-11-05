@@ -177,6 +177,7 @@ import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.menu.playlistMediaMenuModel
 import com.metrolist.shared.ui.menu.podcastMediaMenuModel
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.menu.rememberDeleteUploadAction
 import com.metrolist.shared.ui.menu.songMediaMenuModel
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.theme.ComponentShapes
@@ -210,6 +211,8 @@ fun SongContextMenu(
     onDismiss: () -> Unit,
 ) {
     var showEditDialog by remember(song.id) { mutableStateOf(false) }
+    val deleteUploadAction =
+        if (expanded) rememberDeleteUploadAction(song, remember { GlobalContext.get().get<MusicDatabase>() }, onDismiss) else null
     if (showEditDialog) {
         val effectiveSong = SongMetadataState.apply(song)
         EditSongDialog(
@@ -242,6 +245,7 @@ fun SongContextMenu(
         val isPinned = song.id in HomeState.uiState.speedDialPinnedIds
         songMediaMenuModel(
             song = song,
+            deleteUploadAction = deleteUploadAction,
             onDismiss = onDismiss,
             isLiked = isLiked,
             isDisliked = isDisliked,

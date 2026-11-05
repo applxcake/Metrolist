@@ -59,15 +59,12 @@ import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.mostPlayedHistorySongs
+import com.metrolist.shared.db.refreshUploadedSongs
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.action_cannot_be_undone
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cached_playlist
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.delete
-import com.metrolist.shared.generated.resources.delete_failed
-import com.metrolist.shared.generated.resources.delete_upload
-import com.metrolist.shared.generated.resources.delete_upload_question
 import com.metrolist.shared.generated.resources.episodes_for_later
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.filter_downloaded
@@ -141,7 +138,6 @@ import com.metrolist.shared.ui.screens.libraryContentText
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
 import com.metrolist.shared.ui.selection.rememberSelectionState
-import com.metrolist.shared.ui.settings.StorageConfirmationDialog
 import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.viewmodels.LibraryViewModel
 import kotlinx.coroutines.CancellationException
@@ -458,8 +454,6 @@ internal fun MobileSongCollectionScreen(
     val selection = rememberSelectionState(localPlaylistId ?: type)
     var selectionQuery by remember(localPlaylistId ?: type) { mutableStateOf("") }
     var confirmRemoveSelected by remember(type) { mutableStateOf(false) }
-    var uploadToDelete by remember(type) { mutableStateOf<SongItem?>(null) }
-    val deleteUploadLabel = stringResource(Res.string.delete_upload)
     val playbackState by remember(playbackController) {
         playbackController.listState
     }.collectAsState(playbackController.state.value.listState())
@@ -548,7 +542,7 @@ internal fun MobileSongCollectionScreen(
                             }
 
                             "uploaded" -> {
-                                GlobalYouTubeRepository.instance.getLibraryUploadSongsResult(limit = 500).getOrThrow()
+                                database.refreshUploadedSongs(GlobalYouTubeRepository.instance)
                             }
 
                             "podcasts" -> {
@@ -596,6 +590,9 @@ internal fun MobileSongCollectionScreen(
                 emptyList()
             }
         isLoading = false
+        if (type == "uploaded" && localPlaylistId == null) {
+            database.dao().uploadedSongsByNameAsc().collect { stored -> loadedSongs = stored.map { it.toSongItem() } }
+        }
     }
 
     val likedSongRecency = SongLikeState.likedSongRecency
@@ -722,10 +719,6 @@ internal fun MobileSongCollectionScreen(
             val displayedKeys = remember(displayedRows) { displayedRows.mapTo(mutableSetOf()) { it.second } }
 
             fun openSongMenu(song: SongItem) {
-                if (type == "uploaded" && localPlaylistId == null && song.uploadEntityId != null) {
-                    onSongMenu(song, { uploadToDelete = song }, deleteUploadLabel)
-                    return
-                }
                 val mapping = playlistEntries.firstOrNull { it.first === song }?.second
                 onSongMenu(
                     song,
@@ -956,24 +949,6 @@ internal fun MobileSongCollectionScreen(
                             onClick = { confirmRemoveSelected = false },
                             shapes = ButtonDefaults.shapes(),
                         ) { Text(stringResource(Res.string.cancel)) }
-                    },
-                )
-            }
-            PopupContent(uploadToDelete) { song ->
-                StorageConfirmationDialog(
-                    title = stringResource(Res.string.delete_upload_question),
-                    message = stringResource(Res.string.action_cannot_be_undone),
-                    confirmLabel = stringResource(Res.string.delete),
-                    onDismiss = { uploadToDelete = null },
-                    onConfirm = {
-                        uploadToDelete = null
-                        scope.launch {
-                            if (GlobalYouTubeRepository.instance.deleteUploadedSong(checkNotNull(song.uploadEntityId))) {
-                                loadedSongs = loadedSongs.filterNot { it.id == song.id }
-                            } else {
-                                onSwipeFeedback(getString(Res.string.delete_failed))
-                            }
-                        }
                     },
                 )
             }

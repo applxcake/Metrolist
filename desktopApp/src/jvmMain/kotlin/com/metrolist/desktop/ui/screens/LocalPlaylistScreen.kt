@@ -54,6 +54,9 @@ import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.collectionPlayCounts
+import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.db.refreshUploadedSongs
+import com.metrolist.shared.db.synchronizeUploadedSongs
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cached_songs_empty
 import com.metrolist.shared.generated.resources.cached_songs_empty_hint
@@ -259,6 +262,7 @@ private fun CachedPlaylistScreen() {
 
 @Composable
 private fun UploadedPlaylistScreen() {
+    val database = remember { GlobalContext.get().get<MusicDatabase>() }
     val scope = rememberCoroutineScope()
     val uploaded = stringResource(Res.string.uploaded_song_to_youtube_music)
     val fileFilterLabel = stringResource(Res.string.local_file)
@@ -271,7 +275,7 @@ private fun UploadedPlaylistScreen() {
         isLoading = true
         loadFailed = false
         try {
-            songs = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getLibraryUploadSongsResult(limit = 500).getOrThrow() }
+            songs = withContext(Dispatchers.IO) { database.refreshUploadedSongs(GlobalYouTubeRepository.instance) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -281,7 +285,10 @@ private fun UploadedPlaylistScreen() {
         }
     }
 
-    LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(Unit) {
+        refresh()
+        database.dao().uploadedSongsByNameAsc().collect { stored -> songs = stored.map { it.toSongItem() } }
+    }
     if (isLoading) {
         val loadingNavigator = LocalNavigator.current
         CollectionHeaderNavigation({ loadingNavigator.goBack() }) { LoadingScreen() }
@@ -328,7 +335,8 @@ private fun UploadedPlaylistScreen() {
                     val knownIds = songs.mapTo(mutableSetOf()) { it.id }
                     launch { AppState.snackbarHostState.showSnackbar(uploaded) }
                     GlobalYouTubeRepository.instance.awaitProcessedUpload(knownIds) {
-                        songs = it
+                        val processed = it
+                        scope.launch { database.synchronizeUploadedSongs(processed) }
                         loadFailed = false
                     }
                 }
