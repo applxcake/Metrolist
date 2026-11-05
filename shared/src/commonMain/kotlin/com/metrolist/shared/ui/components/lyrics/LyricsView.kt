@@ -1202,7 +1202,9 @@ fun LyricsView(
                                                         )
                                                     }
                                                 }.graphicsLayer {
-                                                    alpha = if (isSelectionMode) 1f else itemAlpha.value
+                                                    val isActiveLine =
+                                                        listItem is LyricsListItem.Line && listItem.index in activeLineIndices
+                                                    alpha = if (isSelectionMode || isActiveLine) 1f else itemAlpha.value
                                                     translationY =
                                                         if (isSelectionMode) {
                                                             0f
