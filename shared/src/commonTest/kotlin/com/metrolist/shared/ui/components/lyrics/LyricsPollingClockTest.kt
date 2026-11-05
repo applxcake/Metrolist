@@ -2,6 +2,7 @@ package com.metrolist.shared.ui.components.lyrics
 
 import com.metrolist.shared.model.LyricsEntry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -15,6 +16,53 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LyricsPollingClockTest {
+    @Test
+    fun pausingBetweenPollsDoesNotRewind96MsAndPausedSeeksStillApply() =
+        runTest {
+            val samples = MutableStateFlow(45_000L)
+            var nativePosition = 45_096L
+            var position = 45_096L
+            advanceTimeBy(96L)
+            val paused =
+                backgroundScope.launch {
+                    smoothLyricsPositions(
+                        samples,
+                        false,
+                        1f,
+                        MutableStateFlow(true),
+                        positionReader = { nativePosition },
+                        timeSource = testScheduler.timeSource,
+                        tickOrigin = testScheduler.timeSource.markNow(),
+                    ).collect { position = it }
+                }
+            runCurrent()
+            assertEquals(45_096L, position)
+            advanceTimeBy(200L)
+            runCurrent()
+            assertEquals(45_096L, position)
+            nativePosition = 20_000L
+            samples.value = nativePosition
+            runCurrent()
+            assertEquals(20_000L, position)
+            paused.cancelAndJoin()
+
+            val resumedAt = testScheduler.currentTime
+            backgroundScope.launch {
+                smoothLyricsPositions(
+                    samples,
+                    true,
+                    1f,
+                    MutableStateFlow(true),
+                    positionReader = { 20_000L + testScheduler.currentTime - resumedAt },
+                    timeSource = testScheduler.timeSource,
+                    tickOrigin = testScheduler.timeSource.markNow(),
+                ).collect { position = it }
+            }
+            advanceTimeBy(49L)
+            runCurrent()
+            assertEquals(20_048L, position)
+        }
+
     @Test
     fun delayedPlatformPollsDoNotDelayLineOrCaptionBoundaries() {
         for (platform in listOf("Android", "desktop", "iOS")) {
