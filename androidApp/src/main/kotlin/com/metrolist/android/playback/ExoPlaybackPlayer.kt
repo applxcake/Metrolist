@@ -34,6 +34,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.AudioSink.AudioTrackConfig
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.LoadEventInfo
@@ -231,9 +232,15 @@ internal fun warmReplacementAction(
     buffered: Boolean,
     retargets: Int,
     sourceSeekPending: Boolean = false,
+    preservePosition: Boolean = false,
 ): WarmReplacementAction {
     if (!candidateReady) return WarmReplacementAction.WAIT
-    if (shouldRetargetWarmedReplacement(targetPositionMs, replacementPositionMs, sourcePlaying)) {
+    if (shouldRetargetWarmedReplacement(targetPositionMs, replacementPositionMs, sourcePlaying) ||
+        (preservePosition && replacementPositionMs < targetPositionMs)
+    ) {
+        if (preservePosition && replacementPositionMs > targetPositionMs && !sourceSeekPending) {
+            return if (sourcePlaying) WarmReplacementAction.WAIT_FOR_SOURCE else WarmReplacementAction.FAILED
+        }
         if (!sourcePlaying || retargets == 0 || sourceSeekPending) {
             return if (retargets < MAX_SWITCH_RETARGETS) WarmReplacementAction.RETARGET else WarmReplacementAction.FAILED
         }
@@ -421,6 +428,9 @@ class ExoPlaybackPlayer(
             playbackInstanceIdState.value = value
         }
     private var recoveryReportingFloor: RecoveryReportingFloor? = null
+
+    // Output replacement may reset the native clock, but recovery must keep the observed position.
+    private var minimumPositionMs = 0L
     private var currentSongValue: SongItem? = null
     private var activeAudioSource: SeekableMediaSource? = null
     private var activeVideoSourcePrepared = false
@@ -645,6 +655,21 @@ class ExoPlaybackPlayer(
 
     private val networkLoadListener =
         object : AnalyticsListener {
+            override fun onAudioSinkError(
+                eventTime: AnalyticsListener.EventTime,
+                audioSinkError: Exception,
+            ) {
+                if (!offloadRequested()) return
+                val errorCode =
+                    when (audioSinkError) {
+                        is AudioSink.InitializationException -> PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
+                        is AudioSink.WriteException -> PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
+                        else -> return
+                    }
+                // Media3 can retry recoverable sink errors forever without calling onPlayerError.
+                reportPlaybackFailure(PlaybackException("Audio offload output failed", audioSinkError, errorCode))
+            }
+
             override fun onAudioUnderrun(
                 eventTime: AnalyticsListener.EventTime,
                 bufferSize: Int,
@@ -862,6 +887,7 @@ class ExoPlaybackPlayer(
         eofInstance = 0L
         _currentSong.value = null
         _isPlaying.value = false
+        minimumPositionMs = 0L
         _currentPosition.value = 0L
         _bufferedPosition.value = 0L
         _duration.value = 0L
@@ -878,6 +904,7 @@ class ExoPlaybackPlayer(
             request(queue.currentSong(), target, resumePlayback = exo.playWhenReady)
             return
         }
+        minimumPositionMs = target
         _currentPosition.value = target
         Timber.tag(MUSIC_VIDEO_TAG).d(
             "seek player=%s instance=%d videoId=%s fromMs=%d toMs=%d hasVideo=%s",
@@ -1186,7 +1213,7 @@ class ExoPlaybackPlayer(
                 } else if (currentInstance == 0L) {
                     _currentPosition.value
                 } else {
-                    exo.currentPosition.coerceAtLeast(0L)
+                    maxOf(minimumPositionMs, exo.currentPosition.coerceAtLeast(0L)).also { minimumPositionMs = it }
                 }
             }
 
@@ -1344,7 +1371,8 @@ class ExoPlaybackPlayer(
             ?.takeIf {
                 it.playbackInstanceId == currentInstance && it.videoId == queue.currentSong()?.id
             }?.let { failure ->
-                exo.seekTo(positionMs)
+                minimumPositionMs = positionMs.coerceAtLeast(0L)
+                exo.seekTo(minimumPositionMs)
                 exo.playWhenReady = resumePlayback
                 emitPlaybackFailure(failure.copy(playbackPositionMs = positionMs, resumePlayback = resumePlayback))
                 return true
@@ -1665,7 +1693,8 @@ class ExoPlaybackPlayer(
             }
         val normalizationGain = normalizationProcessors[player]?.normalizationGain
         val canOffload =
-            normalizationGain != null &&
+            // A paused secondary offload session can evict the active hardware output.
+            player === exo && normalizationGain != null &&
                 AudioOffloadEligibility(
                     equalizer = EqualizerProfiles.configuration,
                     normalizationGain = normalizationGain,
@@ -1903,7 +1932,8 @@ class ExoPlaybackPlayer(
         playbackReporter = incomingReporter
         eofInstance = currentInstance
         lastEofInstance = 0L
-        _currentPosition.value = candidate.currentPosition.coerceAtLeast(0L)
+        minimumPositionMs = candidate.currentPosition.coerceAtLeast(0L)
+        _currentPosition.value = minimumPositionMs
         _bufferedPosition.value = candidate.bufferedPosition.coerceAtLeast(0L)
         val effectiveSong =
             if (resource.isLive && !song.isLive) {
@@ -1923,13 +1953,13 @@ class ExoPlaybackPlayer(
         applyVideoSurface(candidate, activeVideoSurface)
         transitionGain = initialTransitionGain.coerceIn(0f, 1f)
         nextTransitionGain = 0f
-        applyPlaybackGains()
         transferPlaybackAudioFocus(
             retirePrimary = {
                 previous.playWhenReady = false
                 releasePlayer(previous)
             },
             enablePromotedPlayer = {
+                applyPlaybackGains()
                 candidate.setAudioAttributes(playbackAudioAttributes, true)
                 candidate.playWhenReady = shouldPlay
             },
@@ -2076,7 +2106,7 @@ class ExoPlaybackPlayer(
             val previousPosition = previousPlayer.currentPosition.coerceAtLeast(0L)
             // A queue selection starts a new timeline and must not wait for a same-track warm swap.
             val prepareInBackground = previousInstance > 0L && (freshAudioSession || !replaceInForeground) && !queueTrackChangePending
-            val initialTargetPosition = positionMs.coerceAtLeast(0L)
+            val initialTargetPosition = if (recoveryPlaybackInstanceId != null) getRealtimePositionMs() else positionMs.coerceAtLeast(0L)
 
             val targetPlaying =
                 playbackIntentForPreparation(
@@ -2089,12 +2119,16 @@ class ExoPlaybackPlayer(
             fun warmingPlayback() = targetPlaying() && previousPlayer.isPlaying
 
             fun currentTargetPosition(): Long =
-                positionMsProvider?.invoke()?.coerceAtLeast(0L)
-                    ?: catchUpPlaybackPosition(
-                        initialTargetPosition,
-                        previousPosition,
-                        previousPlayer.currentPosition,
-                    )
+                if (recoveryPlaybackInstanceId != null) {
+                    getRealtimePositionMs()
+                } else {
+                    positionMsProvider?.invoke()?.coerceAtLeast(0L)
+                        ?: catchUpPlaybackPosition(
+                            initialTargetPosition,
+                            previousPosition,
+                            previousPlayer.currentPosition,
+                        )
+                }
             val stalledSourceReplacement = recoveryPlaybackInstanceId != null && !previousPlayer.isPlaying
             var nextAudioSource: SeekableMediaSource? = null
             var nextVideoSource: SeekableMediaSource? = null
@@ -2247,6 +2281,7 @@ class ExoPlaybackPlayer(
                                                         ),
                                                     retargets = retargets,
                                                     sourceSeekPending = sourceSeekPending,
+                                                    preservePosition = recoveryPlaybackInstanceId != null,
                                                 )
                                             ) {
                                                 WarmReplacementAction.RETARGET -> {
@@ -2351,7 +2386,7 @@ class ExoPlaybackPlayer(
                 }
 
                 val targetPosition =
-                    if (prepareInBackground) {
+                    if (prepareInBackground || recoveryPlaybackInstanceId != null) {
                         currentTargetPosition()
                     } else {
                         initialTargetPosition
@@ -2367,14 +2402,21 @@ class ExoPlaybackPlayer(
                 }
                 if (
                     prepareInBackground && !stalledSourceReplacement &&
-                    shouldRetargetWarmedReplacement(targetPosition, candidate.currentPosition, warmingPlayback())
+                    (
+                        shouldRetargetWarmedReplacement(targetPosition, candidate.currentPosition, warmingPlayback()) ||
+                            (recoveryPlaybackInstanceId != null && candidate.currentPosition < targetPosition)
+                    )
                 ) {
                     onPrepareFailure(IOException("Media3 replacement lost position convergence"))
                     return@withContext false
                 }
                 val previousStopPosition = previousPlayer.currentPosition.coerceAtLeast(0L)
                 val committedPosition =
-                    if (prepareInBackground && !stalledSourceReplacement) candidate.currentPosition.coerceAtLeast(0L) else targetPosition
+                    when {
+                        prepareInBackground && !stalledSourceReplacement -> candidate.currentPosition.coerceAtLeast(0L)
+                        stalledSourceReplacement && !sourceSeekPending -> maxOf(targetPosition, candidate.currentPosition)
+                        else -> targetPosition
+                    }
 
                 if (prepareInBackground) {
                     setPlaybackParameters(candidate, currentTempoPitch())
@@ -2524,6 +2566,8 @@ class ExoPlaybackPlayer(
                                 "volume" to candidate.volume.toString(),
                             ),
                 )
+                minimumPositionMs =
+                    if (recoveryPlaybackInstanceId != null) maxOf(minimumPositionMs, committedPosition) else committedPosition
                 queueTrackChangePending = false
                 if (prepareInBackground) {
                     _isPlaying.value = candidate.isPlaying
@@ -2629,6 +2673,7 @@ class ExoPlaybackPlayer(
         currentSongValue = song
         _currentSong.value = song
         _currentPlaybackResource.value = null
+        minimumPositionMs = startPositionMs
         _currentPosition.value = startPositionMs
         _duration.value = song.duration?.times(1000L) ?: 0L
         _isPlaying.value = false
@@ -2881,7 +2926,7 @@ class ExoPlaybackPlayer(
             httpStatusCode = httpStatusCode,
             videoId = resource?.videoId,
             playbackInstanceId = playbackInstanceId,
-            playbackPositionMs = player.currentPosition.coerceAtLeast(0L),
+            playbackPositionMs = if (player === exo) getRealtimePositionMs() else player.currentPosition.coerceAtLeast(0L),
             resumePlayback = player.playWhenReady,
             isMediaSourceFailure = mediaSourceFailure,
             shouldExcludePlaybackProfile = mediaSourceFailure,
