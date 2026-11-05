@@ -92,7 +92,7 @@ class PlayerLyricsRetryTest {
                     thumbnail = "https://example.com/cold-reactor.jpg",
                     duration = 231,
                 )
-            val next = song.copy(id = "next", title = "Distant Past")
+            val next = song.copy(id = "next", title = "Distant Past", thumbnail = null)
             val queue = artistShelfQueue(song, mapOf("Top tracks" to listOf(song, next)))
             controller.play(song, queue)
             val state = vm.uiState.first { it.currentSong?.id == song.id && it.queueItems.size == queue.size }
