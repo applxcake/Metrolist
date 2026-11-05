@@ -97,6 +97,7 @@ class AlbumPaginationTest {
                         .name,
                 )
                 assertNull(album.songs.single().totalTrackCount)
+                assertEquals("album-cover", album.songs.single().thumbnail)
                 val next = repository.continuePlaylistPage(assertNotNull(album.playlistPage))
                 assertEquals(3, requests)
                 assertEquals(listOf("Ei8UnOPJX7w", "second"), next.songs.map { it.id })
@@ -104,6 +105,7 @@ class AlbumPaginationTest {
                 assertEquals(listOf(2, 2), next.songs.map { it.totalTrackCount })
                 assertEquals(listOf("MPREb_test", "MPREb_test"), next.songs.map { it.album?.id })
                 assertEquals(listOf("Artist", "Guest"), next.songs.map { it.artists.single().name })
+                assertEquals(listOf("album-cover", "album-cover"), next.songs.map { it.thumbnail })
                 assertEquals(1, album.songs.size)
             } finally {
                 client.close()
@@ -157,6 +159,7 @@ class AlbumPaginationTest {
       "microformat":{"microformatDataRenderer":{"urlCanonical":"https://www.youtube.com/playlist?list=OLAK5uy_test"}},
       "header":{"musicDetailHeaderRenderer":{
         "title":{"runs":[{"text":"Album"}]},
+        "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"album-cover"}]}}},
         "secondSubtitle":{"runs":[{"text":"2 songs"},{"text":" • "},{"text":"8 minutes"}]},
         "straplineTextOne":{"runs":[{"text":"Artist","navigationEndpoint":{"browseEndpoint":{"browseId":"UCtest"}}}]}
       }},
