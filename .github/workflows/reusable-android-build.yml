@@ -13,6 +13,11 @@ on:
         required: false
         default: false
         type: boolean
+      upload-pixeldrain:
+        description: Upload the release APK and mapping to Pixeldrain and link them in the summary
+        required: false
+        default: false
+        type: boolean
       artifact-name:
         description: Workflow artifact name
         required: false
@@ -48,6 +53,8 @@ on:
       KEY_ALIAS:
         required: false
       KEY_PASSWORD:
+        required: false
+      PIXELDRAIN_API_KEY:
         required: false
       SENTRY_AUTH_TOKEN:
         required: false
@@ -241,6 +248,35 @@ jobs:
             dist/*-mapping.txt
           if-no-files-found: error
           retention-days: 4
+
+      - name: Upload APK to Pixeldrain
+        id: pixeldrain-apk
+        if: inputs.upload-pixeldrain && inputs.variant == 'release'
+        uses: ./.github/actions/upload-pixeldrain
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        with:
+          file-path: dist/Metrolist-KMP.apk
+          upload-filename: metrolist-android-${{ github.sha }}.apk
+
+      - name: Upload mapping to Pixeldrain
+        id: pixeldrain-mapping
+        if: inputs.upload-pixeldrain && inputs.variant == 'release'
+        uses: ./.github/actions/upload-pixeldrain
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        with:
+          file-path: dist/Metrolist-KMP-mapping.txt
+          upload-filename: metrolist-android-${{ github.sha }}-mapping.txt
+
+      - name: Link Pixeldrain uploads in summary
+        if: inputs.upload-pixeldrain && inputs.variant == 'release'
+        env:
+          APK_URL: ${{ steps.pixeldrain-apk.outputs.pixeldrain_url }}
+          MAPPING_URL: ${{ steps.pixeldrain-mapping.outputs.pixeldrain_url }}
+        run: |
+          echo "APK on Pixeldrain - $APK_URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "Mapping on Pixeldrain - $MAPPING_URL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Android staging asset
         if: inputs.staging-release-tag != ''

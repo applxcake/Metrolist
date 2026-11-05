@@ -8,6 +8,10 @@ on:
         type: choice
         options: [release, debug]
         default: release
+      pixeldrain:
+        description: Upload the release APK to Pixeldrain instead of workflow artifacts
+        type: boolean
+        default: false
   push:
     branches: [ main ]
     paths:
@@ -68,7 +72,8 @@ jobs:
       contents: read
     with:
       variant: ${{ inputs.variant || 'debug' }}
-      upload-artifact: ${{ github.event_name == 'workflow_dispatch' }}
+      upload-artifact: ${{ github.event_name == 'workflow_dispatch' && !inputs.pixeldrain }}
+      upload-pixeldrain: ${{ github.event_name == 'workflow_dispatch' && inputs.pixeldrain }}
       require-signing: ${{ inputs.variant == 'release' }}
       cache-read-only: ${{ github.event_name == 'pull_request' }}
     secrets:
@@ -76,6 +81,7 @@ jobs:
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
       LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
       LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
