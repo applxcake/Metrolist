@@ -6,6 +6,8 @@ Checked-in media is synthesized with FFmpeg, not downloaded music, footage or ar
 
 `shared/src/desktopTest/resources/ffmpeg/` contains two-second 440 Hz stereo tones for WebM/Opus, M4A/AAC and AAC-in-MPEG-TS decoding. Tests use production decoders without network or audio hardware. Missing native libraries must fail rather than skip tests. AAC permits priming/padding variance.
 
+`generateOpusTestFixture` embeds `opus-251.webm` in generated common test code for JVM and iOS parser/remux tests. The source fixture and its CC0 provenance stay here.
+
 Regenerate with FFmpeg n9.0.2, from the repository root:
 
 ```sh

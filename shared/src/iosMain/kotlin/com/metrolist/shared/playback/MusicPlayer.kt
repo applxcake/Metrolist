@@ -721,6 +721,10 @@ class MusicPlayer internal constructor(
         }
 
         val capture = if (reusablePrepared != null) reusablePrepared.capture else resource?.let { playbackCache?.acquire(it) }
+        if (resource != null && (resource.isWebmOpus() || resource.requireBoundedRange) && capture == null) {
+            _loadError.value = "unsupported-audio-representation"
+            return false
+        }
         val asset =
             reusablePrepared?.asset ?: capture?.asset ?: AVURLAsset(
                 uRL = nsUrl,
@@ -834,7 +838,7 @@ class MusicPlayer internal constructor(
         song: SongItem,
         resource: PlaybackResource,
     ): Boolean {
-        require(!resource.isSabr && !resource.requireBoundedRange) { "Unsupported iOS playback transport" }
+        require(!resource.isSabr && (!resource.requireBoundedRange || IOS_OPUS_PLAYBACK_ENABLED)) { "Unsupported iOS playback transport" }
         if (_currentSong.value?.id != song.id || playbackInstanceId == 0L) return false
         cancelActiveCrossfade()
         return play(song, resource.url, resource.headers, resource, preservePlaybackInstance = true)
@@ -846,7 +850,7 @@ class MusicPlayer internal constructor(
         startPlaying: Boolean = true,
         startPositionMs: Long = 0L,
     ) {
-        require(!resource.isSabr && !resource.requireBoundedRange) { "Unsupported iOS playback transport" }
+        require(!resource.isSabr && (!resource.requireBoundedRange || IOS_OPUS_PLAYBACK_ENABLED)) { "Unsupported iOS playback transport" }
         play(song, resource.url, resource.headers, resource, startPlaying = startPlaying, startPositionMs = startPositionMs)
     }
 
@@ -1047,7 +1051,7 @@ class MusicPlayer internal constructor(
         queueIndex: Int,
     ) {
         if (isListenTogetherActive()) return
-        require(!resource.isSabr && !resource.requireBoundedRange) { "Unsupported iOS playback transport" }
+        require(!resource.isSabr && (!resource.requireBoundedRange || IOS_OPUS_PLAYBACK_ENABLED)) { "Unsupported iOS playback transport" }
         if (queue.songs.value
                 .getOrNull(queueIndex)
                 ?.id != song.id || !isNextQueueIndex(queueIndex)
@@ -1058,6 +1062,7 @@ class MusicPlayer internal constructor(
         cancelPreparedPlayback()
         val url = NSURL.URLWithString(resource.url) ?: return
         val capture = playbackCache?.acquire(resource)
+        if ((resource.isWebmOpus() || resource.requireBoundedRange) && capture == null) return
         val asset =
             capture?.asset ?: AVURLAsset(
                 uRL = url,

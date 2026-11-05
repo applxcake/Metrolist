@@ -13,6 +13,10 @@ class IosAudioProcessingTest {
         assertFalse(canUseIosAudioProcessingTap(direct.copy(mimeType = "application/x-mpegURL"), direct.url))
         assertFalse(canUseIosAudioProcessingTap(direct.copy(url = "https://example.test/stream.M3U8?token=test"), direct.url))
         assertFalse(canUseIosAudioProcessingTap(direct.copy(requireBoundedRange = true), direct.url))
+        assertTrue(canUseIosAudioProcessingTap(direct.copy(requireBoundedRange = true), direct.url, opusEnabled = true))
+        val opus = direct.copy(requireBoundedRange = true, mimeType = "audio/webm", codecs = "opus")
+        assertTrue(canUseIosAudioProcessingTap(opus, opus.url, opusEnabled = true))
+        assertFalse(canUseIosAudioProcessingTap(opus.copy(mimeType = "application/x-mpegURL"), opus.url, opusEnabled = true))
         assertTrue(canUseIosAudioProcessingTap(null, "file:///music/song.m4a"))
         assertFalse(canUseIosAudioProcessingTap(null, "https://example.test/stream.m3u8?token=test"))
     }

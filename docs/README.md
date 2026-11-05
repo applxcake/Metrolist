@@ -24,6 +24,7 @@ Read these when working on the corresponding feature. They are not prerequisites
 | Device pairing and remote playback | [Device Connect](device-connect.md) |
 | Shared rooms, codecs and invitation links | [Listen Together](listen-together.md) |
 | Audio processing and equalizer profiles | [Audio processing](audio-processing.md) |
+| Experimental iOS Opus playback | [iOS Opus](ios-opus.md) |
 
 ## Maintainer references
 

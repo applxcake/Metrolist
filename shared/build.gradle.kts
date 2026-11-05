@@ -267,6 +267,33 @@ val generateRoomMigrationTestSchemas =
         outputDirectory.set(layout.buildDirectory.dir("generated/source/roomMigrationTest/kotlin"))
     }
 
+abstract class GenerateOpusTestFixture : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val fixture: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val destination = outputDirectory.file("com/metrolist/shared/playback/opus/OpusTestFixture.kt").get().asFile
+        destination.parentFile.mkdirs()
+        val encoded = Base64.getEncoder().encodeToString(fixture.get().asFile.readBytes())
+        destination.writeText(
+            "package com.metrolist.shared.playback.opus\n" +
+                "import kotlin.io.encoding.Base64\n" +
+                "internal fun opusWebmFixture(): ByteArray = Base64.decode(\"$encoded\")\n",
+        )
+    }
+}
+
+val generateOpusTestFixture =
+    tasks.register<GenerateOpusTestFixture>("generateOpusTestFixture") {
+        fixture.set(layout.projectDirectory.file("src/desktopTest/resources/ffmpeg/opus-251.webm"))
+        outputDirectory.set(layout.buildDirectory.dir("generated/opusTestFixture"))
+    }
+
 tasks.matching { it.name == "lintAnalyzeAndroidHostTest" || it.name == "generateAndroidHostTestLintModel" }.configureEach {
     dependsOn(generateRoomMigrationTestSchemas)
 }
@@ -394,6 +421,7 @@ kotlin {
         }
         getByName("commonTest") {
             kotlin.srcDir(generateRoomMigrationTestSchemas)
+            kotlin.srcDir(generateOpusTestFixture)
             dependencies {
                 implementation(kotlin("test"))
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinxCoroutines.get()}")

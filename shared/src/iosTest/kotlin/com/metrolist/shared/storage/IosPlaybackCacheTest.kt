@@ -2,6 +2,9 @@
 
 package com.metrolist.shared.storage
 
+import com.metrolist.shared.playback.IOS_OPUS_MAX_INPUT_BYTES
+import com.metrolist.shared.playback.opus.OpusMp4Remuxer
+import com.metrolist.shared.playback.opus.opusWebmFixture
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
@@ -22,6 +25,7 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUUID
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -30,6 +34,65 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class IosPlaybackCacheTest {
+    @Test
+    fun experimentalOpusCaptureRemuxesWithCachingOffAndNeverPublishesRawWebm() =
+        runTest {
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+            Settings.replaceSharedForTest(Settings(MapSettings()).apply { songCacheEnabled = false })
+            val input = opusWebmFixture()
+            var requests = 0
+            val client =
+                HttpClient(MockEngine) {
+                    engine {
+                        addHandler {
+                            requests++
+                            respond(input, headers = headersOf(HttpHeaders.ContentLength, input.size.toString()))
+                        }
+                    }
+                }
+            val cache = IosPlaybackCache(client, backgroundScope, opusEnabled = true)
+            val disabled = IosPlaybackCache(client, backgroundScope, opusEnabled = false)
+            val resource =
+                PlaybackResource(
+                    "opus",
+                    "https://rr1.googlevideo.com/videoplayback",
+                    emptyMap(),
+                    null,
+                    null,
+                    contentLengthBytes = input.size.toLong(),
+                    itag = 251,
+                    mimeType = "audio/webm",
+                    codecs = "opus",
+                    requireBoundedRange = true,
+                )
+            try {
+                assertNull(disabled.acquire(resource))
+                assertNull(cache.acquire(resource.copy(contentLengthBytes = IOS_OPUS_MAX_INPUT_BYTES + 1)))
+                val capture = assertNotNull(cache.acquire(resource))
+                assertFalse(capture.mayPublish)
+                assertEquals(0, requests)
+                val mp4 = OpusMp4Remuxer.remux(input)
+                assertEquals("audio/mp4" to mp4.size.toLong(), capture.playbackInformation())
+                assertContentEquals(mp4, capture.playbackBytes(0, mp4.size))
+                assertContentEquals(mp4.copyOfRange(8, 128), capture.playbackBytes(8, 120))
+                assertEquals(1, requests)
+                assertNull(cache.acquireForPublication(resource))
+                cache.release(capture)
+                assertTrue(
+                    NSFileManager.defaultManager
+                        .contentsOfDirectoryAtPath(cache.directory, null)
+                        .orEmpty()
+                        .isEmpty(),
+                )
+            } finally {
+                cache.close()
+                disabled.close()
+                client.close()
+                Settings.replaceSharedForTest(null)
+                Dispatchers.resetMain()
+            }
+        }
+
     @Test
     fun preloadsShareCaptureButOldCompletionsCannotPublishAfterClear() =
         runTest {

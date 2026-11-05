@@ -10,6 +10,31 @@ import kotlin.test.assertFailsWith
 
 class IosAudioQualityTest {
     @Test
+    fun opusQualityIsAvailableOnlyWhenExplicitlyEnabled() =
+        runTest {
+            assertEquals(AudioQuality.MP4, iosPlaybackAudioQuality("HIGH"))
+            assertEquals(AudioQuality.MP4, iosPlaybackAudioQuality("AUTO"))
+            assertEquals(AudioQuality.HIGH, iosPlaybackAudioQuality("HIGH", opusEnabled = true))
+            assertEquals(AudioQuality.AUTO, iosPlaybackAudioQuality("AUTO", opusEnabled = true))
+            assertEquals(AudioQuality.MP4, iosPlaybackAudioQuality("MP4", opusEnabled = true))
+            val opus = resource("audio/webm").copy(itag = 251, codecs = "opus")
+            val requested = mutableListOf<AudioQuality>()
+            val resolved =
+                resolveIosAudioResource(AudioQuality.LOW, opusEnabled = true) { quality, _, _ ->
+                    requested += quality
+                    opus
+                }
+            assertEquals(opus, resolved)
+            assertEquals(listOf(AudioQuality.LOW), requested)
+            requested.clear()
+            resolveIosAudioResource(AudioQuality.LOW, opusEnabled = false) { quality, _, _ ->
+                requested += quality
+                if (quality == AudioQuality.LOW) opus else resource("audio/mp4")
+            }
+            assertEquals(listOf(AudioQuality.LOW, AudioQuality.MP4), requested)
+        }
+
+    @Test
     fun lowQualityResolutionFallsBackToMp4ForResolveAndRefresh() =
         runTest {
             for (refresh in listOf(false, true)) {

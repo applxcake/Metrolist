@@ -5,24 +5,37 @@ import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.shared.youtube.playback.PlaybackResource
 
-// AVPlayer supports AAC in MP4, not YouTube's usual WebM/Opus preference.
-internal fun iosPlaybackAudioQuality(setting: String): AudioQuality =
+// Enable only in a device-validation build. YouTube WebM must pass through the Opus remux capture.
+internal const val IOS_OPUS_PLAYBACK_ENABLED = false
+internal const val IOS_OPUS_MAX_INPUT_BYTES = 32L * 1024 * 1024
+
+internal fun PlaybackResource.isWebmOpus(): Boolean =
+    isDirectFile && mimeType?.substringBefore(';')?.equals("audio/webm", ignoreCase = true) == true &&
+        codecs?.trim()?.equals("opus", ignoreCase = true) == true
+
+internal fun iosPlaybackAudioQuality(
+    setting: String,
+    opusEnabled: Boolean = IOS_OPUS_PLAYBACK_ENABLED,
+): AudioQuality =
     when (runCatching { AudioQuality.valueOf(setting) }.getOrDefault(AudioQuality.AUTO)) {
         AudioQuality.LOW -> AudioQuality.LOW
-        AudioQuality.AUTO, AudioQuality.HIGH, AudioQuality.MP4 -> AudioQuality.MP4
+        AudioQuality.AUTO -> if (opusEnabled) AudioQuality.AUTO else AudioQuality.MP4
+        AudioQuality.HIGH -> if (opusEnabled) AudioQuality.HIGH else AudioQuality.MP4
+        AudioQuality.MP4 -> AudioQuality.MP4
     }
 
 internal fun ContentHints.withIosAudioCapabilities(allowHls: Boolean = false) =
     withStreamCapabilities(
         allowHls = allowHls,
         allowSabr = false,
-        allowBoundedRange = false,
+        allowBoundedRange = IOS_OPUS_PLAYBACK_ENABLED,
     )
 
 internal suspend fun resolveIosAudioResource(
     quality: AudioQuality,
     refresh: Boolean = false,
     allowHlsFallback: Boolean = true,
+    opusEnabled: Boolean = IOS_OPUS_PLAYBACK_ENABLED,
     resolve: suspend (AudioQuality, Boolean, Boolean) -> PlaybackResource,
 ): PlaybackResource {
     suspend fun resolveAtQuality(
@@ -30,7 +43,11 @@ internal suspend fun resolveIosAudioResource(
         allowHls: Boolean,
     ): PlaybackResource {
         val resource = resolve(requestedQuality, refresh, allowHls)
-        if (requestedQuality != AudioQuality.LOW || resource.mimeType?.startsWith("audio/mp4", ignoreCase = true) == true) return resource
+        if (requestedQuality != AudioQuality.LOW || resource.mimeType?.startsWith("audio/mp4", ignoreCase = true) == true ||
+            (opusEnabled && resource.isWebmOpus())
+        ) {
+            return resource
+        }
         return resolve(AudioQuality.MP4, refresh, allowHls)
     }
 
