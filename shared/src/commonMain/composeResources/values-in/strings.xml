@@ -215,7 +215,7 @@
     <string name="hide_from_library_local">Sembunyikan secara lokal</string>
     <string name="hide_explicit">Sembunyikan konten eksplisit</string>
     <string name="hide_explicit_desc">Sembunyikan lagu eksplisit dari penjelajahan, pencarian, dan pemutaran</string>
-    <string name="explicit_only">Tampilkan lagu eksplisit saja</string>
+    <string name="explicit_only">Hanya lagu eksplisit</string>
     <string name="explicit_only_desc">Sembunyikan lagu non-eksplisit</string>
     <string name="action_backup">Cadangkan</string>
     <string name="action_restore">Pulihkan</string>
@@ -240,7 +240,7 @@
     <string name="credits_license_name">Lisensi</string>
     <string name="credits_license_desc">Metrolist dilisensi di bawah GPL-3.0</string>
     <string name="devmode_already_active" translatable="true">Mode pengembang sudah aktif</string>
-    <string name="discord_enable_rich_presence">Aktifkan Discord Rich Presence</string>
+    <string name="discord_enable_rich_presence">Discord Rich Presence</string>
     <string name="discord_login_description">Hubungkan akun Discord Anda</string>
     <string name="discord_state">Status</string>
     <string name="discord_button1_text_default">Dengarkan di YouTube Music</string>
@@ -251,8 +251,8 @@
     <string name="discord_error_denied">Otorisasi ditolak oleh Discord.</string>
     <string name="discord_error_connection_failed">Tidak dapat terhubung ke Discord. Metrolist akan mencoba lagi secara otomatis.</string>
     <string name="discord_error_no_browser">Tidak ada aplikasi tersedia untuk membuka otorisasi Discord.</string>
-    <string name="discord_error_token_exchange_failed">Pertukaran token gagal. Silakan coba lagi.</string>
-    <string name="discord_error_token_refresh_failed">Pembaruan token gagal. Silakan masuk kembali.</string>
+    <string name="discord_error_token_exchange_failed">Pertukaran token gagal. Coba lagi.</string>
+    <string name="discord_error_token_refresh_failed">Pembaruan token gagal. Masuk lagi.</string>
     <string name="discord_error_invalid_scope">Scope tidak valid. Silakan masuk lagi.</string>
     <string name="discord_error_timeout">Otorisasi kadaluarsa. Silakan coba lagi.</string>
     <string name="discord_error_missing_code">Kode otorisasi tidak ditemukan dalam respons Discord.</string>
@@ -1444,7 +1444,7 @@
     <string name="settings_history_playlists">Daftar riwayat pemutaran</string>
     <string name="settings_history_playlists_desc">Buat playlist mingguan dan bulanan dari riwayat pemutaran Anda. Akan diperbarui secara otomatis dan muncul di koleksi Anda.</string>
     <string name="history_playlist_weekly">Lagu Teratas Mingguan</string>
-    <string name="history_playlist_monthly">Lagu Terpopuler Bulanan</string>
+    <string name="history_playlist_monthly">Lagu Teratas Bulanan</string>
     <string name="queue_youtube_history_when_offline_desc">Simpan laporan pemutaran di perangkat ini dan coba lagi setelah terhubung kembali saat aplikasi berjalan. Riwayat yang dijeda tidak direkam.</string>
     <string name="discord_listen_to_metrolist">Dengarkan Metrolist</string>
     <string name="app_icon_zenith_black">Zenith Black</string>
