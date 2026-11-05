@@ -2,8 +2,11 @@ package com.metrolist.shared.viewmodels
 
 import coil3.ImageLoader
 import coil3.PlatformContext
+import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
+import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -20,21 +23,30 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
 import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.playback.artistShelfQueue
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackControllerPlayerSession
 import com.metrolist.shared.ui.playback.PlaybackUiState
+import com.metrolist.shared.ui.player.PlayerTrackArtwork
+import com.metrolist.shared.ui.player.PlayerTrackPresentation
+import com.metrolist.shared.ui.player.withPlayerTrackArtwork
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,14 +54,20 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -58,9 +76,89 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PlayerLyricsRetryTest {
+    @Test
+    fun artistShelfPlaybackBeforeOpeningThePlayerKeepsMetadataWhileArtworkLoads() =
+        withLyricsPlayer { vm, controller, _, _ ->
+            Settings.shared.enableAnimatedCovers = true
+            val song =
+                requireNotNull(controller.state.value.currentSong).copy(
+                    id = "vY2nH6eZ_FY",
+                    title = "Cold Reactor",
+                    artists = listOf(ArtistTiny("artist", "Everything Everything")),
+                    thumbnail = "https://example.com/cold-reactor.jpg",
+                    duration = 231,
+                )
+            val next = song.copy(id = "next", title = "Distant Past", thumbnail = null)
+            val queue = artistShelfQueue(song, mapOf("Top tracks" to listOf(song, next)))
+            controller.play(song, queue)
+            val state = vm.uiState.first { it.currentSong?.id == song.id && it.queueItems.size == queue.size }
+            assertEquals(song.title, state.currentSong?.title)
+            assertEquals(song.thumbnail, state.currentSong?.thumbnail)
+            assertEquals(queue.map { it.id }, state.queueItems.map { it.id })
+            assertEquals(0, state.currentQueueIndex)
+
+            val requests = mutableListOf<String>()
+            val failedClient =
+                HttpClient(
+                    MockEngine { request ->
+                        requests += request.url.encodedPath
+                        respond(
+                            "{}",
+                            if (request.url.host == "www.last.fm") HttpStatusCode(600, "Failed") else HttpStatusCode.BadRequest,
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(failedClient))
+                assertNull(repository.getSongAlbum(song.id))
+                assertNull(repository.getSongMetadata(song.id))
+                assertTrue(LastFM.getArtistPhotos(failedClient, song.artists.single().name, renderPage = null).isEmpty())
+                assertTrue(requests.any { it.endsWith("/next") }, requests.toString())
+                assertTrue(requests.any { it.endsWith("/get_queue") }, requests.toString())
+                assertTrue(requests.any { it.endsWith("/+images") }, requests.toString())
+                assertEquals(song, controller.state.value.currentSong)
+                assertEquals(
+                    song.title,
+                    vm.uiState.value.currentSong
+                        ?.title,
+                )
+            } finally {
+                failedClient.close()
+            }
+
+            coroutineScope {
+                val requested = CompletableDeferred<Unit>()
+                val artwork = CompletableDeferred<PlayerTrackArtwork>()
+                var presentation = PlayerTrackPresentation()
+                val collection =
+                    vm.uiState
+                        .map { it.currentSong }
+                        .distinctUntilChanged()
+                        .withPlayerTrackArtwork {
+                            requested.complete(Unit)
+                            artwork.await()
+                        }.onEach { presentation = it }
+                        .launchIn(this)
+                try {
+                    requested.await()
+                    delay(1)
+                    assertEquals(song.id, presentation.song?.id)
+                    assertEquals(song.title, presentation.song?.title)
+                    assertEquals(song.artists, presentation.song?.artists)
+                    assertEquals(song.thumbnail, presentation.artwork.url)
+                    artwork.complete(PlayerTrackArtwork(song.thumbnail))
+                    delay(1)
+                    assertEquals(song.id, presentation.song?.id)
+                } finally {
+                    collection.cancelAndJoin()
+                }
+            }
+        }
+
     @Test
     fun manualTranslationKeepsTheChosenSourceAndItsVideoTimeline() {
         lateinit var repository: LyricsRepository
@@ -1254,7 +1352,9 @@ class PlayerLyricsRetryTest {
             song: SongItem,
             queue: List<SongItem>,
             songsOnly: Boolean,
-        ) = Unit
+        ) {
+            state.value = PlaybackUiState(currentSong = song, queue = queue, currentQueueIndex = queue.indexOf(song), isPlaying = true)
+        }
 
         override fun togglePlayPause() = Unit
 
