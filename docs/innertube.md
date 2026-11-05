@@ -53,6 +53,8 @@ Open playlist views reload after successful song removal, metadata edits and cov
 
 Playlist loading preserves repeated videos when YouTube omits occurrence IDs. Only rows with the same known occurrence identity are deduplicated, including across continuation pages and stored playlist reloads.
 
+Generated `RD` mixes, excluding curated `RDCL` playlists and the saved-podcast collection, deduplicate by video ID across pages. User playlists retain distinct occurrence IDs and repeated rows without IDs. Mix artist subtitles do not identify a playlist creator. Browse requests use the `VL` playlist prefix for mixes. Pagination follows shelf continuations and continuation items, excluding tokens inside header menus and track actions. Failed track continuations still report an error and retain their cursor for retry.
+
 Playlist and album rows with `MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT` remain in the track list as unavailable songs. Parsing retains their video ID and playlist occurrence ID even when artwork, artists, duration, play controls or title are missing. The database stores availability and keeps these rows in playlist membership and counts. A later response can mark a song available again.
 
 Unavailable rows use the disabled appearance on Android and desktop. Their menus and playlist editing gestures remain available, while playback, queues, playlist mix seeds, downloads and Android Auto browse results exclude them. Content filters leave them visible, so they do not increase the playlist header's hidden count. Download completion checks require downloads only for available tracks.

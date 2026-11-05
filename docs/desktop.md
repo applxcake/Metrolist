@@ -277,6 +277,8 @@ Sanitized WARNING and ERROR records always go to `$XDG_STATE_HOME/metrolist/logs
 
 Desktop credential failures use this application log even when detailed logging is disabled.
 
+Playlist browse and continuation failures use this application log even when detailed logging is disabled. To capture a playlist failure, open the playlist, press Retry, wait at least five seconds or quit normally, then collect `app.log` and its rotated files from this directory. Playback exports cover playback events and may not contain browse failures.
+
 Signed URLs, authorization and cookie headers, URL credentials and IP addresses must be sanitized before writing. Native termination may lose buffered records. Stream recovery reports to Sentry only after retries are exhausted; intermediate failures belong in the local playback log.
 
 `scripts/metromem --help` describes AppImage, PID and Gradle profiling modes. Logs go under `$XDG_STATE_HOME/metrolist/memory-logs`. Keep dumps and traces local because they may contain private data.

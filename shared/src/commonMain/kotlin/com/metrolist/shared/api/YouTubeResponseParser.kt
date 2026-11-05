@@ -643,7 +643,27 @@ internal object YouTubeResponseParser {
             element: JsonElement?,
             sectionTitle: String? = null,
         ) {
-            element.findContinuationTokens().forEach { token ->
+            // Header menus and track actions can carry tokens for other endpoints.
+            val container = element.asObject()
+            val shelf =
+                container?.get("musicShelfRenderer").asObject()
+                    ?: container?.get("musicCarouselShelfRenderer").asObject()
+                    ?: container?.get("musicPlaylistShelfRenderer").asObject()
+                    ?: container?.get("gridRenderer").asObject()
+                    ?: container
+            val sources =
+                if (element is JsonArray) {
+                    element.mapNotNull { item ->
+                        val value = item.asObject()
+                        if (value?.containsKey("nextContinuationData") == true) value else value?.get("continuationItemRenderer")
+                    }
+                } else {
+                    listOfNotNull(shelf?.get("continuations"), shelf?.get("continuationItemRenderer")) +
+                        (shelf?.get("contents").asArray() ?: shelf?.get("items").asArray()).orEmpty().mapNotNull {
+                            it.asObject()?.get("continuationItemRenderer")
+                        }
+                }
+            sources.flatMap { it.findContinuationTokens() }.forEach { token ->
                 continuationTokens += token
                 if (token !in continuationBranches) {
                     continuationBranches[token] = ContinuationBranch(token, sectionTitle)
