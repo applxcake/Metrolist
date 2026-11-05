@@ -328,6 +328,7 @@ fun LyricsView(
             rememberDeadlineLyricsPositionState(
                 positionFlow = positionFlow,
                 deadlines = deadlines,
+                positionReader = positionReader,
                 isPlaying = isPlaying,
                 songId = currentSongKey,
                 timingOffsetMs = effectiveOffsetMs,
