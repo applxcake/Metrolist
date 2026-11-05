@@ -904,7 +904,7 @@ fun PlayerScreen(
                 LocalPlayerTrackArtwork provides trackPresentation.artwork,
                 LocalPlayerArtworkPrefetchUrls provides if (isScreenVisible) artworkPrefetchUrls else emptyList(),
                 LocalPlayerContentActive provides contentActive,
-                LocalPlayerPositionActive provides playerContentState.isPositionActive,
+                LocalPlayerPositionActive provides (playerContentState.isPositionActive && !queueCoversPlayer),
                 LocalPlayerBackgroundAnimating provides (contentActive && isPlaying),
             ) {
                 Box(

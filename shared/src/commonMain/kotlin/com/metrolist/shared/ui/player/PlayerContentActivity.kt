@@ -25,7 +25,7 @@ internal fun resolvePlayerContentState(
     return PlayerContentState(visible, settled, settled && isScreenVisible, visible && isScreenVisible)
 }
 
-// Position samples resume during expansion; animation clocks wait until the sheet settles.
+// Lyrics and position samples stay live through visible sheet transitions.
 internal val LocalPlayerPositionActive = compositionLocalOf { true }
 internal val LocalPlayerContentActive = compositionLocalOf { true }
 internal val LocalPlayerBackgroundAnimating = compositionLocalOf { true }

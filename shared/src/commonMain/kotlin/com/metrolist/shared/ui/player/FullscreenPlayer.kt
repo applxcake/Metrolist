@@ -636,7 +636,7 @@ private fun SubtitleOverlay(
             positionReader = playerSession?.let { it::currentPositionMs },
             playbackSpeed = playerSession?.playbackSpeedFlow?.collectAsState()?.value ?: Settings.shared.playbackSpeed,
             isPlaying = isPlaying,
-            enabled = LocalPlayerContentActive.current,
+            enabled = LocalPlayerPositionActive.current,
             songId = uiState.currentSong?.id,
             timingOffsetMs = lyricsOffsetMs,
             isCasting = isCasting,

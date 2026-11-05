@@ -593,7 +593,7 @@ internal fun TabletPlayerContent(
                             .fillMaxSize()
                             .padding(top = 72.dp, bottom = 24.dp, end = 32.dp, start = 8.dp),
                 ) {
-                    if (uiState.isLyricsVisible) {
+                    if (uiState.isLyricsVisible || lyricsFraction > 0f) {
                         LyricsViewWithPosition(
                             viewModel = viewModel,
                             lyrics = uiState.lyrics,
@@ -1712,7 +1712,7 @@ internal fun LyricsViewWithPosition(
     isCasting: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val uiState by viewModel.uiState.collectWhilePlayerActive()
+    val uiState by viewModel.uiState.collectWhilePlayerActive(LocalPlayerPositionActive.current)
     val shareLyrics = LocalPlayerPlatform.current.lyricsShareAction(viewModel)
     val displayedProvider = if (isLocalLyricsProvider(provider)) stringResource(Res.string.local) else provider
     val providedByText = displayedProvider?.let { stringResource(Res.string.lyrics_provided_by, it) }
@@ -1732,7 +1732,8 @@ internal fun LyricsViewWithPosition(
         playbackSpeed = viewModel.playbackSpeed.collectAsState().value,
         timingOffsetMs = timingOffsetMs,
         isPlaying = uiState.isPlaying,
-        isVisible = LocalPlayerContentActive.current && uiState.isLyricsVisible,
+        // Outgoing AnimatedContent remains visible until its exit transition finishes.
+        isVisible = LocalPlayerPositionActive.current,
         onSeek = onSeek,
         isLoading = isLoading,
         textColor = textColor,
@@ -1763,7 +1764,7 @@ internal fun ActiveLyricsLine(
             positionReader = viewModel::currentPositionMs,
             playbackSpeed = viewModel.playbackSpeed.collectAsState().value,
             isPlaying = isPlaying,
-            enabled = LocalPlayerContentActive.current,
+            enabled = LocalPlayerPositionActive.current,
             songId = songId,
             timingOffsetMs = timingOffsetMs,
             isCasting = isCasting,

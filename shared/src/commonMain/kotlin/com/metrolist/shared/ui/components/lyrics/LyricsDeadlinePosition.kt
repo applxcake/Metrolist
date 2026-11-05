@@ -156,11 +156,22 @@ internal fun rememberDeadlineLyricsPositionState(
     playbackSpeed: Float = Settings.shared.playbackSpeed,
     positionReader: (() -> Long)? = null,
 ): State<LyricsDeadlinePosition> {
-    val position = remember(songId) { mutableStateOf(LyricsDeadlinePosition(positionFlow.value.coerceAtLeast(0L))) }
+    val visibility = LocalVisualWorkActive.current
+    val position =
+        remember(songId, positionFlow, enabled) {
+            val initial =
+                if (enabled && visibility.value &&
+                    !isCasting
+                ) {
+                    positionReader?.invoke() ?: positionFlow.value
+                } else {
+                    positionFlow.value
+                }
+            mutableStateOf(LyricsDeadlinePosition(initial.coerceAtLeast(0L)))
+        }
     // Keep actual sample history across rate/pause restarts; the last published deadline can be seconds old.
     val anchor =
         remember(songId) { LyricsPlaybackAnchor(positionFlow.value.coerceAtLeast(0L), isPlaying, playbackSpeed, TimeSource.Monotonic) }
-    val visibility = LocalVisualWorkActive.current
     val readPosition by rememberUpdatedState(positionReader)
     val hasLiveReader = positionReader != null
     LaunchedEffect(
