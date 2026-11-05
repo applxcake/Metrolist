@@ -46,7 +46,6 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.exoplayer.util.EventLogger
 import com.metrolist.android.BuildConfig
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
-import com.metrolist.innertubex.sabr.SabrAudioStream
 import com.metrolist.innertubex.sabr.SabrVideoStream
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
@@ -87,6 +86,7 @@ import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.metrolist.shared.youtube.playback.sabrAudioPlaybackChunks
 import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import com.metrolist.shared.youtube.playback.withClientPlaybackNonce
 import io.ktor.client.HttpClient
@@ -3129,7 +3129,7 @@ private fun buildAudioMediaSource(
                     mediaSize = bootstrap.contentLengthBytes ?: resource.contentLengthBytes,
                     expectedDurationMs = bootstrap.durationMs,
                     streamFactory = { initial, position ->
-                        SabrAudioStream(
+                        sabrAudioPlaybackChunks(
                             httpClient = httpClient,
                             bootstrap = bootstrap,
                             playbackPositionMs = position,
@@ -3139,7 +3139,7 @@ private fun buildAudioMediaSource(
                                 PlaybackBandwidthMeter.recordSample(diagnostics.responseBytes, diagnostics.networkReadMs)
                             },
                             logger = MetrolistInnerTubeLogger,
-                        ).chunks()
+                        )
                     },
                     tempDirectory = context.cacheDir,
                     startImmediately = !deferStart,

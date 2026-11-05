@@ -2,7 +2,6 @@ package com.metrolist.shared.playback
 
 import androidx.compose.runtime.snapshotFlow
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
-import com.metrolist.innertubex.sabr.SabrAudioStream
 import com.metrolist.innertubex.sabr.SabrVideoStream
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
@@ -34,6 +33,7 @@ import com.metrolist.shared.youtube.playback.PlaybackErrorMessages
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.metrolist.shared.youtube.playback.sabrAudioPlaybackChunks
 import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import com.metrolist.shared.youtube.playback.withClientPlaybackNonce
 import kotlinx.coroutines.CoroutineScope
@@ -1808,13 +1808,13 @@ class MusicPlayer(
             mediaSize = bootstrap.contentLengthBytes ?: contentLengthBytes,
             expectedDurationMs = bootstrap.durationMs,
             streamFactory = { initialPlayerTimeMs, playbackPositionMs ->
-                SabrAudioStream(
+                sabrAudioPlaybackChunks(
                     httpClient = GlobalYouTube.client,
                     bootstrap = bootstrap,
                     playbackPositionMs = playbackPositionMs,
                     initialPlayerTimeMs = initialPlayerTimeMs,
                     logger = MetrolistInnerTubeLogger,
-                ).chunks()
+                )
             },
         )
     }
