@@ -164,7 +164,7 @@ class MediaSessionConnectionTest {
                                 result.availableSessionCommands.contains(MediaSessionConstants.CommandAddToQueue),
                             )
                             assertEquals(description, canBrowse, result.availablePlayerCommands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
-                            assertEquals(description, canBrowse, result.availablePlayerCommands.contains(Player.COMMAND_SET_MEDIA_ITEM))
+                            assertEquals(description, canControl, result.availablePlayerCommands.contains(Player.COMMAND_SET_MEDIA_ITEM))
                             assertEquals(
                                 description,
                                 canBrowse,

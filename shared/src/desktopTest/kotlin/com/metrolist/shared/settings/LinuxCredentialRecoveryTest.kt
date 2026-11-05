@@ -4,6 +4,7 @@ import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.invalidateYouTubeSession
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.utils.LogBridge
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.Properties
@@ -19,10 +20,33 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LinuxCredentialRecoveryTest {
+    @Test
+    fun startupLoadFailuresReachTheLoggerWithoutCredentialOutput() {
+        val root = createTempDirectory("metrolist-credential-log").toFile()
+        val previousSink = LogBridge.sink
+        try {
+            LogBridge.sink = null
+            LinuxSecretServiceStore(
+                File(root, "secrets.properties"),
+                secretToolPath = "secret-tool",
+                runCommand = { _, _ -> CredentialCommandResult(2, "fake-secret-output", "fake-secret-error") },
+            )
+            val messages = mutableListOf<String>()
+            LogBridge.sink = { level, tag, message, _ -> messages += "$level $tag $message" }
+            flushDesktopCredentialWarnings()
+            assertTrue(messages.any { it.contains("WARN DesktopCredentials Credential load failed") })
+            assertFalse(messages.any { it.contains("fake-secret") })
+        } finally {
+            LogBridge.sink = previousSink
+            root.deleteRecursively()
+        }
+    }
+
     private class Service {
         var payload = "innerTubeCookie=SAPISID=stored\nvisitorData=stored-visitor\nlastFmSession=stored-lastfm\n"
         var failure: String? = "locked"
         var failWrites = false
+        var storedPayload: (String) -> String = { it }
         var beforeCommand: (String) -> Unit = {}
         val writes = mutableListOf<String>()
 
@@ -49,7 +73,7 @@ class LinuxCredentialRecoveryTest {
                 command[1] == "store" -> {
                     if (failWrites) return CredentialCommandResult(1, "", "locked")
                     writes += input
-                    payload = input
+                    payload = storedPayload(input)
                     CredentialCommandResult(0, "", "")
                 }
 
@@ -60,6 +84,38 @@ class LinuxCredentialRecoveryTest {
         }
 
         fun store(file: File) = LinuxSecretServiceStore(file, secretToolPath = "secret-tool", runCommand = ::command)
+    }
+
+    @Test
+    fun successfulStoreWithTruncatedOrStaleLookupKeepsPendingTranslatorKeysAcrossRestart() {
+        for (truncate in listOf(true, false)) {
+            val root = createTempDirectory("metrolist-read-back").toFile()
+            try {
+                val service = Service().apply { failure = null }
+                val original = service.payload
+                service.storedPayload = { if (truncate) it.lineSequence().first() else original }
+                val file = File(root, "secrets.properties")
+                val store = service.store(file)
+                store.update {
+                    put("lyricsDeepLApiKey", "fake-deepl")
+                    put("lyricsAiApiKeys", "{\"provider\":\"fake-ai\"}")
+                }
+                assertFalse(store.recover())
+                assertTrue(file.exists())
+                val restarted = service.store(file)
+                assertEquals("fake-deepl", restarted.get("lyricsDeepLApiKey"))
+                assertEquals("{\"provider\":\"fake-ai\"}", restarted.get("lyricsAiApiKeys"))
+                assertEquals("stored-lastfm", restarted.get("lastFmSession"))
+                assertEquals("SAPISID=stored", restarted.get("innerTubeCookie"))
+                assertTrue(file.exists())
+                service.storedPayload = { it }
+                assertTrue(restarted.recover())
+                assertFalse(file.exists())
+                assertEquals(restarted.snapshot(), service.store(file).snapshot())
+            } finally {
+                root.deleteRecursively()
+            }
+        }
     }
 
     @Test

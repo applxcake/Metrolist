@@ -592,9 +592,12 @@ class MediaSessionPlayer(
         positionMs: Long,
     ) {
         if (isPlaybackLockedProvider()) return
+        if (mediaItemIndex !in 0 until mediaItemCount) return
+        automotivePlaybackRequestGate?.cancelPendingRequests()
+        val position = positionMs.coerceAtLeast(0L)
         val action = if (mediaItemIndex == getCurrentMediaItemIndex()) DcPlaybackAction.SEEK else DcPlaybackAction.SELECT
         if (interceptDeviceConnect(
-                DcPlaybackCommand(action, index = mediaItemIndex, positionMs = positionMs),
+                DcPlaybackCommand(action, index = mediaItemIndex, positionMs = position),
                 expectedQueue = musicPlayer.queueSnapshot(),
             )
         ) {
@@ -603,12 +606,12 @@ class MediaSessionPlayer(
         if (action == DcPlaybackAction.SELECT) {
             if (remotePlaybackState?.value?.isConnected == true) return
             if (mediaItemIndex in musicPlayer.songQueue.value.indices) {
-                musicPlayer.skipToQueueItem(mediaItemIndex, positionMs)
+                musicPlayer.skipToQueueItem(mediaItemIndex, position)
             }
         } else if (remotePlaybackState?.value?.isConnected == true) {
-            onRemoteSeek(positionMs)
+            onRemoteSeek(position)
         } else {
-            musicPlayer.seekTo(positionMs)
+            musicPlayer.seekTo(position)
         }
     }
 
@@ -1029,15 +1032,13 @@ class MediaSessionPlayer(
         positionMs: Long,
         selectForAutomotivePlayback: Boolean,
     ): Boolean {
-        val queued = mediaItems.singleOrNull()?.mediaId?.let(AutomotiveMediaIds::queueSong) ?: return false
+        val mediaId = mediaItems.singleOrNull()?.mediaId ?: return false
         val queueState = musicPlayer.queueState.value
-        val selectedIndex = queueState.entries.indexOfFirst { it.key == queued.entryKey && it.song.id == queued.songId }
-        if (selectedIndex < 0) return false
-        if (selectForAutomotivePlayback) {
+        val selectedIndex = automotiveQueueIndex(mediaId, queueState.entries) ?: return false
+        if (selectForAutomotivePlayback || selectedIndex != queueState.currentIndex) {
             seekTo(selectedIndex, positionMs)
             return true
         }
-        if (selectedIndex != queueState.currentIndex) return false
         if (musicPlayer.currentPosition.value != positionMs) seekTo(positionMs)
         musicPlayer.resume()
         return true

@@ -56,7 +56,7 @@ internal object YouTubePlaylistParser {
             headers.firstNotNullOfOrNull { it["description"].descriptionText() }
                 ?: editable?.get("description").descriptionText()
                 ?: microformat?.get("description").descriptionText()
-        val author = headers.firstNotNullOfOrNull { author(it, it in detailHeaders) }
+        val author = headers.firstNotNullOfOrNull { author(it, it in detailHeaders) }.takeUnless { playlistId.isMixPlaylistId() }
         val statistics = headers.map { statistics(it, author?.name) }.maxByOrNull { it.size }.orEmpty()
 
         if (title == null && parsed.sections.values.all(List<YTItem>::isEmpty) && parsed.continuationBranches.isEmpty()) {

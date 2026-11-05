@@ -234,11 +234,15 @@ Initial credential subprocesses share a one-second startup deadline. Linux retri
 
 Linux commits credential mutations atomically to the existing owner-only `secrets.properties` fallback before acknowledging them. This file contains pending values and deletion markers, not a replacement for unread keyring entries. Keyring reads and writes run outside the settings write lock. A login, account switch, logout or partial token refresh during recovery is retained and replayed in order; unrelated saved credentials survive. Recovery removes the fallback only after Secret Service accepts all pending mutations. A failed write or restart retains the pending file, and ordinary writes keep retrying after startup. Legacy fallback values still take precedence over older keyring values. The file is plaintext with POSIX mode 0600 while pending, as with the previous Linux fallback policy.
 
+After writing, Linux reads the same Secret Service attributes back and compares the parsed values before removing the pending file. Before replacing the keyring payload, the journal also retains the loaded values, so a truncated write cannot lose unrelated credentials. A truncated value or a lookup that returns a different matching entry leaves the pending changes available after restart.
+
+Lookup and store use the same service, schema and account attributes; store uses the provider's default collection, and lookup searches across collections. The legacy preference cleanup does not delete translator keys. Credential failures log the operation and exception type without key contents. Startup warnings wait until the application logger is ready.
+
 An unavailable macOS Keychain is also retried after startup. macOS may save new credentials to an owner-only fallback, but an existing encrypted macOS file must never be replaced with plaintext.
 
 ### Isolated Linux credential verification
 
-[`verify_linux_credentials.py`](../scripts/verify_linux_credentials.py) runs the production settings backend in fresh JVMs against a throwaway GNOME Secret Service. It uses fake credentials, a private D-Bus configuration without service activation, and temporary HOME/XDG/keyring/Java-preferences directories. It covers locked startup and live unlock, a service starting late with existing credentials, missing `secret-tool`, writes during recovery, and restarts before and after recovery. It does not launch the desktop app or access the normal profile. Requirements: `dbus-run-session`, `dbus-send`, `secret-tool`, `gnome-keyring-daemon`, Python with PyGObject (`gi`), and the project JDK.
+[`verify_linux_credentials.py`](../scripts/verify_linux_credentials.py) runs the production settings backend in fresh JVMs against a throwaway GNOME Secret Service. It uses fake credentials, a private D-Bus configuration without service activation, and temporary HOME/XDG/keyring/Java-preferences directories. It covers locked startup and live unlock, a service starting late with existing credentials, missing `secret-tool`, writes during recovery, truncated writes, and restarts before and after recovery. It does not launch the desktop app or access the normal profile. Requirements: `dbus-run-session`, `dbus-send`, `secret-tool`, `gnome-keyring-daemon`, Python with PyGObject (`gi`), and the project JDK.
 
 To export the compiled desktop test runtime classpath, create `/tmp/credential-probe.init.gradle`:
 
@@ -270,6 +274,10 @@ Write settings snapshots and blobs through bounded file streams into owner-only 
 ## Logs and profiling
 
 Sanitized WARNING and ERROR records always go to `$XDG_STATE_HOME/metrolist/logs/app.log`, or `~/.local/state/metrolist/logs/app.log` without XDG. On Windows the default is `%USERPROFILE%\.local\state\metrolist\logs\app.log`. The logging preference enables lower-severity records. Rotation retains five archives in addition to the current file, each limited to 10 MiB.
+
+Desktop credential failures use this application log even when detailed logging is disabled.
+
+Playlist browse and continuation failures use this application log even when detailed logging is disabled. To capture a playlist failure, open the playlist, press Retry, wait at least five seconds or quit normally, then collect `app.log` and its rotated files from this directory. Playback exports cover playback events and may not contain browse failures.
 
 Signed URLs, authorization and cookie headers, URL credentials and IP addresses must be sanitized before writing. Native termination may lose buffered records. Stream recovery reports to Sentry only after retries are exhausted; intermediate failures belong in the local playback log.
 

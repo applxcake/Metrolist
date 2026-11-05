@@ -7,6 +7,7 @@ import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
 import kotlinx.coroutines.CancellationException
@@ -18,6 +19,17 @@ internal fun nextMediaSessionRepeatMode(mode: Int): Int =
         Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
         else -> Player.REPEAT_MODE_OFF
     }
+
+internal fun canResolveMediaSessionItems(
+    canBrowse: Boolean,
+    isAssistant: Boolean,
+    mediaItems: List<MediaItem>,
+    entries: List<MusicQueueEntry>,
+): Boolean {
+    if (canBrowse || isAssistant) return true
+    val item = mediaItems.singleOrNull() ?: return false
+    return item.requestMetadata.searchQuery == null && automotiveQueueIndex(item.mediaId, entries) != null
+}
 
 internal suspend fun offlineAutomotiveQueue(
     queue: AutomotiveSongResolution,

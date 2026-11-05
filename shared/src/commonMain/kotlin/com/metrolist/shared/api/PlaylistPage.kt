@@ -33,7 +33,8 @@ internal fun PlaylistPage.withAlbumMetadata(): PlaylistPage {
                     if (item is SongItem) {
                         val track = ++trackNumber
                         if (item.album == albumTiny && item.trackNumber == track && item.totalTrackCount == total &&
-                            (item.artists.isNotEmpty() || album.artists.isEmpty()) && (item.thumbnail != null || album.thumbnail == null) &&
+                            (item.artists.isNotEmpty() || album.artists.isEmpty()) &&
+                            (!item.thumbnail.isNullOrBlank() || album.thumbnail == null) &&
                             item.year == year
                         ) {
                             return@map item
@@ -41,7 +42,7 @@ internal fun PlaylistPage.withAlbumMetadata(): PlaylistPage {
                         item.copy(
                             album = albumTiny,
                             artists = item.artists.ifEmpty { album.artists },
-                            thumbnail = item.thumbnail ?: album.thumbnail,
+                            thumbnail = item.thumbnail?.takeIf(String::isNotBlank) ?: album.thumbnail,
                             year = year,
                             trackNumber = track,
                             totalTrackCount = total,

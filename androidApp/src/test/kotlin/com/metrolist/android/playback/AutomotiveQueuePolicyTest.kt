@@ -9,6 +9,7 @@ import com.metrolist.innertubex.extraction.StreamAttemptDiagnostic
 import com.metrolist.innertubex.extraction.StreamDiagnostics
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -42,6 +43,41 @@ class AutomotiveQueuePolicyTest {
         listOf("missing", "download", "missing2", "cache", "download").map {
             SongItem(id = it, title = it, artists = emptyList(), album = null, thumbnail = null)
         }
+
+    @Test
+    fun transportOnlyRequestsSelectAnExistingOccurrenceWithoutLibraryAccess() {
+        val entries = listOf(MusicQueueEntry(12, songs[1]), MusicQueueEntry(19, songs[1]))
+
+        fun item(
+            key: Long,
+            songId: String = songs[1].id,
+        ) = MediaItem.Builder().setMediaId(AutomotiveMediaIds.queueSong(key, songId)).build()
+        val selected = item(19)
+        assertTrue(canResolveMediaSessionItems(false, false, listOf(selected), entries))
+        assertEquals(1, automotiveQueueIndex(selected.mediaId, entries))
+        assertEquals(0, automotiveQueueIndex(selected.mediaId, entries.reversed()))
+        for (items in listOf(
+            emptyList(),
+            listOf(item(20)),
+            listOf(item(19, "different-song")),
+            listOf(MediaItem.Builder().setMediaId(AutomotiveMediaIds.song(songs[1].id)).build()),
+            listOf(item(12), selected),
+            listOf(
+                selected
+                    .buildUpon()
+                    .setRequestMetadata(
+                        MediaItem.RequestMetadata
+                            .Builder()
+                            .setSearchQuery("search")
+                            .build(),
+                    ).build(),
+            ),
+        )) {
+            assertFalse(canResolveMediaSessionItems(false, false, items, entries))
+            assertTrue(canResolveMediaSessionItems(true, false, items, entries))
+            assertTrue(canResolveMediaSessionItems(false, true, items, entries))
+        }
+    }
 
     @Test
     fun queueActionRejectsMissingMalformedAndCollectionIdsWithoutResolving() =

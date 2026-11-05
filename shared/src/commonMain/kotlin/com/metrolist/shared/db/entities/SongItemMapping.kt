@@ -21,7 +21,7 @@ fun Song.toSongItem(): SongItem {
         customArtist = song.customArtist,
         canonicalTitle = song.title,
         canonicalArtists = canonicalArtists,
-        thumbnail = song.thumbnailUrl,
+        thumbnail = thumbnailUrl,
         artists =
             song.customArtist?.takeIf(String::isNotBlank)?.let { name ->
                 listOf(canonicalArtists.firstOrNull()?.copy(name = name) ?: ArtistTiny(null, name))

@@ -51,7 +51,7 @@ data class Song(
     override val title: String
         get() = song.title
     override val thumbnailUrl: String?
-        get() = song.thumbnailUrl
+        get() = song.thumbnailUrl?.takeIf(String::isNotBlank) ?: album?.thumbnailUrl?.takeIf(String::isNotBlank)
     val romanizeLyrics: Boolean
         get() = song.romanizeLyrics
 

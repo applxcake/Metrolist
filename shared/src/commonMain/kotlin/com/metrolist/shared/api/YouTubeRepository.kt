@@ -81,6 +81,7 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.StreamResolver
@@ -210,8 +211,11 @@ data class LibraryItemsResult(
 )
 
 fun Map<String, List<YTItem>>.playlistSongs(): List<SongItem> {
+    val songs = playlistSongOccurrences()
+    val playlist = get("header")?.filterIsInstance<PlaylistItem>()?.firstOrNull()
+    if (playlist?.id?.isMixPlaylistId() == true) return songs.distinctBy { it.id }
     val seen = mutableSetOf<List<Any?>>()
-    return playlistSongOccurrences().filter {
+    return songs.filter {
         // Rows without occurrence IDs can be separate copies of the same video.
         if (it.playlistSetVideoId == null && it.playlistLocalMappingId == null && it.playlistAddedOrder == null) {
             true
@@ -708,6 +712,7 @@ class YouTubeRepository(
                         setLogin = true,
                     )
             requireCurrentSession(requestSession)
+            if (!httpResponse.status.isSuccess()) Logger.w(TAG, "Playlist browse failed browseId=$id HTTP ${httpResponse.status.value}")
             check(httpResponse.status.isSuccess()) { "Playlist browse failed with HTTP ${httpResponse.status.value}" }
             val response = httpResponse.browseResponseWithVotes(innerTube, requestSession, voteRevision)
             val parsed = parseBrowseResponse(response)
@@ -724,6 +729,7 @@ class YouTubeRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            Logger.w(TAG, "Playlist browse failed browseId=$id type=${e::class.simpleName}")
             val sections =
                 databaseProvider()?.loadOfflinePlaylist(playlistId, offlineSongAvailabilityProvider()?.songIds())
                     ?: throw e
@@ -816,8 +822,17 @@ class YouTubeRepository(
         val branch = page.pending.firstOrNull() ?: return page
         val voteRevision = SongLikeState.voteObservationRevision()
         requireCurrentSession(page.session)
-        val response = innerTube.browse(YouTubeClient.WEB_REMIX, continuation = branch.token, setLogin = true)
+        val response =
+            try {
+                innerTube.browse(YouTubeClient.WEB_REMIX, continuation = branch.token, setLogin = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "Playlist continuation failed type=${e::class.simpleName}")
+                throw e
+            }
         requireCurrentSession(page.session)
+        if (!response.status.isSuccess()) Logger.w(TAG, "Playlist continuation failed HTTP ${response.status.value}")
         check(response.status.isSuccess()) { "Playlist continuation failed with HTTP ${response.status.value}" }
         val parsed = parseBrowseResponse(response.browseResponseWithVotes(innerTube, page.session, voteRevision))
         val sections = linkedMapOf<String, MutableList<YTItem>>()
@@ -2342,11 +2357,13 @@ internal fun PlaylistItem.isUserPlaylist(): Boolean =
         !id.equals("SE", ignoreCase = true) &&
         !id.equals("VLSE", ignoreCase = true)
 
+internal fun String.isMixPlaylistId(): Boolean = removePrefix("VL").let { it.startsWith("RD") && !it.startsWith("RDCL") && it != "RDPN" }
+
 internal fun String.toPlaylistBrowseId(): String =
     if (
         startsWith("FEmusic_library_") ||
         startsWith("VL") ||
-        (startsWith("RD") && !startsWith("RDCL")) ||
+        this == "RDPN" ||
         startsWith("LM:")
     ) {
         this

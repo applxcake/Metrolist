@@ -73,6 +73,23 @@ object LinuxSecretServiceProbe {
                 race(root, file, public)
             }
 
+            "large-write" -> {
+                assertFalse(store.isPending)
+                settings.putString("lyricsAiApiKeys", "x".repeat(9000))
+                settings.putString("lyricsDeepLApiKey", "fake-large-write")
+                assertFalse(store.recover())
+                assertTrue(file.exists())
+                assertEquals("SAPISID=last-login", settings.getStringOrNull("innerTubeCookie"))
+            }
+
+            "large-restart" -> {
+                assertTrue(file.exists())
+                assertEquals("x".repeat(9000), settings.getStringOrNull("lyricsAiApiKeys"))
+                assertEquals("fake-large-write", settings.getStringOrNull("lyricsDeepLApiKey"))
+                assertEquals("SAPISID=last-login", settings.getStringOrNull("innerTubeCookie"))
+                assertEquals("lastfm-while-service-absent", settings.getStringOrNull("lastFmSession"))
+            }
+
             else -> {
                 error("Unknown probe mode")
             }
