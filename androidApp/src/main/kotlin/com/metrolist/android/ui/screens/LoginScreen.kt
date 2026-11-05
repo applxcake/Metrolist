@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import com.metrolist.android.ui.isTrustedLoginUrl
-import com.metrolist.android.ui.openExternalLoginUrl
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AccountDiscoveryAction
@@ -152,7 +151,6 @@ internal suspend fun awaitLoginAuthData(
 internal enum class LoginNavigationAction {
     LOAD_IN_CURRENT_WEBVIEW,
     LOAD_IN_MAIN_WEBVIEW,
-    OPEN_IN_BROWSER,
     BLOCK,
 }
 
@@ -168,10 +166,6 @@ internal fun loginNavigationAction(
 
         scheme.equals("https", ignoreCase = true) && isTrustedLoginUrl(url, "https://music.youtube.com") -> {
             if (isPopup) LoginNavigationAction.LOAD_IN_MAIN_WEBVIEW else LoginNavigationAction.LOAD_IN_CURRENT_WEBVIEW
-        }
-
-        scheme.equals("https", ignoreCase = true) -> {
-            LoginNavigationAction.OPEN_IN_BROWSER
         }
 
         else -> {
@@ -376,12 +370,6 @@ fun LoginScreen(
                 true
             }
 
-            LoginNavigationAction.OPEN_IN_BROWSER -> {
-                openExternalLoginUrl(context, url)
-                disposePopup(parent, popup)
-                true
-            }
-
             LoginNavigationAction.BLOCK -> {
                 disposePopup(parent, popup)
                 true
@@ -542,7 +530,6 @@ fun LoginScreen(
 
                                     private fun handleNavigation(uri: Uri): Boolean {
                                         val action = loginNavigationAction(uri.toString(), uri.scheme, isPopup = false)
-                                        if (action == LoginNavigationAction.OPEN_IN_BROWSER) openExternalLoginUrl(context, uri.toString())
                                         return action != LoginNavigationAction.LOAD_IN_CURRENT_WEBVIEW
                                     }
                                 }
