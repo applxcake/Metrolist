@@ -1452,7 +1452,7 @@
     <string name="onboarding_backup_picker_title">Restaurez une sauvegarde Metrolist</string>
     <string name="onboarding_backup_restart_failed">La sauvegarde est prête, mais Metrolist n\u0027a pas pu redémarrer : %1$s</string>
     <string name="onboarding_backup_restore_failed">Échec de la restauration : %1$s</string>
-    <string name="token_login_error_missing_auth_cookie">Le jeton ne contient pas les cookies SAPISID/APISID. Vérifiez que vous l\'avez bien copié en entier.</string>
+    <string name="token_login_error_missing_auth_cookie">Le jeton ne contient pas les cookies SAPISID/APISID. Vérifiez que vous l'avez bien copié en entier.</string>
     <string name="account_picker_title">Sélectionnez une chaîne YouTube</string>
     <string name="account_picker_subtitle">Ce compte Google est lié à plusieurs chaînes. Choisissez celle que vous souhaitez utiliser.</string>
     <string name="save_changes">Enregistrer</string>
