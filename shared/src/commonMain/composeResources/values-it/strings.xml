@@ -419,7 +419,7 @@
     <string name="lyrics_auto_scroll">Scorrimento automatico testo</string>
     <string name="lyrics_auto_scroll_desc">Fai scorrere i testi automaticamente durante la riproduzione</string>
     <string name="lyrics_show_on_player">Testo nel lettore</string>
-    <string name="lyrics_show_on_player_desc">Mostra la linea di testo attuale sulla copertina dell\u0027album</string>
+    <string name="lyrics_show_on_player_desc">Mostra la linea di testo attuale sulla copertina dell\'album</string>
     <string name="lyrics_display">Visualizzazione</string>
     <string name="privacy_settings_title">Privacy</string>
     <string name="sentry_reporting">Report di arresti anomali e prestazioni</string>
