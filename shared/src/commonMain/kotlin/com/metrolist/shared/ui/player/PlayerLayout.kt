@@ -233,6 +233,7 @@ internal fun TabletPlayerContent(
                 .landscapePlayerInsets(),
     ) {
         val compactHeight = maxHeight < 720.dp
+        val primaryControlSize = if (compactHeight) 64.dp else 104.dp
         val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
         val verticalPadding = if (compactHeight) 8.dp else LandscapePlayerVerticalPadding
         val sectionGap = if (compactHeight) 12.dp else 28.dp
@@ -365,7 +366,7 @@ internal fun TabletPlayerContent(
                                     if (showVideoSurface) {
                                         platform.MusicVideoSurface(
                                             modifier = Modifier.requiredSize(artworkSize),
-                                            cornerRadius = LandscapePlayerArtworkCornerRadius,
+                                            cornerRadius = PlayerArtworkCornerRadius,
                                             showControls = true,
                                             useSurfaceView = false,
                                             onFullscreenClick = onToggleFullscreen,
@@ -381,11 +382,11 @@ internal fun TabletPlayerContent(
                                             modifier =
                                                 Modifier
                                                     .requiredSize(artworkSize)
-                                                    .clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius)),
+                                                    .clip(RoundedCornerShape(PlayerArtworkCornerRadius)),
                                             contentScale = ContentScale.Crop,
                                         )
                                         artworkOverlay(
-                                            Modifier.requiredSize(artworkSize).clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius)),
+                                            Modifier.requiredSize(artworkSize).clip(RoundedCornerShape(PlayerArtworkCornerRadius)),
                                         )
                                     }
                                     SeekFeedbackOverlay(
@@ -486,10 +487,10 @@ internal fun TabletPlayerContent(
                                         VintagePlayerControls(
                                             playPauseFocusRequester = playPauseFocusRequester,
                                             text = vintagePlayerControlsText(),
-                                            buttonSize = if (playerType == PlayerType.VINTAGE) 76.dp else 88.dp,
-                                            iconSize = if (playerType == PlayerType.VINTAGE) 56.dp else 68.dp,
-                                            playButtonSize = if (playerType == PlayerType.VINTAGE) 92.dp else 104.dp,
-                                            playIconSize = if (playerType == PlayerType.VINTAGE) 72.dp else 84.dp,
+                                            buttonSize = if (compactHeight) 56.dp else 88.dp,
+                                            iconSize = if (compactHeight) 42.dp else 68.dp,
+                                            playButtonSize = primaryControlSize,
+                                            playIconSize = if (compactHeight) 48.dp else 84.dp,
                                             spacing = 40.dp,
                                             isPlaying = isPlaying,
                                             isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
@@ -537,7 +538,7 @@ internal fun TabletPlayerContent(
                                             sideButtonContentColor = sideButtonContentColor,
                                             useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                                             modifier = Modifier.fillMaxWidth(),
-                                            buttonHeight = if (compactHeight) 64.dp else 80.dp,
+                                            buttonHeight = primaryControlSize,
                                             playPauseFocusRequester = playPauseFocusRequester,
                                         )
                                     }
@@ -592,7 +593,7 @@ internal fun TabletPlayerContent(
                             .fillMaxSize()
                             .padding(top = 72.dp, bottom = 24.dp, end = 32.dp, start = 8.dp),
                 ) {
-                    if (uiState.isLyricsVisible) {
+                    if (uiState.isLyricsVisible || lyricsFraction > 0f) {
                         LyricsViewWithPosition(
                             viewModel = viewModel,
                             lyrics = uiState.lyrics,
@@ -852,6 +853,7 @@ internal fun LandscapePlayerContent(
                 .landscapePlayerInsets(),
     ) {
         val compactHeight = maxHeight < 520.dp
+        val primaryControlSize = if (compactHeight) 64.dp else 104.dp
         val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
         val verticalPadding = if (compactHeight) 8.dp else LandscapePlayerVerticalPadding
         val topButtonSize = if (compactHeight) 36.dp else 40.dp
@@ -1063,7 +1065,7 @@ internal fun LandscapePlayerContent(
                                 if (showVideoSurface) {
                                     platform.MusicVideoSurface(
                                         modifier = Modifier.requiredSize(artworkSize),
-                                        cornerRadius = LandscapePlayerArtworkCornerRadius,
+                                        cornerRadius = PlayerArtworkCornerRadius,
                                         showControls = true,
                                         useSurfaceView = false,
                                         onFullscreenClick = onToggleFullscreen,
@@ -1079,11 +1081,11 @@ internal fun LandscapePlayerContent(
                                         modifier =
                                             Modifier
                                                 .requiredSize(artworkSize)
-                                                .clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius)),
+                                                .clip(RoundedCornerShape(PlayerArtworkCornerRadius)),
                                         contentScale = ContentScale.Crop,
                                     )
                                     artworkOverlay(
-                                        Modifier.requiredSize(artworkSize).clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius)),
+                                        Modifier.requiredSize(artworkSize).clip(RoundedCornerShape(PlayerArtworkCornerRadius)),
                                     )
                                 }
                                 SeekFeedbackOverlay(
@@ -1310,7 +1312,7 @@ internal fun LandscapePlayerContent(
                                         buttonColor = textBackgroundColor,
                                         onButtonColor = vintageOnButtonColor(textBackgroundColor),
                                         modifier = Modifier.fillMaxWidth(),
-                                        buttonSize = if (compactHeight) 56.dp else 88.dp,
+                                        buttonSize = primaryControlSize,
                                     )
                                 }
 
@@ -1320,7 +1322,7 @@ internal fun LandscapePlayerContent(
                                         text = vintagePlayerControlsText(),
                                         buttonSize = if (compactHeight) 56.dp else 88.dp,
                                         iconSize = if (compactHeight) 42.dp else 68.dp,
-                                        playButtonSize = if (compactHeight) 64.dp else 104.dp,
+                                        playButtonSize = primaryControlSize,
                                         playIconSize = if (compactHeight) 48.dp else 84.dp,
                                         spacing = if (compactHeight) 40.dp else 52.dp,
                                         isPlaying = isPlaying,
@@ -1371,7 +1373,7 @@ internal fun LandscapePlayerContent(
                                         sideButtonContentColor = sideButtonContentColor,
                                         useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                                         modifier = Modifier.fillMaxWidth(),
-                                        buttonHeight = if (compactHeight) 56.dp else 80.dp,
+                                        buttonHeight = primaryControlSize,
                                         playPauseFocusRequester = playPauseFocusRequester,
                                     )
                                 }
@@ -1710,7 +1712,7 @@ internal fun LyricsViewWithPosition(
     isCasting: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val uiState by viewModel.uiState.collectWhilePlayerActive()
+    val uiState by viewModel.uiState.collectWhilePlayerActive(LocalPlayerPositionActive.current)
     val shareLyrics = LocalPlayerPlatform.current.lyricsShareAction(viewModel)
     val displayedProvider = if (isLocalLyricsProvider(provider)) stringResource(Res.string.local) else provider
     val providedByText = displayedProvider?.let { stringResource(Res.string.lyrics_provided_by, it) }
@@ -1730,7 +1732,8 @@ internal fun LyricsViewWithPosition(
         playbackSpeed = viewModel.playbackSpeed.collectAsState().value,
         timingOffsetMs = timingOffsetMs,
         isPlaying = uiState.isPlaying,
-        isVisible = LocalPlayerContentActive.current && uiState.isLyricsVisible,
+        // Outgoing AnimatedContent remains visible until its exit transition finishes.
+        isVisible = LocalPlayerPositionActive.current,
         onSeek = onSeek,
         isLoading = isLoading,
         textColor = textColor,
@@ -1761,7 +1764,7 @@ internal fun ActiveLyricsLine(
             positionReader = viewModel::currentPositionMs,
             playbackSpeed = viewModel.playbackSpeed.collectAsState().value,
             isPlaying = isPlaying,
-            enabled = LocalPlayerContentActive.current,
+            enabled = LocalPlayerPositionActive.current,
             songId = songId,
             timingOffsetMs = timingOffsetMs,
             isCasting = isCasting,

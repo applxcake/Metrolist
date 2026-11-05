@@ -86,12 +86,20 @@ fun rememberSmoothLyricsPositionState(
     positionReader: (() -> Long)? = null,
 ): LongState {
     val boundedMaxPosition = maxPosition.coerceAtLeast(0L)
+    val visibility = LocalVisualWorkActive.current
     val smoothPosition =
-        remember(songId) {
-            mutableLongStateOf(positionFlow.value.coerceIn(0L, boundedMaxPosition))
+        remember(songId, positionFlow, enabled) {
+            val initial =
+                if (enabled && visibility.value &&
+                    !isCasting
+                ) {
+                    positionReader?.invoke() ?: positionFlow.value
+                } else {
+                    positionFlow.value
+                }
+            mutableLongStateOf(initial.coerceIn(0L, boundedMaxPosition))
         }
     val readPosition by rememberUpdatedState(positionReader)
-    val visibility = LocalVisualWorkActive.current
     val hasLiveReader = positionReader != null
     LaunchedEffect(
         positionFlow,
@@ -145,6 +153,8 @@ internal fun smoothLyricsPositions(
                 return@collectLatest
             }
             val clock = LyricsPositionClock(playbackSpeed, maxPosition, timeSource)
+            clock.sample(positionFlow.value, positionReader)
+            send(clock.positionMs())
             var logMark: TimeMark? = null
             coroutineScope {
                 launch {
