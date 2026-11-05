@@ -1,5 +1,6 @@
 package com.metrolist.shared.youtube.extraction
 
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.extraction.models.automaticVideoMaxHeight
@@ -11,10 +12,30 @@ import com.russhwolf.settings.MapSettings
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ContentHintsTest {
     private val previousNetwork = PlaybackNetworkStateStore.current
+
+    @Test
+    fun automaticPlaybackPrefersSabrAndManualDirectOverridesRemainDirect() {
+        val previousSettings = Settings.sharedOverrideForTest()
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        try {
+            val song = SongItem(id = "song", title = "Song", thumbnail = null, artists = emptyList(), album = null)
+            assertTrue(song.toContentHints().sabrFirst)
+            Settings.shared.devtoolsPlaybackClient = PlaybackClientCatalog.SABR_FIRST_ID
+            assertTrue(song.toContentHints().sabrFirst)
+            Settings.shared.devtoolsPlaybackClient =
+                PlaybackClientCatalog.devtoolsOverrideOptions
+                    .first { it.id != PlaybackClientCatalog.SABR_FIRST_ID }
+                    .id
+            assertFalse(song.toContentHints().sabrFirst)
+        } finally {
+            Settings.replaceSharedForTest(previousSettings)
+        }
+    }
 
     @Test
     fun audioOnlyPlaybackOfVideoTracksKeepsContentMetadataWithoutRequiringVideoClients() {

@@ -345,6 +345,39 @@ class DefaultStreamResolverTest {
         }
 
     @Test
+    fun failedDefaultSabrProfileFallsBackToDirectClient() =
+        runBlocking {
+            val extractor =
+                RecordingStreamExtractor(
+                    listOf(
+                        "WEB" to "WEB_SABR__po",
+                        "WEB_REMIX" to "WEB_REMIX__po",
+                    ),
+                )
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
+            try {
+                val hints = ContentHints(sabrFirst = true)
+                val first = resolver.resolve("video", hints)
+                assertEquals("WEB_SABR__po", first.profileId)
+
+                resolver.reportPlaybackFailure(
+                    videoId = "video",
+                    clientName = first.clientName,
+                    responseCode = null,
+                    profileId = first.profileId,
+                    hints = hints,
+                    category = PlaybackFailureCategory.SABR_PROTOCOL,
+                )
+
+                val fallback = resolver.resolveRemote("video", hints, AudioQuality.HIGH, refresh = true)
+                assertEquals("WEB_REMIX__po", fallback.profileId)
+                assertTrue(extractor.lastExcludedClients.orEmpty().contains("WEB_SABR__po"))
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
     fun tokenlessVisionRemainsTheLastResortIncludingSabrFirstAndRefresh() =
         runBlocking {
             for (profile in cutoffProfiles) {
