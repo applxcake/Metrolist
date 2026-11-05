@@ -16,7 +16,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -214,7 +213,6 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.blockInput
-import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.supportsNativeBlur
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -772,21 +770,7 @@ fun PlayerScreen(
             }
         }
 
-    // The Mo style keeps artwork corners fixed so dragging the player only scales the artwork.
-    val albumArtCornerRadius by animateDpAsState(
-        targetValue = uiEnhanced(8.dp, if (usesCanvasThumbnail || uiState.isLyricsVisible) 8.dp else 28.dp),
-        animationSpec =
-            spring(
-                stiffness = Spring.StiffnessMediumLow,
-                dampingRatio = Spring.DampingRatioNoBouncy,
-            ),
-        label = "albumArtCornerRadius",
-    )
-    var settledAlbumArtCornerRadius by remember(currentSong?.id) { mutableStateOf(albumArtCornerRadius) }
-    LaunchedEffect(playerContentState.isSettled, albumArtCornerRadius) {
-        if (playerContentState.isSettled) settledAlbumArtCornerRadius = albumArtCornerRadius
-    }
-    val albumArtShape = RoundedCornerShape(if (playerContentState.isSettled) albumArtCornerRadius else settledAlbumArtCornerRadius)
+    val albumArtShape = RoundedCornerShape(PlayerArtworkCornerRadius)
     val albumArtBoundsTransform =
         remember(allowArtworkExpansion) {
             BoundsTransform { _, _ ->
@@ -813,6 +797,7 @@ fun PlayerScreen(
             val useLandscapeLayout = (isLandscape || screenWidth > maxHeight) && screenWidth >= 600.dp && maxHeight >= 320.dp
             val useTabletLayout = useLandscapeLayout && minOf(screenWidth, maxHeight) >= 600.dp
             val compactPortraitHeight = !useLandscapeLayout && maxHeight < 560.dp
+            val primaryControlSize = if (compactPortraitHeight) 64.dp else 72.dp
             val showFullscreenThumbnailBackground = usesFullscreenThumbnail
             val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -1926,18 +1911,7 @@ fun PlayerScreen(
                                     }
                                 }
 
-                                Spacer(
-                                    modifier =
-                                        Modifier.height(
-                                            if (usesCanvasThumbnail || playerType == PlayerType.CLASSIC ||
-                                                compactPortraitHeight
-                                            ) {
-                                                12.dp
-                                            } else {
-                                                24.dp
-                                            },
-                                        ),
-                                )
+                                Spacer(modifier = Modifier.height(12.dp))
 
                                 PlayerProgressSlider(
                                     viewModel = viewModel,
@@ -1961,18 +1935,7 @@ fun PlayerScreen(
                                 ) {
                                     Column {
                                         if (!isListenTogetherGuest) {
-                                            Spacer(
-                                                modifier =
-                                                    Modifier.height(
-                                                        if (usesCanvasThumbnail || playerType == PlayerType.CLASSIC ||
-                                                            compactPortraitHeight
-                                                        ) {
-                                                            8.dp
-                                                        } else {
-                                                            24.dp
-                                                        },
-                                                    ),
-                                            )
+                                            Spacer(modifier = Modifier.height(8.dp))
 
                                             when (playerType) {
                                                 PlayerType.CLASSIC -> {
@@ -2024,6 +1987,7 @@ fun PlayerScreen(
                                                         buttonColor = textBackgroundColor,
                                                         onButtonColor = vintageOnButtonColor(textBackgroundColor),
                                                         modifier = Modifier.fillMaxWidth(),
+                                                        buttonSize = primaryControlSize,
                                                     )
                                                 }
 
@@ -2031,7 +1995,7 @@ fun PlayerScreen(
                                                     VintagePlayerControls(
                                                         playPauseFocusRequester = playPauseFocusRequester,
                                                         text = vintagePlayerControlsText(),
-                                                        buttonSize = 72.dp,
+                                                        buttonSize = primaryControlSize,
                                                         iconSize = 54.dp,
                                                         isPlaying = isPlaying,
                                                         isLoading = isPlaybackLoading && contentActive,
@@ -2087,7 +2051,7 @@ fun PlayerScreen(
                                                         sideButtonContentColor = sideButtonContentColor,
                                                         useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                                                         modifier = Modifier.fillMaxWidth(),
-                                                        buttonHeight = 67.dp,
+                                                        buttonHeight = primaryControlSize,
                                                         playPauseFocusRequester = playPauseFocusRequester,
                                                     )
                                                 }

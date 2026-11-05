@@ -79,7 +79,7 @@ data class VintageClassicControlsText(
 )
 
 /**
- * Classic Metrolist player controls: repeat, previous, a 72dp play/pause button that morphs between a
+ * Classic Metrolist player controls: repeat, previous, a play/pause button that morphs between a
  * circle (paused) and a rounded square (playing), next and like.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -105,7 +105,7 @@ fun VintageClassicControls(
 ) {
     val haptics = rememberMetrolistHaptics()
     val playPauseRoundness by animateDpAsState(
-        targetValue = if (isPlaying) 24.dp else 36.dp,
+        targetValue = if (isPlaying) buttonSize / 3 else buttonSize / 2,
         animationSpec = tween(durationMillis = 90, easing = LinearEasing),
         label = "playPauseRoundness",
     )
