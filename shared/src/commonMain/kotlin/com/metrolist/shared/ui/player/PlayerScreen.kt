@@ -813,7 +813,7 @@ fun PlayerScreen(
             val useLandscapeLayout = (isLandscape || screenWidth > maxHeight) && screenWidth >= 600.dp && maxHeight >= 320.dp
             val useTabletLayout = useLandscapeLayout && minOf(screenWidth, maxHeight) >= 600.dp
             val compactPortraitHeight = !useLandscapeLayout && maxHeight < 560.dp
-            val showFullscreenThumbnailBackground = usesFullscreenThumbnail && !useLandscapeLayout
+            val showFullscreenThumbnailBackground = usesFullscreenThumbnail
             val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             val displayCutoutTopPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
@@ -1144,6 +1144,8 @@ fun PlayerScreen(
                                     showVideoButton = showVideoButton,
                                     isVideoModeActive = isVideoModeActive,
                                     isVideoModeResolving = isVideoModeResolving,
+                                    usesFullscreenThumbnail = showFullscreenThumbnailBackground,
+                                    usesCanvasThumbnail = usesCanvasThumbnail,
                                 )
                             } else {
                                 LandscapePlayerContent(
@@ -1193,6 +1195,8 @@ fun PlayerScreen(
                                     showVideoButton = showVideoButton,
                                     isVideoModeActive = isVideoModeActive,
                                     isVideoModeResolving = isVideoModeResolving,
+                                    usesFullscreenThumbnail = showFullscreenThumbnailBackground,
+                                    usesCanvasThumbnail = usesCanvasThumbnail,
                                 )
                             }
                         } else {

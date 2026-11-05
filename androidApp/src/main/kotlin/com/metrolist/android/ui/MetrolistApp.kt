@@ -1662,7 +1662,7 @@ fun MetrolistApp(
                                             this@drawWithContent.drawContent()
                                         }
                                     }.then(
-                                        if (Settings.shared.immersivePlayer && isLandscape) {
+                                        if (isLandscape && (Settings.shared.immersivePlayer || playerBottomSheetState.progress > 0f)) {
                                             Modifier
                                         } else {
                                             Modifier.windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))

@@ -216,6 +216,8 @@ internal fun TabletPlayerContent(
     showVideoButton: Boolean,
     isVideoModeActive: Boolean,
     isVideoModeResolving: Boolean,
+    usesFullscreenThumbnail: Boolean = false,
+    usesCanvasThumbnail: Boolean = false,
 ) {
     val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss = {})
     val isTv = LocalIsTv.current
@@ -477,21 +479,19 @@ internal fun TabletPlayerContent(
                                     timerTextStyle = MaterialTheme.typography.labelLarge,
                                     isLive = uiState.isLive,
                                 )
-                            }
 
-                            Spacer(modifier = Modifier.height(sectionGap))
+                                Spacer(modifier = Modifier.height(if (compactHeight) 4.dp else 8.dp))
 
-                            Column(
-                                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
                                 if (!isListenTogetherGuest) {
                                     if (playerType == PlayerType.VINTAGE || playerType == PlayerType.CLASSIC) {
                                         VintagePlayerControls(
                                             playPauseFocusRequester = playPauseFocusRequester,
                                             text = vintagePlayerControlsText(),
-                                            buttonSize = if (playerType == PlayerType.VINTAGE) 72.dp else 80.dp,
-                                            iconSize = if (playerType == PlayerType.VINTAGE) 54.dp else 64.dp,
+                                            buttonSize = if (playerType == PlayerType.VINTAGE) 76.dp else 88.dp,
+                                            iconSize = if (playerType == PlayerType.VINTAGE) 56.dp else 68.dp,
+                                            playButtonSize = if (playerType == PlayerType.VINTAGE) 92.dp else 104.dp,
+                                            playIconSize = if (playerType == PlayerType.VINTAGE) 72.dp else 84.dp,
+                                            spacing = 40.dp,
                                             isPlaying = isPlaying,
                                             isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
                                             showLoadingIndicator = !(showVideoButton && isVideoModeResolving),
@@ -538,16 +538,19 @@ internal fun TabletPlayerContent(
                                             sideButtonContentColor = sideButtonContentColor,
                                             useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                                             modifier = Modifier.fillMaxWidth(),
-                                            buttonHeight = if (compactHeight) 56.dp else 72.dp,
+                                            buttonHeight = if (compactHeight) 64.dp else 80.dp,
                                             playPauseFocusRequester = playPauseFocusRequester,
                                         )
                                     }
-
-                                    Spacer(modifier = Modifier.height(if (compactHeight) 8.dp else 18.dp))
                                 }
+                            }
 
-                                PlayerVolumeControl()
+                            Spacer(modifier = Modifier.height(sectionGap))
 
+                            Column(
+                                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
                                 PlayerBottomControls(
                                     showQueueHandle = false,
                                     sleepTimerState = sleepTimerState,
@@ -781,8 +784,6 @@ private fun LandscapePlayerCastButton(
 
 private val LandscapeRightPaneStartGap = 24.dp
 private val LandscapeRightPaneEndGap = 32.dp
-private val LandscapeTitleToSliderGap = 6.dp
-private val LandscapeSliderToControlsGap = 6.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -833,6 +834,8 @@ internal fun LandscapePlayerContent(
     showVideoButton: Boolean = false,
     isVideoModeActive: Boolean = false,
     isVideoModeResolving: Boolean = false,
+    usesFullscreenThumbnail: Boolean = false,
+    usesCanvasThumbnail: Boolean = false,
 ) {
     val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss = {})
     val isTv = LocalIsTv.current
@@ -1023,21 +1026,39 @@ internal fun LandscapePlayerContent(
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier =
-                                    Modifier
-                                        .requiredSize(artworkSize)
-                                        .artworkSwipe(
-                                            enabled = artworkSwipeEnabled,
-                                            sensitivity = artworkSwipeSensitivity,
-                                            onPrevious = viewModel::previous,
-                                            onNext = viewModel::next,
-                                        ).artworkSeekGestures(
-                                            seekEnabled = !isListenTogetherGuest,
-                                            stepMs = artworkSeekStepMs,
-                                            onTap = null,
-                                            tapLabel = null,
-                                            progressive = Settings.shared.seekExtraSeconds,
-                                            onSeek = onArtworkSeek,
-                                        ),
+                                    if (usesFullscreenThumbnail || usesCanvasThumbnail) {
+                                        Modifier
+                                            .fillMaxSize()
+                                            .artworkSwipe(
+                                                enabled = artworkSwipeEnabled,
+                                                sensitivity = artworkSwipeSensitivity,
+                                                onPrevious = viewModel::previous,
+                                                onNext = viewModel::next,
+                                            ).artworkSeekGestures(
+                                                seekEnabled = !isListenTogetherGuest,
+                                                stepMs = artworkSeekStepMs,
+                                                onTap = null,
+                                                tapLabel = null,
+                                                progressive = Settings.shared.seekExtraSeconds,
+                                                onSeek = onArtworkSeek,
+                                            )
+                                    } else {
+                                        Modifier
+                                            .requiredSize(artworkSize)
+                                            .artworkSwipe(
+                                                enabled = artworkSwipeEnabled,
+                                                sensitivity = artworkSwipeSensitivity,
+                                                onPrevious = viewModel::previous,
+                                                onNext = viewModel::next,
+                                            ).artworkSeekGestures(
+                                                seekEnabled = !isListenTogetherGuest,
+                                                stepMs = artworkSeekStepMs,
+                                                onTap = null,
+                                                tapLabel = null,
+                                                progressive = Settings.shared.seekExtraSeconds,
+                                                onSeek = onArtworkSeek,
+                                            )
+                                    },
                             ) {
                                 if (showVideoSurface) {
                                     platform.MusicVideoSurface(
@@ -1048,7 +1069,7 @@ internal fun LandscapePlayerContent(
                                         onFullscreenClick = onToggleFullscreen,
                                         onPiPClick = { platform.enterPictureInPicture(isPlaying = isPlaying, hasVideo = true) },
                                     )
-                                } else {
+                                } else if (!usesFullscreenThumbnail && !usesCanvasThumbnail) {
                                     CrossfadeArtwork(
                                         animate = LocalPlayerContentActive.current,
                                         currentUrl = requireNotNull(currentSong?.displayThumbnail),
@@ -1083,21 +1104,21 @@ internal fun LandscapePlayerContent(
                 }
             }
 
-            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                Column(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            // Start below the collapse / mode switcher / cast row so the two never overlap.
-                            .padding(
-                                start = LandscapeRightPaneStartGap,
-                                end = LandscapeRightPaneEndGap,
-                                top = verticalPadding + topButtonSize + 4.dp,
-                            ).verticalScrollWithDrag(rememberScrollState())
-                            .focusGroup(),
-                    verticalArrangement = Arrangement.Center,
-                ) {
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(
+                            start = LandscapeRightPaneStartGap,
+                            end = LandscapeRightPaneEndGap,
+                            top = verticalPadding + topButtonSize + if (compactHeight) 24.dp else 40.dp,
+                            bottom = verticalPadding,
+                        ).verticalScrollWithDrag(rememberScrollState())
+                        .focusGroup(),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1215,8 +1236,10 @@ internal fun LandscapePlayerContent(
                             )
                         }
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(if (compactHeight) 4.dp else LandscapeTitleToSliderGap))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(modifier = Modifier.height(if (compactHeight) 8.dp else 16.dp))
 
                     PlayerProgressSlider(
                         viewModel = viewModel,
@@ -1230,27 +1253,15 @@ internal fun LandscapePlayerContent(
                         timerTextStyle = MaterialTheme.typography.labelLarge,
                         isLive = uiState.isLive,
                     )
-                }
-                AnimatedVisibility(
-                    visible = controlsVisible,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut(),
-                    modifier = Modifier.padding(start = LandscapeRightPaneStartGap, end = LandscapeRightPaneEndGap),
-                ) {
-                    Column {
-                        PlayerVolumeControl()
-                        Spacer(
-                            modifier =
-                                Modifier.height(
-                                    if (compactHeight) {
-                                        4.dp
-                                    } else if (isClassic) {
-                                        LandscapeSliderToControlsGap
-                                    } else {
-                                        20.dp
-                                    },
-                                ),
-                        )
+
+                    Spacer(modifier = Modifier.height(2.dp))
+
+                    AnimatedVisibility(
+                        visible = controlsVisible,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         if (!isListenTogetherGuest) {
                             when {
                                 isClassic -> {
@@ -1299,7 +1310,7 @@ internal fun LandscapePlayerContent(
                                         buttonColor = textBackgroundColor,
                                         onButtonColor = vintageOnButtonColor(textBackgroundColor),
                                         modifier = Modifier.fillMaxWidth(),
-                                        buttonSize = if (compactHeight) 48.dp else 72.dp,
+                                        buttonSize = if (compactHeight) 68.dp else 88.dp,
                                     )
                                 }
 
@@ -1307,8 +1318,11 @@ internal fun LandscapePlayerContent(
                                     VintagePlayerControls(
                                         playPauseFocusRequester = playPauseFocusRequester,
                                         text = vintagePlayerControlsText(),
-                                        buttonSize = if (compactHeight) 48.dp else 72.dp,
-                                        iconSize = if (compactHeight) 36.dp else 54.dp,
+                                        buttonSize = if (compactHeight) 72.dp else 88.dp,
+                                        iconSize = if (compactHeight) 52.dp else 68.dp,
+                                        playButtonSize = if (compactHeight) 84.dp else 104.dp,
+                                        playIconSize = if (compactHeight) 64.dp else 84.dp,
+                                        spacing = if (compactHeight) 40.dp else 52.dp,
                                         isPlaying = isPlaying,
                                         isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
                                         showLoadingIndicator = !(showVideoButton && isVideoModeResolving),
@@ -1357,7 +1371,7 @@ internal fun LandscapePlayerContent(
                                         sideButtonContentColor = sideButtonContentColor,
                                         useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                                         modifier = Modifier.fillMaxWidth(),
-                                        buttonHeight = if (compactHeight) 48.dp else 72.dp,
+                                        buttonHeight = if (compactHeight) 64.dp else 80.dp,
                                         playPauseFocusRequester = playPauseFocusRequester,
                                     )
                                 }
@@ -1365,14 +1379,12 @@ internal fun LandscapePlayerContent(
                         }
                     }
                 }
+
                 AnimatedVisibility(
                     visible = controlsVisible,
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut(),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(start = LandscapeRightPaneStartGap, end = LandscapeRightPaneEndGap),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (isClassic) {
                         VintageClassicBottomBar(

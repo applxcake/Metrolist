@@ -1,6 +1,7 @@
 package com.metrolist.android.ui.components
 
 import android.content.Context
+import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.net.Uri
 import android.os.Handler
@@ -78,6 +79,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
 
 private const val TAG = "ArtworkVideo"
 
@@ -247,6 +249,7 @@ fun AnimatedCoverVideo(
                     addView(
                         TextureView(viewContext).apply {
                             isOpaque = false
+                            var currentZoom = 1f
                             surfaceTextureListener =
                                 object : TextureView.SurfaceTextureListener {
                                     override fun onSurfaceTextureAvailable(
@@ -254,6 +257,7 @@ fun AnimatedCoverVideo(
                                         width: Int,
                                         height: Int,
                                     ) {
+                                        currentZoom = 1f
                                         session.attachSurface(Surface(texture))
                                     }
 
@@ -269,11 +273,19 @@ fun AnimatedCoverVideo(
                                         if (!active || !hasRenderedFrame) return
                                         val (sampleWidth, sampleHeight) =
                                             frameSampler.sampleSize(SystemClock.elapsedRealtime(), width, height) ?: return
-                                        // Read only a small, throttled copy from the existing decoder for the backdrop.
-                                        callback(runCatching { getBitmap(sampleWidth, sampleHeight)?.asImageBitmap() }.getOrNull())
+                                        val bitmap = runCatching { getBitmap(sampleWidth, sampleHeight) }.getOrNull() ?: return
+                                        val targetZoom = frameSampler.detectLetterboxZoom(bitmap)
+                                        if (abs(targetZoom - currentZoom) > 0.03f) {
+                                            currentZoom = targetZoom
+                                            val matrix = Matrix()
+                                            matrix.setScale(currentZoom, currentZoom, width / 2f, height / 2f)
+                                            setTransform(matrix)
+                                        }
+                                        callback(bitmap.asImageBitmap())
                                     }
 
                                     override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+                                        currentZoom = 1f
                                         frameSampler.reset()
                                         currentOnFrame.value?.invoke(null)
                                         // Keep the texture alive until the decoder has detached on its own looper.
