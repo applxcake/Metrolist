@@ -16,6 +16,7 @@ import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.api.artwork.youtubeCanvasPlaybackClips
 import com.metrolist.shared.api.isLiveLyricsVideo
+import com.metrolist.shared.api.lyrics.LyricsTranslationFailure
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
 import com.metrolist.shared.api.lyrics.lyricsTimingKind
@@ -297,7 +298,7 @@ class PlayerViewModel(
                     lyricsProviderResults = if (isNewSong) emptyList() else _uiState.value.lyricsProviderResults,
                     isLyricsProviderResultsLoading = if (isNewSong) false else _uiState.value.isLyricsProviderResultsLoading,
                     manualAiTranslationEnabled = if (isNewSong) false else _uiState.value.manualAiTranslationEnabled,
-                    lyricsTranslationFailed = if (isNewSong) false else _uiState.value.lyricsTranslationFailed,
+                    lyricsTranslationError = if (isNewSong) null else _uiState.value.lyricsTranslationError,
                     mvVideoId = if (isNewSong) null else _uiState.value.mvVideoId,
                     mvPositionMap = if (isNewSong) null else _uiState.value.mvPositionMap,
                     mvLyricsRetimed = if (isNewSong) false else _uiState.value.mvLyricsRetimed,
@@ -1369,7 +1370,7 @@ class PlayerViewModel(
         val previousRetimeJob = retimeLyricsJob
         previousFetchJob?.cancel()
         previousRetimeJob?.cancel()
-        _uiState.value = _uiState.value.copy(lyricsQueryTitle = title, lyricsQueryArtist = artist, lyricsTranslationFailed = false)
+        _uiState.value = _uiState.value.copy(lyricsQueryTitle = title, lyricsQueryArtist = artist, lyricsTranslationError = null)
         lyricsFetchJob =
             viewModelScope.launch {
                 previousFetchJob?.join()
@@ -1524,7 +1525,7 @@ class PlayerViewModel(
         val previousRetimeJob = retimeLyricsJob
         previousFetchJob?.cancel()
         previousRetimeJob?.cancel()
-        _uiState.value = state.copy(manualAiTranslationEnabled = enabled, lyricsTranslationFailed = false)
+        _uiState.value = state.copy(manualAiTranslationEnabled = enabled, lyricsTranslationError = null)
         lyricsFetchJob =
             viewModelScope.launch {
                 previousFetchJob?.join()
@@ -1830,7 +1831,7 @@ class PlayerViewModel(
             _uiState.value.copy(
                 isLyricsLoading = false,
                 isLyricsProviderResultsLoading = false,
-                lyricsTranslationFailed = false,
+                lyricsTranslationError = null,
             )
         lyricsFetchJob =
             viewModelScope.launch {
@@ -1886,7 +1887,7 @@ class PlayerViewModel(
         allowRemoteTranslation: Boolean = true,
         onDictionaryPreparation: suspend () -> Unit = {},
     ): List<LyricsEntry> {
-        var failed = false
+        var failure: LyricsTranslationFailure? = null
         val enriched =
             lyricsRepository.enrichLyricsEntries(
                 songId,
@@ -1894,9 +1895,9 @@ class PlayerViewModel(
                 forceAiTranslation,
                 allowRemoteTranslation,
                 onDictionaryPreparation,
-            ) { failed = true }
+            ) { failure = it }
         if (isCurrentLyricsRequest(songId, requestId)) {
-            _uiState.value = _uiState.value.copy(lyricsTranslationFailed = failed)
+            _uiState.value = _uiState.value.copy(lyricsTranslationError = failure)
         }
         return enriched
     }
@@ -1958,7 +1959,7 @@ class PlayerViewModel(
         val previousRetimeJob = retimeLyricsJob
         previousFetchJob?.cancel()
         previousRetimeJob?.cancel()
-        _uiState.value = _uiState.value.copy(isLyricsLoading = false, lyricsTranslationFailed = false)
+        _uiState.value = _uiState.value.copy(isLyricsLoading = false, lyricsTranslationError = null)
         lyricsFetchJob =
             viewModelScope.launch {
                 previousFetchJob?.join()
@@ -2038,7 +2039,7 @@ class PlayerViewModel(
         val lyricsProviderResults: List<LyricsProviderResult> = emptyList(),
         val isLyricsProviderResultsLoading: Boolean = false,
         val manualAiTranslationEnabled: Boolean = false,
-        val lyricsTranslationFailed: Boolean = false,
+        val lyricsTranslationError: LyricsTranslationFailure? = null,
         val isLyricsVisible: Boolean = false,
         val isLyricsExpanded: Boolean = false,
         val dominantColor: Color = DefaultThemeColor,
@@ -2076,6 +2077,7 @@ class PlayerViewModel(
         /** True when the currently displayed lyrics have been retimed to the music-video timeline. */
         val mvLyricsRetimed: Boolean = false,
     ) {
+        val lyricsTranslationFailed: Boolean get() = lyricsTranslationError != null
         val isLive: Boolean get() = isResourceLive || currentSong?.isLive == true
     }
 

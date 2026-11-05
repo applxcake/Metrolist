@@ -4,6 +4,7 @@ import com.metrolist.shared.api.lyrics.LyprioLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsAiResult
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
+import com.metrolist.shared.api.lyrics.LyricsTranslationFailure
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
 import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
@@ -11,6 +12,7 @@ import com.metrolist.shared.api.lyrics.YouTubeLyricsProvider
 import com.metrolist.shared.api.lyrics.YouTubeSubtitleLyricsProvider
 import com.metrolist.shared.api.lyrics.YouTubeTranscriptCue
 import com.metrolist.shared.api.lyrics.lyricsTimingKind
+import com.metrolist.shared.api.lyrics.lyricsTranslationFailure
 import com.metrolist.shared.api.lyrics.romanizer.LyricsRomanizer
 import com.metrolist.shared.api.lyrics.romanizer.prepareJapaneseRomanizer
 import com.metrolist.shared.db.daos.DatabaseDao
@@ -26,6 +28,8 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.utils.getSystemLanguage
 import com.metrolist.shared.utils.systemCountryCode
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -788,7 +792,7 @@ class LyricsRepository(
         forceAiTranslation: Boolean = false,
         allowRemoteTranslation: Boolean = true,
         onDictionaryPreparation: suspend () -> Unit = {},
-        onTranslationFailure: suspend () -> Unit = {},
+        onTranslationFailure: suspend (LyricsTranslationFailure) -> Unit = {},
     ): List<LyricsEntry> {
         if (entries.isEmpty()) return entries
         val nonEmpty =
@@ -1123,10 +1127,33 @@ class LyricsRepository(
         sourceHash: String,
         configKey: String,
         skipLanguageDetection: Boolean,
-        onTranslationFailure: suspend () -> Unit,
+        onTranslationFailure: suspend (LyricsTranslationFailure) -> Unit,
     ): LyricsAiResult? {
         val provider = Settings.shared.lyricsAiProvider
         val (apiKey, baseUrl) = Settings.shared.lyricsAiCredentials(provider)
+
+        suspend fun failed(
+            stage: String,
+            error: Throwable,
+        ) {
+            val failure = error.lyricsTranslationFailure()
+            PlaybackEventLog.warn(
+                PlaybackEventKind.OTHER,
+                "AI lyrics processing failed.",
+                videoId = videoId,
+                details =
+                    mapOf(
+                        "stage" to stage,
+                        "provider" to provider,
+                        "model" to Settings.shared.lyricsAiModel,
+                        "detectorModel" to Settings.shared.lyricsAiDetectorModel.ifBlank { Settings.shared.lyricsAiModel },
+                        "failure" to failure.name,
+                        "errorType" to error::class.simpleName.orEmpty(),
+                        "inputLines" to sourceLines.size.toString(),
+                    ),
+            )
+            onTranslationFailure(failure)
+        }
         val detectPerLine = translationStyle != "Romanized"
         val needed =
             when {
@@ -1146,7 +1173,7 @@ class LyricsRepository(
                             systemPrompt = Settings.shared.lyricsAiSystemPrompt,
                         ).getOrElse { error ->
                             if (error is CancellationException) throw error
-                            onTranslationFailure()
+                            failed("detection", error)
                             return null
                         }
                 }
@@ -1164,7 +1191,7 @@ class LyricsRepository(
                                 systemPrompt = Settings.shared.lyricsAiSystemPrompt,
                             ).getOrElse { error ->
                                 if (error is CancellationException) throw error
-                                onTranslationFailure()
+                                failed("detection", error)
                                 return null
                             }
                     sourceLines.map { shouldTranslate && it.isNotBlank() }
@@ -1192,7 +1219,7 @@ class LyricsRepository(
                     wordsPerLine = selected.map { sourceWordsPerLine[it] },
                 ).getOrElse { error ->
                     if (error is CancellationException) throw error
-                    onTranslationFailure()
+                    failed("translation", error)
                     return null
                 }
         if (!detectPerLine) {
@@ -1200,7 +1227,7 @@ class LyricsRepository(
             return aiResult
         }
         if (!isAlignedCachedResult(aiResult, translationStyle, selected.map { sourceLines[it] }, selected.map { sourceWordsPerLine[it] })) {
-            onTranslationFailure()
+            onTranslationFailure(LyricsTranslationFailure.INVALID_RESPONSE)
             return null
         }
         val positions = selected.withIndex().associate { it.value to it.index }

@@ -106,7 +106,6 @@ import com.metrolist.shared.generated.resources.lyrics
 import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
 import com.metrolist.shared.generated.resources.lyrics_not_found
 import com.metrolist.shared.generated.resources.lyrics_provided_by
-import com.metrolist.shared.generated.resources.lyrics_translation_unavailable
 import com.metrolist.shared.generated.resources.more_lyrics_options
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.next
@@ -149,6 +148,7 @@ import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.lyrics.LyricsView
+import com.metrolist.shared.ui.components.lyrics.lyricsTranslationErrorText
 import com.metrolist.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
 import com.metrolist.shared.ui.components.lyrics.resolveLyricsTextColor
 import com.metrolist.shared.ui.components.rememberTrackMarquee
@@ -1716,7 +1716,7 @@ internal fun LyricsViewWithPosition(
 
     LyricsView(
         noLyricsText = stringResource(Res.string.lyrics_not_found),
-        translationErrorText = if (uiState.lyricsTranslationFailed) stringResource(Res.string.lyrics_translation_unavailable) else null,
+        translationErrorText = lyricsTranslationErrorText(uiState.lyricsTranslationError),
         autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
         onShareSelection = shareLyrics,
         lyricsProvidedBy = { providerName -> providedByText?.takeIf { providerName == displayedProvider } ?: providerName },

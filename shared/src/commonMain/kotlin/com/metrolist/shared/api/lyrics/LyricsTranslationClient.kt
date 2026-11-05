@@ -10,6 +10,8 @@ import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.utils.systemCountryCode
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
@@ -161,7 +163,10 @@ class LyricsTranslationClient(
                         temperature = 0.0,
                     ).getOrThrow()
                 val json =
-                    parseJsonObjectPayload(content) ?: return Result.failure(IllegalStateException("AI detector did not return JSON"))
+                    parseJsonObjectPayload(content)
+                        ?: return Result.failure(
+                            LyricsTranslationException(LyricsTranslationFailure.INVALID_RESPONSE, "AI detector did not return JSON"),
+                        )
                 if (hasForeignPassage(json["foreign_text"])) return Result.success(true)
             }
             Result.success(false)
@@ -208,8 +213,18 @@ class LyricsTranslationClient(
                         maxTokens = 2048,
                         temperature = 0.0,
                     ).getOrThrow()
-                val passages = requireNotNull(parseJsonObjectPayload(content)?.get("lines")?.jsonArray)
-                require(passages.size == batch.size) { "AI detector returned misaligned lyric decisions" }
+                val passages =
+                    (parseJsonObjectPayload(content)?.get("lines") as? JsonArray)
+                        ?: throw LyricsTranslationException(
+                            LyricsTranslationFailure.INVALID_RESPONSE,
+                            "AI detector did not return lyric decisions",
+                        )
+                if (passages.size != batch.size) {
+                    throw LyricsTranslationException(
+                        LyricsTranslationFailure.INVALID_RESPONSE,
+                        "AI detector returned misaligned lyric decisions",
+                    )
+                }
                 batch.forEachIndexed { index, line ->
                     decisions[line] = hasForeignPassage(passages[index])
                 }
@@ -309,7 +324,7 @@ class LyricsTranslationClient(
                     if (fallbackLines != null) {
                         Result.success(LyricsAiResult(romanizedLines = fallbackLines))
                     } else {
-                        Result.failure(IllegalStateException("AI response did not contain aligned lyric lines"))
+                        Result.failure(unalignedLyricsFailure(content, lineCount))
                     }
                 }
             } else {
@@ -323,7 +338,7 @@ class LyricsTranslationClient(
                         }
                     Result.success(result)
                 } else {
-                    Result.failure(IllegalStateException("AI response did not contain aligned lyric lines"))
+                    Result.failure(unalignedLyricsFailure(content, lineCount))
                 }
             }
         } catch (e: CancellationException) {
@@ -475,8 +490,7 @@ class LyricsTranslationClient(
                 IllegalStateException("AI request failed (${response.status.value}): ${text.take(200)}"),
             )
         }
-        return extractAnthropicContent(text)?.let { Result.success(it) }
-            ?: Result.failure(IllegalStateException("Anthropic response did not contain structured output"))
+        return parseAiCompletion(text, ::extractAnthropicContent)
     }
 
     internal fun buildAnthropicRequestBody(
@@ -555,8 +569,7 @@ class LyricsTranslationClient(
                 IllegalStateException("AI request failed (${response.status.value}): ${text.take(200)}"),
             )
         }
-        return extractGeminiContent(text)?.let { Result.success(it) }
-            ?: Result.failure(IllegalStateException("Gemini response did not contain structured output"))
+        return parseAiCompletion(text, ::extractGeminiContent)
     }
 
     internal fun buildGeminiRequestBody(
@@ -627,12 +640,60 @@ class LyricsTranslationClient(
                     }
                     return Result.failure(lastError)
                 }
-                val content = parse(responseText)
-                if (content != null) return Result.success(content)
-                return Result.failure(IllegalStateException("AI response did not contain content"))
+                return parseAiCompletion(responseText, parse)
             }
         }
         return Result.failure(lastError ?: IllegalStateException("AI request failed"))
+    }
+
+    private fun parseAiCompletion(
+        responseText: String,
+        parse: (String) -> String?,
+    ): Result<String> {
+        val responseJson = runCatching { Json.parseToJsonElement(responseText).jsonObject }.getOrNull()
+        val choice = (responseJson?.get("choices") as? JsonArray)?.firstOrNull() as? JsonObject
+        val candidate = (responseJson?.get("candidates") as? JsonArray)?.firstOrNull() as? JsonObject
+        val finish = choice?.get("finish_reason") ?: candidate?.get("finishReason") ?: responseJson?.get("stop_reason")
+        val finishReason = (finish as? JsonPrimitive)?.contentOrNull
+        val incomplete = finishReason in setOf("length", "MAX_TOKENS", "max_tokens")
+        val content = parse(responseText)?.takeIf(String::isNotBlank)
+        val message = choice?.get("message") as? JsonObject
+        val parts = ((candidate?.get("content") as? JsonObject)?.get("parts") as? JsonArray).orEmpty()
+        val reasoningPresent =
+            listOf("reasoning", "reasoning_details").any { message?.get(it) !in listOf(null, JsonNull) } ||
+                parts.any { (it as? JsonObject)?.get("thought") == JsonPrimitive(true) }
+        val knownFinishReasons =
+            setOf("stop", "length", "MAX_TOKENS", "STOP", "max_tokens", "end_turn", "tool_use", "content_filter", "SAFETY")
+        PlaybackEventLog.info(
+            PlaybackEventKind.OTHER,
+            "AI lyrics response received.",
+            details =
+                mapOf(
+                    "responseChars" to responseText.length.toString(),
+                    "contentChars" to (content?.length ?: 0).toString(),
+                    "finishReason" to (finishReason?.takeIf { it in knownFinishReasons } ?: "other"),
+                    "reasoningPresent" to reasoningPresent.toString(),
+                ),
+        )
+        if (incomplete) {
+            return Result.failure(
+                LyricsTranslationException(LyricsTranslationFailure.INCOMPLETE_RESPONSE, "AI output reached the token limit"),
+            )
+        }
+        if (responseJson == null) {
+            return Result.failure(
+                LyricsTranslationException(LyricsTranslationFailure.INVALID_RESPONSE, "AI response was not JSON"),
+            )
+        }
+        if (responseJson["error"] != null || finishReason in setOf("content_filter", "SAFETY")) {
+            return Result.failure(
+                LyricsTranslationException(LyricsTranslationFailure.REQUEST_FAILED, "AI provider rejected the completion"),
+            )
+        }
+        if (content != null) return Result.success(content)
+        return Result.failure(
+            LyricsTranslationException(LyricsTranslationFailure.EMPTY_RESPONSE, "AI response did not contain content"),
+        )
     }
 
     private suspend fun translateWithDeepLKeyless(
@@ -986,6 +1047,9 @@ class LyricsTranslationClient(
                 ?.get("content")
                 ?.jsonObject
                 ?.get("parts")
+                ?.jsonArray
+                ?.filter { (it as? JsonObject)?.get("thought") != JsonPrimitive(true) }
+                ?.let(::JsonArray)
                 ?.let(::extractTextContent)
                 ?.trim()
         }.getOrNull()
@@ -1011,7 +1075,7 @@ class LyricsTranslationClient(
         expectedLines: Int,
     ): List<String>? {
         val json = parseJsonObjectPayload(content)
-        val lines = json?.get("lines")?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() }
+        val lines = (json?.get("lines") as? JsonArray)?.let(::parseStringLines)
         if (lines?.size == expectedLines) return lines
         return parseJsonLineArray(content, expectedLines)
     }
@@ -1031,12 +1095,34 @@ class LyricsTranslationClient(
         for (candidate in candidates) {
             val parsed =
                 runCatching {
-                    Json.parseToJsonElement(candidate).jsonArray.map { it.jsonPrimitive.contentOrNull.orEmpty() }
+                    parseStringLines(Json.parseToJsonElement(candidate).jsonArray)
                 }.getOrNull()
             if (parsed?.size == expectedLines) return parsed
         }
         return null
     }
+
+    private fun unalignedLyricsFailure(
+        content: String,
+        expectedLines: Int,
+    ): LyricsTranslationException {
+        val objectLines = parseJsonObjectPayload(content)?.get("lines") as? JsonArray
+        val arrayLines = runCatching { Json.parseToJsonElement(content).jsonArray }.getOrNull()
+        PlaybackEventLog.warn(
+            PlaybackEventKind.OTHER,
+            "AI lyrics response has invalid or misaligned lines.",
+            details =
+                mapOf(
+                    "expectedLines" to expectedLines.toString(),
+                    "actualLines" to (objectLines ?: arrayLines)?.size.toString(),
+                    "contentChars" to content.length.toString(),
+                ),
+        )
+        return LyricsTranslationException(LyricsTranslationFailure.INVALID_RESPONSE, "AI response did not contain aligned lyric lines")
+    }
+
+    private fun parseStringLines(lines: JsonArray): List<String>? =
+        lines.map { ((it as? JsonPrimitive)?.takeIf { value -> value.isString } ?: return null).content }
 
     private fun openAiResponseFormat(
         name: String,
@@ -1156,9 +1242,13 @@ class LyricsTranslationClient(
 
     // Models may normalize quotes or spacing, so an inexact copy still counts; an extra translated line is cheaper than failing.
     private fun hasForeignPassage(value: JsonElement?): Boolean =
-        requireNotNull((value as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull) {
-            "AI detector returned an invalid foreign passage"
-        }.any(Char::isLetter)
+        (
+            (value as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+                ?: throw LyricsTranslationException(
+                    LyricsTranslationFailure.INVALID_RESPONSE,
+                    "AI detector returned an invalid foreign passage",
+                )
+        ).any(Char::isLetter)
 
     private fun detectionSchema(): JsonObject =
         buildJsonObject {

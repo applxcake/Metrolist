@@ -2046,6 +2046,10 @@
     <string name="episode_actions">Episode actions</string>
     <!-- Translators: Error message about occurred in the multiple app screens. -->
     <string name="lyrics_translation_unavailable">Lyrics translation is unavailable</string>
+    <string name="lyrics_translation_empty_response">The model returned no translation. Try another model.</string>
+    <string name="lyrics_translation_invalid_response">The model returned an invalid translation. Try another model or reset the prompt.</string>
+    <string name="lyrics_translation_incomplete_response">The model stopped before finishing the translation. Try another model.</string>
+    <string name="lyrics_translation_timeout">Translation timed out. Try again or choose another model.</string>
     <string name="error_occurred">An error occurred</string>
     <!-- Translators: Imperative action label for expand in the desktop player and full player. -->
     <string name="expand">Expand</string>

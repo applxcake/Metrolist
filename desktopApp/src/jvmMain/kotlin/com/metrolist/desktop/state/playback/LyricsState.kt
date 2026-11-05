@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.shared.api.isLiveLyricsVideo
+import com.metrolist.shared.api.lyrics.LyricsTranslationFailure
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
@@ -61,7 +62,7 @@ open class DesktopLyricsState internal constructor(
     var currentLyricsSongwriters by mutableStateOf<List<String>>(emptyList())
     var currentLyricsEntries by mutableStateOf<List<LyricsEntry>>(emptyList())
     var isLyricsLoading by mutableStateOf(false)
-    var translationFailed by mutableStateOf(false)
+    var translationError by mutableStateOf<LyricsTranslationFailure?>(null)
     var manualAiTranslationEnabled by mutableStateOf(false)
     var currentLyricsProvider by mutableStateOf<String?>(null)
     var currentLyricsOffsetMs by mutableStateOf(0)
@@ -133,7 +134,7 @@ open class DesktopLyricsState internal constructor(
         currentLyricsAgents = emptyMap()
         currentLyricsSongwriters = emptyList()
         currentLyricsEntries = emptyList()
-        translationFailed = false
+        translationError = null
         manualAiTranslationEnabled = false
         currentLyricsSongId = null
         isLyricsLoading = false
@@ -220,7 +221,7 @@ open class DesktopLyricsState internal constructor(
             currentLyricsOffsetMs = 0
             mvLyricsRetimed = false
         }
-        translationFailed = false
+        translationError = null
         currentLyricsSongId = song.id
         showLyricsOffsetEditor = false
         providerResults = emptyList()
@@ -502,7 +503,7 @@ open class DesktopLyricsState internal constructor(
         previousRetimeJob?.cancel()
         providerResultsJob?.cancel()
         isLyricsLoading = true
-        translationFailed = false
+        translationError = null
         manualAiTranslationEnabled = false
         isProviderResultsLoading = false
         lyricsFetchJob =
@@ -576,7 +577,7 @@ open class DesktopLyricsState internal constructor(
         previousFetchJob?.cancel()
         previousRetimeJob?.cancel()
         isLyricsLoading = false
-        translationFailed = false
+        translationError = null
         manualAiTranslationEnabled = false
         lyricsFetchJob =
             scope.launch {
@@ -614,7 +615,7 @@ open class DesktopLyricsState internal constructor(
         previousRetimeJob?.cancel()
         lyricsRequestCacheOnly = false
         manualAiTranslationEnabled = enabled
-        translationFailed = false
+        translationError = null
         lyricsFetchJob =
             scope.launch {
                 previousFetchJob?.join()
@@ -636,7 +637,7 @@ open class DesktopLyricsState internal constructor(
         allowRemoteTranslation: Boolean = true,
         onDictionaryPreparation: suspend () -> Unit = {},
     ): List<LyricsEntry> {
-        var failed = false
+        var failure: LyricsTranslationFailure? = null
         val enriched =
             withContext(Dispatchers.IO) {
                 lyricsRepository.enrichLyricsEntries(
@@ -645,10 +646,10 @@ open class DesktopLyricsState internal constructor(
                     forceAiTranslation = manualAiTranslationEnabled,
                     allowRemoteTranslation = allowRemoteTranslation,
                     onDictionaryPreparation = onDictionaryPreparation,
-                ) { failed = true }
+                ) { failure = it }
             }
         withContext(Dispatchers.Main) {
-            if (currentTrack()?.id == songId && requestId == lyricsRequestId) translationFailed = failed
+            if (currentTrack()?.id == songId && requestId == lyricsRequestId) translationError = failure
         }
         return enriched
     }
