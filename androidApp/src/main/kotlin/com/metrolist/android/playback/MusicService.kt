@@ -392,7 +392,13 @@ class MusicService :
                 localAddresses = ::castNetworkAddresses,
                 appVersion = BuildConfig.APP_VERSION,
             )
-        player = ExoPlaybackPlayer(this, onPlaybackCommand = playbackBenchmark::cancel) { castManager.state.value.isConnected }
+        player =
+            ExoPlaybackPlayer(
+                this,
+                onPlaybackCommand = playbackBenchmark::cancel,
+                isVideoTransitionPending = { ::videoMode.isInitialized && videoMode.isVideoModeResolving.value },
+                isCasting = { castManager.state.value.isConnected },
+            )
         queueCoordinator =
             AndroidQueueCoordinator(
                 context = this,
@@ -954,7 +960,7 @@ class MusicService :
             player.streamFailure.collectLatest { request ->
                 try {
                     (media3Player as? MediaSessionPlayer)?.setTerminalError(null)
-                    handleStreamFailure(request.failure)
+                    handleStreamFailure(request.failure, request.freshAudioSession)
                 } finally {
                     player.finishPlaybackRecovery(request.transitionId)
                 }
@@ -1042,9 +1048,10 @@ class MusicService :
         advanceQueueAfterCurrent()
     }
 
-    private suspend fun handleStreamFailure(failure: PlaybackFailure) {
-        transitions.cancelAndroidCrossfade()
-        transitions.cancelNextTrackPreload()
+    private suspend fun handleStreamFailure(
+        failure: PlaybackFailure,
+        freshAudioSession: Boolean = false,
+    ) {
         Timber.tag(TAG).e("Playback failure stage=%s category=%s", failure.stage, failure.category)
         val song = player.currentSong.value ?: return
         val videoId = failure.videoId ?: song.id
@@ -1056,6 +1063,51 @@ class MusicService :
         ) {
             return
         }
+        if (freshAudioSession) {
+            val resource = player.currentPlaybackResource.value ?: return
+            if (transitions.crossfadeState.value != null || videoMode.isVideoModeResolving.value) return
+            transitions.cancelNextTrackPreload()
+            val previousSessionId = player.getAudioSessionId()
+            val recovered =
+                try {
+                    player.prepareAndPlay(
+                        song = song,
+                        resource = resource,
+                        positionMs = player.getRealtimePositionMs(),
+                        resumePlayback = player.wantsPlayback,
+                        positionMsProvider = player::getRealtimePositionMs,
+                        playWhenReadyProvider = { player.wantsPlayback },
+                        shouldCommit = {
+                            player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+                                player.latestQueuePlaybackRequestId == queueRequestId &&
+                                player.currentPlaybackResource.value === resource &&
+                                transitions.crossfadeState.value == null && !videoMode.isVideoModeResolving.value
+                        },
+                        recoveryPlaybackInstanceId = failedPlaybackInstanceId,
+                        freshAudioSession = true,
+                    )
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    PlaybackEventLog.warn(PlaybackEventKind.RECOVERY, "Android Bluetooth output replacement failed.", error = error)
+                    false
+                }
+            PlaybackEventLog.info(
+                PlaybackEventKind.RECOVERY,
+                "Android Bluetooth output replacement finished.",
+                videoId = videoId,
+                details =
+                    mapOf(
+                        "recovered" to recovered.toString(),
+                        "previousAudioSessionId" to previousSessionId.toString(),
+                        "audioSessionId" to player.getAudioSessionId().toString(),
+                        "playbackPositionMs" to player.getRealtimePositionMs().toString(),
+                    ),
+            )
+            return
+        }
+        transitions.cancelAndroidCrossfade()
+        transitions.cancelNextTrackPreload()
         if (!PlaybackRecoveryPolicy.canRecover(failure)) {
             failure.cause?.let { cause ->
                 PlaybackErrorReporter.report(

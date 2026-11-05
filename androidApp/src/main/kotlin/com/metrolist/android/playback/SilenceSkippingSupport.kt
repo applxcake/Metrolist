@@ -43,6 +43,7 @@ internal class SilenceSkippingSupport(
     context: Context,
     vararg extraProcessors: AudioProcessor,
     onAudioOutputEvent: ((String, Map<String, String>) -> Unit)? = null,
+    onOutputSignal: (AudioOutputSignal) -> Unit = {},
 ) {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val detector = SilenceDetectorAudioProcessor()
@@ -72,6 +73,7 @@ internal class SilenceSkippingSupport(
                     outputProvider = {
                         audioPositionDiagnostics.wrap(
                             AudioTrackAudioOutputProvider.Builder(context).build(),
+                            onOutputSignal = onOutputSignal,
                             onOutputEvent =
                                 onAudioOutputEvent?.let { callback ->
                                     { event, details ->

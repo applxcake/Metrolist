@@ -302,6 +302,7 @@ internal fun shouldRecoverPlaybackAfterScreenOffFocusLoss(
 class ExoPlaybackPlayer(
     context: Context,
     private val onPlaybackCommand: () -> Unit = {},
+    private val isVideoTransitionPending: () -> Boolean = { false },
     private val isCasting: () -> Boolean = { false },
 ) : AndroidPlaybackPlayer {
     private val context = context.applicationContext
@@ -332,6 +333,7 @@ class ExoPlaybackPlayer(
     private var offloadFailed = false
     private val progressWatchdog = PlaybackProgressWatchdog()
     private var audioOutputEnabled = true
+    private var outputRecoveryState = AudioOutputRecoveryState()
 
     private fun createPlayer(
         bufferForPlaybackMs: Int = 2_000,
@@ -339,15 +341,29 @@ class ExoPlaybackPlayer(
     ): ExoPlayer {
         val normalization = NormalizationAudioProcessor { it.normalizationGain() }
         lateinit var createdPlayer: ExoPlayer
+        var routeObserved = false
         val silence =
-            SilenceSkippingSupport(context, normalization, onAudioOutputEvent = { event, details ->
-                scope.launch {
-                    recordPlaybackState(
-                        "Android audio output $event.",
-                        outputDiagnosticDetails(createdPlayer) + details,
-                    )
-                }
-            })
+            SilenceSkippingSupport(
+                context,
+                normalization,
+                onAudioOutputEvent = { event, details ->
+                    scope.launch {
+                        recordPlaybackState(
+                            "Android audio output $event.",
+                            outputDiagnosticDetails(createdPlayer) + details,
+                        )
+                    }
+                },
+                onOutputSignal = { signal ->
+                    scope.launch {
+                        if (createdPlayer === exo) {
+                            val initialRoute = !routeObserved
+                            if (signal.routeId != null) routeObserved = true
+                            maybeRecoverAudioOutput(signal.copy(initialRoute = initialRoute))
+                        }
+                    }
+                },
+            )
         silence.renderersFactory.setEnableAudioOutputPlaybackParameters(Settings.shared.audioTrackPlaybackParams)
         return ExoPlayer
             .Builder(context)
@@ -1720,6 +1736,7 @@ class ExoPlaybackPlayer(
         )
 
     override fun startNextPlayback(): Boolean {
+        if (playbackTransitions.recovering) return false
         val candidate = nextPlayer ?: return false
         if (nextFailed || candidate.playerError != null || candidate.playbackState == Player.STATE_ENDED) return false
         nextStarted = true
@@ -1999,6 +2016,7 @@ class ExoPlaybackPlayer(
         positionMsProvider: (() -> Long)?,
         playWhenReadyProvider: (() -> Boolean)?,
         replaceInForeground: Boolean,
+        freshAudioSession: Boolean,
     ): Boolean =
         withContext(Dispatchers.Main.immediate) {
             Timber.tag(MUSIC_VIDEO_TAG).d(
@@ -2052,7 +2070,7 @@ class ExoPlaybackPlayer(
             val previousInstance = currentInstance
             val previousPosition = previousPlayer.currentPosition.coerceAtLeast(0L)
             // A queue selection starts a new timeline and must not wait for a same-track warm swap.
-            val prepareInBackground = previousInstance > 0L && !replaceInForeground && !queueTrackChangePending
+            val prepareInBackground = previousInstance > 0L && (freshAudioSession || !replaceInForeground) && !queueTrackChangePending
             val initialTargetPosition = positionMs.coerceAtLeast(0L)
 
             val targetPlaying =
@@ -2096,6 +2114,7 @@ class ExoPlaybackPlayer(
                     "recoveryPlaybackInstanceId" to (recoveryPlaybackInstanceId?.toString() ?: "none"),
                     "replaceCurrentQueueItem" to replaceCurrentQueueItem.toString(),
                     "prepareInBackground" to prepareInBackground.toString(),
+                    "freshAudioSession" to freshAudioSession.toString(),
                     "hasVideo" to preparedResource.hasVideo.toString(),
                 )
             PlaybackEventLog.info(
@@ -2181,7 +2200,8 @@ class ExoPlaybackPlayer(
                     candidate.volume = 0f
                     setPlaybackParameters(candidate, currentTempoPitch())
                     candidate.setPreferredAudioDevice(preferredAudioDevice)
-                    previousPlayer.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
+                    // A new ExoPlayer generates its own session unless we explicitly reuse the old one.
+                    if (!freshAudioSession) previousPlayer.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
                     candidate.playWhenReady = !stalledSourceReplacement && warmingPlayback()
                     val preparation =
                         if (stalledSourceReplacement) {
@@ -2334,6 +2354,14 @@ class ExoPlaybackPlayer(
                         initialTargetPosition
                     }
                 val continuePlaying = targetPlaying()
+                if (freshAudioSession && (
+                        candidate === previousPlayer || candidate.audioSessionId <= 0 ||
+                            candidate.audioSessionId == previousPlayer.audioSessionId
+                    )
+                ) {
+                    onPrepareFailure(IOException("Media3 replacement did not create a fresh audio session"))
+                    return@withContext false
+                }
                 if (
                     prepareInBackground && !stalledSourceReplacement &&
                     shouldRetargetWarmedReplacement(targetPosition, candidate.currentPosition, warmingPlayback())
@@ -2654,6 +2682,7 @@ class ExoPlaybackPlayer(
             }
         }
         updateSourcePosition()
+        maybeRecoverAudioOutput()
         if (progressWatchdog.observe(
                 playbackInstanceId = currentInstance,
                 positionMs = position,
@@ -2765,12 +2794,52 @@ class ExoPlaybackPlayer(
         emitPlaybackFailure(failure)
     }
 
-    private fun emitPlaybackFailure(failure: PlaybackFailure) {
+    private fun maybeRecoverAudioOutput(signal: AudioOutputSignal? = null) {
+        val decision =
+            decideAudioOutputRecovery(
+                state = outputRecoveryState,
+                signal = signal,
+                eligible =
+                    controllerClock == null && !isCasting() && !isVideoTransitionPending() && audioOutputEnabled && exo.volume > 0f &&
+                        currentInstance > 0L && currentResource != null && exo.isPlaying &&
+                        !playbackTransitions.pending.value && !nextStarted && transitionGain == 1f &&
+                        streamFailureState.subscriptionCount.value > 0,
+                nowMs = SystemClock.elapsedRealtime(),
+            )
+        outputRecoveryState = decision.state
+        if (!decision.rebuild) return
+        recordPlaybackState(
+            "Android Bluetooth output recovery requested.",
+            mapOf(
+                "outputRecoveryRouteId" to decision.state.routeId.toString(),
+                "outputRecoverySignal" to if (signal?.stalled == true) "timestamp_stalled" else "route_changed",
+            ),
+        )
+        emitPlaybackFailure(
+            PlaybackFailure(
+                stage = "audio_output",
+                message = "Bluetooth audio route changed or PCM output stalled",
+                sourceName = "Media3",
+                videoId = currentResource?.videoId,
+                playbackInstanceId = currentInstance,
+                playbackPositionMs = getRealtimePositionMs(),
+                resumePlayback = wantsPlayback,
+                isMediaSourceFailure = false,
+                category = PlaybackFailureCategory.RENDERER,
+            ),
+            freshAudioSession = true,
+        )
+    }
+
+    private fun emitPlaybackFailure(
+        failure: PlaybackFailure,
+        freshAudioSession: Boolean = false,
+    ) {
         if (streamFailureState.subscriptionCount.value == 0 || playbackTransitions.recovering) return
         if (PlaybackNetworkRecovery.handles(failure.category)) pendingNetworkRecovery = failure
         val transitionId = ++playbackRecoveryCounter
         playbackTransitions.beginRecovery(transitionId)
-        if (!streamFailureState.tryEmit(AndroidPlaybackRecoveryRequest(transitionId, failure))) {
+        if (!streamFailureState.tryEmit(AndroidPlaybackRecoveryRequest(transitionId, failure, freshAudioSession))) {
             playbackTransitions.finishRecovery(transitionId)
         }
     }
