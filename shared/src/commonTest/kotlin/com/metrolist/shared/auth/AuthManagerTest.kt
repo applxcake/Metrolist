@@ -47,6 +47,29 @@ class AuthManagerTest {
     }
 
     @Test
+    fun logoutClearsCredentialsAndPendingPlaysBeforeWaitingForBrowserCookies() =
+        runTest {
+            val auth = AuthManager()
+            auth.saveCredentials("SAPISID=old", "visitor", "old-sync", AccountInfo("Old", null, null, null))
+            Settings.shared.queuedYouTubeHistoryJson = "[{\"old\":true}]"
+            val clearing = CompletableDeferred<Unit>()
+            val cleared = CompletableDeferred<Unit>()
+            val logout =
+                launch {
+                    auth.clearAllCredentials {
+                        clearing.complete(Unit)
+                        cleared.await()
+                    }
+                }
+            clearing.await()
+            assertFalse(auth.isLoggedIn)
+            assertFalse(GlobalYouTubeRepository.instance.isPlaybackReportingEnabled())
+            assertEquals("[]", Settings.shared.queuedYouTubeHistoryJson)
+            cleared.complete(Unit)
+            logout.join()
+        }
+
+    @Test
     fun visitorDataFromStartupCannotOverwriteANewerLoginOrLogout() =
         runTest {
             for (signIn in listOf(false, true)) {

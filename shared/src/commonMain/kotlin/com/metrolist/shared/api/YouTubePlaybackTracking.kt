@@ -95,7 +95,8 @@ internal class YouTubePlaybackTracking(
             null
         }
 
-    internal fun isPlaybackReportingEnabled(): Boolean = !Settings.shared.pauseListenHistory
+    internal fun isPlaybackReportingEnabled(): Boolean =
+        innerTube.hasSapCookieAuth() && Settings.shared.ytmSync && !Settings.shared.pauseListenHistory
 
     internal suspend fun registerPlayback(
         playbackTrackingUrl: String,

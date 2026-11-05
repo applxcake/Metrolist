@@ -2,6 +2,7 @@ package com.metrolist.shared.db
 
 import androidx.room.RoomRawQuery
 import com.metrolist.shared.api.YouTubeHistoryEntry
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.daos.HistoryRow
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.HistoryProvenance
@@ -10,8 +11,8 @@ import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.DatePeriod
@@ -73,6 +74,8 @@ private fun Long.historyTimestamp() = Instant.fromEpochMilliseconds(this).toLoca
 
 private val historySyncMutex = Mutex()
 private var lastHistorySyncMs = 0L
+private var lastHistorySyncSession: YouTubeRepository.PlaybackTrackingSession? = null
+private var lastHistorySyncDatabase: MusicDatabase? = null
 
 private fun Long.historyDay(): LocalDate = Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.currentSystemDefault()).date
 
@@ -89,6 +92,7 @@ data class HistorySyncRow(
     val remoteFeedbackToken: String?,
     val playTimeMs: Long?,
     val remoteSynced: Boolean,
+    val remoteAccountKey: String? = null,
     val remoteDateLabel: String? = null,
     val remoteOrder: Int = 0,
 )
@@ -125,6 +129,7 @@ internal class HistorySyncIndex(
         row: HistorySyncRow,
         date: RemoteHistoryDate,
         remoteOrder: Int,
+        accountKey: String?,
     ) {
         if (row.source == "YOUTUBE") {
             val key = row.songId to row.playedAt.historyDay()
@@ -137,6 +142,7 @@ internal class HistorySyncIndex(
                 playedAt = date.startMs,
                 source = "YOUTUBE",
                 remoteSynced = true,
+                remoteAccountKey = accountKey,
                 remoteDateLabel = date.label,
                 remoteOrder = remoteOrder,
             ),
@@ -144,21 +150,32 @@ internal class HistorySyncIndex(
     }
 }
 
-internal suspend fun MusicDatabase.historySyncIndex(entries: List<Pair<YouTubeHistoryEntry, RemoteHistoryDate?>>): HistorySyncIndex {
+internal suspend fun MusicDatabase.historySyncIndex(
+    entries: List<Pair<YouTubeHistoryEntry, RemoteHistoryDate?>>,
+    accountKey: String? = null,
+): HistorySyncIndex {
     val rows = mutableMapOf<Long, HistorySyncRow>()
 
     suspend fun read(
         where: String,
         args: List<Any>,
     ) {
+        val accountFilter =
+            if (accountKey != null) {
+                "AND (e.source != 'YOUTUBE' OR e.remoteAccountKey IS NULL OR e.remoteAccountKey = ?)"
+            } else {
+                ""
+            }
+        val queryArgs = args + listOfNotNull(accountKey)
         val query =
             RoomRawQuery(
-                "SELECT e.id, e.songId, e.timestamp AS playedAt, e.source, e.remoteSynced, e.remoteDateLabel, e.remoteOrder, " +
+                "SELECT e.id, e.songId, e.timestamp AS playedAt, e.source, e.remoteSynced, " +
+                    "e.remoteAccountKey, e.remoteDateLabel, e.remoteOrder, " +
                     "COALESCE(h.remoteFeedbackToken, e.remoteFeedbackToken) AS remoteFeedbackToken, " +
                     "CASE WHEN e.playTimeKnown THEN e.playTime ELSE NULL END AS playTimeMs " +
-                    "FROM event e LEFT JOIN history_snapshot h ON h.eventId = e.id WHERE $where ORDER BY e.timestamp DESC, e.id DESC",
+                    "FROM event e LEFT JOIN history_snapshot h ON h.eventId = e.id WHERE $where $accountFilter ORDER BY e.timestamp DESC, e.id DESC",
             ) { statement ->
-                args.forEachIndexed { index, value ->
+                queryArgs.forEachIndexed { index, value ->
                     when (value) {
                         is String -> statement.bindText(index + 1, value)
                         is Long -> statement.bindLong(index + 1, value)
@@ -191,25 +208,59 @@ internal suspend fun MusicDatabase.historySyncIndex(entries: List<Pair<YouTubeHi
     return HistorySyncIndex(rows.values.sortedWith(compareByDescending<HistorySyncRow> { it.playedAt }.thenByDescending { it.id }))
 }
 
-suspend fun MusicDatabase.syncYouTubeHistory(parseDate: (String, Long, String) -> RemoteHistoryDate?): Boolean =
+internal expect fun parseYouTubeHistoryDate(
+    text: String,
+    now: Long,
+    language: String,
+): RemoteHistoryDate?
+
+suspend fun MusicDatabase.syncYouTubeHistory(
+    parseDate: (String, Long, String) -> RemoteHistoryDate? = ::parseYouTubeHistoryDate,
+): Boolean = syncYouTubeHistory(GlobalYouTubeRepository.instance, parseDate)
+
+internal suspend fun MusicDatabase.syncYouTubeHistory(
+    repository: YouTubeRepository,
+    parseDate: (String, Long, String) -> RemoteHistoryDate? = ::parseYouTubeHistoryDate,
+): Boolean =
     historySyncMutex.withLock {
-        val repository = GlobalYouTubeRepository.instance
         if (!repository.isHistorySyncEnabled()) return@withLock false
+        val session = repository.playbackTrackingSession()
+        val accountKey = repository.playbackReportingAccountKey(session) ?: return@withLock false
         val now = Clock.System.now().toEpochMilliseconds()
-        if (now - lastHistorySyncMs < 5 * 60_000L) return@withLock false
-        val contentLanguage = GlobalInnerTube.instance.locale.hl
+        if (lastHistorySyncDatabase === this && lastHistorySyncSession?.snapshot == session.snapshot &&
+            now - lastHistorySyncMs < 5 * 60_000L
+        ) {
+            return@withLock false
+        }
+
+        fun requireCurrentAccount() {
+            if (!repository.isHistorySyncEnabled() || !repository.isPlaybackTrackingSessionCurrent(session)) {
+                throw CancellationException("History account or privacy settings changed")
+            }
+        }
         val result = repository.getHistoryResult()
+        requireCurrentAccount()
         val dates = mutableMapOf<String, RemoteHistoryDate?>()
         val entries =
             result.entries.map { entry ->
-                entry to dates.getOrPut(entry.playedText) { parseDate(entry.playedText, now, contentLanguage) }
+                entry to dates.getOrPut(entry.playedText) { parseDate(entry.playedText, now, session.snapshot.locale.hl) }
             }
-        val known = historySyncIndex(entries)
-        var changed = false
-        entries.forEachIndexed { index, (entry, date) ->
-            if (applyYouTubeHistoryEntry(entry, date, known, -index)) changed = true
+        val changed =
+            withDatabaseTransaction {
+                val known = historySyncIndex(entries, accountKey)
+                var changed = false
+                entries.forEachIndexed { index, (entry, date) ->
+                    requireCurrentAccount()
+                    if (applyYouTubeHistoryEntry(entry, date, known, -index, accountKey)) changed = true
+                }
+                requireCurrentAccount()
+                changed
+            }
+        if (result.complete) {
+            lastHistorySyncMs = Clock.System.now().toEpochMilliseconds()
+            lastHistorySyncSession = session
+            lastHistorySyncDatabase = this
         }
-        if (result.complete) lastHistorySyncMs = Clock.System.now().toEpochMilliseconds()
         changed
     }
 
@@ -218,9 +269,10 @@ internal suspend fun MusicDatabase.applyYouTubeHistoryEntry(
     date: RemoteHistoryDate?,
     known: HistorySyncIndex? = null,
     remoteOrder: Int = 0,
+    accountKey: String? = null,
 ): Boolean {
     if (entry.song.id.isBlank() || date == null || date.startMs <= 0L) return false
-    val rows = known ?: historySyncIndex(listOf(entry to date))
+    val rows = known ?: historySyncIndex(listOf(entry to date), accountKey)
     val existing =
         rows.find(entry.feedbackToken)
             ?: if (entry.feedbackToken.isNullOrBlank()) rows.findDay(entry.song.id, date.startMs) else null
@@ -228,12 +280,12 @@ internal suspend fun MusicDatabase.applyYouTubeHistoryEntry(
         // A coarse server bucket must never overwrite a measured local playback timestamp.
         if (existing.source != "YOUTUBE") return false
         if (existing.playedAt == date.startMs && existing.remoteDateLabel == date.label &&
-            existing.remoteOrder == remoteOrder && existing.remoteSynced
+            existing.remoteOrder == remoteOrder && existing.remoteSynced && existing.remoteAccountKey == accountKey
         ) {
             return false
         }
-        dao().updateHistoryTimestamp(existing.id, date.startMs.historyTimestamp(), date.label, remoteOrder)
-        rows.update(existing, date, remoteOrder)
+        dao().updateHistoryTimestamp(existing.id, date.startMs.historyTimestamp(), date.label, remoteOrder, accountKey)
+        rows.update(existing, date, remoteOrder, accountKey)
         return true
     }
     val id =
@@ -245,8 +297,11 @@ internal suspend fun MusicDatabase.applyYouTubeHistoryEntry(
             remoteSynced = true,
             remoteDateLabel = date.label,
             remoteOrder = remoteOrder,
+            remoteAccountKey = accountKey,
         ) ?: return false
-    rows.add(HistorySyncRow(id, entry.song.id, date.startMs, "YOUTUBE", entry.feedbackToken, null, true, date.label, remoteOrder))
+    rows.add(
+        HistorySyncRow(id, entry.song.id, date.startMs, "YOUTUBE", entry.feedbackToken, null, true, accountKey, date.label, remoteOrder),
+    )
     return true
 }
 
@@ -343,6 +398,7 @@ suspend fun MusicDatabase.recordHistoryPlay(
     playTimeMs: Long? = null,
     remoteDateLabel: String? = null,
     remoteOrder: Int = 0,
+    remoteAccountKey: String? = null,
 ): Long? {
     if (song.id.isBlank()) return null
     return withDatabaseTransaction {
@@ -363,6 +419,7 @@ suspend fun MusicDatabase.recordHistoryPlay(
                     remoteFeedbackToken = token,
                     remoteSynced = remoteSynced,
                     remoteDateLabel = remoteDateLabel,
+                    remoteAccountKey = remoteAccountKey,
                     remoteOrder = remoteOrder,
                 ),
             )

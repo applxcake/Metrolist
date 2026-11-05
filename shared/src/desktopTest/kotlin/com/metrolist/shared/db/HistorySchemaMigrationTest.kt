@@ -29,6 +29,7 @@ class HistorySchemaMigrationTest {
             try {
                 fun exec(sql: String) = connection.prepare(sql).use { it.step() }
                 exec("ALTER TABLE song DROP COLUMN isUnavailable")
+                exec("ALTER TABLE event DROP COLUMN remoteAccountKey")
                 exec("ALTER TABLE event DROP COLUMN remoteDateLabel")
                 exec("ALTER TABLE event DROP COLUMN remoteOrder")
                 exec("ALTER TABLE lyrics DROP COLUMN isUserSelected")

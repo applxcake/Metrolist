@@ -26,11 +26,18 @@ internal class YouTubeHistoryOperations(
                 return YouTubeHistoryResult(emptyList(), complete = true)
             }
 
+            fun requireHistorySync() {
+                requireCurrentSession(requestSession)
+                if (!Settings.shared.ytmSync || Settings.shared.pauseListenHistory) {
+                    throw CancellationException("History sync disabled")
+                }
+            }
+
             suspend fun loadPage(
                 browseId: String? = null,
                 continuation: String? = null,
             ): BrowseResponse {
-                requireCurrentSession(requestSession)
+                requireHistorySync()
                 val response =
                     innerTube.browse(
                         YouTubeClient.WEB_REMIX,
@@ -38,9 +45,9 @@ internal class YouTubeHistoryOperations(
                         continuation = continuation,
                         setLogin = true,
                     )
-                requireCurrentSession(requestSession)
+                requireHistorySync()
                 check(response.status.isSuccess()) { "History browse failed with HTTP ${response.status.value}" }
-                return response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT).also { requireCurrentSession(requestSession) }
+                return response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT).also { requireHistorySync() }
             }
 
             val first = parseHistoryResponse(loadPage(browseId = "FEmusic_history"))
@@ -48,7 +55,7 @@ internal class YouTubeHistoryOperations(
                 collectPageBranches(first, maxRequests = Int.MAX_VALUE) { branch ->
                     parseHistoryResponse(loadPage(continuation = branch.token), branch.sectionTitle)
                 }
-            requireCurrentSession(requestSession)
+            requireHistorySync()
             YouTubeHistoryResult(result.items, result.complete)
         } catch (e: CancellationException) {
             throw e
@@ -58,7 +65,7 @@ internal class YouTubeHistoryOperations(
 
     suspend fun removeHistoryItems(feedbackTokens: List<String>) {
         val tokens = feedbackTokens.filter { it.isNotBlank() }
-        if (tokens.isEmpty() || !isYouTubeHistoryAvailable()) return
+        if (tokens.isEmpty() || !isHistorySyncEnabled()) return
         val response = innerTube.feedback(YouTubeClient.WEB_REMIX, tokens)
         check(response.status.isSuccess()) { "History removal failed with HTTP ${response.status.value}" }
     }

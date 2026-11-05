@@ -118,7 +118,9 @@ class YouTubePlaybackReporter internal constructor(
                 return
             }
             val current = session
-            if (current != null && current.playbackInstanceId != playbackInstanceId) {
+            if (current != null &&
+                (current.playbackInstanceId != playbackInstanceId || current.accountKey != repository.playbackReportingAccountKey())
+            ) {
                 finishLocked(current, endPositionMs = null)
             }
 
@@ -406,7 +408,9 @@ class YouTubePlaybackReporter internal constructor(
             synchronized(lock) { active.deferred = tracking?.playbackUrl == null }
             for (ping in active.pings) {
                 if (!isReportingEnabled(active)) {
-                    active.pendingId()?.let { PendingYouTubePlaybackReportStore.remove(it) }
+                    if (active.accountKey == repository.playbackReportingAccountKey()) {
+                        active.pendingId()?.let { PendingYouTubePlaybackReportStore.remove(it) }
+                    }
                     onPingResult(ping.result(active.clientPlaybackNonce, success = false))
                     continue
                 }
@@ -530,6 +534,7 @@ class YouTubePlaybackReporter internal constructor(
                                         listOf(
                                             queueYouTubeHistoryWhenOffline,
                                             pauseListenHistory,
+                                            ytmSync,
                                             innerTubeCookie,
                                             dataSyncId,
                                             innerTubeAuthUser,

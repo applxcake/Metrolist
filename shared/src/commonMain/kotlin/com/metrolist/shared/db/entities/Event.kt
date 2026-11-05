@@ -37,6 +37,7 @@ data class Event(
     val remoteFeedbackToken: String? = null,
     @ColumnInfo(defaultValue = "0") val remoteSynced: Boolean = false,
     val remoteDateLabel: String? = null,
+    val remoteAccountKey: String? = null,
     @ColumnInfo(defaultValue = "0") val remoteOrder: Int = 0,
 )
 

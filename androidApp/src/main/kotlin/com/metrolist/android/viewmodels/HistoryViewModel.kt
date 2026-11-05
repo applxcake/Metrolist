@@ -50,7 +50,7 @@ class HistoryViewModel internal constructor(
         repository::deleteHistoryEntries,
         repository::updateHistoryEntry,
         repository::syncFromYouTubeHistory,
-        { GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable() },
+        { GlobalYouTubeRepository.instance.isHistorySyncEnabled() },
     )
 
     private val _uiState = MutableStateFlow(HistoryUiState())

@@ -229,5 +229,5 @@ class HistoryScreenState(
     }
 
     val canDeleteRemote: Boolean
-        get() = GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()
+        get() = GlobalYouTubeRepository.instance.isHistorySyncEnabled()
 }

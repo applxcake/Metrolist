@@ -2,6 +2,7 @@ package com.metrolist.android.ui.screens
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +20,7 @@ import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupContent
@@ -35,6 +37,13 @@ fun HistoryScreen(
     onNavigateBack: () -> Unit,
     viewModel: HistoryViewModel = koinViewModel(),
 ) {
+    LaunchedEffect(
+        Settings.shared.innerTubeCookie,
+        Settings.shared.dataSyncId,
+        Settings.shared.innerTubeAuthUser,
+        Settings.shared.ytmSync,
+        Settings.shared.pauseListenHistory,
+    ) { viewModel.loadHistory() }
     val uiState by viewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current ?: return
     var menuEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }

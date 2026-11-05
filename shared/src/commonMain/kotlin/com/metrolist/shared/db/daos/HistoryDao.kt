@@ -225,12 +225,15 @@ interface HistoryDao {
         remoteSynced: Boolean,
     )
 
-    @Query("UPDATE event SET timestamp = :timestamp, remoteDateLabel = :label, remoteOrder = :remoteOrder, remoteSynced = 1 WHERE id = :id")
+    @Query(
+        "UPDATE event SET timestamp = :timestamp, remoteDateLabel = :label, remoteOrder = :remoteOrder, remoteSynced = 1, remoteAccountKey = :accountKey WHERE id = :id",
+    )
     suspend fun updateHistoryTimestamp(
         id: Long,
         timestamp: LocalDateTime,
         label: String,
         remoteOrder: Int,
+        accountKey: String?,
     )
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

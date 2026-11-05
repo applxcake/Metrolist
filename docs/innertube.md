@@ -69,6 +69,16 @@ Content language and country follow user settings or the system locale. For Syst
 
 Playlist imports disable offline search fallback and report exhausted search failures separately from unmatched songs. Metadata matching compares title and artist, accepts a match when at least one source artist is present for collaborations, rejects conflicting durations, and prefers the source album; unresolved tracks remain available for review. Spotify import also attempts tracks marked unavailable by Spotify because that availability does not determine whether they can be found on YouTube Music. Provider playlist artwork is stored as the imported playlist cover, but generated mosaics are treated as missing artwork. Playlists without an explicit photo use the Metrolist logo instead of a generated collage. Local playlist writes are atomic. Spotify link imports fail when continuation loading cannot establish a complete source playlist.
 
+## Listening history
+
+Android, desktop and iOS use the shared playback reporter. Playback and watchtime requests require a signed-in account, YouTube sync enabled and listening history unpaused. Disabling sync keeps local recording active. Pausing listening history also pauses local recording. Logout invalidates the active session and clears pending reports before browser cookie cleanup.
+
+The existing offline-history preference controls persistence of failed reports. Queued reports retain their originating `dataSyncId` and auth-user index. Replay checks the active account and privacy settings before every request, including after waits. Switching accounts leaves the other account's pending reports unsent.
+
+History displays the latest play per song after merging local events with the active account's cached YouTube history. Search, sorting, paging and selection use that same set of rows. The database retains all events and measured local listening times for statistics. Imported remote events carry their account key. Signed-out or sync-disabled History shows local events only; remote events with unknown ownership remain stored until a sync can identify them. Refresh checks the originating session before committing imported rows, and its five-minute throttle belongs to the database and session.
+
+Shared mobile History imports remote history on opening and refresh. Android and desktop retain their repository import paths. iOS resolves localized server headings with Foundation date formatters and stores calendar buckets rather than invented exact play times.
+
 ## Uploads and playback
 
 Android and desktop accept MP3, M4A, WMA, FLAC, OGG and Ogg Opus (`.opus`) uploads. The desktop picker uses the shared extension list; Android also accepts the `application/ogg` MIME type. YouTube Music's [web uploader](https://music.youtube.com/) accepts `audio/ogg`, the MIME type for [Ogg Opus](https://www.rfc-editor.org/rfc/rfc7845#section-9). Its [documented upload formats](https://support.google.com/youtubemusic/answer/9716522) and current web uploader exclude WAV. WAV and other unsupported files show a localized error asking the user to convert them before uploading; Metrolist does not transcode them. Format rejection must not open the file stream or send an upload request.

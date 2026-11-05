@@ -7,6 +7,7 @@ import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -508,6 +509,21 @@ fun MusicDatabase.mostPlayedHistorySongs(limit: Int = 100): Flow<List<SongItem>>
             }
         }.flowOn(Dispatchers.Default)
 
+private fun visibleHistoryAccountKey(): String =
+    GlobalYouTubeRepository.instance.let { repository ->
+        if (repository.isHistorySyncEnabled()) repository.playbackReportingAccountKey().orEmpty() else ""
+    }
+
+private fun latestHistorySongFilter(
+    sinceMs: Long?,
+    untilMs: Long?,
+): String =
+    "AND (e.source != 'YOUTUBE' OR e.remoteAccountKey = ?) " +
+        "AND e.id = (SELECT latest.id FROM event latest WHERE latest.songId = e.songId " +
+        "AND (latest.source != 'YOUTUBE' OR latest.remoteAccountKey = ?) " +
+        "AND latest.timestamp BETWEEN ${sinceMs ?: Long.MIN_VALUE} AND ${untilMs ?: Long.MAX_VALUE} " +
+        "ORDER BY latest.timestamp DESC, latest.remoteOrder DESC, latest.id DESC LIMIT 1)"
+
 internal suspend fun MusicDatabase.visibleHistoryRows(
     limit: Int,
     sinceMs: Long?,
@@ -529,10 +545,8 @@ internal suspend fun MusicDatabase.visibleHistoryRows(
                     ?.let {
                         "AND e.timestamp <= ${it.playedAt} AND (e.timestamp < ${it.playedAt} OR e.remoteOrder < ${it.remoteOrder} OR (e.remoteOrder = ${it.remoteOrder} AND e.id < ${it.id}))"
                     }.orEmpty()
-            val distinctSongs =
-                "AND e.id = (SELECT latest.id FROM event latest WHERE latest.songId = e.songId " +
-                    "AND latest.timestamp BETWEEN ${sinceMs ?: Long.MIN_VALUE} AND ${untilMs ?: Long.MAX_VALUE} " +
-                    "ORDER BY latest.timestamp DESC, latest.remoteOrder DESC, latest.id DESC LIMIT 1)"
+            val accountKey = visibleHistoryAccountKey()
+            val distinctSongs = latestHistorySongFilter(sinceMs, untilMs)
             val search = historySearch(query)
             val order = historyOrder(sortMode, direction)
             dao()
@@ -550,7 +564,7 @@ internal suspend fun MusicDatabase.visibleHistoryRows(
                         untilMs ?: Long.MAX_VALUE,
                         catalogArtistIds,
                         "$cursor $distinctSongs ${search.first} ORDER BY $order LIMIT $limit OFFSET $offset",
-                        suffixArgs = search.second,
+                        suffixArgs = listOf(accountKey, accountKey) + search.second,
                     ),
                 ).map { it.toStoredHistoryRow() }
         }
@@ -629,6 +643,7 @@ suspend fun MusicDatabase.visibleHistoryIds(
     withContext(Dispatchers.Default) {
         withHistoryStatExclusions {
             val search = historySearch(query)
+            val accountKey = visibleHistoryAccountKey()
             dao()
                 .historyIds(
                     historyStatsQuery(
@@ -636,8 +651,8 @@ suspend fun MusicDatabase.visibleHistoryIds(
                         Long.MIN_VALUE,
                         Long.MAX_VALUE,
                         catalogArtistIds,
-                        search.first,
-                        suffixArgs = search.second,
+                        "${latestHistorySongFilter(null, null)} ${search.first}",
+                        suffixArgs = listOf(accountKey, accountKey) + search.second,
                     ),
                 ).toSet()
         }

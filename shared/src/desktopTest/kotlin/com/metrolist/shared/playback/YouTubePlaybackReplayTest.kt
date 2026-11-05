@@ -64,6 +64,77 @@ class YouTubePlaybackReplayTest {
     }
 
     @Test
+    fun drainSendsOnlyPingsOwnedByTheCurrentAccount() =
+        runTest(testDispatcher) {
+            val requests = mutableListOf<Url>()
+            val client =
+                client {
+                    requests += it
+                    HttpStatusCode.NoContent
+                }
+            val repository = repository(client)
+            val own = report(repository)
+            val other = own.copy(id = "other", accountKey = "datasync:account-b:0", clientPlaybackNonce = "other-cpn")
+            PendingYouTubePlaybackReportStore.upsert(other)
+            PendingYouTubePlaybackReportStore.upsert(own)
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
+            try {
+                val reporter = YouTubePlaybackReporter(scope, repository, replayDelay = {})
+                reporter.awaitPendingPings()
+                assertEquals(listOf(other), PendingYouTubePlaybackReportStore.all())
+                val pings = requests.filter { it.encodedPath.startsWith("/api/stats/") }
+                assertEquals(2, pings.size)
+                assertTrue(pings.all { it.parameters["cpn"] == own.clientPlaybackNonce })
+            } finally {
+                scope.coroutineContext[Job]!!.cancelAndJoin()
+                client.close()
+            }
+        }
+
+    @Test
+    fun logoutPauseAndSyncDisablingStopReplayBetweenPings() =
+        runTest(testDispatcher) {
+            for (disable in listOf("logout", "pause", "sync")) {
+                Settings.shared.pauseListenHistory = false
+                Settings.shared.ytmSync = true
+                PendingYouTubePlaybackReportStore.clear()
+                val requests = mutableListOf<Url>()
+                val client =
+                    client {
+                        requests += it
+                        HttpStatusCode.NoContent
+                    }
+                val tube = InnerTube(client).apply { replaceSession("SAPISID=test", "visitor", "account-a", "0", true) }
+                val repository = YouTubeRepository(tube)
+                PendingYouTubePlaybackReportStore.upsert(report(repository))
+                val scope = CoroutineScope(coroutineContext + SupervisorJob())
+                try {
+                    val reporter =
+                        YouTubePlaybackReporter(scope, repository, replayDelay = {
+                            when (disable) {
+                                "logout" -> tube.replaceSession(null, null, null, "0", false)
+                                "pause" -> Settings.shared.pauseListenHistory = true
+                                "sync" -> Settings.shared.ytmSync = false
+                            }
+                        })
+                    reporter.awaitPendingPings()
+                    assertEquals(1, requests.count { it.encodedPath.endsWith("playback") }, disable)
+                    assertFalse(requests.any { it.encodedPath.endsWith("watchtime") }, disable)
+                    assertEquals(
+                        1,
+                        PendingYouTubePlaybackReportStore
+                            .all()
+                            .single()
+                            .pings.size,
+                    )
+                } finally {
+                    scope.coroutineContext[Job]!!.cancelAndJoin()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
     fun timerRetriesOnlyRemainingPingsWithoutRestartingPlayback() =
         runTest(testDispatcher) {
             val requests = mutableListOf<Url>()
