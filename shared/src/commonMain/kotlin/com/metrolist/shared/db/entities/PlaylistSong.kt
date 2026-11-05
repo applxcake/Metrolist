@@ -5,15 +5,15 @@
 
 package com.metrolist.shared.db.entities
 
-import androidx.room.Embedded
-import androidx.room.Relation
+import androidx.room3.Embedded
+import androidx.room3.Relation
 import com.metrolist.shared.model.SongItem
 
 data class PlaylistSong(
     @Embedded val map: PlaylistSongMap,
     @Relation(
-        parentColumn = "songId",
-        entityColumn = "id",
+        parentColumns = ["songId"],
+        entityColumns = ["id"],
         entity = SongEntity::class,
     )
     val song: Song,

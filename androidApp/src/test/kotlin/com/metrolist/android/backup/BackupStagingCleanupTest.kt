@@ -6,10 +6,12 @@ import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
 import com.metrolist.shared.backup.BACKUP_SETTINGS_ENTRY
 import com.metrolist.shared.db.DATABASE_VERSION
+import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -73,6 +75,12 @@ class BackupStagingCleanupTest {
             val database = getDatabaseBuilder(context).build()
             val archive = File(context.cacheDir, "invalid.zip")
             try {
+                database.dao().upsert(SongEntity(id = "original", title = "Keep my library"))
+                val originalFiles =
+                    listOf("", "-wal").associate { suffix ->
+                        val file = File(context.getDatabasePath(BACKUP_DATABASE_ENTRY).path + suffix)
+                        file to file.takeIf { it.exists() }?.readBytes()
+                    }
                 ZipOutputStream(archive.outputStream()).use { zip ->
                     listOf(
                         BACKUP_DATABASE_ENTRY to "database bytes",
@@ -88,6 +96,17 @@ class BackupStagingCleanupTest {
                 assertFalse(File(context.cacheDir, "restore-$BACKUP_DATABASE_ENTRY").exists())
                 assertFalse(File(context.cacheDir, "restore-$BACKUP_SETTINGS_ENTRY").exists())
                 assertFalse(BackupRestoreManager.hasPendingRestore(context))
+                originalFiles.forEach { (file, bytes) ->
+                    if (bytes == null) assertFalse(file.exists()) else assertArrayEquals(bytes, file.readBytes())
+                }
+                assertEquals(
+                    "Keep my library",
+                    database
+                        .dao()
+                        .getSongById("original")
+                        ?.song
+                        ?.title,
+                )
             } finally {
                 database.close()
                 archive.delete()

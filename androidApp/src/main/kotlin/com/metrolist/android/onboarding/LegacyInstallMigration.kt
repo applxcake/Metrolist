@@ -2,6 +2,7 @@ package com.metrolist.android.onboarding
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import androidx.room3.useReaderConnection
 import com.metrolist.android.backup.BackupRestoreManager
 import com.metrolist.android.backup.createFrameworkDatabaseSnapshot
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
@@ -55,7 +56,7 @@ class LegacyInstallMigration(
             runOperation { startFreshBlocking() }.also { _operationResult.value = it }
         }
 
-    private fun startFreshBlocking() {
+    private suspend fun startFreshBlocking() {
         check(hasLegacyInstallation()) { "No legacy Metrolist database was found" }
         val recovery = File(context.filesDir, "legacy-library-recovery/${UUID.randomUUID()}")
         check(recovery.mkdirs()) { "Could not create library recovery directory" }
@@ -71,7 +72,7 @@ class LegacyInstallMigration(
             }
             val emptyDatabase = getDatabaseBuilder(context).build()
             try {
-                emptyDatabase.openHelper.writableDatabase
+                emptyDatabase.useReaderConnection { }
             } finally {
                 emptyDatabase.close()
             }
@@ -90,7 +91,7 @@ class LegacyInstallMigration(
         _operationResult.value = null
     }
 
-    private suspend fun runOperation(block: () -> Unit): Result<Unit> {
+    private suspend fun runOperation(block: suspend () -> Unit): Result<Unit> {
         _operationInProgress.value = true
         return try {
             withContext(NonCancellable + Dispatchers.IO) {
@@ -106,7 +107,7 @@ class LegacyInstallMigration(
         }
     }
 
-    private fun migrateBlocking() {
+    private suspend fun migrateBlocking() {
         check(hasLegacyInstallation()) { "No legacy Metrolist database was found" }
         val current = context.getDatabasePath(DATABASE_NAME)
         val snapshot = File(context.cacheDir, "onboarding-legacy-$BACKUP_DATABASE_ENTRY")
@@ -119,7 +120,7 @@ class LegacyInstallMigration(
             backups += archiveDatabaseFiles()
             migrationMarker.writeText(MARKER_ARCHIVED)
             val emptyDatabase = getDatabaseBuilder(context).build()
-            emptyDatabase.openHelper.writableDatabase
+            emptyDatabase.useReaderConnection { }
             val converter =
                 BackupRestoreManager(
                     context = context,

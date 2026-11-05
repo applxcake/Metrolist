@@ -1,6 +1,7 @@
 package com.metrolist.android.playback
 
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.FormatEntity
@@ -38,7 +39,7 @@ class AudioCachePromotionTest {
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             val context = RuntimeEnvironment.getApplication()
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             val source = File(context.cacheDir, "candidate-lookup.cache").apply { writeBytes(ByteArray(2048)) }
             try {
                 val entry =
@@ -80,7 +81,7 @@ class AudioCachePromotionTest {
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             val context = RuntimeEnvironment.getApplication()
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             val bytes = ByteArray(4096) { (it % 251).toByte() }
             try {
                 for (ranged in listOf(false, true)) {
@@ -155,7 +156,7 @@ class AudioCachePromotionTest {
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             val context = RuntimeEnvironment.getApplication()
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             val source = File(context.cacheDir, "promotion-source.cache")
             val bytes = ByteArray(4096) { (it % 251).toByte() }
             source.writeBytes(bytes)

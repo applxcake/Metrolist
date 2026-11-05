@@ -1,6 +1,6 @@
 package com.metrolist.shared.db
 
-import androidx.room.RoomRawQuery
+import androidx.room3.RoomRawQuery
 import com.metrolist.shared.db.entities.HistoryStatExclusion
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.HistorySortMode

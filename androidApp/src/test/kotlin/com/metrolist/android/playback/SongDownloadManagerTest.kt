@@ -6,7 +6,9 @@ import android.content.ComponentName
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.res.Resources
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
+import com.metrolist.android.db.QueryCallbackDriver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
@@ -50,7 +52,7 @@ class SongDownloadManagerTest {
     fun queueRestorationRunsOffCallerThreadAndEarlyCancellationWaitsForIt() =
         runBlocking {
             val context = RuntimeEnvironment.getApplication()
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             val entered = CountDownLatch(1)
             val release = CountDownLatch(1)
             val readThread = AtomicReference<Thread>()
@@ -118,13 +120,14 @@ class SongDownloadManagerTest {
             val database =
                 Room
                     .inMemoryDatabaseBuilder(context, MusicDatabase::class.java)
-                    .setQueryCallback({ sql, _ ->
-                        if (cancelAtCommit && sql.startsWith("INSERT") && sql.contains("cached_audio")) {
-                            cancelAtCommit = false
-                            runBlocking { downloads.cancel(song).join() }
-                        }
-                    }, { it.run() })
-                    .build()
+                    .setDriver(
+                        QueryCallbackDriver { sql ->
+                            if (cancelAtCommit && sql.startsWith("INSERT") && sql.contains("cached_audio")) {
+                                cancelAtCommit = false
+                                runBlocking { downloads.cancel(song).join() }
+                            }
+                        },
+                    ).build()
             val bytes = ByteArray(4096)
             val client =
                 OkHttpClient
@@ -203,7 +206,7 @@ class SongDownloadManagerTest {
                         throw IllegalStateException("Background start denied")
                 }
             Settings.replaceSharedForTest(Settings(MapSettings()))
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             val manager = SongDownloadManager(context, AudioCacheManager(context, database), database)
             startKoin { modules(module { single { manager } }) }
             try {
@@ -242,13 +245,14 @@ class SongDownloadManagerTest {
             val database =
                 Room
                     .inMemoryDatabaseBuilder(context, MusicDatabase::class.java)
-                    .setQueryCallback({ sql, _ ->
-                        if (sql.startsWith("SELECT * FROM cached_audio WHERE songId")) {
-                            entered.countDown()
-                            check(release.await(10, TimeUnit.SECONDS))
-                        }
-                    }, { it.run() })
-                    .build()
+                    .setDriver(
+                        QueryCallbackDriver { sql ->
+                            if (sql.startsWith("SELECT * FROM cached_audio WHERE songId")) {
+                                entered.countDown()
+                                check(release.await(10, TimeUnit.SECONDS))
+                            }
+                        },
+                    ).build()
             val file = File(context.cacheDir, "restart-download").apply { writeBytes(ByteArray(2048)) }
             var manager: SongDownloadManager? = null
             try {

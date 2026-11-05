@@ -5,22 +5,22 @@
 
 package com.metrolist.shared.db.entities
 
-import androidx.room.Embedded
-import androidx.room.Junction
-import androidx.room.Relation
+import androidx.room3.Embedded
+import androidx.room3.Junction
+import androidx.room3.Relation
 
 data class Album(
     @Embedded
     val album: AlbumEntity,
     @Relation(
         entity = ArtistEntity::class,
-        entityColumn = "id",
-        parentColumn = "id",
+        entityColumns = ["id"],
+        parentColumns = ["id"],
         associateBy =
             Junction(
                 value = AlbumArtistMap::class,
-                parentColumn = "albumId",
-                entityColumn = "artistId",
+                parentColumns = ["albumId"],
+                entityColumns = ["artistId"],
             ),
     )
     val artists: List<ArtistEntity> = emptyList(),

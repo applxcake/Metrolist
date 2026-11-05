@@ -1,6 +1,8 @@
 package com.metrolist.android.playback
 
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
+import com.metrolist.android.db.executeTestSql
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.FormatEntity
@@ -41,7 +43,7 @@ class SharedCacheWebmTest {
                     maxSongCacheSize = 1
                 },
             )
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             val manager = AudioCacheManager(context, database)
             val resource =
                 PlaybackResource(
@@ -82,7 +84,7 @@ class SharedCacheWebmTest {
             val context = RuntimeEnvironment.getApplication()
             // Previously shared entries must migrate even if the current setting is private.
             Settings.replaceSharedForTest(Settings(MapSettings()).apply { audioCacheLocation = AudioCacheManager.LOCATION_INTERNAL })
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             val directory = File(context.cacheDir, "old-shared-cache").apply { mkdirs() }
             val original = File(directory, "track.webm").apply { writeBytes(ByteArray(4096)) }
             val collision = File(directory, "track.opus").apply { writeText("another recording") }
@@ -146,7 +148,7 @@ class SharedCacheWebmTest {
         runBlocking {
             val context = RuntimeEnvironment.getApplication()
             Settings.replaceSharedForTest(Settings(MapSettings()))
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             val directory = File(context.cacheDir, "migration-failures").apply { mkdirs() }
             val entries =
                 listOf("conversion-fails", "too-small", "commit-fails", "success", "private", "download", "m4a").mapIndexed { index, id ->
@@ -177,7 +179,7 @@ class SharedCacheWebmTest {
                 entries.forEach { database.dao().upsert(it) }
                 val format = FormatEntity("commit-fails", 251, "audio/webm", "opus", 128000, 48000, 4096, null, playbackUrl = null)
                 database.dao().upsert(format)
-                database.openHelper.writableDatabase.execSQL(
+                database.executeTestSql(
                     "CREATE TRIGGER reject_format BEFORE INSERT ON format WHEN NEW.id = 'commit-fails' BEGIN SELECT RAISE(ABORT, 'fixture'); END",
                 )
                 val attempted = mutableListOf<String>()
@@ -196,7 +198,7 @@ class SharedCacheWebmTest {
                 assertFalse(File(directory, "commit-fails.opus").exists())
                 assertEquals("audio/ogg", database.dao().cachedAudio("success")!!.mimeType)
                 assertTrue(File(context.cacheDir, "cache-export").listFiles().orEmpty().isEmpty())
-                database.openHelper.writableDatabase.execSQL("DROP TRIGGER reject_format")
+                database.executeTestSql("DROP TRIGGER reject_format")
                 manager.migrateSharedCacheWebm { _, output, _ ->
                     output.writeBytes(ByteArray(2048))
                     true

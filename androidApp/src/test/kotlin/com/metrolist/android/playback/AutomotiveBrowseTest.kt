@@ -7,7 +7,8 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
@@ -106,7 +107,7 @@ class AutomotiveBrowseTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             SongLikeState.refreshFromSettings()
             Settings.shared.hidePodcasts = false
-            database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             client =
                 HttpClient(MockEngine { respond(browseResponse, headers = headersOf(HttpHeaders.ContentType, "application/json")) }) {
                     install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }

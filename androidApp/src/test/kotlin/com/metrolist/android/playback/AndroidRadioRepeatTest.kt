@@ -3,7 +3,8 @@ package com.metrolist.android.playback
 import android.content.ContextWrapper
 import android.content.res.Resources
 import androidx.media3.common.Player
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.RadioQueuePage
@@ -70,7 +71,7 @@ class AndroidRadioRepeatTest {
 
                     override fun getResources(): Resources = labels
                 }
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             try {
                 Settings.shared.autoLoadMore = false
                 PlaybackNetworkStateStore.publish(PlaybackNetworkState("radio-test", true))

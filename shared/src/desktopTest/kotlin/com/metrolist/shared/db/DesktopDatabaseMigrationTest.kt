@@ -4,13 +4,8 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.nio.file.Files
-import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,12 +17,12 @@ import kotlin.test.assertTrue
 class DesktopDatabaseMigrationTest {
     @Test
     fun reportedSchemasUpgradeThroughRoomWithoutLosingLibraryData() =
-        runBlocking {
+        runBlocking<Unit> {
             val directory = createTempDirectory("database-migration").toFile()
             try {
-                listOf(47, 52, 55, 56, 57, 58, 59, 60).forEach { version ->
+                (DATABASE_VERSION downTo 36).forEach { version ->
                     val file = File(directory, "library-$version.db")
-                    createLibrary(file, version)
+                    createHistoricalLibrary(file.absolutePath, version, JdbcSQLiteDriver())
                     val database = getDesktopDatabaseBuilder(file).build()
                     try {
                         assertEquals(
@@ -56,6 +51,7 @@ class DesktopDatabaseMigrationTest {
                         )
                         assertEquals(1, database.dao().eventCount().first())
                         assertTrue(database.pendingScrobbleDao().all().isEmpty())
+                        assertEquals(listOf(historicalSpeedDialItem(version)), database.speedDialDao().getAllOnce())
                         val cached = requireNotNull(database.dao().cachedLyrics("song"))
                         assertEquals("[00:01]Saved source", cached.lyrics)
                         assertEquals("SimpMusic", cached.provider)
@@ -82,12 +78,48 @@ class DesktopDatabaseMigrationTest {
         }
 
     @Test
+    fun version38PreservesExistingSpeedDialMetadataColumns() =
+        runBlocking<Unit> {
+            val directory = createTempDirectory("speed-dial-migration").toFile()
+            val columns = listOf("subtitleIds", "albumId", "albumName")
+            val values = listOf("artist", "album", "Saved album")
+            try {
+                for (shape in 0..7) {
+                    val file = File(directory, "library-$shape.db")
+                    createHistoricalLibrary(file.absolutePath, 38, JdbcSQLiteDriver())
+                    JdbcSQLiteDriver().open(file.path).use { connection ->
+                        columns.forEachIndexed { index, column ->
+                            if (shape and (1 shl index) != 0) {
+                                connection.execSQL("ALTER TABLE speed_dial ADD COLUMN `$column` TEXT")
+                                connection.execSQL("UPDATE speed_dial SET `$column` = '${values[index]}'")
+                            }
+                        }
+                    }
+                    val database = getDesktopDatabaseBuilder(file).build()
+                    try {
+                        val expected =
+                            historicalSpeedDialItem(38).copy(
+                                subtitleIds = values[0].takeIf { shape and 1 != 0 },
+                                albumId = values[1].takeIf { shape and 2 != 0 },
+                                albumName = values[2].takeIf { shape and 4 != 0 },
+                            )
+                        assertEquals(listOf(expected), database.speedDialDao().getAllOnce(), "shape $shape")
+                    } finally {
+                        database.close()
+                    }
+                }
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
+
+    @Test
     fun booleanDefaultsMigrationPreservesRelationsAndNormalizesLegacyTextDefaults() =
-        runBlocking {
+        runBlocking<Unit> {
             val directory = createTempDirectory("database-boolean-defaults").toFile()
             val file = File(directory, "library.db")
             try {
-                createLibrary(file, 58)
+                createHistoricalLibrary(file.absolutePath, 58, JdbcSQLiteDriver())
                 val tables =
                     listOf(
                         "song_artist_map",
@@ -181,11 +213,11 @@ class DesktopDatabaseMigrationTest {
 
     @Test
     fun unknownMigrationPathIsRejectedWithoutDeletingLibraryData() =
-        runBlocking {
+        runBlocking<Unit> {
             val directory = createTempDirectory("database-unknown-version").toFile()
             val file = File(directory, "library.db")
             try {
-                createLibrary(file, 47)
+                createHistoricalLibrary(file.absolutePath, 47, JdbcSQLiteDriver())
                 JdbcSQLiteDriver().open(file.absolutePath).use { it.execSQL("PRAGMA user_version = 35") }
                 val database = getDesktopDatabaseBuilder(file).build()
                 try {
@@ -216,67 +248,4 @@ class DesktopDatabaseMigrationTest {
                 directory.deleteRecursively()
             }
         }
-
-    private fun createLibrary(
-        file: File,
-        version: Int,
-    ) {
-        val schemaPath =
-            sequenceOf(Path.of("schemas"), Path.of("shared/schemas"))
-                .map { it.resolve("com.metrolist.shared.db.MusicDatabase/$version.json") }
-                .first { Files.exists(it) }
-        val schema =
-            Json
-                .parseToJsonElement(Files.readString(schemaPath))
-                .jsonObject
-                .getValue("database")
-                .jsonObject
-        JdbcSQLiteDriver().open(file.absolutePath).use { connection ->
-            schema.getValue("entities").jsonArray.forEach { entity ->
-                val table = entity.jsonObject
-                val name = table.getValue("tableName").jsonPrimitive.content
-                connection.execSQL(
-                    table
-                        .getValue("createSql")
-                        .jsonPrimitive.content
-                        .replace("\${TABLE_NAME}", name),
-                )
-                table["indices"]?.jsonArray?.forEach { index ->
-                    connection.execSQL(
-                        index.jsonObject
-                            .getValue("createSql")
-                            .jsonPrimitive.content
-                            .replace("\${TABLE_NAME}", name),
-                    )
-                }
-            }
-            schema.getValue("views").jsonArray.forEach { view ->
-                val name =
-                    view.jsonObject
-                        .getValue("viewName")
-                        .jsonPrimitive.content
-                connection.execSQL(
-                    view.jsonObject
-                        .getValue("createSql")
-                        .jsonPrimitive.content
-                        .replace("\${VIEW_NAME}", name),
-                )
-            }
-            schema.getValue("setupQueries").jsonArray.forEach { connection.execSQL(it.jsonPrimitive.content) }
-            connection.execSQL("PRAGMA user_version = $version")
-            connection.execSQL("PRAGMA foreign_keys = ON")
-            connection.execSQL(
-                "INSERT INTO song (id, title, duration, liked, totalPlayTime) VALUES ('song', 'Keep my music', 240, 1, 30000)",
-            )
-            connection.execSQL("INSERT INTO playlist (id, name) VALUES ('playlist', 'Keep my playlist')")
-            connection.execSQL("INSERT INTO playlist_song_map (playlistId, songId, position) VALUES ('playlist', 'song', 0)")
-            connection.execSQL("INSERT INTO event (id, songId, timestamp, playTime) VALUES (1, 'song', 1000, 30000)")
-            connection.execSQL(
-                "INSERT INTO lyrics (id, lyrics, provider, offsetMs, translatedLyrics) " +
-                    "VALUES ('song', '[00:01]Saved source', 'SimpMusic', 425, 'Saved translation')",
-            )
-            connection.execSQL("INSERT INTO lyrics (id, lyrics, provider) VALUES ('local', 'My edit', 'METROLIST_LOCAL')")
-            if (version >= 57) connection.execSQL("UPDATE lyrics SET isUserSelected = 1 WHERE id = 'local'")
-        }
-    }
 }

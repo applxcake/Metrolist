@@ -1,6 +1,6 @@
 package com.metrolist.shared.db
 
-import androidx.room.useWriterConnection
+import androidx.room3.useWriterConnection
 import androidx.sqlite.SQLiteException
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.db.entities.ArtistEntity

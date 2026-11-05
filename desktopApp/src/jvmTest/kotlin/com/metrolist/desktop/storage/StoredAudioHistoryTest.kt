@@ -20,7 +20,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
@@ -33,7 +32,6 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -117,7 +115,7 @@ class StoredAudioHistoryTest {
                 assertNull(storedAudioReportingSong(null, database))
                 assertEquals(song, storedAudioReportingSong(song, null))
                 database.close()
-                assertFailsWith<CancellationException> { storedAudioReportingSong(song, database) }
+                assertNull(storedAudioReportingSong(song, database))
             } finally {
                 database.close()
                 path.deleteRecursively()

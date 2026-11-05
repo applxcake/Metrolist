@@ -1,7 +1,8 @@
 package com.metrolist.android.viewmodels
 
 import androidx.lifecycle.ViewModelStore
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
@@ -62,7 +63,13 @@ class PlaylistRemovalTest {
         runTest {
             Settings.replaceSharedForTest(Settings(MapSettings()).apply { hideVideoSongs = true })
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-            val database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), MusicDatabase::class.java).build()
+            val database =
+                Room
+                    .inMemoryDatabaseBuilder(
+                        RuntimeEnvironment.getApplication(),
+                        MusicDatabase::class.java,
+                    ).setDriver(AndroidSQLiteDriver())
+                    .build()
             val store = ViewModelStore()
             val rows =
                 listOf("MUSIC_VIDEO_TYPE_ATV", "MUSIC_VIDEO_TYPE_OMV")
@@ -110,7 +117,13 @@ class PlaylistRemovalTest {
     ) = runTest {
         Settings.replaceSharedForTest(Settings(MapSettings()))
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), MusicDatabase::class.java).build()
+        val database =
+            Room
+                .inMemoryDatabaseBuilder(
+                    RuntimeEnvironment.getApplication(),
+                    MusicDatabase::class.java,
+                ).setDriver(AndroidSQLiteDriver())
+                .build()
         val store = ViewModelStore()
         val refreshStarted = CompletableDeferred<Unit>()
         val releaseRefresh = CompletableDeferred<Unit>()

@@ -5,7 +5,7 @@
 
 package com.metrolist.shared.db.entities
 
-import androidx.room.Entity
+import androidx.room3.Entity
 
 @Entity(
     tableName = "playCount",

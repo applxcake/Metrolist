@@ -5,8 +5,8 @@
 
 package com.metrolist.shared.db.entities
 
-import androidx.room.ColumnInfo
-import androidx.room.DatabaseView
+import androidx.room3.ColumnInfo
+import androidx.room3.DatabaseView
 
 @DatabaseView(
     viewName = "sorted_song_album_map",
