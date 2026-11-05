@@ -338,6 +338,14 @@ internal fun shouldDisableSabrForRecovery(
 internal fun directPlaybackRecoveryHints(hints: ContentHints): ContentHints =
     hints.copy(sabrFirst = false).withStreamCapabilities(allowSabr = false)
 
+internal fun desktopPlaybackSabrFirst(
+    hints: ContentHints,
+    forceDirect: Boolean,
+    devtoolsPlaybackSelection: String,
+): Boolean =
+    !forceDirect &&
+        (hints.sabrFirst || devtoolsPlaybackSelection == PlaybackClientCatalog.SABR_FIRST_ID)
+
 internal fun canUseDesktopVideoResource(
     song: SongItem?,
     resource: PlaybackResource?,
@@ -2576,7 +2584,7 @@ object PlayerState {
                         forceDirect -> null
                         else -> forcedPlaybackClientId() ?: if (isLiveStream) "ANDROID" else null
                     },
-                sabrFirst = !forceDirect && Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.SABR_FIRST_ID,
+                sabrFirst = desktopPlaybackSabrFirst(hints, forceDirect, Settings.shared.devtoolsPlaybackClient),
             )
         val result = resolvePlaybackResource(videoId, playbackHints, song, audioQuality, forceDirect)
         val failure = result.failure

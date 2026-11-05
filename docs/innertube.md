@@ -115,7 +115,7 @@ Canvas and artwork video players never output audio: Android's artwork players d
 
 ### Tokenless stream renewal
 
-Automatic resolution tries full-length candidates before `VISIONOS_0_1__nopo` and `VISIONOS_SABR__nopo`, including SABR-first selection. Cooling full-length clients precede these tokenless fallbacks. The preferred pass has a 20-second bound so slow alternatives leave time for VISIONOS within the existing overall resolve deadline. Explicit Devtools overrides and local audio retain their existing behavior. Both tokenless VISIONOS profiles remain eligible when other clients cannot play the track.
+Automatic playback now tries eligible SABR profiles first. If SABR resolution or playback fails, the failed profile is excluded so recovery can select another compatible client, including Direct profiles. Automatic resolution tries full-length candidates before `VISIONOS_0_1__nopo` and `VISIONOS_SABR__nopo`; the preferred pass has a 20-second bound so slow alternatives leave time for VISIONOS within the existing overall resolve deadline. Explicit Devtools overrides and local audio retain their existing behavior. Both tokenless VISIONOS profiles remain eligible when other clients cannot play the track.
 
 `TokenlessStreamRenewal.RENEW_AFTER_MEDIA_MS` starts a client change after 45 seconds of media progress on a tokenless resource, or when playback starts or seeks beyond that position. Android, desktop and iOS use this shared policy. Pauses do not advance the window; backwards seeks do not erase media already consumed on the current resource. The final 15 seconds of a known track do not need renewal. Queue changes cancel pending work, and results from an old playback instance cannot replace the selected track.
 
@@ -184,6 +184,8 @@ Token callbacks must retain request-local results. Cancelling Kotlin polling doe
 ## SABR and Android playback constraints
 
 Playback audio leaves a SABR client after its first UMP response without media progress or safe readahead, allowing the existing recovery path to try another client instead of retrying an empty stream. SABR video and downloads retain their existing no-progress retry limits.
+
+`SabrPlaybackStreamsTest` uses mocked UMP responses to check the playback limit, safe-readahead exception and unchanged three-request limits for video and the default audio stream used by downloads. `ContentHintsTest` checks that Automatic selects SABR-first while explicit client overrides keep their own selection. `DefaultStreamResolverTest` checks that a failed SABR playback profile is excluded before Direct fallback.
 
 `SabrInputStream.shareCachedDataFrom` requires an unopened replacement with the same encoded representation. Android checks `PlaybackResource.hasSameSabrAudio`. Storage is reference-counted, but each stream owns its cursor, cached ranges, producer and failure state. Closing one owner must leave the other usable; only the last release deletes the file. A gap before a downloaded range is an incomplete stream, not EOF, even when total length is unknown.
 

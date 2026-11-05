@@ -4,6 +4,7 @@ import com.metrolist.desktop.state.playback.AttestationRecoveryScope
 import com.metrolist.desktop.state.playback.DesktopAttestationRecoveryTracker
 import com.metrolist.desktop.state.playback.canUseDesktopVideoResource
 import com.metrolist.desktop.state.playback.counterpartPlaybackPosition
+import com.metrolist.desktop.state.playback.desktopPlaybackSabrFirst
 import com.metrolist.desktop.state.playback.desktopStreamRecoveryHints
 import com.metrolist.desktop.state.playback.directPlaybackQueue
 import com.metrolist.desktop.state.playback.directPlaybackRecoveryHints
@@ -18,6 +19,7 @@ import com.metrolist.desktop.state.playback.shouldRequestDesktopVideo
 import com.metrolist.desktop.state.playback.shouldResolveOriginalAudio
 import com.metrolist.desktop.state.playback.shouldSwitchToCounterpartAudio
 import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.sabr.SabrBootstrap
 import com.metrolist.innertubex.sabr.SabrFormatId
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
@@ -37,6 +39,14 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class DesktopVideoPlaybackPolicyTest {
+    @Test
+    fun automaticSabrPreferenceSurvivesDesktopResolutionUnlessDirectIsForced() {
+        assertTrue(desktopPlaybackSabrFirst(ContentHints(sabrFirst = true), forceDirect = false, PlaybackClientCatalog.AUTOMATIC_ID))
+        assertTrue(desktopPlaybackSabrFirst(ContentHints(), forceDirect = false, PlaybackClientCatalog.SABR_FIRST_ID))
+        assertFalse(desktopPlaybackSabrFirst(ContentHints(), forceDirect = false, PlaybackClientCatalog.AUTOMATIC_ID))
+        assertFalse(desktopPlaybackSabrFirst(ContentHints(sabrFirst = true), forceDirect = true, PlaybackClientCatalog.AUTOMATIC_ID))
+    }
+
     @Test
     fun retainedVideoMustRemainValidBeyondTheHandoffWindow() {
         val now = Instant.fromEpochMilliseconds(1_000_000L)
