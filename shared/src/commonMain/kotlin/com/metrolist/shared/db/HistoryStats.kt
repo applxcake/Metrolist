@@ -492,12 +492,15 @@ suspend fun MusicDatabase.historySong(eventId: Long): SongItem? =
         ?.song
         ?.toSongItem()
 
-fun MusicDatabase.mostPlayedHistorySongs(limit: Int = 100): Flow<List<SongItem>> =
+fun MusicDatabase.mostPlayedHistorySongs(
+    limit: Int = 100,
+    sinceMs: Long = Long.MIN_VALUE,
+): Flow<List<SongItem>> =
     historyChanges()
         .map {
             withHistoryStatExclusions {
                 val songs =
-                    statGroups(Long.MIN_VALUE, Long.MAX_VALUE, true)
+                    statGroups(sinceMs, Long.MAX_VALUE, true)
                         .sortedByDescending { it.lastEventId }
                         .groupBy { it.songId }
                         .values

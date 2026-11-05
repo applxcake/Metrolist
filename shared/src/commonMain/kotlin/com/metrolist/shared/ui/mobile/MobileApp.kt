@@ -204,6 +204,7 @@ import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackControllerPlayerSession
+import com.metrolist.shared.ui.playback.PlaybackUiState
 import com.metrolist.shared.ui.player.LocalPlayerPlatform
 import com.metrolist.shared.ui.player.PlayerScreen
 import com.metrolist.shared.ui.screens.AboutScreen
@@ -295,6 +296,7 @@ fun MobileApp(
         onTokenLogin: () -> Unit,
     ) -> Unit,
 ) {
+    var detailsSong by remember { mutableStateOf<SongItem?>(null) }
     val formatFileSize = rememberFileSizeFormatter()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -1707,6 +1709,7 @@ fun MobileApp(
             PopupContent(menuItem) { (item, removeFromPlaylist) ->
                 MobileItemMenu(
                     item = item,
+                    onShowSongDetails = { detailsSong = it },
                     onError = onSwipeFeedback,
                     removeFromPlaylist = removeFromPlaylist,
                     removeLabel = menuRemoveLabel,
@@ -1737,6 +1740,21 @@ fun MobileApp(
                 )
             }
 
+            PopupContent(detailsSong) { song ->
+                val state by playbackController.state.collectAsState()
+                MobileSongDetailsSheet(
+                    state =
+                        if (state.currentSong?.id ==
+                            song.id
+                        ) {
+                            state
+                        } else {
+                            PlaybackUiState(currentSong = song, durationMs = (song.duration ?: 0) * 1000)
+                        },
+                    database = database,
+                    onDismiss = { detailsSong = null },
+                )
+            }
             MobilePlaylistEditDialog(playlistEditor)
 
             PopupContent(videoLookup.failedVideoId) { videoId ->

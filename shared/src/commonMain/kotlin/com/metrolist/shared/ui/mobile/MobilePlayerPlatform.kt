@@ -25,7 +25,6 @@ import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.details
 import com.metrolist.shared.generated.resources.equalizer
 import com.metrolist.shared.generated.resources.listen_together
 import com.metrolist.shared.generated.resources.playback_pitch
@@ -250,15 +249,12 @@ internal class MobilePlayerPlatform(
                     onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
                     onShare = viewModel::shareSong,
                     onAltShare = { viewModel.copySongLink(true) },
+                    isPlayerMenu = true,
+                    onShowDetails = onShowSongDetails,
                     additionalActions =
                         listOfNotNull(
                             equalizerMenuAction(onOpen = { showEqualizer = true }, showDescription = false),
                             tempoPitchMenuAction(varispeed = Settings.shared.varispeed) { showTempoPitch = true },
-                            PlayerMenuAction(
-                                icon = MetrolistIcons.Outlined.Info,
-                                title = stringResource(Res.string.details),
-                                onClick = onShowSongDetails,
-                            ),
                             playerSession?.takeUnless { isGuest }?.let {
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Bedtime,

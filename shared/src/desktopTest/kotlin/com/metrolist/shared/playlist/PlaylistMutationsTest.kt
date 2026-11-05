@@ -300,7 +300,7 @@ class PlaylistMutationsTest {
             val song = createSongItem("same", "Song", null)
             repeat(3) { addSongToStoredPlaylist(database, repository, playlist.id, song, allowDuplicate = true).getOrThrow() }
             val original = database.dao().playlistSongMaps(playlist.id, 0)
-            moveSongInLocalPlaylist(database, playlist.id, original[2].id, original[1].id).getOrThrow()
+            moveSongInStoredPlaylist(database, repository, playlist.id, original[2].id, original[1].id).getOrThrow()
             assertEquals(
                 listOf(original[0].id, original[2].id, original[1].id),
                 database.dao().playlistSongMaps(playlist.id, 0).map { it.id },
@@ -430,6 +430,62 @@ class PlaylistMutationsTest {
             assertEquals(0, remaining.position)
             assertEquals(1, database.dao().findPlaylistEntity(playlist.id)?.remoteSongCount)
             assertEquals("Renamed", database.dao().findPlaylistEntity(playlist.id)?.name)
+        }
+
+    @Test
+    fun remoteReorderUsesOccurrenceIdsAndKeepsLocalOrderOnFailure() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "stored", name = "Remote", browseId = "PLremote", isEditable = true)
+            database.dao().insert(playlist)
+            database.dao().insert(SongEntity("same", "Song"))
+            repeat(3) { index ->
+                database.dao().insert(
+                    PlaylistSongMap(playlistId = playlist.id, songId = "same", position = index, setVideoId = "set-$index"),
+                )
+            }
+            val original = database.dao().playlistSongMaps(playlist.id, 0)
+            var fail = true
+            val engine =
+                MockEngine {
+                    respondJson(if (fail) "{}" else PLAYLIST_EDIT_SUCCEEDED, if (fail) HttpStatusCode.Forbidden else HttpStatusCode.OK)
+                }
+            val repository = authenticatedRepository(engine)
+            assertTrue(moveSongInStoredPlaylist(database, repository, "VLPLremote", original[0].id, original[2].id).isFailure)
+            assertEquals(original, database.dao().playlistSongMaps(playlist.id, 0))
+            fail = false
+            moveSongInStoredPlaylist(database, repository, "VLPLremote", original[0].id, original[2].id).getOrThrow()
+            assertEquals(
+                listOf(original[1].id, original[0].id, original[2].id),
+                database.dao().playlistSongMaps(playlist.id, 0).map { it.id },
+            )
+            val request = Json.parseToJsonElement((engine.requestHistory.last().body as TextContent).text).jsonObject
+            assertEquals("PLremote", request["playlistId"]!!.jsonPrimitive.content)
+            val action = request["actions"]!!.jsonArray.single().jsonObject
+            assertEquals("set-0", action["setVideoId"]!!.jsonPrimitive.content)
+            assertEquals("set-2", action["movedSetVideoIdSuccessor"]!!.jsonPrimitive.content)
+            moveSongInStoredPlaylist(database, repository, playlist.id, original[0].id, null).getOrThrow()
+            assertEquals(
+                listOf(original[1].id, original[2].id, original[0].id),
+                database.dao().playlistSongMaps(playlist.id, 0).map { it.id },
+            )
+        }
+
+    @Test
+    fun remoteReorderValidatesEditabilityAndSetVideoIdsBeforeNetwork() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "stored", name = "Remote", browseId = "PLremote", isEditable = true)
+            database.dao().insert(playlist)
+            database.dao().insert(SongEntity("same", "Song"))
+            repeat(2) { index -> database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "same", position = index)) }
+            val original = database.dao().playlistSongMaps(playlist.id, 0)
+            val engine = MockEngine { error("Invalid reorders must not call YouTube") }
+            val repository = authenticatedRepository(engine)
+            assertTrue(moveSongInStoredPlaylist(database, repository, playlist.id, original[0].id, original[1].id).isFailure)
+            assertTrue(moveSongInStoredPlaylist(database, repository, playlist.id, original[0].id, original[0].id).isFailure)
+            database.dao().update(playlist.copy(isEditable = false))
+            assertTrue(moveSongInStoredPlaylist(database, repository, playlist.id, original[0].id, null).isFailure)
+            assertEquals(original, database.dao().playlistSongMaps(playlist.id, 0))
+            assertTrue(engine.requestHistory.isEmpty())
         }
 
     @Test

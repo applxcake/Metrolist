@@ -336,6 +336,9 @@ class HistoryQueryTest {
             assertEquals(historyArtistStats(events).map { it.first.id to it.second }, snapshot.artists.map { it.id to it.playCount })
             assertEquals(historyAlbumStats(events).map { it.id to it.playCount }, snapshot.albums.map { it.id to it.playCount })
             assertEquals(listOf("two", "one", "unknown"), db.mostPlayedHistorySongs().first().map { it.id })
+            assertEquals(listOf("two", "unknown"), db.mostPlayedHistorySongs(sinceMs = 2000).first().map { it.id })
+            assertEquals(listOf("two"), db.mostPlayedHistorySongs(limit = 1, sinceMs = 2000).first().map { it.id })
+            assertEquals(emptyList(), db.mostPlayedHistorySongs(sinceMs = 3001).first())
             assertEquals(150L, snapshot.totals.playTimeMs)
         }
 

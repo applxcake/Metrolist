@@ -170,6 +170,49 @@ suspend fun moveSongInLocalPlaylist(
         }
     }
 
+suspend fun moveSongInStoredPlaylist(
+    database: MusicDatabase,
+    repository: YouTubeRepository,
+    playlistId: String,
+    mappingId: Int,
+    successorMappingId: Int?,
+): Result<Unit> =
+    playlistMutation {
+        playlistAddMutex.withLock {
+            val dao = database.dao()
+            val entity = checkNotNull(dao.findPlaylistEntity(playlistId))
+            check(entity.isEditable)
+            val mappings = dao.playlistSongMaps(entity.id, 0)
+            val moving = checkNotNull(mappings.firstOrNull { it.id == mappingId })
+            val successor = successorMappingId?.let { id -> checkNotNull(mappings.firstOrNull { it.id == id }) }
+            require(successor?.id != moving.id)
+            val remoteId = remotePlaylistId(entity, playlistId)
+            if (remoteId != null) {
+                check(repository.canManagePlaylists())
+                repository
+                    .movePlaylistSong(
+                        remoteId,
+                        checkNotNull(moving.setVideoId),
+                        successor?.let { checkNotNull(it.setVideoId) },
+                    ).getOrThrow()
+            }
+            database.withDatabaseTransaction {
+                val currentEntity = checkNotNull(dao.findPlaylistEntity(entity.id))
+                val currentMappings = dao.playlistSongMaps(entity.id, 0)
+                val currentMoving = checkNotNull(currentMappings.firstOrNull { it.id == moving.id })
+                val currentSuccessor = successor?.let { next -> checkNotNull(currentMappings.firstOrNull { it.id == next.id }) }
+                val destination =
+                    when {
+                        currentSuccessor == null -> currentMappings.last().position
+                        currentSuccessor.position > currentMoving.position -> currentSuccessor.position - 1
+                        else -> currentSuccessor.position
+                    }
+                dao.move(entity.id, currentMoving.position, destination)
+                dao.update(currentEntity.copy(lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC)))
+            }
+        }
+    }
+
 suspend fun removeSongFromLocalPlaylist(
     database: MusicDatabase,
     mapping: PlaylistSongMap,

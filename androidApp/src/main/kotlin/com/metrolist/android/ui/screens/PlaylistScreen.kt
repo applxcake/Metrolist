@@ -20,19 +20,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,8 +38,6 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SearchBarDefaults
-import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -53,7 +45,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -63,7 +54,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -97,18 +87,14 @@ import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_cannot_be_undone
 import com.metrolist.shared.generated.resources.add
-import com.metrolist.shared.generated.resources.add_a_song
-import com.metrolist.shared.generated.resources.add_anyway
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.choose_from_library
-import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_failed
 import com.metrolist.shared.generated.resources.delete_playlist_question
 import com.metrolist.shared.generated.resources.description
 import com.metrolist.shared.generated.resources.done
-import com.metrolist.shared.generated.resources.duplicate_song
 import com.metrolist.shared.generated.resources.edit_playlist
 import com.metrolist.shared.generated.resources.edit_playlist_cover
 import com.metrolist.shared.generated.resources.edit_playlist_cover_note
@@ -128,14 +114,9 @@ import com.metrolist.shared.generated.resources.remove_from_library
 import com.metrolist.shared.generated.resources.remove_from_playlist
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save
-import com.metrolist.shared.generated.resources.search
-import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.generated.resources.share_playlist
-import com.metrolist.shared.generated.resources.skip
-import com.metrolist.shared.generated.resources.song_already_in_playlist
 import com.metrolist.shared.generated.resources.suggestions
 import com.metrolist.shared.model.PlaylistPresentationOptions
-import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.indexOfPlaylistOccurrence
@@ -146,8 +127,8 @@ import com.metrolist.shared.playlist.PlaylistPartiallyUpdatedException
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.SavedPlaylistSongSorting
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.AddSongSheetContent
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionLoadingPlaceholder
 import com.metrolist.shared.ui.components.CollectionPreviews
@@ -1130,171 +1111,10 @@ private fun AddSongSheet(
     onDismiss: () -> Unit,
     onAddSong: (SongItem, Boolean) -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
-    var isSearching by remember { mutableStateOf(false) }
-    var results by remember { mutableStateOf<List<SongItem>>(emptyList()) }
-    val scope = rememberCoroutineScope()
-    var duplicateSong by remember { mutableStateOf<SongItem?>(null) }
-
     AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.add_a_song),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-            )
-            val textFieldState = rememberTextFieldState(initialText = query)
-            val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
-            val latestQuery by rememberUpdatedState(query)
-            val scopeForSearch = rememberCoroutineScope()
-
-            LaunchedEffect(query) {
-                if (textFieldState.text.toString() != query) {
-                    textFieldState.setTextAndPlaceCursorAtEnd(query)
-                }
-            }
-
-            LaunchedEffect(textFieldState) {
-                snapshotFlow { textFieldState.text.toString() }
-                    .collect { text ->
-                        if (text != latestQuery) {
-                            query = text
-                        }
-                    }
-            }
-
-            val searchBarColors =
-                SearchBarDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Keep inline search editable; the collapsed SearchBar disables the keyboard.
-                Surface(
-                    shape = SearchBarDefaults.inputFieldShape,
-                    content = {
-                        SearchBarDefaults.InputField(
-                            textFieldState = textFieldState,
-                            searchBarState = searchBarState,
-                            onSearch = {
-                                scopeForSearch.launch {
-                                    isSearching = true
-                                    results =
-                                        GlobalYouTubeRepository.instance
-                                            .searchFiltered(
-                                                textFieldState.text.toString(),
-                                                SearchFilter.SONG,
-                                                recordSearchHistory = !Settings.shared.pauseSearchHistory,
-                                            ).items
-                                            .filterIsInstance<SongItem>()
-                                    isSearching = false
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            placeholder = { Text(stringResource(Res.string.search_songs)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = MetrolistIcons.Default.Search,
-                                    contentDescription = null,
-                                )
-                            },
-                            trailingIcon = {
-                                if (query.isNotEmpty()) {
-                                    IconButton(onClick = { query = "" }, shapes = IconButtonDefaults.shapes()) {
-                                        Icon(
-                                            imageVector = MetrolistIcons.Default.Clear,
-                                            contentDescription = stringResource(Res.string.clear_search),
-                                        )
-                                    }
-                                }
-                            },
-                            colors = searchBarColors.inputFieldColors,
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
-                    color = searchBarColors.containerColor,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp,
-                )
-                Button(
-                    onClick = {
-                        if (query.isBlank()) return@Button
-                        scope.launch {
-                            isSearching = true
-                            results =
-                                GlobalYouTubeRepository.instance
-                                    .searchFiltered(
-                                        query,
-                                        SearchFilter.SONG,
-                                        recordSearchHistory = !Settings.shared.pauseSearchHistory,
-                                    ).items
-                                    .filterIsInstance<SongItem>()
-                            isSearching = false
-                        }
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(stringResource(Res.string.search))
-                }
-            }
-            if (isSearching) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ContainedLoadingIndicator()
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = 420.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                ) {
-                    itemsIndexed(results, key = { index, song -> "add_${song.id}_$index" }) { _, song ->
-                        AddSongResultRow(
-                            song = song,
-                            onClick = {
-                                if (song.id in existingSongIds) {
-                                    duplicateSong = song
-                                } else {
-                                    onAddSong(song, false)
-                                    onDismiss()
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-        }
-    }
-    PopupContent(duplicateSong) { song ->
-        AlertDialog(
-            onDismissRequest = { duplicateSong = null },
-            title = { Text(stringResource(Res.string.duplicate_song)) },
-            text = { Text(stringResource(Res.string.song_already_in_playlist, song.title)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onAddSong(song, true)
-                        duplicateSong = null
-                        onDismiss()
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) { Text(stringResource(Res.string.add_anyway)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { duplicateSong = null }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.skip)) }
-            },
-        )
+        AddSongSheetContent(existingSongIds, onDismiss, onAddSong, songContent = { song, onClick ->
+            AddSongResultRow(song, onClick)
+        })
     }
 }
 
