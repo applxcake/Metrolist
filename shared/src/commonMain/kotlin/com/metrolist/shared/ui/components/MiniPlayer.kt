@@ -268,6 +268,7 @@ fun MiniPlayer(
                                         Path().apply {
                                             addRoundRect(
                                                 RoundRect(inset, inset, size.width - inset, size.height - inset, CornerRadius(6.dp.toPx())),
+                                                direction = Path.Direction.Clockwise,
                                             )
                                         }
                                     val measure = PathMeasure().apply { setPath(outline, false) }
