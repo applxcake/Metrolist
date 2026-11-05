@@ -57,6 +57,10 @@ Progress sampling continues in the background once per second, with finer update
 
 Playback event exports include foreground changes, primary and preloaded playback intent, published playing state, surface attachment and Media3 audio underruns. For freezes on downloaded tracks or audio heard while the UI shows paused, export the log immediately after reproduction. These records distinguish output starvation, focus suppression and state disagreement without restarting playback on foreground entry.
 
+AudioTrack initialization and release records include the actual offload mode, encoding and buffer size. State records also include offload sleep, normalization gain and the progress watchdog's elapsed stall time. Requested offload alone does not establish that the device used it. A brief buffering state does not trigger recovery unless position stops advancing for twelve seconds.
+
+For issue #1005, compare the same downloaded track in the background with flat MetroEQ at unity gain, then with MetroEQ enabled and a non-flat band to require PCM. Export a log after each freeze and record the audible gap time. Hardware audio processing controls speed and pitch through AudioTrack, not compressed offload, so toggling it does not isolate offload. Retain the screen-off power checks below when comparing the paths; do not disable offload globally from this report alone.
+
 ### Screen-off playback verification
 
 The rc8 report [#982](https://github.com/MetrolistGroup/metrolist-kmp-issues/issues/982) includes cellular playback with silence skipping and crossfade enabled. The Wi-Fi lock alone cannot explain that report. Device verification must establish whether the output recovery removes the persistent stall and capture the original interruption.

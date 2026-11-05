@@ -60,7 +60,6 @@ import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
 import com.metrolist.shared.generated.resources.lyrics_provided_by
 import com.metrolist.shared.generated.resources.lyrics_share_filename
 import com.metrolist.shared.generated.resources.lyrics_share_save_image
-import com.metrolist.shared.generated.resources.lyrics_translation_unavailable
 import com.metrolist.shared.generated.resources.no_lyrics_for_this_track
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.repository.isLocalLyricsProvider
@@ -70,6 +69,7 @@ import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.lyrics.LyricsSelectionState
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.components.lyrics.LyricsView
+import com.metrolist.shared.ui.components.lyrics.lyricsTranslationErrorText
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
@@ -294,8 +294,8 @@ internal fun DesktopLyricsContent(
         LyricsView(
             noLyricsText = stringResource(Res.string.no_lyrics_for_this_track),
             translationErrorText =
-                if (isMatchingTrack && LyricsState.translationFailed) {
-                    stringResource(Res.string.lyrics_translation_unavailable)
+                if (isMatchingTrack) {
+                    lyricsTranslationErrorText(LyricsState.translationError)
                 } else {
                     null
                 },

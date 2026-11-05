@@ -33,6 +33,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink.AudioTrackConfig
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
@@ -319,6 +320,7 @@ class ExoPlaybackPlayer(
             .build()
     private val silenceSupport = mutableMapOf<ExoPlayer, SilenceSkippingSupport>()
     private val normalizationProcessors = WeakHashMap<ExoPlayer, NormalizationAudioProcessor>()
+    private val audioTrackConfigurations = WeakHashMap<ExoPlayer, AudioTrackConfig>()
     private val systemAudioEffects = SystemAudioEffects(this.context)
     private var exo = createPlayer()
     private val _playbackState = MutableStateFlow(exo.playbackState)
@@ -350,6 +352,26 @@ class ExoPlaybackPlayer(
                 silenceSupport[this] = silence
                 silence.attach(this)
                 systemAudioEffects.attach(this)
+                val player = this
+                addAnalyticsListener(
+                    object : AnalyticsListener {
+                        override fun onAudioTrackInitialized(
+                            eventTime: AnalyticsListener.EventTime,
+                            audioTrackConfig: AudioTrackConfig,
+                        ) {
+                            audioTrackConfigurations[player] = audioTrackConfig
+                            if (player === exo) recordPlaybackState("Android AudioTrack initialized.")
+                        }
+
+                        override fun onAudioTrackReleased(
+                            eventTime: AnalyticsListener.EventTime,
+                            audioTrackConfig: AudioTrackConfig,
+                        ) {
+                            if (player === exo) recordPlaybackState("Android AudioTrack released.")
+                            audioTrackConfigurations.remove(player)
+                        }
+                    },
+                )
             }
     }
 
@@ -627,6 +649,13 @@ class ExoPlaybackPlayer(
                 if (!wasCanceled && PlaybackNetworkRecovery.handles(error.media3PlaybackFailureCategory())) {
                     reportPlaybackFailure(error)
                 }
+            }
+        }
+
+    private val offloadListener =
+        object : ExoPlayer.AudioOffloadListener {
+            override fun onSleepingForOffloadChanged(sleepingForOffload: Boolean) {
+                recordPlaybackState("Android offload sleep changed.")
             }
         }
 
@@ -1259,6 +1288,7 @@ class ExoPlaybackPlayer(
         _playbackState.value = player.playbackState
         player.addListener(playbackListener)
         player.addAnalyticsListener(networkLoadListener)
+        player.addAudioOffloadListener(offloadListener)
         forwardedPlayerListeners.forEach(player::addListener)
         if (BuildConfig.DEBUG) player.addAnalyticsListener(eventLogger)
     }
@@ -1266,6 +1296,7 @@ class ExoPlaybackPlayer(
     private fun detachPlayerListeners(player: ExoPlayer) {
         player.removeListener(playbackListener)
         player.removeAnalyticsListener(networkLoadListener)
+        player.removeAudioOffloadListener(offloadListener)
         forwardedPlayerListeners.forEach(player::removeListener)
         if (BuildConfig.DEBUG) player.removeAnalyticsListener(eventLogger)
     }
@@ -2803,6 +2834,13 @@ class ExoPlaybackPlayer(
             "playbackSuppressionReason" to exo.playbackSuppressionReason.toString(),
             "transitionPending" to playbackTransitions.pending.value.toString(),
             "offloadRequested" to offloadRequested().toString(),
+            "audioTrackOffload" to audioTrackConfigurations[exo]?.offload.toString(),
+            "audioTrackEncoding" to audioTrackConfigurations[exo]?.encoding.toString(),
+            "audioTrackBufferBytes" to audioTrackConfigurations[exo]?.bufferSize.toString(),
+            "sleepingForOffload" to exo.isSleepingForOffload.toString(),
+            "normalizationGain" to normalizationProcessors[exo]?.normalizationGain.toString(),
+            "audioTrackPlaybackParams" to Settings.shared.audioTrackPlaybackParams.toString(),
+            "progressStalledMs" to progressWatchdog.stalledForMs(SystemClock.elapsedRealtime()).toString(),
             "nextPlaying" to (nextPlayer?.isPlaying == true).toString(),
             "nextWantsPlayback" to (nextPlayer?.playWhenReady == true).toString(),
             "screenInteractive" to powerManager.isInteractive.toString(),

@@ -79,6 +79,15 @@ def run_session(classpath, java, root):
     probe("recovered", "innerTubeCookie=SAPISID=fake-cookie", "lastFmSession=lastfm-while-service-absent")
 
     lock()
+    pid = connection.call_sync(
+        "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID",
+        GLib.Variant("(s)", ("org.freedesktop.secrets",)), None, Gio.DBusCallFlags.NONE, 5000, None,
+    ).unpack()[0]
+    os.kill(pid, signal.SIGSTOP)
+    try:
+        probe("native-timeout")
+    finally:
+        os.kill(pid, signal.SIGCONT)
     probe("pending", "visitorData=visitor-while-locked")
     probe("pending")  # Restart while still locked.
     unlock()
@@ -99,9 +108,34 @@ def run_session(classpath, java, root):
     probe("race")
     probe("recovered", "innerTubeCookie=SAPISID=last-login", "innerTubeAuthUser=2",
           "visitorData=last-visitor", "lastFmSession=lastfm-while-service-absent", "discordAccessToken=fake-discord")
-    probe("large-write")  # secret-tool can return success after truncating a payload to 8192 bytes.
+    probe("large-write")  # The native writer must store more than secret-tool's 8192-byte stdin limit.
     probe("large-restart")
-    print("PASS isolated Secret Service: late startup, locked startup, missing tool, concurrent login, truncation, and restarts")
+
+    # Match the reporter's unlocked default collection and locked, empty Login collection.
+    run("secret-tool", "clear", "service", "com.metrolist.desktop", "schema", "metrolist-settings",
+        "account", "desktop-secrets")
+    session = connection.call_sync(
+        "org.freedesktop.secrets", "/org/freedesktop/secrets", "org.freedesktop.Secret.Service", "OpenSession",
+        GLib.Variant("(sv)", ("plain", GLib.Variant("s", ""))), None, Gio.DBusCallFlags.NONE, 5000, None,
+    ).unpack()[1]
+    collection = connection.call_sync(
+        "org.freedesktop.secrets", "/org/freedesktop/secrets",
+        "org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface", "CreateWithMasterPassword",
+        GLib.Variant("(a{sv}(oayays))", (
+            {"org.freedesktop.Secret.Collection.Label": GLib.Variant("s", "Default keyring")},
+            (session, [], list(b"fake-password"), "text/plain"),
+        )), None, Gio.DBusCallFlags.NONE, 5000, None,
+    ).unpack()[0]
+    connection.call_sync(
+        "org.freedesktop.secrets", "/org/freedesktop/secrets", "org.freedesktop.Secret.Service", "SetAlias",
+        GLib.Variant("(so)", ("default", collection)), None, Gio.DBusCallFlags.NONE, 5000, None,
+    )
+    run("secret-tool", "store", "--label=Metrolist Desktop Secrets", "service", "com.metrolist.desktop",
+        "schema", "metrolist-settings", "account", "desktop-secrets", input="#Metrolist desktop secrets")
+    lock()
+    probe("default-keyring")
+    probe("recovered", "lyricsDeepLApiKey=fake-default-keyring")
+    print("PASS isolated Secret Service: late startup, locked startup, missing tool, concurrent login, large writes, default collection, and restarts")
 
 
 def main():

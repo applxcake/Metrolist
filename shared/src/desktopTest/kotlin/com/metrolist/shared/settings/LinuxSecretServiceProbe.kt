@@ -77,17 +77,48 @@ object LinuxSecretServiceProbe {
                 assertFalse(store.isPending)
                 settings.putString("lyricsAiApiKeys", "x".repeat(9000))
                 settings.putString("lyricsDeepLApiKey", "fake-large-write")
-                assertFalse(store.recover())
-                assertTrue(file.exists())
+                val attributes = listOf("service", "com.metrolist.desktop.cli-limit-test")
+                val legacyPayload = "#Metrolist desktop secrets\nlyricsAiApiKeys=" + "x".repeat(9000)
+                assertEquals(
+                    0,
+                    runCredentialCommand(
+                        listOf("secret-tool", "store", "--label=Metrolist Desktop Secrets") + attributes,
+                        legacyPayload,
+                    ).exit,
+                )
+                val truncated = runCredentialCommand(listOf("secret-tool", "lookup") + attributes)
+                assertEquals(8192, truncated.output.length)
+                assertTrue(store.recover())
+                assertFalse(file.exists())
                 assertEquals("SAPISID=last-login", settings.getStringOrNull("innerTubeCookie"))
             }
 
             "large-restart" -> {
-                assertTrue(file.exists())
+                assertFalse(file.exists())
                 assertEquals("x".repeat(9000), settings.getStringOrNull("lyricsAiApiKeys"))
                 assertEquals("fake-large-write", settings.getStringOrNull("lyricsDeepLApiKey"))
                 assertEquals("SAPISID=last-login", settings.getStringOrNull("innerTubeCookie"))
                 assertEquals("lastfm-while-service-absent", settings.getStringOrNull("lastFmSession"))
+            }
+
+            "default-keyring" -> {
+                assertFalse(store.isPending)
+                settings.putString("lyricsDeepLApiKey", "fake-default-keyring")
+                assertTrue(store.recover())
+                assertFalse(file.exists())
+            }
+
+            "native-timeout" -> {
+                val started = System.nanoTime()
+                val result =
+                    withStartupCredentialDeadline(1_000L) {
+                        runLinuxCredentialCommand(
+                            listOf("secret-tool", "store", "--label=Metrolist Desktop Secrets", "service", "test-timeout"),
+                            "fake-timeout",
+                        )
+                    }
+                assertEquals(1, result.exit)
+                assertTrue(System.nanoTime() - started < TimeUnit.SECONDS.toNanos(5L))
             }
 
             else -> {
@@ -109,7 +140,7 @@ object LinuxSecretServiceProbe {
         val store =
             withStartupCredentialDeadline {
                 LinuxSecretServiceStore(file, runCommand = { command, input ->
-                    val result = runCredentialCommand(command, input)
+                    val result = runLinuxCredentialCommand(command, input)
                     if (holdLookup && command[1] == "lookup") {
                         started.countDown()
                         check(release.await(5, TimeUnit.SECONDS))

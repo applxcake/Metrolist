@@ -9,6 +9,27 @@ import org.junit.Test
 
 class PlaybackPollingPolicyTest {
     @Test
+    fun briefBufferedRebufferDoesNotTriggerRecovery() {
+        val watchdog = PlaybackProgressWatchdog()
+
+        fun sample(
+            position: Long,
+            state: Int,
+            time: Long,
+        ) = watchdog.observe(
+            9L,
+            position,
+            219_000L,
+            shouldMonitorPlaybackProgress(true, Player.PLAYBACK_SUPPRESSION_REASON_NONE, state, false, true),
+            time,
+        )
+        assertFalse(sample(66_000L, Player.STATE_READY, 0L))
+        assertFalse(sample(66_927L, Player.STATE_BUFFERING, 1_000L))
+        assertFalse(sample(66_927L, Player.STATE_READY, 1_165L))
+        assertFalse(sample(67_869L, Player.STATE_READY, 2_761L))
+    }
+
+    @Test
     fun frozenReadyOutputTriggersRecoveryWithBackgroundPollingForPcmAndOffload() {
         for (offload in listOf(false, true)) {
             val watchdog = PlaybackProgressWatchdog()

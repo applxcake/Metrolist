@@ -3,6 +3,7 @@ package com.metrolist.shared.repository
 import com.metrolist.shared.api.lyrics.LyprioLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
+import com.metrolist.shared.api.lyrics.LyricsTranslationFailure
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MlxBuilder
 import com.metrolist.shared.api.lyrics.MlxWord
@@ -49,6 +50,32 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LyricsRepositoryTest {
+    @Test
+    fun emptySuccessfulCompletionReportsTheFailureAndDoesNotCacheIt() =
+        runBlocking {
+            Settings.shared.lyricsAiTranslationEnabled = true
+            Settings.shared.lyricsAiActivationMode = "Manual"
+            Settings.shared.lyricsAiProvider = "OpenRouter"
+            Settings.shared.lyricsAiTargetLanguage = "fr"
+            Settings.shared.lyricsAiApiKey = "test-key"
+            var requests = 0
+            HttpClient(
+                MockEngine {
+                    requests++
+                    respond("""{"choices":[{"message":{"content":null}}]}""", HttpStatusCode.OK)
+                },
+            ).use { client ->
+                val repository = LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+                val original = listOf(LyricsEntry(time = 0, text = "Hello"))
+                val failures = mutableListOf<LyricsTranslationFailure>()
+                repeat(2) {
+                    assertEquals(original, repository.enrichLyricsEntries("song", original, forceAiTranslation = true) { failures += it })
+                }
+                assertEquals(listOf(LyricsTranslationFailure.EMPTY_RESPONSE, LyricsTranslationFailure.EMPTY_RESPONSE), failures)
+                assertEquals(2, requests)
+            }
+        }
+
     @BeforeTest
     fun setUpSettings() {
         Settings.replaceSharedForTest(Settings(MapSettings()))

@@ -2,6 +2,7 @@ package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.network.HttpFailureLog
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackEventLevel
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -38,6 +39,88 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsTranslationClientTest {
+    @Test
+    fun successfulHttpResponsesExposeEmptyTruncatedAndInvalidTranslationsWithoutRetrying() =
+        runBlocking {
+            val responses =
+                listOf(
+                    """{"choices":[{"message":{"content":null,"reasoning":"private reasoning"},"finish_reason":"stop"}]}""" to
+                        LyricsTranslationFailure.EMPTY_RESPONSE,
+                    """{"choices":[{"message":{"content":""},"finish_reason":"length"}]}""" to LyricsTranslationFailure.INCOMPLETE_RESPONSE,
+                    """{"choices":[{"message":{"content":"{\"lines\":[\"Hola\"]}"},"finish_reason":"length"}]}""" to
+                        LyricsTranslationFailure.INCOMPLETE_RESPONSE,
+                    """{"choices":[{"message":{"content":"not JSON"}}]}""" to LyricsTranslationFailure.INVALID_RESPONSE,
+                    """{"choices":[{"message":{"content":"{\"lines\":[]}"}}]}""" to LyricsTranslationFailure.INVALID_RESPONSE,
+                    """{"choices":[{"message":{"content":"{\"lines\":[null]}"}}]}""" to LyricsTranslationFailure.INVALID_RESPONSE,
+                    """{"choices":[{"message":{"content":"{\"lines\":\"Hola\"}"}}]}""" to LyricsTranslationFailure.INVALID_RESPONSE,
+                    """{"error":{"message":"private error"}}""" to LyricsTranslationFailure.REQUEST_FAILED,
+                )
+            for ((response, expected) in responses) {
+                PlaybackEventLog.clear()
+                var requests = 0
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond(response, HttpStatusCode.OK, JSON_HEADERS)
+                    },
+                ).use { client ->
+                    val result =
+                        LyricsTranslationClient(client).translateLyricsLines(
+                            listOf("Hello"),
+                            "OpenRouter",
+                            "es",
+                            "Literal",
+                            "test-key",
+                            "https://example.test/chat/completions",
+                            "openrouter/free",
+                        )
+                    assertEquals(expected, result.exceptionOrNull()?.lyricsTranslationFailure())
+                    assertEquals(1, requests)
+                    val records = PlaybackEventLog.events.value.joinToString()
+                    assertTrue("private reasoning" !in records && "private error" !in records && "test-key" !in records)
+                }
+            }
+            PlaybackEventLog.clear()
+        }
+
+    @Test
+    fun geminiIgnoresThoughtPartsAndReportsExhaustedOutput() =
+        runBlocking {
+            for (incomplete in listOf(false, true)) {
+                val finishReason = if (incomplete) "MAX_TOKENS" else "STOP"
+                val response =
+                    """
+                    {"candidates":[{"finishReason":"$finishReason","content":{"parts":[
+                      {"thought":true,"text":"private reasoning"},
+                      {"text":"{\"lines\":[\"Hola\"]}"}
+                    ]}}]}
+                    """.trimIndent()
+                HttpClient(MockEngine { respond(response, HttpStatusCode.OK, JSON_HEADERS) }).use { client ->
+                    val result =
+                        LyricsTranslationClient(client).translateLyricsLines(
+                            listOf("Hello"),
+                            "Gemini",
+                            "es",
+                            "Literal",
+                            "test-key",
+                            "",
+                            "gemini-test",
+                        )
+                    assertEquals(
+                        "true",
+                        PlaybackEventLog.events.value
+                            .last { it.message == "AI lyrics response received." }
+                            .details["reasoningPresent"],
+                    )
+                    if (incomplete) {
+                        assertEquals(LyricsTranslationFailure.INCOMPLETE_RESPONSE, result.exceptionOrNull()?.lyricsTranslationFailure())
+                    } else {
+                        assertEquals(listOf("Hola"), result.getOrThrow().translatedLines)
+                    }
+                }
+            }
+        }
+
     @Test
     fun perVocalDetectionBatchesUniqueTextAndRestoresOriginalOrder() =
         runBlocking {
@@ -684,7 +767,9 @@ class LyricsTranslationClientTest {
                     )
                 assertEquals(listOf("Hola"), result.getOrThrow().translatedLines)
                 assertEquals(2, requests)
-                assertTrue(PlaybackEventLog.events.value.isEmpty())
+                assertTrue(
+                    PlaybackEventLog.events.value.none { it.level == PlaybackEventLevel.WARN || it.level == PlaybackEventLevel.ERROR },
+                )
             }
             PlaybackEventLog.clear()
         }
