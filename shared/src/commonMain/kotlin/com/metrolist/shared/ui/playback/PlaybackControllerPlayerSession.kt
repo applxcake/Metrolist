@@ -128,7 +128,7 @@ class PlaybackControllerPlayerSession(
         }
     }
 
-    override fun currentPositionMs(): Long = controller.state.value.positionMs
+    override fun currentPositionMs(): Long = controller.currentPositionMs()
 
     override fun togglePlayPause() = controller.togglePlayPause()
 

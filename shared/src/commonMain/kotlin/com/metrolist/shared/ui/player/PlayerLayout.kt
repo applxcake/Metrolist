@@ -64,6 +64,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -1726,6 +1727,7 @@ internal fun LyricsViewWithPosition(
         provider = displayedProvider,
         currentPositionFlow = viewModel.currentPosition,
         positionReader = viewModel::currentPositionMs,
+        playbackSpeed = viewModel.playbackSpeed.collectAsState().value,
         timingOffsetMs = timingOffsetMs,
         isPlaying = uiState.isPlaying,
         isVisible = LocalPlayerContentActive.current && uiState.isLyricsVisible,
@@ -1757,6 +1759,7 @@ internal fun ActiveLyricsLine(
             lyrics = lyrics,
             currentPositionFlow = viewModel.currentPosition,
             positionReader = viewModel::currentPositionMs,
+            playbackSpeed = viewModel.playbackSpeed.collectAsState().value,
             isPlaying = isPlaying,
             enabled = LocalPlayerContentActive.current,
             songId = songId,

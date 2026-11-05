@@ -63,6 +63,8 @@ class DesktopPlaybackController(
         songsOnly: Boolean,
     ) = PlayerState.playTrack(song, queue.ifEmpty { listOf(song) }, songsOnly = songsOnly)
 
+    override fun currentPositionMs(): Long = PlayerState.currentMediaPositionMs()
+
     override fun togglePlayPause() = PlayerState.togglePlay()
 
     override fun seekTo(positionMs: Long) = PlayerState.seekToPosition(positionMs)

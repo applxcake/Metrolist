@@ -225,6 +225,7 @@ fun LyricsView(
     currentPosition: Long = 0L,
     currentPositionFlow: StateFlow<Long>? = null,
     positionReader: (() -> Long)? = null,
+    playbackSpeed: Float = Settings.shared.playbackSpeed,
     timingOffsetMs: Int = 0,
     isPlaying: Boolean = false,
     onSeek: (Long) -> Unit,
@@ -328,6 +329,8 @@ fun LyricsView(
             rememberDeadlineLyricsPositionState(
                 positionFlow = positionFlow,
                 deadlines = deadlines,
+                playbackSpeed = playbackSpeed,
+                positionReader = positionReader,
                 isPlaying = isPlaying,
                 songId = currentSongKey,
                 timingOffsetMs = effectiveOffsetMs,
@@ -346,6 +349,7 @@ fun LyricsView(
             val smoothPosition =
                 rememberSmoothLyricsPositionState(
                     positionFlow = positionFlow,
+                    playbackSpeed = playbackSpeed,
                     positionReader = positionReader,
                     isPlaying = isPlaying,
                     songId = currentSongKey,
@@ -1256,6 +1260,7 @@ fun LyricsView(
                                                         val smoothGapPosition =
                                                             rememberSmoothLyricsPositionState(
                                                                 positionFlow = positionFlow,
+                                                                playbackSpeed = playbackSpeed,
                                                                 positionReader = positionReader,
                                                                 isPlaying = isPlaying,
                                                                 songId = currentSongKey,
