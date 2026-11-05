@@ -29,6 +29,10 @@ Pending joins can be cancelled and are resubmitted after a transport reconnect. 
 
 Auto-approved song suggestions notify the host only after server confirmation. Android keeps the confirmation notification separate from pending approval actions; all platforms also show an app-wide message. Rejections, manual decisions and leaving or losing the host role discard pending automatic-approval feedback.
 
+Guest suggestions made during reconnect wait for room authentication. With `suggestion_ack`, unacknowledged sends retry after reconnect, and repeated taps coalesce while the same song awaits a decision. A server `duplicate_suggestion` response confirms that a retry reached an existing pending suggestion. Leaving the room clears unsent suggestions.
+
+With `request_id`, host approval and rejection rows stay visible until the server acknowledges the decision. Failed decisions remain available for retry. Confirmed automatic approvals use that acknowledgement for host feedback.
+
 Leaving a room unlocks local playback. Reconnecting a host on the same track resumes publication without a new track barrier. Reconcile disconnected queue/volume edits against the server snapshot before publishing them again.
 
 Guest volume and mute controls change local volume. Turning off Sync host volume prevents host volume updates from overriding that choice; transport and queue controls remain locked.

@@ -9,12 +9,16 @@ import com.metrolist.shared.listentogether.network.JoinRoomPayload
 import com.metrolist.shared.listentogether.network.MessageTypes
 import com.metrolist.shared.listentogether.network.PlaybackActionPayload
 import com.metrolist.shared.listentogether.network.PlaybackActions
+import com.metrolist.shared.listentogether.network.PortableMessageCodec
+import com.metrolist.shared.listentogether.network.ProtocolFeatures
 import com.metrolist.shared.listentogether.network.ReconnectedPayload
 import com.metrolist.shared.listentogether.network.RoomCreatedPayload
 import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.ServerCapabilities
+import com.metrolist.shared.listentogether.network.SuggestTrackPayload
 import com.metrolist.shared.listentogether.network.SuggestionApprovedPayload
 import com.metrolist.shared.listentogether.network.SuggestionReceivedPayload
+import com.metrolist.shared.listentogether.network.SuggestionSubmittedPayload
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.UserInfo
 import com.metrolist.shared.model.SongItem
@@ -23,6 +27,7 @@ import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.request.HttpRequestPipeline
 import io.ktor.http.URLProtocol
@@ -66,87 +71,234 @@ import io.ktor.server.websocket.WebSockets as ServerWebSockets
 
 class ListenTogetherManagerLifecycleTest {
     @Test
-    fun autoApprovalConfirmationSurvivesRemovalFromPendingSuggestions() =
+    fun lostSuggestionAcknowledgementRetriesWithoutDuplicatingTheHostApproval() =
         runBlocking {
-            val codec = MessageCodec()
-            val track = TrackInfo("song", "Song", "Artist", null, 180_000L, null)
-            val approvalReceived = CompletableDeferred<Unit>()
-            val confirmApproval = CompletableDeferred<Unit>()
+            var received = 0
+            val server = HandoffTestServer(dropFirstSuggestionAck = true, receiveSuggestion = { received++ })
+            val client = loopbackClient(server.port())
+            val caller = CoroutineScope(coroutineContext + SupervisorJob())
+            val guest = handoffManager(caller, client, sessionPersistenceEnabled = false, reconnectDelayMillis = 10L)
+            try {
+                guest.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
+                guest.createRoom("Guest")
+                withTimeout(5_000L.milliseconds) { guest.isInRoom.first { it } }
+                guest.setGuestRoomStateForTesting()
+                val submitted =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        guest.events.first { it == ListenTogetherEvent.Notice(ListenTogetherText.SUGGESTION_SUBMITTED) }
+                    }
+                guest.suggestTrack(TrackInfo("first", "First", "Artist", duration = 180_000L))
+                withTimeout(5_000L.milliseconds) { submitted.await() }
+                assertEquals(2, server.suggestionAttempts.get())
+                assertEquals(1, received)
+                assertEquals(1, server.suggestedTracks.value.size)
+                assertTrue(guest.isGuestPlaybackLocked)
+            } finally {
+                guest.close()
+                client.close()
+                caller.cancel()
+                server.stop()
+            }
+        }
+
+    @Test
+    fun suggestionsRoundTripOnceAndRepeatedTapsDuringReconnectDoNotDropSongs() =
+        runBlocking {
+            val caller = CoroutineScope(coroutineContext + SupervisorJob())
+            val hostClient = HttpClient(MockEngine { error("No host transport expected") })
+            val host = handoffManager(caller, hostClient, sessionPersistenceEnabled = false)
+            val state = RoomState("ROOM123", "host", emptyList(), isPlaying = false, position = 0, lastUpdate = 0)
+            host.handleReconnected(ReconnectedPayload("ROOM123", "host", state, true))
+            val reconnectGate = CompletableDeferred<Unit>()
             val server =
-                embeddedServer(ServerCIO, host = "127.0.0.1", port = 0, watchPaths = emptyList()) {
-                    install(ServerWebSockets)
-                    routing {
-                        webSocket("/ws") {
-                            suspend fun message(
-                                type: String,
-                                payload: Any,
-                            ) = send(Frame.Binary(true, codec.encode(type, payload)))
-                            for (frame in incoming) {
-                                if (frame !is Frame.Binary) continue
-                                val (type, bytes) = codec.decode(frame.data)
-                                when (type) {
-                                    MessageTypes.CLIENT_CAPABILITIES -> {
-                                        message(
-                                            MessageTypes.SERVER_CAPABILITIES,
-                                            ServerCapabilities(true, false, "test"),
-                                        )
-                                    }
+                HandoffTestServer(reconnectGate = reconnectGate, receiveSuggestion = { suggestion ->
+                    host.handleBinary(PortableMessageCodec().encode(MessageTypes.SUGGESTION_RECEIVED, suggestion))
+                })
+            val client = loopbackClient(server.port())
+            val guest = handoffManager(caller, client, sessionPersistenceEnabled = false, reconnectDelayMillis = 10L)
+            try {
+                guest.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
+                guest.createRoom("Guest")
+                withTimeout(5_000L.milliseconds) { guest.isInRoom.first { it } }
+                guest.handleReconnected(ReconnectedPayload("ROOM123", "room-user", state, false))
+                val first = TrackInfo("first", "First", "Artist", duration = 180_000L)
+                repeat(3) { guest.suggestTrack(first) }
+                withTimeout(5_000L.milliseconds) {
+                    host.pendingSuggestions.first { it.size == 1 }
+                    guest.submittedSuggestions.first { it.size == 1 }
+                }
+                assertEquals(
+                    first,
+                    host.pendingSuggestions.value
+                        .single()
+                        .trackInfo,
+                )
+                repeat(3) { guest.suggestTrack(first) }
 
-                                    MessageTypes.CREATE_ROOM -> {
-                                        message(MessageTypes.ROOM_CREATED, RoomCreatedPayload("ROOM1234", "host", "session"))
-                                        message(
-                                            MessageTypes.SUGGESTION_RECEIVED,
-                                            SuggestionReceivedPayload("suggestion", "guest", "Guest", track),
-                                        )
-                                    }
+                val transport =
+                    ListenTogetherManager::class.java
+                        .getDeclaredField("socket")
+                        .apply { isAccessible = true }
+                        .get(guest) as DefaultClientWebSocketSession
+                transport.cancel()
+                withTimeout(5_000L.milliseconds) { guest.roomAuthenticated.first { !it } }
+                val second = first.copy(id = "second", title = "Second")
+                repeat(3) { guest.suggestTrack(second) }
+                reconnectGate.complete(Unit)
+                withTimeout(5_000L.milliseconds) {
+                    host.pendingSuggestions.first { it.size == 2 }
+                    guest.submittedSuggestions.first { it.size == 2 }
+                }
+                assertEquals(listOf(first, second), host.pendingSuggestions.value.map { it.trackInfo })
+                assertEquals(listOf(first, second), server.suggestedTracks.value)
 
-                                    MessageTypes.APPROVE_SUGGESTION -> {
-                                        assertEquals(
-                                            "suggestion",
-                                            (codec.decodePayload(type, bytes) as ApproveSuggestionPayload).suggestionId,
+                guest.handleBinary(MessageCodec().encode(MessageTypes.SUGGESTION_APPROVED, SuggestionApprovedPayload("first", first)))
+                guest.suggestTrack(first)
+                withTimeout(5_000L.milliseconds) { server.suggestedTracks.first { it.size == 3 } }
+                assertEquals(listOf(first, second, first), server.suggestedTracks.value)
+            } finally {
+                guest.close()
+                host.close()
+                client.close()
+                hostClient.close()
+                caller.cancel()
+                server.stop()
+            }
+        }
+
+    @Test
+    fun autoApprovalConfirmationSurvivesRemovalFromPendingSuggestions() = verifyAutoApprovalConfirmation(requestIds = false)
+
+    @Test
+    fun automaticApprovalsWaitForServerAcknowledgement() = verifyAutoApprovalConfirmation(requestIds = true)
+
+    @Test
+    fun rejectedAutomaticApprovalsStayVisibleForRetry() = verifyAutoApprovalConfirmation(requestIds = true, rejectFirst = true)
+
+    private fun verifyAutoApprovalConfirmation(
+        requestIds: Boolean,
+        rejectFirst: Boolean = false,
+    ) = runBlocking<Unit> {
+        val codec = MessageCodec()
+        val track = TrackInfo("song", "Song", "Artist", null, 180_000L, null)
+        val approvalReceived = CompletableDeferred<Unit>()
+        val confirmApproval = CompletableDeferred<Unit>()
+        var attempts = 0
+        val server =
+            embeddedServer(ServerCIO, host = "127.0.0.1", port = 0, watchPaths = emptyList()) {
+                install(ServerWebSockets)
+                routing {
+                    webSocket("/ws") {
+                        suspend fun message(
+                            type: String,
+                            payload: Any,
+                        ) = send(Frame.Binary(true, codec.encode(type, payload)))
+                        for (frame in incoming) {
+                            if (frame !is Frame.Binary) continue
+                            val envelope = codec.decodeEnvelope(frame.data)
+                            val type = envelope.type
+                            val bytes = envelope.payload
+                            when (type) {
+                                MessageTypes.CLIENT_CAPABILITIES -> {
+                                    message(
+                                        MessageTypes.SERVER_CAPABILITIES,
+                                        ServerCapabilities(
+                                            true,
+                                            false,
+                                            "test",
+                                            features = if (requestIds) listOf(ProtocolFeatures.REQUEST_ID) else emptyList(),
+                                        ),
+                                    )
+                                }
+
+                                MessageTypes.CREATE_ROOM -> {
+                                    message(MessageTypes.ROOM_CREATED, RoomCreatedPayload("ROOM1234", "host", "session"))
+                                    message(
+                                        MessageTypes.SUGGESTION_RECEIVED,
+                                        SuggestionReceivedPayload("suggestion", "guest", "Guest", track),
+                                    )
+                                }
+
+                                MessageTypes.APPROVE_SUGGESTION -> {
+                                    assertEquals(
+                                        "suggestion",
+                                        (codec.decodePayload(type, bytes) as ApproveSuggestionPayload).suggestionId,
+                                    )
+                                    if (rejectFirst && ++attempts == 1) {
+                                        send(
+                                            Frame.Binary(
+                                                true,
+                                                codec.encode(
+                                                    MessageTypes.ERROR,
+                                                    ErrorPayload("queue_full", "Queue is full"),
+                                                    envelope.requestId,
+                                                ),
+                                            ),
                                         )
-                                        approvalReceived.complete(Unit)
-                                        confirmApproval.await()
-                                        message(MessageTypes.SUGGESTION_APPROVED, SuggestionApprovedPayload("suggestion", track))
+                                        continue
                                     }
+                                    approvalReceived.complete(Unit)
+                                    confirmApproval.await()
+                                    if (requestIds) send(Frame.Binary(true, codec.encode(MessageTypes.ACK, null, envelope.requestId)))
+                                    message(MessageTypes.SUGGESTION_APPROVED, SuggestionApprovedPayload("suggestion", track))
                                 }
                             }
                         }
                     }
-                }.start(wait = false)
-            val port =
-                server.engine
-                    .resolvedConnectors()
-                    .single()
-                    .port
-            val client = loopbackClient(port)
-            val caller = CoroutineScope(coroutineContext + SupervisorJob())
-            val previous = Settings.shared.listenTogetherAutoApproveSongSuggestions
-            Settings.shared.listenTogetherAutoApproveSongSuggestions = true
-            val manager = handoffManager(caller, client, sessionPersistenceEnabled = false)
-            val notice =
-                async(start = CoroutineStart.UNDISPATCHED) {
-                    manager.events.first { it is ListenTogetherEvent.SuggestionAutoApproved } as ListenTogetherEvent.SuggestionAutoApproved
                 }
-            try {
-                manager.setServerUrl("wss://127.0.0.1:$port/ws")
-                manager.createRoom("Host")
-                withTimeout(5_000L.milliseconds) {
-                    approvalReceived.await()
-                    manager.pendingSuggestions.first { it.isEmpty() }
-                    assertFalse(notice.isCompleted)
-                    confirmApproval.complete(Unit)
-                    assertEquals(ListenTogetherSuggestion("suggestion", "guest", "Guest", track), notice.await().suggestion)
-                }
-            } finally {
-                notice.cancel()
-                manager.close()
-                client.close()
-                caller.cancel()
-                server.stop(0L, 1_000L)
-                Settings.shared.listenTogetherAutoApproveSongSuggestions = previous
+            }.start(wait = false)
+        val port =
+            server.engine
+                .resolvedConnectors()
+                .single()
+                .port
+        val client = loopbackClient(port)
+        val caller = CoroutineScope(coroutineContext + SupervisorJob())
+        val previous = Settings.shared.listenTogetherAutoApproveSongSuggestions
+        Settings.shared.listenTogetherAutoApproveSongSuggestions = true
+        val manager = handoffManager(caller, client, sessionPersistenceEnabled = false)
+        val notice =
+            async(start = CoroutineStart.UNDISPATCHED) {
+                manager.events.first { it is ListenTogetherEvent.SuggestionAutoApproved } as ListenTogetherEvent.SuggestionAutoApproved
             }
+        val rejection =
+            if (rejectFirst) {
+                async(start = CoroutineStart.UNDISPATCHED) { manager.events.first { it is ListenTogetherEvent.Failure } }
+            } else {
+                null
+            }
+        try {
+            manager.setServerUrl("wss://127.0.0.1:$port/ws")
+            manager.createRoom("Host")
+            withTimeout(5_000L.milliseconds) {
+                if (rejection != null) {
+                    rejection.await()
+                    assertEquals(1, manager.pendingSuggestions.value.size)
+                    manager.handleBinary(
+                        codec.encode(MessageTypes.SUGGESTION_RECEIVED, SuggestionReceivedPayload("suggestion", "guest", "Guest", track)),
+                    )
+                }
+                approvalReceived.await()
+                if (requestIds) {
+                    assertEquals(1, manager.pendingSuggestions.value.size)
+                } else {
+                    manager.pendingSuggestions.first { it.isEmpty() }
+                }
+                assertFalse(notice.isCompleted)
+                confirmApproval.complete(Unit)
+                assertEquals(ListenTogetherSuggestion("suggestion", "guest", "Guest", track), notice.await().suggestion)
+                manager.pendingSuggestions.first { it.isEmpty() }
+            }
+        } finally {
+            notice.cancel()
+            rejection?.cancel()
+            manager.close()
+            client.close()
+            caller.cancel()
+            server.stop(0L, 1_000L)
+            Settings.shared.listenTogetherAutoApproveSongSuggestions = previous
         }
+    }
 
     @Test
     fun deliveredJoinReconnectsAndCanBeCancelledWithoutWaitingForApproval() =
@@ -1197,7 +1349,11 @@ class ListenTogetherManagerLifecycleTest {
         private val alwaysPending: Boolean = false,
         private val closeOnJoin: Boolean = false,
         private val capabilitiesGate: CompletableDeferred<Unit>? = null,
+        private val receiveSuggestion: (suspend (SuggestionReceivedPayload) -> Unit)? = null,
+        private val dropFirstSuggestionAck: Boolean = false,
     ) {
+        val suggestedTracks = MutableStateFlow<List<TrackInfo>>(emptyList())
+        val suggestionAttempts = AtomicInteger(0)
         private val activeSession = AtomicBoolean(false)
         private val resumableSession = AtomicBoolean(false)
         val connections = MutableStateFlow(0)
@@ -1232,7 +1388,8 @@ class ListenTogetherManagerLifecycleTest {
             try {
                 for (frame in session.incoming) {
                     if (frame !is Frame.Binary) continue
-                    val type = codec.decode(frame.data).first
+                    val envelope = codec.decodeEnvelope(frame.data)
+                    val type = envelope.type
                     when (type) {
                         MessageTypes.CLIENT_CAPABILITIES -> {
                             connections.value += 1
@@ -1244,6 +1401,7 @@ class ListenTogetherManagerLifecycleTest {
                                     supportsProtobuf = true,
                                     supportsCompression = false,
                                     serverVersion = "test",
+                                    features = if (receiveSuggestion == null) emptyList() else ProtocolFeatures.supported,
                                 ),
                             )
                         }
@@ -1292,6 +1450,40 @@ class ListenTogetherManagerLifecycleTest {
 
                         MessageTypes.LEAVE_ROOM -> {
                             leaveRequests.incrementAndGet()
+                        }
+
+                        MessageTypes.SUGGEST_TRACK -> {
+                            val track = (codec.decodePayload(type, envelope.payload) as SuggestTrackPayload).trackInfo
+                            suggestionAttempts.incrementAndGet()
+                            if (dropFirstSuggestionAck && suggestedTracks.value.any { it.id == track.id }) {
+                                session.send(
+                                    Frame.Binary(
+                                        true,
+                                        codec.encode(
+                                            MessageTypes.ERROR,
+                                            ErrorPayload("duplicate_suggestion", "Already pending"),
+                                            envelope.requestId,
+                                        ),
+                                    ),
+                                )
+                                continue
+                            }
+                            suggestedTracks.value += track
+                            receiveSuggestion?.invoke(SuggestionReceivedPayload(track.id, "room-user", "Guest", track))
+                            if (dropFirstSuggestionAck && suggestedTracks.value.size == 1) {
+                                session.close()
+                                break
+                            }
+                            session.send(
+                                Frame.Binary(
+                                    true,
+                                    PortableMessageCodec().encode(
+                                        MessageTypes.SUGGESTION_SUBMITTED,
+                                        SuggestionSubmittedPayload(track.id, track),
+                                        envelope.requestId,
+                                    ),
+                                ),
+                            )
                         }
                     }
                 }
