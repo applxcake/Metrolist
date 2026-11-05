@@ -4,13 +4,21 @@ import com.metrolist.shared.api.SongPlayerInformation
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.CounterpartSegment
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.MusicQueueSnapshot
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.utils.ShareUrls
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,6 +27,83 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class AndroidAudioTrackSelectionTest {
+    @Test
+    fun songModeReplacesQueuedAndRestoredNothingOnMeVideoWithAlbumTrack() =
+        runTest {
+            val video = nothingOnMeVideo()
+            val track = audioSong().copy(id = "obGydj8nf7o", title = "NOTHING ON ME", artists = video.artists, duration = 160L)
+            var searches = 0
+            val resolver =
+                MusicVideoResolver(
+                    counterpartLookup = { null },
+                    search = { _, _ ->
+                        searches++
+                        SearchResultPage(listOf(track))
+                    },
+                    songLookup = { error("No authoritative counterpart") },
+                    settings = Settings(MapSettings()),
+                )
+            for (restore in listOf(false, true)) {
+                val queue = MusicQueue().apply { setQueue(listOf(audioSong(), video, audioSong()), startIndex = 1) }
+                if (restore) queue.restore(Json.decodeFromString<MusicQueueSnapshot>(Json.encodeToString(queue.snapshot())))
+                val source = requireNotNull(queue.currentSong())
+                val positionMs = if (restore) 4_000L else 0L
+                val cachedVideoAudio = PlaybackResource(source.id, "file://cached-video", emptyMap(), null, null)
+                val selection =
+                    resolveAndroidAudioTrackSelection(
+                        source,
+                        positionMs,
+                        wantVideo = shouldRequestQueueVideo(source.isVideoSong, isVideoModeActive = false),
+                        cachedAudio = cachedVideoAudio,
+                        resolveMusicTrack = resolver::resolveMusicTrack,
+                    )
+
+                assertEquals(track.id, selection.song.id)
+                assertEquals(positionMs, selection.positionMs)
+                assertNull(selection.cachedAudio)
+                queue.replaceCurrent(mergeSelectedQueueSong(selection.song, source, requireNotNull(queue.currentSong())))
+                assertEquals(listOf("track", track.id, "track"), queue.items.value.map(SongItem::id))
+                assertEquals(queue.items.value, queue.snapshot().originalItems)
+                assertEquals("https://music.youtube.com/watch?v=obGydj8nf7o", ShareUrls.song(requireNotNull(queue.currentSong()).id))
+            }
+            assertEquals(2, searches)
+        }
+
+    @Test
+    fun explicitVideoModeAndVideoWithoutAlbumCounterpartKeepTheirIdentity() =
+        runTest {
+            val video = nothingOnMeVideo()
+            val explicitVideo =
+                resolveAndroidAudioTrackSelection(
+                    video,
+                    4_000L,
+                    wantVideo = shouldRequestQueueVideo(video.isVideoSong, isVideoModeActive = true),
+                ) { error("Explicit video mode must not select album audio") }
+            assertEquals(video, explicitVideo.song)
+
+            val upload = video.copy(id = "video-only", musicVideoType = "MUSIC_VIDEO_TYPE_UGC")
+            var lookups = 0
+            val videoOnly =
+                resolveAndroidAudioTrackSelection(
+                    upload,
+                    4_000L,
+                    wantVideo = shouldRequestQueueVideo(upload.isVideoSong, isVideoModeActive = false),
+                ) {
+                    lookups++
+                    MusicTrackResult.NotFound
+                }
+            assertEquals(AndroidAudioTrackSelection(upload, 4_000L), videoOnly)
+            assertEquals(1, lookups)
+        }
+
+    private fun nothingOnMeVideo() =
+        videoSong().copy(
+            id = "4CmYE-fbVWc",
+            title = "The Skinner Brothers - Nothing on Me (Official Music Video)",
+            artists = listOf(ArtistTiny(null, "The Skinner Brothers")),
+            duration = 163L,
+        )
+
     @Test
     fun incomingVideoKeepsRichMetadataAndFallbackVideoType() =
         runTest {

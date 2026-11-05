@@ -72,6 +72,8 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
+import com.metrolist.shared.model.isPodcast
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.ArtistNameAliases
@@ -117,10 +119,11 @@ fun handleItemClick(
     scope: CoroutineScope,
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     songs: List<SongItem> = emptyList(),
+    startVideo: Boolean = item is SongItem && item.isVideoSong && !item.isPodcast,
 ) {
     when (item) {
         is SongItem -> {
-            playSong(item, playerConnection, scope, songs)
+            playSong(item, playerConnection, scope, songs, startVideo = startVideo)
         }
 
         is AlbumItem -> {

@@ -311,6 +311,7 @@ fun HomeScreen(
                     playerConnection,
                     scope,
                     onNavigateToBrowse,
+                    startVideo = false,
                 )
             },
             onItemLongClick = { selectedMenuItem = it },
@@ -531,7 +532,7 @@ fun HomeScreen(
                     song = song,
                     isLiked = SongLikeState.isLiked(song.id),
                     onDismiss = { selectedMenuItem = null },
-                    onPlay = { playSong(song, playerConnection, scope) },
+                    onPlay = { playSong(song, playerConnection, scope, startVideo = false) },
                     onStartRadio = { playerConnection?.startRadio(song) },
                     onPlayNext = { playerConnection?.addToQueue(song, playNext = true) },
                     onAddToQueue = { playerConnection?.addToQueue(song) },

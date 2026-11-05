@@ -83,10 +83,18 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
-    fun audioViewerPreferenceDoesNotDowngradeVideoItemsToAudio() {
-        assertTrue(shouldRequestQueueVideo(isVideoSong = true, isVideoModeActive = false))
+    fun songModeResolvesVideoItemsAsAudioUnlessVideoWasExplicitlySelected() {
+        assertFalse(shouldRequestQueueVideo(isVideoSong = true, isVideoModeActive = false))
         assertFalse(shouldRequestQueueVideo(isVideoSong = false, isVideoModeActive = false))
+        assertTrue(shouldRequestQueueVideo(isVideoSong = true, isVideoModeActive = true))
+        assertTrue(shouldResolveMusicTrackCounterpart(sourceIsVideoSong = true, wantVideo = false))
         assertFalse(shouldResolveMusicTrackCounterpart(sourceIsVideoSong = true, wantVideo = true))
+    }
+
+    @Test
+    fun synchronizedVideoSelectionWithoutLocalModePreferenceKeepsVideo() {
+        assertTrue(shouldRequestQueueVideo(isVideoSong = true))
+        assertFalse(shouldRequestQueueVideo(isVideoSong = false))
     }
 
     @Test
@@ -128,6 +136,8 @@ class MusicVideoPlaybackPolicyTest {
 
         assertFalse(isQueuePlaybackModeCurrent(videoSong, requestedWantVideo = false, currentVideoViewerVisible = true))
         assertTrue(isQueuePlaybackModeCurrent(videoSong, requestedWantVideo = true, currentVideoViewerVisible = true))
+        assertFalse(isQueuePlaybackModeCurrent(videoSong, requestedWantVideo = true, currentVideoViewerVisible = false))
+        assertTrue(isQueuePlaybackModeCurrent(videoSong, requestedWantVideo = false, currentVideoViewerVisible = false))
         assertTrue(
             isQueuePlaybackModeCurrent(
                 videoSong.copy(isLocal = true),

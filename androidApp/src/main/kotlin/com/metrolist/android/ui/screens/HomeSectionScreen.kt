@@ -53,7 +53,6 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.YtGridItem
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.SongMenu
-import com.metrolist.android.ui.utils.playQueue
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.shared.constants.GridRowSpacing
@@ -163,7 +162,7 @@ fun HomeSectionScreen(
             if (showSongActions) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     HomeSectionActions(
-                        onPlayAll = { playQueue(songs, 0, playerConnection, queueTitle = title) },
+                        onPlayAll = { playerConnection?.playQueue(songs, queueTitle = title, startVideo = false) },
                         onShuffle = { playerConnection?.shuffleQueue(songs, queueTitle = title) },
                     )
                 }
@@ -231,6 +230,7 @@ fun HomeSectionScreen(
                                     scope,
                                     onNavigateToBrowse,
                                     items.filterIsInstance<SongItem>(),
+                                    startVideo = false,
                                 )
                             },
                             modifier = Modifier.fillMaxWidth().tvFocusHighlight(),

@@ -26,6 +26,8 @@ import com.metrolist.shared.generated.resources.playlist_unavailable
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
+import com.metrolist.shared.model.isPodcast
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.MusicQueueState
@@ -662,6 +664,7 @@ class PlayerConnection(
         song: SongItem,
         url: String,
         startPositionMs: Long = 0L,
+        startVideo: Boolean = song.isVideoSong && !song.isPodcast,
     ) {
         if (song.isUnavailable) return
         cancelPlaylistRequest()
@@ -681,7 +684,7 @@ class PlayerConnection(
         ) {
             return
         }
-        playSongInternal(song, url, startPositionMs)
+        playSongInternal(song, url, startPositionMs, startVideo)
     }
 
     private fun localSongChangeStartsPlayback(): Boolean =
@@ -696,14 +699,16 @@ class PlayerConnection(
         song: SongItem,
         url: String,
         startPositionMs: Long = 0L,
+        startVideo: Boolean = false,
     ) {
-        if (deferUntilConnected { playSongInternal(song, url, startPositionMs) }) return
+        if (deferUntilConnected { playSongInternal(song, url, startPositionMs, startVideo) }) return
         if (url.isBlank()) {
             musicService?.playQueue(
                 listOf(song),
                 finite = true,
                 startPositionMs = startPositionMs,
                 startPlaying = localSongChangeStartsPlayback(),
+                startVideo = startVideo,
             )
         } else {
             musicService?.player?.play(song, url, startPlaying = localSongChangeStartsPlayback())
@@ -787,7 +792,7 @@ class PlayerConnection(
                     } else if (shuffle) {
                         shuffleQueue(songs, title, finite = true, playlistPage = page)
                     } else {
-                        playQueue(songs, queueTitle = title, finite = true, playlistPage = page)
+                        playQueue(songs, queueTitle = title, finite = true, playlistPage = page, startVideo = false)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -818,6 +823,7 @@ class PlayerConnection(
             shuffleModeEnabled = true,
             playlistPage = playlistPage,
             songsOnly = songsOnly,
+            startVideo = false,
         )
     }
 
@@ -829,15 +835,30 @@ class PlayerConnection(
         shuffleModeEnabled: Boolean? = null,
         playlistPage: PlaylistPage? = null,
         songsOnly: Boolean = false,
+        startVideo: Boolean = songs.getOrNull(startIndex)?.let { it.isVideoSong && !it.isPodcast } == true,
     ) {
         if (songs.any { it.isUnavailable }) {
             val queue = MusicQueue().apply { setQueue(songs, startIndex) }
             if (queue.items.value.isNotEmpty()) {
-                playQueue(queue.items.value, queue.currentIndex.value, queueTitle, finite, shuffleModeEnabled, playlistPage, songsOnly)
+                playQueue(
+                    queue.items.value,
+                    queue.currentIndex.value,
+                    queueTitle,
+                    finite,
+                    shuffleModeEnabled,
+                    playlistPage,
+                    songsOnly,
+                    startVideo,
+                )
             }
             return
         }
-        if (deferUntilConnected { playQueue(songs, startIndex, queueTitle, finite, shuffleModeEnabled, playlistPage, songsOnly) }) return
+        if (deferUntilConnected {
+                playQueue(songs, startIndex, queueTitle, finite, shuffleModeEnabled, playlistPage, songsOnly, startVideo)
+            }
+        ) {
+            return
+        }
         cancelPlaylistRequest()
         val generation = playlistRequestGeneration
         // Synced queue snapshots have no continuation cursor in the wire protocol.
@@ -864,6 +885,7 @@ class PlayerConnection(
                                 finite,
                                 shuffleModeEnabled,
                                 songsOnly = songsOnly,
+                                startVideo = startVideo,
                             )
                         }
                     } catch (e: CancellationException) {
@@ -900,6 +922,7 @@ class PlayerConnection(
             playlistPage = playlistPage,
             songsOnly = songsOnly,
             startPlaying = localSongChangeStartsPlayback(),
+            startVideo = startVideo,
         )
     }
 

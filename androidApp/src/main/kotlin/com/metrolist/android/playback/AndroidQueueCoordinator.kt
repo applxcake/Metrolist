@@ -57,6 +57,7 @@ internal class AndroidQueueCoordinator(
     private val _shuffleModeEnabled: MutableStateFlow<Boolean>,
     private val onSave: () -> Unit,
     private val onSessionReset: () -> Unit,
+    private val onVideoSelected: (SongItem) -> Unit = {},
 ) {
     companion object {
         private const val TAG = "MusicService"
@@ -295,6 +296,7 @@ internal class AndroidQueueCoordinator(
         songsOnly: Boolean = false,
         startPositionMs: Long = 0L,
         startPlaying: Boolean = true,
+        startVideo: Boolean = false,
     ) {
         val (playableSongs, adjustedStartIndex) =
             filteredQueueSelection(songs, startIndex, BlockedContent.snapshot()::isBlocked) ?: return
@@ -321,6 +323,7 @@ internal class AndroidQueueCoordinator(
             return
         }
         replaceQueueSession(playableSongs, adjustedStartIndex, queueTitle, finite ?: true, playlistPage) {
+            if (startVideo && !fromRemote) onVideoSelected(playableSongs[adjustedStartIndex])
             player.setQueue(
                 songs = playableSongs,
                 startIndex = adjustedStartIndex,
