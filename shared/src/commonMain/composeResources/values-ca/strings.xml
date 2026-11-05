@@ -1077,8 +1077,8 @@
     <string name="token_login_title">Inici de sessió avançat</string>
     <string name="token_login_show_token">Mostra el token</string>
     <string name="token_login_sensitive_warning_title">Dades sensibles</string>
-    <string name="token_adv_login_description">Utilitza això només si l\u0027inici de sessió estàndard de YouTube no funciona. Enganxa un token complet d\u0027InnerTube per iniciar sessió o substitueix el token guardat en aquest dispositiu.</string>
-    <string name="token_login_error_missing_auth_cookie">La galeta no té els camps d\u0027autenticació SAPISID/APISID. Assegura\u0027t d\u0027haver copiat la galeta completa.</string>
+    <string name="token_adv_login_description">Utilitza això només si l\'inici de sessió estàndard de YouTube no funciona. Enganxa un token complet d\'InnerTube per iniciar sessió o substitueix el token guardat en aquest dispositiu.</string>
+    <string name="token_login_error_missing_auth_cookie">La galeta no té els camps d\'autenticació SAPISID/APISID. Assegura\'t d\'haver copiat la galeta completa.</string>
     <string name="account_picker_title">Tria un canal de YouTube</string>
     <string name="account_picker_subtitle">Aquest compte de Google té diversos canals. Tria el que vols utilitzar.</string>
     <string name="statistics">Estadístiques</string>

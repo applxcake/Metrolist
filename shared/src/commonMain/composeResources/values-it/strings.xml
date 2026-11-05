@@ -174,7 +174,7 @@
     <string name="auto_load_more_desc">Aggiungi automaticamente brani simili quando le code di radio e mix stanno per terminare</string>
     <string name="skip_silence">Salta il silenzio</string>
     <string name="audio_normalization">Normalizzazione dell\u0027audio</string>
-    <string name="auto_skip_next_on_error">Salta al prossimo brano quando si verifica un errore</string>
+    <string name="auto_skip_next_on_error">Salta al prossimo brano quando c\'è un errore</string>
     <string name="auto_skip_next_on_error_desc">Passa al brano successivo in caso di errore di riproduzione</string>
     <string name="stop_music_on_task_clear">Interrompi la musica quando l\u0027attività è interrotta</string>
     <string name="storage">Archiviazione</string>
@@ -187,11 +187,11 @@
     <string name="music_video_cache" tools:ignore="MissingTranslation">Cache video musicali</string>
     <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Cancella la cache dei video musicali</string>
     <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Rimuovi gli accoppiamenti brani-video nella cache</string>
-    <string name="image_cache">Cache delle immagini</string>
-    <string name="song_cache">Cache dei brani</string>
+    <string name="image_cache">Cache immagini</string>
+    <string name="song_cache">Cache brani</string>
     <string name="unlimited">Illimitata</string>
     <string name="clear_all_downloads">Cancella tutti i download</string>
-    <string name="clear_all_downloads_dialog">Sicuro di voler cancellare tutti i file audio scaricati?</string>
+    <string name="clear_all_downloads_dialog">Vuoi rimuovere la lista dei file audio scaricati?</string>
     <string name="max_image_cache_size">Dimensione massima cache delle immagini</string>
     <string name="clear_image_cache">Cancella la cache delle immagini</string>
     <string name="max_song_cache_size">Dimensione massima cache dei brani</string>
@@ -202,7 +202,7 @@
     <string name="song_cache_location_shared_media">Cartella multimediale condivisa</string>
     <string name="song_cache_location_shared_media_desc">Visibile in Android/media per i file manager e gli scanner multimediali</string>
     <string name="song_cache_location_custom">Cartella personalizzata</string>
-    <string name="song_cache_location_custom_desc">Cartella personalizzata selezionata tramite Storage Access Framework</string>
+    <string name="song_cache_location_custom_desc">Cartella selezionata tramite Storage Access Framework</string>
     <string name="song_cache_directory">Percorso della cache dei brani</string>
     <string name="size_used">%1$s usati</string>
     <string name="storage_in_total">%1$s in totale</string>
@@ -215,7 +215,7 @@
     <string name="animated_cover_resolution_medium">Media (720p)</string>
     <string name="animated_cover_resolution_high">Alta (1080p)</string>
     <string name="animated_cover_resolution_original">Originale</string>
-    <string name="enable_animated_covers">Abilita copertine animate</string>
+    <string name="enable_animated_covers">Copertine animate</string>
     <string name="enable_animated_covers_desc">Visualizza la copertina dell\u0027album animata da Apple Music, quando disponibile. Utilizza più archiviazione e dati mobili.</string>
     <string name="pause_listen_history">Sospendi cronologia ascolti</string>
     <string name="queue_youtube_history_when_offline">Metti in coda la cronologia di YouTube quando offline</string>
@@ -237,7 +237,7 @@
     <string name="hide_from_library_local">Nascondi localmente</string>
     <string name="hide_explicit">Nascondi contenuti espliciti</string>
     <string name="hide_explicit_desc">Nascondi brani espliciti dalla navigazione, ricerca e riproduzione</string>
-    <string name="explicit_only">Mostra solo brani espliciti</string>
+    <string name="explicit_only">Solo brani espliciti</string>
     <string name="explicit_only_desc">Nascondi brani non contrassegnati come espliciti</string>
     <string name="action_backup">Backup</string>
     <string name="action_restore">Ripristina</string>
@@ -263,8 +263,8 @@
     <string name="sponsor_developer">Sostieni sviluppatore</string>
     <string name="credits_license_name">Licenza</string>
     <string name="credits_license_desc">Metrolist è concesso sotto licenza GPL-3.0</string>
-    <string name="devmode_already_active" translatable="true">Modalità sviluppatore già attiva</string>
-    <string name="discord_enable_rich_presence">Abilita Discord Rich Presence</string>
+    <string name="devmode_already_active" translatable="true">La modalità sviluppatore è già attiva</string>
+    <string name="discord_enable_rich_presence">Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Ascolta su Metrolist</string>
     <string name="discord_login_description">Connetti il tuo account Discord</string>
     <string name="discord_rich_presence">Rich Presence</string>
@@ -308,7 +308,7 @@
     <string name="settings_backup_restore_description">Salva la tua libreria o importala da altre app</string>
     <string name="settings_application_about">App e informazioni</string>
     <string name="settings_open_supported_links_title">Apri link supportati</string>
-    <string name="settings_open_supported_links_description">Consenti all'applicazione di aprire i link supportati</string>
+    <string name="settings_open_supported_links_description">Consenti all\'app di aprire i link supportati</string>
     <string name="settings_updates_title">Aggiornamenti</string>
     <string name="settings_updates_available_description">È disponibile un nuovo aggiornamento di Metrolist</string>
     <string name="settings_about_title">Info su Metrolist</string>
@@ -375,11 +375,11 @@
     <string name="appearance_misc">Varie</string>
     <string name="appearance_default_open_tab">Scheda di avvio predefinita</string>
     <string name="appearance_navigation_tabs">Schede di navigazione</string>
-    <string name="appearance_show_home_tab">Mostra la scheda Home</string>
-    <string name="appearance_show_search_tab">Mostra la scheda Cerca</string>
-    <string name="appearance_show_library_tab">Mostra la scheda Libreria</string>
+    <string name="appearance_show_home_tab">Scheda Home</string>
+    <string name="appearance_show_search_tab">Scheda Cerca</string>
+    <string name="appearance_show_library_tab">Scheda Libreria</string>
     <string name="mysterious_fourth_tab">Nessuna scheda visibile</string>
-    <string name="mysterious_fourth_tab_description">Le altre schede sono nascoste. Apri il menu dell'account per accedere a Impostazioni e riattivarle.</string>
+    <string name="mysterious_fourth_tab_description">Le schede Home, Cerca e Libreria sono nascoste. Accedi a Impostazioni per riattivarle.</string>
     <string name="appearance_slim_bottom_nav">Barra di navigazione sottile</string>
     <string name="appearance_slim_bottom_nav_description">Rimuovi le etichette dalla barra di navigazione</string>
     <string name="appearance_swipe_song_gesture">Gesti di scorrimento per i brani</string>
@@ -389,11 +389,11 @@
     <string name="appearance_enable_haptic_feedback">Feedback aptico</string>
     <string name="appearance_enable_haptic_feedback_description">Vibra al tocco dei pulsanti e alle interazioni</string>
     <string name="appearance_auto_playlists">Playlist automatiche</string>
-    <string name="appearance_show_liked_playlist">Mostra la playlist Piaciuti</string>
-    <string name="appearance_show_downloaded_playlist">Mostra la playlist Scaricate</string>
-    <string name="appearance_show_top_playlist">Mostra la playlist dei più ascoltati</string>
-    <string name="appearance_show_uploaded_playlist">Mostra la playlist Caricate</string>
-    <string name="appearance_show_cached_playlist">Mostra la playlist Cache</string>
+    <string name="appearance_show_liked_playlist">Playlist Piaciuti</string>
+    <string name="appearance_show_downloaded_playlist">Playlist Scaricati</string>
+    <string name="appearance_show_top_playlist">Playlist dei più ascoltati</string>
+    <string name="appearance_show_uploaded_playlist">Playlist Caricate</string>
+    <string name="appearance_show_cached_playlist">Playlist Cache</string>
     <string name="player_settings_title">Lettore e audio</string>
     <string name="lyrics_settings_title">Testi</string>
     <string name="sources">Fonti</string>
@@ -408,17 +408,17 @@
     <string name="lyrics_text_position_left">Sinistra</string>
     <string name="lyrics_text_position_center">Centro</string>
     <string name="lyrics_text_position_right">Destra</string>
-    <string name="lyrics_respect_agent_positioning">Rispetta il posizionamento degli agenti</string>
-    <string name="lyrics_respect_agent_positioning_desc">Allinea i testi in base al ruolo dell'agente (es. voce di sottofondo)</string>
+    <string name="lyrics_respect_agent_positioning">Allinea testi per cantante</string>
+    <string name="lyrics_respect_agent_positioning_desc">Usa i ruoli dei cantanti per allineare i testi, incluse le voci di sottofondo</string>
     <string name="lyrics_alignment">Allineamento testi</string>
     <string name="lyrics_behavior">Comportamento testi</string>
     <string name="lyrics_hide_status_bar_fullscreen">Nascondi i controlli in modalità schermo intero</string>
-    <string name="lyrics_hide_status_bar_fullscreen_desc">Nascondi i controlli quando la modalità testo a schermo intero è attiva</string>
+    <string name="lyrics_hide_status_bar_fullscreen_desc">Nascondi i controlli quando il testo è a schermo intero</string>
     <string name="lyrics_change_on_tap">Tocca il testo per scorrere</string>
     <string name="lyrics_change_on_tap_desc">Quando è attivato, puoi toccare la frase per scorrere il brano in quel punto. Se disattivato, toccare il testo non fa nulla.</string>
     <string name="lyrics_auto_scroll">Scorrimento automatico testo</string>
     <string name="lyrics_auto_scroll_desc">Fai scorrere i testi automaticamente durante la riproduzione</string>
-    <string name="lyrics_show_on_player">Mostra i testi nel lettore</string>
+    <string name="lyrics_show_on_player">Testo nel lettore</string>
     <string name="lyrics_show_on_player_desc">Mostra la linea di testo attuale sulla copertina dell\u0027album</string>
     <string name="lyrics_display">Visualizzazione</string>
     <string name="privacy_settings_title">Privacy</string>
@@ -2320,4 +2320,20 @@
     <string name="lastfm_service_error">L’accesso a Last.fm non è disponibile. Riprova più tardi.</string>
     <string name="settings_reset_to_default">Reimposta a default</string>
     <string name="remove_all_downloads">Rimuovi tutti i download</string>
+    <string name="disable_animated_artwork_on_mobile_data">Disabilità copertine animate con i dati mobili</string>
+    <string name="disable_animated_artwork_on_mobile_data_desc">Mostra le copertine statiche con la rete dati, anche quando le animate sono in cache</string>
+    <string name="hide_recent_searches">Nascondi da \"Ricerche recenti\"</string>
+    <string name="advanced">Avanzate</string>
+    <string name="integration_on">Attivata</string>
+    <string name="integration_off">Disattivata</string>
+    <string name="integration_on_account">Attivata · %1$s</string>
+    <string name="integration_on_signed_out">Attivata · Non connesso</string>
+    <string name="discord_integration_description">Mostra la musica che riproduci sul tuo profilo Discord</string>
+    <string name="device_connect_peer_details">%1$s\n%2$s</string>
+    <string name="listen_together_server_label">%1$s · %2$s</string>
+    <string name="settings_sound">Suono</string>
+    <string name="app_icon_gradient">Gradiente</string>
+    <string name="lyrics_accessibility">Accessibilità</string>
+    <string name="lyrics_plus_lighter">Più chiaro</string>
+    <string name="lyrics_plus_lighter_desc">Aumenta la luminosità dei testi sullo sfondo con effetto liquido</string>
 </resources>
