@@ -268,17 +268,6 @@ class FFmpegFrameGrabber : FrameGrabber {
         started = false
         hardwarePictureValid = false
 
-        hw_device_ctx?.let {
-            av_buffer_unref(it)
-            it.releaseReference()
-        }
-        hw_device_ctx = null
-
-        get_format_callback?.releaseReference()
-        get_format_callback = null
-        isHardwareAccelerated = false
-        hardwareDeviceName = null
-
         plane_ptr?.releaseReference()
         plane_ptr2?.releaseReference()
         plane_ptr = null
@@ -321,6 +310,17 @@ class FFmpegFrameGrabber : FrameGrabber {
         video_c?.let { avcodec_free_context(it) }
         video_c = null
 
+        // Codec shutdown joins its native workers, which may still call get_format.
+        get_format_callback?.releaseReference()
+        get_format_callback = null
+        hw_device_ctx?.let {
+            av_buffer_unref(it)
+            it.releaseReference()
+        }
+        hw_device_ctx = null
+        isHardwareAccelerated = false
+        hardwareDeviceName = null
+
         samples_frame?.let { av_frame_free(it) }
         samples_frame = null
 
@@ -360,6 +360,14 @@ class FFmpegFrameGrabber : FrameGrabber {
         _timestamp = 0L
         _frameNumber = 0
 
+        // Demuxer shutdown can still access custom IO and its callbacks.
+        oc?.let {
+            if (!it.isNull) {
+                avformat_close_input(it)
+            }
+        }
+        oc = null
+
         sourceInputStream?.let { is_ ->
             try {
                 if (closeInputStream) is_.close()
@@ -379,13 +387,6 @@ class FFmpegFrameGrabber : FrameGrabber {
             av_free(a)
         }
         avio = null
-
-        oc?.let {
-            if (!it.isNull) {
-                avformat_close_input(it)
-            }
-        }
-        oc = null
     }
 
     override fun hasVideo(): Boolean = video_st != null

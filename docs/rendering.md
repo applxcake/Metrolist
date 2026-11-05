@@ -170,6 +170,8 @@ Canvas preloading starts the next and previous queue entries together after fore
 
 Desktop loops by seeking the existing FFmpeg decoder and reopens it only if seeking fails. Finite HTTP MP4/WebM covers and supported finite HLS playlists use the persistent [animated artwork cache](audio-cache.md#animated-artwork). Unsupported playlists keep URL playback. Invalidate callbacks before releasing native resources on IO, and wait for decoder and bitmap cleanup before another load. FFmpeg scaler buffers need 32-byte-aligned row strides for chroma, luma and BGRA, including tiny portrait frames, to prevent native-memory overwrites.
 
+Removing a desktop cover permanently disposes its player, including queued and unfinished loads. Teardown waits for decoding and active bitmap draws. FFmpeg retains hardware-format callbacks until the codec closes, and custom I/O until the demuxer closes. Verify rapid player expansion and collapse with animated covers on Windows, including hardware decoding.
+
 Pause covered or hidden animations without unnecessarily recreating their decoders. Desktop `AnimatedCover.active` follows playback and visibility. The mobile player delays mounting until its sheet settles, retains presented covers through gestures, and releases the decoder for lyrics. Returning from lyrics should preserve the selected source's compact artwork layout. Pausing the YouTube Canvas clock must not reset its clip index.
 
 Desktop player canvases crop portrait frames to fill the artwork slot. Show static artwork until the first frame arrives, and restore it if video playback ends.

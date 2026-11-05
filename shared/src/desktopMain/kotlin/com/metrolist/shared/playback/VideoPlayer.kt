@@ -215,6 +215,7 @@ actual class VideoPlayer actual constructor(
     private val lifecycleLock = Any()
     private val prepareLock = Any()
     private var teardownJob: Job? = null
+    private var disposed = false
 
     @Volatile
     private var currentVideoId: String = ""
@@ -468,6 +469,10 @@ actual class VideoPlayer actual constructor(
             val retirement: Job
             val currentLoadJobId =
                 synchronized(lifecycleLock) {
+                    if (disposed) {
+                        val _ = runCatching { source?.close() }
+                        return false
+                    }
                     retirement = closeAsync()
                     loadJobId = nextLoadJobId(loadJobId)
                     seekableSource = source
@@ -815,6 +820,24 @@ actual class VideoPlayer actual constructor(
 
     actual fun close() {
         closeAsync()
+    }
+
+    /** Permanently retires a cover, including loads queued before its composition was removed. */
+    fun dispose() {
+        disposeAsync()
+    }
+
+    internal fun disposeAsync(): Job {
+        val retirement =
+            synchronized(lifecycleLock) {
+                disposed = true
+                closeAsync()
+            }
+        return cleanupScope.launch {
+            retirement.join()
+            // An unpublished grabber belongs to prepare() until its native start returns.
+            synchronized(prepareLock) { }
+        }
     }
 
     /** Invalidates callbacks immediately; native disposal completes on IO before the next load. */

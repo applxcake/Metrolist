@@ -16,16 +16,11 @@ import androidx.compose.ui.unit.IntSize
 import com.metrolist.shared.playback.VideoFrame
 import com.metrolist.shared.playback.VideoPlayer
 import com.metrolist.shared.ui.components.LocalVisualWorkActive
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private val animatedCoverCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 @Composable
 fun AnimatedCover(
@@ -84,7 +79,7 @@ fun AnimatedCover(
 
     DisposableEffect(player) {
         onDispose {
-            animatedCoverCleanupScope.launch { player.close() }
+            player.dispose()
         }
     }
 

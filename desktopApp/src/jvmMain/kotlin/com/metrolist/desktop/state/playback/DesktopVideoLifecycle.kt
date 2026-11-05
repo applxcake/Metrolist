@@ -914,6 +914,6 @@ internal class DesktopVideoLifecycle(
         videoSeekTimeoutJob?.cancel()
         videoStallWatchdogJob?.cancel()
         videoPlaybackJob?.cancel()
-        videoPlayer.close()
+        videoPlayer.dispose()
     }
 }
