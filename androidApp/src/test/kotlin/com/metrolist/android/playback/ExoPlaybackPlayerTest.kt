@@ -2,6 +2,7 @@ package com.metrolist.android.playback
 
 import android.app.Application
 import android.media.AudioManager
+import android.media.audiofx.AudioEffect
 import android.os.Looper
 import android.os.PowerManager
 import androidx.media3.common.C
@@ -127,34 +128,21 @@ class ExoPlaybackPlayerTest {
         }
 
     @Test
-    fun outputRecoveryCreatesFreshSessionAndRetainsPausedQueuePositionAndGains() {
+    fun outputRecoveryCreatesFreshSessionAndRetainsPausedQueuePositionAndGains() = verifyReplacement(freshAudioSession = true)
+
+    @Test
+    fun ordinaryWarmReplacementKeepsItsOwnSessionAndRetainsPausedQueuePositionAndGains() = verifyReplacement(freshAudioSession = false)
+
+    private fun verifyReplacement(freshAudioSession: Boolean) {
         player.release()
         Dispatchers.resetMain()
         player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
         runBlocking {
-            val audio = temporaryFolder.newFile("download.wav")
-            val frames = 48_000 * 2
-            val pcmBytes = frames * 2
-            val wav = ByteBuffer.allocate(44 + pcmBytes).order(ByteOrder.LITTLE_ENDIAN)
-            wav
-                .put("RIFF".toByteArray())
-                .putInt(36 + pcmBytes)
-                .put("WAVEfmt ".toByteArray())
-                .putInt(16)
-            wav
-                .putShort(1)
-                .putShort(1)
-                .putInt(48_000)
-                .putInt(96_000)
-                .putShort(2)
-                .putShort(16)
-            wav.put("data".toByteArray()).putInt(pcmBytes)
-            audio.writeBytes(wav.array())
             val songs = listOf(song(), song(), song().copy(id = "last"))
             player.setQueue(songs, startIndex = 1, preparePlayback = false)
             player.setVolume(0.6f)
             player.setSleepTimerGain(0.5f)
-            val resource = PlaybackResource("song", audio.toURI().toString(), emptyMap(), null, null)
+            val resource = downloadedResource()
             assertTrue(player.prepareAndPlay(songs[1], resource, positionMs = 500, resumePlayback = false))
             val previous = underlyingPlayer()
             val instance = player.currentPlaybackInstanceId
@@ -169,7 +157,7 @@ class ExoPlaybackPlayerTest {
                         positionMsProvider = player::getRealtimePositionMs,
                         playWhenReadyProvider = { player.wantsPlayback },
                         recoveryPlaybackInstanceId = instance,
-                        freshAudioSession = true,
+                        freshAudioSession = freshAudioSession,
                     )
                 }
             // Media3 loads the local source on its playback thread, then posts readiness to the main looper.
@@ -184,6 +172,7 @@ class ExoPlaybackPlayerTest {
             assertNotSame(previous, current)
             assertTrue(current.audioSessionId > 0)
             assertTrue(current.audioSessionId != previous.audioSessionId)
+            assertEquals(current.audioSessionId, player.getAudioSessionId())
             assertEquals(queue, player.queueSnapshot())
             assertSame(resource, player.currentPlaybackResource.value)
             assertEquals(500L, player.getRealtimePositionMs())
@@ -194,6 +183,111 @@ class ExoPlaybackPlayerTest {
                 current.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
             )
         }
+    }
+
+    @Test
+    fun preloadedTrackKeepsItsOwnEffectsSessionDuringOverlapAndAfterPromotion() {
+        player.release()
+        Dispatchers.resetMain()
+        player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
+        runBlocking {
+            val first = song()
+            val second = song().copy(id = "second")
+            player.setQueue(listOf(first, second), preparePlayback = false)
+            val resource = downloadedResource()
+            val nextResource = resource.copy(videoId = second.id)
+            assertTrue(player.prepareAndPlay(first, resource, resumePlayback = false))
+            val previous = underlyingPlayer()
+            val preparation =
+                async(Dispatchers.Main.immediate) {
+                    player.prepareNextTrack(
+                        resource = nextResource,
+                        expectedCurrentPlaybackInstanceId = player.currentPlaybackInstanceId,
+                        expectedCurrentVideoId = first.id,
+                        startPaused = true,
+                        queueSongId = second.id,
+                        onFailure = { throw it },
+                    )
+                }
+            for (attempt in 0 until 500) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+                if (preparation.isCompleted) break
+                Thread.sleep(1)
+            }
+            assertTrue("The local preload must become ready", preparation.isCompleted)
+            val token = checkNotNull(preparation.await())
+            val incoming =
+                ExoPlaybackPlayer::class.java.getDeclaredField("nextPlayer").let {
+                    it.isAccessible = true
+                    it.get(player) as ExoPlayer
+                }
+            assertTrue(incoming.audioSessionId > 0)
+            assertTrue(incoming.audioSessionId != previous.audioSessionId)
+            assertNotSame(normalizationProcessors()[previous], normalizationProcessors()[incoming])
+            assertSame(resource, normalizationProcessors().getValue(previous).resource)
+            assertSame(nextResource, normalizationProcessors().getValue(incoming).resource)
+            player.setVolume(0.8f)
+            player.setSleepTimerGain(0.5f)
+            assertTrue(player.startNextPlayback())
+            player.setCrossfadeVolumes(75f, 25f)
+            assertEquals(0.3f, previous.volume, 0.00001f)
+            assertEquals(0.1f, incoming.volume, 0.00001f)
+            val previousSession = previous.audioSessionId
+            val incomingSession = incoming.audioSessionId
+            val broadcasts = shadowOf(RuntimeEnvironment.getApplication()).broadcastIntents
+            assertTrue(
+                broadcasts.any {
+                    it.action == AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION &&
+                        it.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0) == incomingSession
+                },
+            )
+            assertFalse(
+                broadcasts.any {
+                    it.action == AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION &&
+                        it.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0) == incomingSession
+                },
+            )
+            assertTrue(player.swapToPreloadedQueueNext(token, nextResource, second, transitionGain = 1f))
+            assertSame(incoming, underlyingPlayer())
+            assertEquals(incomingSession, player.getAudioSessionId())
+            assertEquals(0.4f, incoming.volume, 0.00001f)
+            assertSame(nextResource, normalizationProcessors().getValue(incoming).resource)
+            assertTrue(
+                shadowOf(RuntimeEnvironment.getApplication()).broadcastIntents.any {
+                    it.action == AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION &&
+                        it.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0) == previousSession
+                },
+            )
+            assertFalse(
+                shadowOf(RuntimeEnvironment.getApplication()).broadcastIntents.any {
+                    it.action == AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION &&
+                        it.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0) == incomingSession
+                },
+            )
+            player.pause()
+        }
+    }
+
+    private fun downloadedResource(): PlaybackResource {
+        val audio = temporaryFolder.newFile("download.wav")
+        val frames = 48_000 * 2
+        val pcmBytes = frames * 2
+        val wav = ByteBuffer.allocate(44 + pcmBytes).order(ByteOrder.LITTLE_ENDIAN)
+        wav
+            .put("RIFF".toByteArray())
+            .putInt(36 + pcmBytes)
+            .put("WAVEfmt ".toByteArray())
+            .putInt(16)
+        wav
+            .putShort(1)
+            .putShort(1)
+            .putInt(48_000)
+            .putInt(96_000)
+            .putShort(2)
+            .putShort(16)
+        wav.put("data".toByteArray()).putInt(pcmBytes)
+        audio.writeBytes(wav.array())
+        return PlaybackResource("song", audio.toURI().toString(), emptyMap(), null, null)
     }
 
     @Test

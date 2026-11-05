@@ -10,6 +10,107 @@ class AudioOutputRecoveryTest {
     private val earbuds = AudioOutputSignal(2, bluetooth = true)
 
     @Test
+    fun stoppingOrSelectingAnotherTrackCancelsDeferredUserRecoveryWithoutRearmingTheBudget() {
+        val pending =
+            AudioOutputRecoveryState(
+                routeId = 2,
+                bluetooth = true,
+                attempted = true,
+                lastAttemptMs = 0,
+                sessionSuspect = true,
+                pausedAtMs = 1_000,
+                userRecoveryReason = "user_seek",
+                a2dpNotPlayingSinceMs = 0,
+            )
+        val canceled = pending.cancelUserRecovery()
+        assertEquals(null, canceled.pausedAtMs)
+        assertEquals(null, canceled.userRecoveryReason)
+        assertEquals(null, canceled.a2dpNotPlayingSinceMs)
+        assertTrue(canceled.sessionSuspect)
+        assertTrue(canceled.attempted)
+        assertEquals(0L, canceled.lastAttemptMs)
+        assertFalse(decideAudioOutputRecovery(canceled, null, true, 120_000).rebuild)
+    }
+
+    @Test
+    fun longResumeRebuildsSuspectOrUnobservableBluetoothButHealthyAndBriefResumesStayCheap() {
+        for (suspect in listOf(false, true)) {
+            for (playing in listOf(true, false, null)) {
+                for (pauseMs in listOf(999L, 1_000L)) {
+                    val initial = AudioOutputRecoveryState(routeId = 2, bluetooth = true, sessionSuspect = suspect)
+                    val paused =
+                        decideAudioOutputRecovery(initial, null, false, 0, playing, userAction = AudioOutputUserAction.PAUSE).state
+                    val resumed =
+                        decideAudioOutputRecovery(paused, null, true, pauseMs, playing, userAction = AudioOutputUserAction.RESUME)
+                    assertEquals(pauseMs >= 1_000 && (suspect || playing == null), resumed.rebuild)
+                    assertEquals(null, resumed.state.pausedAtMs)
+                }
+            }
+        }
+        val wired = AudioOutputRecoveryState(routeId = 1)
+        val paused = decideAudioOutputRecovery(wired, null, false, 0, userAction = AudioOutputUserAction.PAUSE).state
+        assertFalse(decideAudioOutputRecovery(paused, null, true, 10_000, userAction = AudioOutputUserAction.RESUME).rebuild)
+    }
+
+    @Test
+    fun onlyActiveNotPlayingOrFailureEvidenceMakesTheSessionSuspect() {
+        val initial = AudioOutputRecoveryState(routeId = 2, bluetooth = true)
+        val paused = decideAudioOutputRecovery(initial, earbuds, false, 0, a2dpPlaying = false, a2dpStateChanged = true)
+        assertFalse(paused.state.sessionSuspect)
+        val briefStop = decideAudioOutputRecovery(initial, null, true, 0, a2dpPlaying = false, a2dpStateChanged = true)
+        assertFalse(briefStop.rebuild)
+        assertTrue(briefStop.state.sessionSuspect)
+        val playingAgain = decideAudioOutputRecovery(briefStop.state, earbuds, true, 42, a2dpPlaying = true)
+        assertTrue(playingAgain.state.sessionSuspect)
+        val stalled = decideAudioOutputRecovery(initial, earbuds.copy(stalled = true), true, 0, a2dpPlaying = true)
+        assertTrue(stalled.state.sessionSuspect)
+    }
+
+    @Test
+    fun seekDefersUntilPlayingAndManualRetriesRespectBackoffWithoutRearmingAutomaticRecovery() {
+        val initial = AudioOutputRecoveryState(routeId = 2, bluetooth = true)
+        assertFalse(decideAudioOutputRecovery(initial, null, true, 0, a2dpPlaying = true, userAction = AudioOutputUserAction.SEEK).rebuild)
+        val seeking = decideAudioOutputRecovery(initial, null, false, 0, userAction = AudioOutputUserAction.SEEK)
+        assertEquals("user_seek", seeking.state.userRecoveryReason)
+        val first = decideAudioOutputRecovery(seeking.state, null, true, 1_000)
+        assertTrue(first.rebuild)
+        assertEquals("user_seek", first.reason)
+        val repeated = decideAudioOutputRecovery(first.state, null, true, 2_000, userAction = AudioOutputUserAction.SEEK)
+        assertFalse(repeated.rebuild)
+        assertFalse(decideAudioOutputRecovery(repeated.state, null, true, 60_999).rebuild)
+        val retry = decideAudioOutputRecovery(repeated.state, null, true, 61_000)
+        assertTrue(retry.rebuild)
+        assertFalse(decideAudioOutputRecovery(retry.state, earbuds.copy(stalled = true), true, 500_000).rebuild)
+    }
+
+    @Test
+    fun newAudioSessionClearsSuspicionAndUserRequestsButPreservesAutomaticBudgetAndBackoff() {
+        val old =
+            AudioOutputRecoveryState(
+                routeId = 2,
+                bluetooth = true,
+                attempted = true,
+                lastAttemptMs = 0,
+                audioSessionId = 41,
+                sessionSuspect = true,
+                pausedAtMs = 1_000,
+                userRecoveryReason = "user_seek",
+                a2dpNotPlayingSinceMs = 0,
+            )
+        val replacement = decideAudioOutputRecovery(old, null, true, 120_000, a2dpPlaying = true, audioSessionId = 42)
+        assertFalse(replacement.rebuild)
+        assertFalse(replacement.state.sessionSuspect)
+        assertEquals(null, replacement.state.pausedAtMs)
+        assertEquals(null, replacement.state.userRecoveryReason)
+        assertEquals(null, replacement.state.a2dpNotPlayingSinceMs)
+        assertTrue(replacement.state.attempted)
+        assertEquals(0L, replacement.state.lastAttemptMs)
+        val paused =
+            decideAudioOutputRecovery(replacement.state, null, false, 130_000, false, 42, AudioOutputUserAction.PAUSE).state
+        assertFalse(decideAudioOutputRecovery(paused, null, true, 132_000, false, 42, AudioOutputUserAction.RESUME).rebuild)
+    }
+
+    @Test
     fun initialRouteAndHealthyOutputDoNotRebuild() {
         for (route in listOf(speaker, earbuds)) {
             var state = AudioOutputRecoveryState()
@@ -118,5 +219,45 @@ class AudioOutputRecoveryTest {
         for (second in 6L..120L) {
             assertFalse(probe.observe(second * 1_000, second * 48_000, (second + 1) * 48_000, true))
         }
+    }
+
+    @Test
+    fun a2dpStopRequiresFiveSecondsOfAcceptedPcmAndUsesTheRouteBudget() {
+        val pcm = earbuds.copy(pcmAccepted = true)
+        var state = AudioOutputRecoveryState()
+        for (time in listOf(0L, 42L, 1_000L, 4_999L)) {
+            val decision = decideAudioOutputRecovery(state, pcm, true, time, a2dpPlaying = false)
+            assertFalse(decision.rebuild)
+            state = decision.state
+        }
+        val stopped = decideAudioOutputRecovery(state, pcm, true, 5_000, a2dpPlaying = false)
+        assertTrue(stopped.rebuild)
+        assertEquals("a2dp_not_playing", stopped.reason)
+        assertFalse(decideAudioOutputRecovery(stopped.state, pcm, true, 500_000, a2dpPlaying = false).rebuild)
+    }
+
+    @Test
+    fun shortReconfigurationPauseBufferingMissingPermissionAndBackpressureResetA2dpTimer() {
+        val pcm = earbuds.copy(pcmAccepted = true)
+        val initial = decideAudioOutputRecovery(AudioOutputRecoveryState(), pcm, true, 0, a2dpPlaying = false).state
+        for (
+        (signal, eligible, playing) in
+        listOf(
+            Triple(pcm, true, true),
+            Triple(pcm, true, null),
+            Triple(pcm, false, false),
+            Triple(earbuds, true, false),
+            Triple(speaker, true, false),
+        )
+        ) {
+            val interrupted = decideAudioOutputRecovery(initial, signal, eligible, 42, a2dpPlaying = playing)
+            assertFalse(interrupted.rebuild)
+            assertEquals(null, interrupted.state.a2dpNotPlayingSinceMs)
+            val resumed = decideAudioOutputRecovery(interrupted.state, pcm.copy(initialRoute = true), true, 10_000, a2dpPlaying = false)
+            assertFalse(resumed.rebuild)
+        }
+        val poll = decideAudioOutputRecovery(initial, null, true, 4_000, a2dpPlaying = false)
+        assertEquals(0L, poll.state.a2dpNotPlayingSinceMs)
+        assertFalse(poll.rebuild)
     }
 }

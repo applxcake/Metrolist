@@ -334,6 +334,7 @@ class ExoPlaybackPlayer(
     private val progressWatchdog = PlaybackProgressWatchdog()
     private var audioOutputEnabled = true
     private var outputRecoveryState = AudioOutputRecoveryState()
+    private val a2dpMonitor = BluetoothA2dpMonitor(this.context) { maybeRecoverAudioOutput(a2dpStateChanged = true) }
 
     private fun createPlayer(
         bufferForPlaybackMs: Int = 2_000,
@@ -756,6 +757,7 @@ class ExoPlaybackPlayer(
         onPlaybackCommand()
         cancelScreenOffFocusRecovery()
         requestCounter++
+        outputRecoveryState = outputRecoveryState.cancelUserRecovery()
         playbackTransitions.clear()
         queueTrackChangePending = false
         val token = requestCounter
@@ -807,6 +809,7 @@ class ExoPlaybackPlayer(
         logCommand("pause")
         exo.pause()
         if (nextStarted) nextPlayer?.pause()
+        maybeRecoverAudioOutput(userAction = AudioOutputUserAction.PAUSE)
     }
 
     override fun resume() {
@@ -820,11 +823,13 @@ class ExoPlaybackPlayer(
         exo.play()
         exo.playerError?.let(::reportPlaybackFailure)
         if (nextStarted && !nextHeldAtStart) nextPlayer?.play()
+        maybeRecoverAudioOutput(userAction = AudioOutputUserAction.RESUME)
     }
 
     override fun stop() {
         onPlaybackCommand()
         cancelScreenOffFocusRecovery()
+        outputRecoveryState = outputRecoveryState.cancelUserRecovery()
         controllerClock = null
         displayVolumeState.value = _volume.value
         requestCounter++
@@ -893,6 +898,7 @@ class ExoPlaybackPlayer(
         activeAudioSource?.updatePlaybackPosition(target)
         activeVideoSource?.updatePlaybackPosition(target)
         exo.seekTo(target)
+        maybeRecoverAudioOutput(userAction = AudioOutputUserAction.SEEK)
     }
 
     override fun setVolume(level: Float) {
@@ -1186,6 +1192,7 @@ class ExoPlaybackPlayer(
 
     override fun release() {
         cancelScreenOffFocusRecovery()
+        a2dpMonitor.close()
         requestCounter++
         playbackTransitions.clear()
         cancelNextInternal()
@@ -1412,8 +1419,6 @@ class ExoPlaybackPlayer(
                     bufferForPlaybackMs = SWITCH_READY_BUFFER_MS.toInt(),
                     role = AndroidPlaybackPlayerRole.SECONDARY,
                 )
-            // Sharing the output session keeps Android audio effects consistent during overlap and promotion.
-            exo.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
             normalizationProcessors[candidate]?.resource = resource
             var candidateAudioSource: SeekableMediaSource? = null
             var candidateVideoSource: SeekableMediaSource? = null
@@ -2200,8 +2205,6 @@ class ExoPlaybackPlayer(
                     candidate.volume = 0f
                     setPlaybackParameters(candidate, currentTempoPitch())
                     candidate.setPreferredAudioDevice(preferredAudioDevice)
-                    // A new ExoPlayer generates its own session unless we explicitly reuse the old one.
-                    if (!freshAudioSession) previousPlayer.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
                     candidate.playWhenReady = !stalledSourceReplacement && warmingPlayback()
                     val preparation =
                         if (stalledSourceReplacement) {
@@ -2608,6 +2611,7 @@ class ExoPlaybackPlayer(
         cancelNextInternal()
         val startPositionMs = positionMs.coerceAtLeast(0L)
         requestCounter++
+        outputRecoveryState = outputRecoveryState.cancelUserRecovery()
         queueTrackChangePending = true
         playbackTransitions.beginQueue()
         val stoppedInstance = currentInstance
@@ -2794,7 +2798,12 @@ class ExoPlaybackPlayer(
         emitPlaybackFailure(failure)
     }
 
-    private fun maybeRecoverAudioOutput(signal: AudioOutputSignal? = null) {
+    private fun maybeRecoverAudioOutput(
+        signal: AudioOutputSignal? = null,
+        userAction: AudioOutputUserAction? = null,
+        a2dpStateChanged: Boolean = false,
+    ) {
+        if (signal?.routeId != null) a2dpMonitor.setRoute(signal.a2dpAddress)
         val decision =
             decideAudioOutputRecovery(
                 state = outputRecoveryState,
@@ -2805,6 +2814,10 @@ class ExoPlaybackPlayer(
                         !playbackTransitions.pending.value && !nextStarted && transitionGain == 1f &&
                         streamFailureState.subscriptionCount.value > 0,
                 nowMs = SystemClock.elapsedRealtime(),
+                a2dpPlaying = a2dpMonitor.playing,
+                audioSessionId = exo.audioSessionId,
+                userAction = userAction,
+                a2dpStateChanged = a2dpStateChanged,
             )
         outputRecoveryState = decision.state
         if (!decision.rebuild) return
@@ -2812,13 +2825,13 @@ class ExoPlaybackPlayer(
             "Android Bluetooth output recovery requested.",
             mapOf(
                 "outputRecoveryRouteId" to decision.state.routeId.toString(),
-                "outputRecoverySignal" to if (signal?.stalled == true) "timestamp_stalled" else "route_changed",
+                "outputRecoverySignal" to decision.reason.orEmpty(),
             ),
         )
         emitPlaybackFailure(
             PlaybackFailure(
                 stage = "audio_output",
-                message = "Bluetooth audio route changed or PCM output stalled",
+                message = "Bluetooth audio output failure: ${decision.reason}",
                 sourceName = "Media3",
                 videoId = currentResource?.videoId,
                 playbackInstanceId = currentInstance,
