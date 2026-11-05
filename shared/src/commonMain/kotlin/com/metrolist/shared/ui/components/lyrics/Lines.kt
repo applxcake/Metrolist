@@ -656,7 +656,7 @@ private class ActiveLinePrep(
     }
 }
 
-private data class LineLook(
+internal data class LineLook(
     val alpha: Float,
     val translationAlpha: Float,
     val focusedAlpha: Float,
@@ -667,7 +667,7 @@ private data class LineLook(
 private const val LINE_VISIBILITY_MS = 250
 
 @Stable
-private class LineLookState(
+internal class LineLookState(
     initial: LineLook,
 ) {
     private class Segment(
@@ -713,13 +713,18 @@ private class LineLookState(
 
     suspend fun animateTo(
         target: LineLook,
-        alphaMs: Int,
+        isActive: Boolean,
         scaleMs: Int,
     ) {
         if (segment.to == target) return
         val clock = Animatable(0f)
-        segment = Segment(current(), target, alphaMs, scaleMs, clock)
-        val total = max(max(alphaMs, scaleMs), LINE_VISIBILITY_MS)
+        var from = current()
+        // Highlight at the playback boundary; only movement and outgoing colors have an animation tail.
+        if (isActive) {
+            from = from.copy(alpha = target.alpha, translationAlpha = target.translationAlpha, focusedAlpha = target.focusedAlpha)
+        }
+        segment = Segment(from, target, LINE_VISIBILITY_MS, scaleMs, clock)
+        val total = max(scaleMs, LINE_VISIBILITY_MS)
         withContext(FixedMotionDurationScale) {
             clock.animateTo(total.toFloat(), tween(total, easing = LinearEasing))
         }
@@ -839,7 +844,6 @@ internal fun InlineLyricsLine(
     val targetAlpha = if (isActive) 1f else unlitAlpha
     val targetTranslationAlpha = if (isActive) 0.5f else unlitAlpha
 
-    val staggerDurationMs = (750 + staggerDelayMs).toInt()
     val scaleStaggerDurationMs = (800 + staggerDelayMs * 2).toInt()
     val targetScale =
         if (isActive || !isAutoScrollEnabled || isSelectionMode) {
@@ -864,7 +868,7 @@ internal fun InlineLyricsLine(
         )
     val lineLook = remember(entry) { LineLookState(lineLookTarget) }
     LaunchedEffect(lineLook, lineLookTarget) {
-        lineLook.animateTo(lineLookTarget, staggerDurationMs, scaleStaggerDurationMs)
+        lineLook.animateTo(lineLookTarget, isActive, scaleStaggerDurationMs)
     }
     val lineColor = remember(textColor, lineLook) { ColorProducer { textColor.copy(alpha = lineLook.alpha) } }
     val isWordSynced = isWordAnimEnabled && !mainWords.isNullOrEmpty()
