@@ -65,13 +65,12 @@ import com.metrolist.shared.generated.resources.sleep_timer_end_current_song_des
 import com.metrolist.shared.generated.resources.sleep_timer_remaining
 import com.metrolist.shared.generated.resources.unmute
 import com.metrolist.shared.generated.resources.volume
-import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.SleepTimerState
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
-import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -96,12 +95,6 @@ internal fun Modifier.focusedPlayerBorder(
 @Composable
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 internal fun PlayerBottomControls(
-    sleepTimerState: SleepTimerState,
-    onShowSleepTimerChange: (Boolean) -> Unit,
-    isShuffleOn: Boolean,
-    onToggleShuffle: () -> Unit,
-    repeatMode: Int,
-    onToggleRepeat: () -> Unit,
     navigationBarBottomPadding: Dp,
     onOpenQueue: () -> Unit,
     onShowPlayerMenu: () -> Unit,
@@ -112,19 +105,19 @@ internal fun PlayerBottomControls(
     isFullscreen: Boolean = false,
     onDeviceConnectClick: (() -> Unit)? = null,
     isDeviceConnectActive: Boolean = false,
+    onOpenCast: () -> Unit,
+    isCasting: Boolean,
     modifier: Modifier = Modifier,
     isListenTogetherGuest: Boolean = false,
     controlHeight: Dp = QueuePeekHeight,
     touchTarget: Dp = 40.dp,
-    showShuffleRepeat: Boolean = true,
     showQueueHandle: Boolean = true,
 ) {
     val hapticManager = rememberMetrolistHaptics()
     val playerConnection = LocalPlayerSession.current
+    val platform = LocalPlayerPlatform.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
-    val showShuffle = !isListenTogetherGuest && showShuffleRepeat
-    val showRepeat = showShuffleRepeat
 
     LaunchedEffect(volume) {
         if (volume > 0.01f) lastAudibleVolume = volume
@@ -181,48 +174,17 @@ internal fun PlayerBottomControls(
                 compact = false,
                 volume = volume,
                 onVolumeChange = { newVolume -> playerConnection?.setVolume(newVolume) },
-                onShuffleClick =
-                    if (showShuffle) {
-                        {
-                            Logger.d("Haptics", "Trigger PlayerScreen shuffle button click")
-                            hapticManager.toggle(!isShuffleOn)
-                            onToggleShuffle()
-                        }
-                    } else {
-                        null
-                    },
-                isShuffled = isShuffleOn,
-                onRepeatClick =
-                    if (showRepeat) {
-                        {
-                            Logger.d("Haptics", "Trigger PlayerScreen repeat button click")
-                            hapticManager.perform(HapticEvent.PRESS)
-                            onToggleRepeat()
-                        }
-                    } else {
-                        null
-                    },
-                repeatMode =
-                    when (repeatMode) {
-                        1 -> RepeatMode.ONE
-                        2 -> RepeatMode.ALL
-                        else -> RepeatMode.OFF
-                    },
-                onSleepTimerClick =
-                    if (!isListenTogetherGuest) {
-                        {
-                            hapticManager.perform(HapticEvent.PRESS)
-                            onShowSleepTimerChange(true)
-                        }
-                    } else {
-                        null
-                    },
-                isSleepTimerActive = sleepTimerState.isActive,
-                sleepTimerDisplay =
-                    sleepTimerState.remainingMs
-                        ?.takeIf { sleepTimerState.isActive }
-                        ?.let(::formatSleepTimerRemaining),
-                sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
+                onCastClick =
+                    onOpenCast
+                        .takeIf {
+                            !isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible
+                        }?.let { openCast ->
+                            {
+                                hapticManager.perform(HapticEvent.PRESS)
+                                openCast()
+                            }
+                        },
+                isCasting = isCasting,
                 onDeviceConnectClick = onDeviceConnectClick,
                 isDeviceConnectActive = isDeviceConnectActive,
                 touchTarget = touchTarget,
