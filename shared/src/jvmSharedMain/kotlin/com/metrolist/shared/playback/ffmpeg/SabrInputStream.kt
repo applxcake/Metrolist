@@ -38,6 +38,7 @@ internal interface PlaybackPositionInput {
 class SabrInputStream(
     override val mediaSize: Long?,
     private val streamFactory: (initialPlayerTimeMs: Long, playbackPositionMs: () -> Long) -> Flow<SabrChunk>,
+    private val expectedDurationMs: Long? = null,
     private val startupTimeoutMs: Long = DEFAULT_STARTUP_TIMEOUT_MS,
     private val readTimeoutMs: Long = DEFAULT_READ_TIMEOUT_MS,
     private val seekPrerollMs: Long = DEFAULT_SEEK_PREROLL_MS,
@@ -77,6 +78,7 @@ class SabrInputStream(
 
     init {
         require(mediaSize == null || mediaSize >= 0L) { "SABR media size must not be negative" }
+        require(expectedDurationMs == null || expectedDurationMs >= 0L) { "SABR duration must not be negative" }
         require(startupTimeoutMs > 0L) { "SABR startup timeout must be positive" }
         require(readTimeoutMs > 0L) { "SABR read timeout must be positive" }
         require(seekPrerollMs >= 0L) { "SABR seek preroll must not be negative" }
@@ -157,6 +159,14 @@ class SabrInputStream(
                         .collect { append(generation, it) }
                     synchronized(stateLock) {
                         if (closed || producerGeneration != generation) return@launch
+                        val lastMediaEndMs = cachedChunkEndTimes.values.maxOrNull()
+                        val minimumCompleteEndMs = expectedDurationMs?.minus(EARLY_END_TOLERANCE_MS)?.coerceAtLeast(0L)
+                        if (minimumCompleteEndMs != null && lastMediaEndMs != null && lastMediaEndMs < minimumCompleteEndMs) {
+                            failure =
+                                IOException(
+                                    "SABR stream ended at $lastMediaEndMs ms before expected duration $expectedDurationMs ms",
+                                )
+                        }
                         completed = true
                         stateLock.notifyAll()
                     }
@@ -490,6 +500,7 @@ class SabrInputStream(
         const val DEFAULT_SEEK_PREROLL_MS = 10_000L
         private const val SEEK_RESTART_THRESHOLD_MS = 15_000L
         private const val DEFAULT_STARTUP_TIMEOUT_MS = 15_000L
+        private const val EARLY_END_TOLERANCE_MS = 2_000L
 
         // InnerTubeX permits 60s of intentional SABR readahead idle time; allow another 30s for transport.
         private const val DEFAULT_READ_TIMEOUT_MS = 90_000L

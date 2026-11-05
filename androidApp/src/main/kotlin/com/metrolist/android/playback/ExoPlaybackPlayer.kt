@@ -3020,6 +3020,7 @@ private fun buildAudioMediaSource(
             val source =
                 SabrInputStream(
                     mediaSize = bootstrap.contentLengthBytes ?: resource.contentLengthBytes,
+                    expectedDurationMs = bootstrap.durationMs,
                     streamFactory = { initial, position ->
                         SabrAudioStream(
                             httpClient = httpClient,
