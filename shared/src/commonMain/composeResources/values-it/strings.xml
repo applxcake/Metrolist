@@ -496,7 +496,7 @@
     <string name="backup_sensitive_message">I backup contengono le tue chiavi API, credenziali dell\u0027account, cookie di autenticazione, token di sessione e altre informazioni sensibili. Chiunque entri in possesso di questo file potrà accedere ai tuoi account. Conservalo in un luogo sicuro e non condividerlo con nessuno.</string>
     <string name="restore_in_progress">Ripristinando il tuo backup...\nMetrolist si riavvierà automaticamente.</string>
     <string name="scrobble_tap_to_disconnect">Tocca per disconnettere</string>
-    <string name="scrobble_enable">Abilita lo scrobbling</string>
+    <string name="scrobble_enable">Scrobbling</string>
     <string name="scrobble_now_playing">Aggiornamenti in riproduzione</string>
     <string name="scrobble_connecting">Connessione…</string>
     <string name="scrobble_connection_failed">Connessione non riuscita</string>
@@ -546,7 +546,7 @@
     <string name="listen_together_create_room_title">Crea una stanza</string>
     <string name="listen_together_username_required">Nome utente obbligatorio</string>
     <string name="listen_together_lobby_code">Codice stanza</string>
-    <string name="listen_together_settings_description">Configura server, username e altro</string>
+    <string name="listen_together_settings_description">Configura il tuo server e nome utente</string>
     <string name="listen_together_copy_link">Copia link</string>
     <string name="listen_together_copy_code">Copia codice</string>
     <string name="listen_together_connected_users">Utenti connessi</string>
@@ -580,7 +580,7 @@
     <string name="lyrics_timing_line_synced">Testi sincronizzati per frase</string>
     <string name="lyrics_timing_word_synced">Testo sincronizzato per parola</string>
     <string name="lyrics_providers_loading">Cerco i provider dei testi…</string>
-    <string name="use_rounded_rect_play_button">Usa il pulsante Riproduci rettangolare</string>
+    <string name="use_rounded_rect_play_button">Pulsante Riproduci rettangolare</string>
     <string name="artwork">Copertina</string>
     <string name="updates_title">Aggiornamento app</string>
     <string name="updates_check">Cerca aggiornamenti</string>
@@ -589,7 +589,7 @@
     <string name="updates_error">Impossibile controllare gli aggiornamenti</string>
     <string name="updates_status_current">Aggiornato a Metrolist %1$s</string>
     <string name="updates_auto_check">Controlla in automatico gli aggiornamenti</string>
-    <string name="updates_notifications">Attiva le notifiche d'aggiornamento</string>
+    <string name="updates_notifications">Notifiche d\'aggiornamento</string>
     <string name="updates_changelogs">Changelog</string>
     <string name="updates_last_check">Ultimo controllo</string>
     <string name="updates_pending_title">Aggiornamento in attesa</string>
@@ -693,7 +693,7 @@
     <string name="delete_selected_count">Elimina (%1$d)</string>
     <string name="deselect_all">Deseleziona tutto</string>
     <string name="device_connect_discovered">Scoperti</string>
-    <string name="device_has_no_microphone">Questo dispositivo non dispone di un microfono.</string>
+    <string name="device_has_no_microphone">Questo dispositivo non ha un microfono.</string>
     <string name="discord_unknown_album">Album sconosciuto</string>
     <string name="disliked_song">Brano non piaciuto</string>
     <string name="dislike_song">Non mi piace</string>
@@ -734,7 +734,7 @@
     <string name="export_collection">Esporta %1$s</string>
     <string name="export_format_m3u_description">File della playlist con i link di YouTube Music</string>
     <string name="full_screen">Schermo intero</string>
-    <string name="enter_pip" tools:ignore="MissingTranslation">Modalità Picture-in-Picture</string>
+    <string name="enter_pip" tools:ignore="MissingTranslation">Modalità picture-in-picture</string>
     <string name="history_also_delete_from_youtube">Lo elimina anche da YouTube</string>
     <string name="history_delete_item_title">Eliminarlo dalla cronologia?</string>
     <string name="history_deleting_message">Eliminazione dell\u0027elemento in corso.</string>
@@ -794,7 +794,7 @@
     <string name="library_top_songs">I tuoi brani più ascoltati</string>
     <string name="listen_together_add_custom_server">Aggiungi server personalizzato</string>
     <string name="listen_together_add_queue_title">Aggiungere %1$s?</string>
-    <string name="device_connect_signed_out_pairing">Disconnesso: verifica il codice di associazione su entrambi i dispositivi prima di approvare.</string>
+    <string name="device_connect_signed_out_pairing">Sei disconnesso. Verifica il codice di associazione su entrambi i dispositivi prima di approvare.</string>
     <string name="language_japanese">Giapponese</string>
     <string name="language_korean">Coreano</string>
     <string name="listen_together_log_join_rejected">Richiesta d\u0027ingresso rifiutata</string>
@@ -832,7 +832,7 @@
     <string name="local">Locale</string>
     <string name="lock_queue">Blocca coda</string>
     <string name="lyrics_romanization_as_main_description">Mostra la frase originale sotto. L\u0027evidenziazione parola per parola si applica solo sul testo originale.</string>
-    <string name="lyrics_romanization_enable">Mostra i testi in alfabeto latino</string>
+    <string name="lyrics_romanization_enable">Testi in alfabeto latino</string>
     <string name="lyrics_romanization_enable_description">Mostra la pronuncia in lettere latine per le lingue come il giapponese, il coreano o il russo</string>
     <string name="lyrics_romanization_languages_description">Le frasi con solo caratteri hanzi necessitano della romanizzazione con IA per un pinyin accurato</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Rileva il cirillico per frase</string>
@@ -982,7 +982,7 @@
     <string name="song_mix_title">Mix %1$s</string>
     <string name="song_updated">Brano aggiornato</string>
     <string name="statistics_overview">Panoramica</string>
-    <string name="statistics_lifetime">Di sempre</string>
+    <string name="statistics_lifetime">tutto il tempo</string>
     <string name="song_liked">Hai messo Mi piace a questo brano</string>
     <string name="statistics_listening_habits">Abitudini d\u0027ascolto</string>
     <string name="music_video_unavailable">Impossibile riprodurre il video.</string>
@@ -1044,7 +1044,7 @@
     <string name="language_belarusian">Bielorusso</string>
     <string name="library_favorite_songs">Brani preferiti</string>
     <string name="listen_together_you_are_blocked">Sei stato bloccato</string>
-    <string name="statistics_period_summary">Nel periodo di %1$s hai ascoltato %2$s per %3$s.</string>
+    <string name="statistics_period_summary">In %1$s hai ascoltato %2$s per %3$s.</string>
     <string name="source">Fonte</string>
     <string name="solid_black">Nero tinta unita</string>
     <string name="profile">Profilo</string>
@@ -1168,11 +1168,11 @@
     <string name="prevent_duplicate_tracks_in_queue_desc">Quando viene aggiunto un brano alla coda, rimuovilo dalla sua posizione precedente se già presente</string>
     <string name="seek_duration">Intervallo di scorrimento</string>
     <string name="skip_silence_desc">Salta i silenzi dei brani</string>
-    <string name="token_login_title">Accesso avanzato</string>
+    <string name="token_login_title">Token di accesso</string>
     <string name="token_login_show_token">Mostra token</string>
-    <string name="token_login_sensitive_warning_title">Dati sensibili</string>
-    <string name="token_adv_login_description">Usa questa opzione se il login non funziona. Incolla il token InnerTube per accedere o sostituire il token salvato su questo dispositivo.</string>
-    <string name="token_login_error_missing_auth_cookie">Nel cookie mancano i campi di autenticazione SAPISID/APISID. Controlla di aver copiato il cookie per intero.</string>
+    <string name="token_login_sensitive_warning_title">Questo token contiene dati sensibili.</string>
+    <string name="token_adv_login_description">Questo è un metodo di login avanzato. Puoi immettere o aggiornare il token qui come alternativa di accesso al portale web.\nQuesto può accelerare il login su più dispositivi per esempio.\nNota che qualsiasi formato token invalido non verrà accettato.\n\nNon condividere il token.</string>
+    <string name="token_login_error_missing_auth_cookie">Includi un cookie non vuoto SAPISID, __Secure-1PAPISID o __Secure-3PAPISID.</string>
     <string name="statistics">Statistiche</string>
     <string name="save_changes">Salva modifiche</string>
     <string name="general">Generale</string>
@@ -2064,7 +2064,7 @@
     <string name="bottom_sheet_pane_title">Riquadro inferiore</string>
     <string name="lyrics_provider_lrcred_description">Database di testi con sincronizzazione per riga e per parola, con supporto a testi temporizzati e sincronizzati automaticamente.</string>
     <string name="foreign_import_title">Importa da un\u0027altra app</string>
-    <string name="foreign_import_desc">Aggiungi Mi Piace, playlist e cronologia d'ascolto da un backup di InnerTune, OuterTune, ViMusic, RiMusic, Kreate o SimpMusic. La libreria corrente viene mantenuta.</string>
+    <string name="foreign_import_desc">Aggiungi Mi Piace, playlist e cronologia d\'ascolto da un backup di InnerTune, OuterTune, ViMusic, RiMusic, Kreate, SimpMusic o Prism. La libreria corrente viene mantenuta.</string>
     <string name="foreign_import_success">Importati %1$d brani, %2$d Mi Piace, %3$d playlist e %4$d riproduzioni</string>
     <string name="foreign_import_unsupported">Il file non è un backup proveniente da un servizio musicale supportato</string>
     <string name="foreign_import_failed">Importazione non riuscita: %1$s</string>
@@ -2336,4 +2336,15 @@
     <string name="lyrics_accessibility">Accessibilità</string>
     <string name="lyrics_plus_lighter">Più chiaro</string>
     <string name="lyrics_plus_lighter_desc">Aumenta la luminosità dei testi sullo sfondo con effetto liquido</string>
+    <string name="privacy_diagnostics">Diagnostica</string>
+    <string name="scrobble_create_account">Crea account</string>
+    <string name="player_type_classic">Classico</string>
+    <string name="slider_standard">Standard</string>
+    <string name="device_connect_account_unresolved">Identità account non disponibile. Accedi di nuovo su entrambi i dispositivi e seleziona lo stesso canale YouTube.</string>
+    <string name="move_to_bottom">Sposta in fondo</string>
+    <string name="move_to_top">Sposta in cima</string>
+    <string name="playback_error_message">Errore di riproduzione: %1$s</string>
+    <string name="playback_unable_to_play_queued_track">Impossibile riprodurre questa traccia in coda.</string>
+    <string name="token_login_sensitive_warning_generic">NON condividere il token.</string>
+    <string name="legacy_shuffle">Riproduzione casuale classica</string>
 </resources>
