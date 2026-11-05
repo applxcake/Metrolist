@@ -2,9 +2,12 @@ package com.metrolist.android.backup
 
 import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import androidx.sqlite.execSQL
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.getDatabaseBuilder
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,6 +23,93 @@ import java.io.File
 @Config(manifest = Config.NONE, sdk = [24, 29, 34])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class RoomDatabaseSnapshotTest {
+    @Test
+    fun failedRoomValidationRestoresOriginalDatabaseBytes() =
+        runBlocking {
+            val context = RuntimeEnvironment.getApplication()
+            context.deleteDatabase("song.db")
+            val source = context.getDatabasePath("song.db")
+            val database = getDatabaseBuilder(context).build()
+            try {
+                database.dao().upsert(SongEntity(id = "original", title = "Keep my library"))
+            } finally {
+                database.close()
+            }
+            val before = source.readBytes()
+            val invalid = File(context.cacheDir, "unsupported.db")
+            val pendingDirectory = File(context.cacheDir, "pending-test-restore")
+            try {
+                AndroidSQLiteDriver().open(invalid.path).use { connection ->
+                    connection.execSQL("CREATE TABLE unsupported (id TEXT)")
+                    connection.execSQL("PRAGMA user_version = 35")
+                }
+                val pending = PendingRestore(pendingDirectory)
+                pending.stage(invalid, "settings")
+                val failure =
+                    runCatching {
+                        pending.install(source, { "original settings" }, { }) {
+                            val restored = getDatabaseBuilder(context).build()
+                            try {
+                                runBlocking { restored.dao().eventCount().first() }
+                            } finally {
+                                restored.close()
+                            }
+                        }
+                    }.exceptionOrNull()
+                assertTrue(failure is IllegalStateException)
+                assertArrayEquals(before, source.readBytes())
+                assertFalse(pending.request.exists())
+                val recovered = getDatabaseBuilder(context).build()
+                try {
+                    assertEquals(
+                        "Keep my library",
+                        recovered
+                            .dao()
+                            .getSongById("original")
+                            ?.song
+                            ?.title,
+                    )
+                } finally {
+                    recovered.close()
+                }
+            } finally {
+                context.deleteDatabase("song.db")
+                invalid.delete()
+                pendingDirectory.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun snapshotRejectsAFileOtherThanTheDatabaseRoomOpened() =
+        runBlocking {
+            val context = RuntimeEnvironment.getApplication()
+            val wrongSource = File(context.cacheDir, "other.db").apply { writeText("Keep source") }
+            val destination = File(context.cacheDir, "snapshot.db").apply { writeText("Keep destination") }
+            context.deleteDatabase("song.db")
+            val database = getDatabaseBuilder(context).build()
+            try {
+                val failure = runCatching { database.createRoomDatabaseSnapshot(wrongSource, destination) }.exceptionOrNull()
+                assertTrue(failure is IllegalStateException)
+                assertEquals("Unexpected database snapshot source", failure?.message)
+                assertEquals("Keep source", wrongSource.readText())
+                assertEquals("Keep destination", destination.readText())
+                database.dao().upsert(SongEntity(id = "saved", title = "Still writable"))
+                assertEquals(
+                    "Still writable",
+                    database
+                        .dao()
+                        .getSongById("saved")
+                        ?.song
+                        ?.title,
+                )
+            } finally {
+                database.close()
+                context.deleteDatabase("song.db")
+                wrongSource.delete()
+                destination.delete()
+            }
+        }
+
     @Test
     fun snapshotRestoresCommittedWalDataAndLeavesSourceWritable() =
         runBlocking {
