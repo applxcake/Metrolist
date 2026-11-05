@@ -323,6 +323,9 @@ class BottomSheetState(
 
     val isSettledExpanded by derivedStateOf { value == expandedBound && !isDragging && !animatable.isRunning }
 
+    // Blocking an active drag consumes its next pointer event and cancels dismissal.
+    internal val acceptsInput by derivedStateOf { bottomSheetAcceptsInput(targetAnchor, isSettledExpanded, isDragging) }
+
     private fun completeDismissal() {
         val callback = onDismissComplete
         onDismissComplete = null
@@ -528,9 +531,11 @@ class BottomSheetState(
                 }
 
                 return if (!isExpanded && available.y < 0 && source == NestedScrollSource.UserInput) {
+                    isDragging = true
                     dispatchRawDelta(available.y)
                     available
                 } else if (isTopReached && available.y < 0 && source == NestedScrollSource.UserInput) {
+                    isDragging = true
                     dispatchRawDelta(available.y)
                     available
                 } else {
@@ -543,11 +548,12 @@ class BottomSheetState(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                if (!isTopReached) {
-                    isTopReached = consumed.y == 0f && available.y > 0
+                if (source == NestedScrollSource.UserInput && available.y > 0f) {
+                    isTopReached = true
                 }
 
-                return if (isTopReached && source == NestedScrollSource.UserInput) {
+                return if (isTopReached && available.y != 0f && source == NestedScrollSource.UserInput) {
+                    isDragging = true
                     dispatchRawDelta(available.y)
                     available
                 } else {
@@ -555,8 +561,9 @@ class BottomSheetState(
                 }
             }
 
-            override suspend fun onPreFling(available: Velocity): Velocity =
-                if (isTopReached || (!isExpanded && !isCollapsed)) {
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                isDragging = false
+                return if (isTopReached || (!isExpanded && !isCollapsed)) {
                     val velocity = -available.y
                     performFling(velocity, null)
 
@@ -564,19 +571,25 @@ class BottomSheetState(
                 } else {
                     Velocity.Zero
                 }
+            }
 
             override suspend fun onPostFling(
                 consumed: Velocity,
                 available: Velocity,
             ): Velocity {
+                isDragging = false
                 isTopReached = false
-                if (!isExpanded && !isCollapsed) {
-                    performFling(-available.y, null)
-                }
+                // onPreFling already chose the anchor; settling again can reverse that animation.
                 return Velocity.Zero
             }
         }
 }
+
+internal fun bottomSheetAcceptsInput(
+    targetAnchor: Int,
+    isSettledExpanded: Boolean,
+    isDragging: Boolean,
+): Boolean = targetAnchor == EXPANDED_ANCHOR && (isSettledExpanded || isDragging)
 
 const val EXPANDED_ANCHOR = 2
 const val COLLAPSED_ANCHOR = 1
