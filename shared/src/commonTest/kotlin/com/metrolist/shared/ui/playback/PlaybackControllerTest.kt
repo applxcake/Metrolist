@@ -6,9 +6,11 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.IndexedQueueItem
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.isRecommendedQueueSource
+import com.metrolist.shared.ui.components.lyrics.LyricsPositionClock
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -20,6 +22,36 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaybackControllerTest {
+    @Test
+    fun lyricsReadNativeTimeBetweenIosPeriodicObserverUpdates() {
+        for (speed in listOf(0.5f, 1f, 2f)) {
+            runTest {
+                val controller = RecordingPlaybackController()
+                controller.positionReader = { 45_000L + (testScheduler.currentTime * speed).toLong() }
+                controller.state.value = PlaybackUiState(positionMs = 45_000L, playbackSpeed = speed)
+                val session = PlaybackControllerPlayerSession(controller, backgroundScope)
+                val clock = LyricsPositionClock(speed, timeSource = testScheduler.timeSource)
+                advanceTimeBy(80L)
+                runCurrent()
+                clock.sample(session.currentPosition.value, session::currentPositionMs)
+                assertEquals(controller.positionReader!!(), clock.positionMs())
+                var previous = clock.positionMs()
+                repeat(100) {
+                    advanceTimeBy(8L)
+                    // AVPlayer observers use media time. UI delivery can lag behind currentTime().
+                    val mediaMs = (testScheduler.currentTime * speed).toLong()
+                    controller.state.value = controller.state.value.copy(positionMs = 45_000L + mediaMs / 100L * 100L)
+                    runCurrent()
+                    clock.sample(session.currentPosition.value, session::currentPositionMs)
+                    val position = clock.positionMs()
+                    assertTrue(position >= previous)
+                    assertEquals(controller.positionReader!!(), position)
+                    previous = position
+                }
+            }
+        }
+    }
+
     private val song =
         SongItem(
             id = "song",
@@ -351,6 +383,10 @@ class PlaybackControllerTest {
 
 private class RecordingPlaybackController : PlaybackController {
     override val state = MutableStateFlow(PlaybackUiState())
+    var positionReader: (() -> Long)? = null
+
+    override fun currentPositionMs(): Long = positionReader?.invoke() ?: state.value.positionMs
+
     var requestedSpeed: Float? = null
     var playedSong: SongItem? = null
     var nextSongs = emptyList<SongItem>()

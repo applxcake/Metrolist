@@ -65,6 +65,8 @@ class AndroidPlaybackController(
         connection.playQueue(songs, songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0), songsOnly = songsOnly)
     }
 
+    override fun currentPositionMs(): Long = connection.currentPositionMs()
+
     override fun togglePlayPause() = connection.togglePlayPause()
 
     override fun seekTo(positionMs: Long) = connection.seekTo(positionMs)

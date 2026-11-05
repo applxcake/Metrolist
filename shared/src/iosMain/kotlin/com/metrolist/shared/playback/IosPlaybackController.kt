@@ -324,6 +324,9 @@ internal class IosPlaybackController(
         }.stateIn(scope, SharingStarted.Eagerly, PlaybackUiState())
 
     private var resolveJob: Job? = null
+
+    override fun currentPositionMs(): Long = pendingPlayback.value?.startPositionMs ?: player.currentPositionMs()
+
     private var audioQualityReloadJob: Job? = null
     private var preResolveJob: Job? = null
     private val recommendationHistory = RadioRecommendationHistory()

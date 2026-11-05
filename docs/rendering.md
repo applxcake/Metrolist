@@ -149,6 +149,8 @@ Active word wipes derive their position directly from the shared clock. Apple, S
 
 The line and caption deadline clocks also reread local playback before anchoring a sample. `LyricsPollingClockTest` simulates Android 100 ms wall-time polling, desktop 50 ms polling and iOS 100 ms media-time observers, including opening on a 40 ms old sample and delayed deliveries. Line and caption boundaries stay within one 16 ms frame in this simulation. Remote casting retains its supplied position.
 
+The shared mobile player session delegates live position reads to its platform controller. On iOS this reaches AVPlayer `currentTime()` through `MusicPlayer`, rather than reusing the 100 ms media-time observer sample. Pending track loads retain their requested start position.
+
 The word clock rereads local playback when each flow sample arrives and extrapolates from that read. This avoids attaching an old flow value to its collection time, including a reused sample up to 100 ms old when opening lyrics. It preserves monotonic progress between real discontinuities without filtering forward corrections. The previous correction filter retained half of small errors per sample, a 144 ms response time at 100 ms polling, and retained 15% of errors between 30 and 150 ms, a 53 ms response time. Neither response time establishes an audible offset. `LyricsWordProgressTest` checks the clock and the wipe calculation with a fake clock, 50 ms delivery delays, rates, corrections, gaps and seeks. Its simulated wipe error stays below one 16 ms frame; it does not measure screen presentation or audible output.
 
 ### Android audio position

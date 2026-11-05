@@ -66,6 +66,8 @@ interface PlaybackController {
     val supportsVideoPlayback: Boolean get() = true
     val supportsCasting: Boolean get() = true
 
+    fun currentPositionMs(): Long = state.value.positionMs
+
     fun play(
         song: SongItem,
         queue: List<SongItem> = listOf(song),
