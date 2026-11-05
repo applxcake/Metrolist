@@ -84,11 +84,12 @@ internal fun buildLyricsTimelineItems(
     if (processedItems.isEmpty() || lyrics.isEmpty()) return emptyList()
     val out = ArrayList<LyricsTimelineItem>(processedItems.size)
     val nextVocalStarts = LongArray(lyrics.size) { Long.MAX_VALUE }
-    val nextStartByVoice = mutableMapOf<Pair<String?, Boolean>, Long>()
+    val nextStartByAgent = mutableMapOf<String?, Long>()
     for (index in lyrics.indices.reversed()) {
         val entry = lyrics[index]
-        val voice = entry.agent to entry.isBackground
-        nextVocalStarts[index] = nextStartByVoice.put(voice, entry.time) ?: Long.MAX_VALUE
+        if (!entry.isBackground) {
+            nextVocalStarts[index] = nextStartByAgent.put(entry.agent, entry.time) ?: Long.MAX_VALUE
+        }
     }
 
     for (listIdx in processedItems.indices) {

@@ -66,9 +66,19 @@ class LyricsLineTimingTest {
 
     @Test
     fun markedBackgroundLinesCanOverlapTheLead() {
-        val engine = engine(listOf(line(1000, 5000), line(2000, 6000).copy(isBackground = true), line(3000, 7000)))
+        val engine =
+            engine(
+                listOf(
+                    line(1000, 5000),
+                    line(2000, 6000).copy(isBackground = true),
+                    line(3000, 7000),
+                    line(4000, 5000).copy(isBackground = true),
+                ),
+            )
         assertActive(engine, 2500, false, 0, 1)
         assertActive(engine, 3000, false, 1, 2)
+        assertActive(engine, 4000, false, 1, 2, 3)
+        assertActive(engine, 5000, false, 1, 2)
         assertActive(engine, 6000, false, 2)
     }
 
