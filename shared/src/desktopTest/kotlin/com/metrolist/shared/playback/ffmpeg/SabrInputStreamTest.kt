@@ -133,6 +133,41 @@ class SabrInputStreamTest {
     }
 
     @Test
+    fun earlyCompletionOfUnknownLengthSabrStreamFailsInsteadOfEof() {
+        val input =
+            SabrInputStream(
+                mediaSize = null,
+                expectedDurationMs = 10_000L,
+                streamFactory = { _, _ -> flowOf(chunk("a", 0), chunk("b", 1, startMs = 1_000L)) },
+            )
+        try {
+            assertContentEquals("ab".encodeToByteArray(), input.readNBytes(2))
+
+            val error = assertFailsWith<IOException> { input.read() }
+            assertNotNull(input.streamFailure)
+            assertEquals("SABR stream ended at 2000 ms before expected duration 10000 ms", error.cause?.message)
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
+    fun unknownLengthSabrStreamWithinDurationToleranceStillReturnsEof() {
+        val input =
+            SabrInputStream(
+                mediaSize = null,
+                expectedDurationMs = 3_000L,
+                streamFactory = { _, _ -> flowOf(chunk("a", 0), chunk("b", 1, startMs = 1_000L)) },
+            )
+        try {
+            assertContentEquals("ab".encodeToByteArray(), input.readNBytes(2))
+            assertEquals(-1, input.read())
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
     fun readsAndSeeksThroughGrowingCache() {
         val directory = Files.createTempDirectory("metrolist-sabr-input-test")
         lateinit var playbackPositionMs: () -> Long

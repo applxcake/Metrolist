@@ -1806,6 +1806,7 @@ class MusicPlayer(
         val bootstrap = sabrBootstrap ?: return null
         return SabrInputStream(
             mediaSize = bootstrap.contentLengthBytes ?: contentLengthBytes,
+            expectedDurationMs = bootstrap.durationMs,
             streamFactory = { initialPlayerTimeMs, playbackPositionMs ->
                 SabrAudioStream(
                     httpClient = GlobalYouTube.client,
