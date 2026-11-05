@@ -82,6 +82,8 @@ Desktop player surfaces share the current track's largest displayed static cover
 
 Shared expanded player titles stay on one line and scroll once per track after a three-second delay when they exceed the available width, including while playback is paused. The existing track marquee helper stops scrolling when the player is hidden or the app leaves the resumed lifecycle state, without restarting an attempted pass when it returns. Verify LTPO refresh behavior on a device during stationary lyrics, word highlighting, title scrolling and after the title stops.
 
+The shared landscape player centers artwork in the safe drawing area. Its controls center below the top action row and scroll when the available height or font size prevents them from fitting. Standard, Classic and Vintage use smaller transport buttons in short windows. Fullscreen and Canvas thumbnails retain the edge-to-edge backdrop.
+
 When lyrics replace the large cover in the shared landscape player, a 48 dp artwork thumbnail appears beside the title, matching portrait lyrics mode. It follows track crossfades and is omitted when the song has no artwork.
 
 Desktop artwork theme colors clear when artwork is missing or color extraction fails. The theme and player gradients then use the saved theme color, or the normal default when none is saved, instead of the previous song's palette.
