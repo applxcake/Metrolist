@@ -1012,7 +1012,7 @@ class ListenTogetherManagerLifecycleTest {
                 restoredManager?.close()
                 client.close()
                 callerScope.cancel()
-                runCatching { server.stop() }
+                val _ = runCatching { server.stop() }
             }
         }
 

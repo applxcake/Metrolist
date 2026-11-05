@@ -135,9 +135,9 @@ object ComposeTrayManager {
                 java.util.function.Consumer<Boolean> { dark ->
                     isDark = dark
                 }
-            runCatching { MacOSMenuBarThemeDetector.registerListener(listener) }
+            val _ = runCatching { MacOSMenuBarThemeDetector.registerListener(listener) }
             onDispose {
-                runCatching { MacOSMenuBarThemeDetector.removeListener(listener) }
+                val _ = runCatching { MacOSMenuBarThemeDetector.removeListener(listener) }
             }
         }
         return isDark

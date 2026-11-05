@@ -59,7 +59,7 @@ object CrashHandler {
             FatalCrashHandler(fallback) { thread, throwable ->
                 launch(context, record(context, throwable, thread))
                 // Recovery is already visible; a broken settings writer must not hold the crashed process alive.
-                Thread({ runCatching { Settings.shared.flush() } }, "CrashSettingsFlush").apply {
+                Thread({ val _ = runCatching { Settings.shared.flush() } }, "CrashSettingsFlush").apply {
                     isDaemon = true
                     start()
                     join(500)

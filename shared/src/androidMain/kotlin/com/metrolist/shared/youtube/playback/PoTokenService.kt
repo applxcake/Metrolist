@@ -96,9 +96,10 @@ class PoTokenService : Service() {
                 } finally {
                     busy = false
                 }
-                runCatching {
-                    replyTo.send(Message.obtain(null, PoTokenIpc.MINT, requestId, 0).apply { this.data = response })
-                }
+                val _ =
+                    runCatching {
+                        replyTo.send(Message.obtain(null, PoTokenIpc.MINT, requestId, 0).apply { this.data = response })
+                    }
             }
             return true
         }

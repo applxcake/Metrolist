@@ -198,7 +198,7 @@ class PersistPlayerStateTest {
         assertEquals(5000L, decodePersistPlayerState(stored, position).currentPosition)
         val stale = position
         val interrupted = PlaybackPersistenceWriter(writePosition = { error("killed before checkpoint") }) { stored = it }
-        runCatching { interrupted.write(interrupted.request(persistedState("new"))) }
+        val _ = runCatching { interrupted.write(interrupted.request(persistedState("new"))) }
         val restored = decodePersistPlayerState(stored, stale)
         assertEquals("new", restored.queueSongs.single().id)
         assertEquals(0L, restored.currentPosition)

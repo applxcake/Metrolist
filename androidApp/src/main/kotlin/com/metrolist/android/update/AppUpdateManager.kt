@@ -345,7 +345,9 @@ object AppUpdateManager {
                     session.commit(callback.intentSender)
                 }
             }.onFailure {
-                if (sessionId >= 0) runCatching { installer.abandonSession(sessionId) }
+                if (sessionId >= 0) {
+                    val _ = runCatching { installer.abandonSession(sessionId) }
+                }
                 mutableState.value = downloaded.copy(installing = false)
             }.isSuccess
         }

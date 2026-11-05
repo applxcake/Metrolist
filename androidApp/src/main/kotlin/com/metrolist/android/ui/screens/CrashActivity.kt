@@ -9,11 +9,11 @@ package com.metrolist.android.ui.screens
 
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,6 +58,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -78,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -151,11 +154,34 @@ class CrashActivity : ComponentActivity() {
         val failedProcess = intent.getIntExtra(CrashHandler.EXTRA_FAILED_PROCESS, 0)
         intent.removeExtra(CrashHandler.EXTRA_FAILED_PROCESS)
         if (failedProcess > 0 && failedProcess != Process.myPid()) Process.killProcess(failedProcess)
-        enableEdgeToEdge()
+        WindowCompat.enableEdgeToEdge(window)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = true
+        }
 
         setContent {
             val darkTheme = isSystemInDarkTheme()
-            MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
+            val colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()
+            SideEffect {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                    // Android 7 only supports light navigation icons.
+                    val navigationBarColor =
+                        if (Build.VERSION.SDK_INT <
+                            Build.VERSION_CODES.O
+                        ) {
+                            darkColorScheme().surface
+                        } else {
+                            colorScheme.surface
+                        }
+                    @Suppress("DEPRECATION")
+                    window.navigationBarColor = navigationBarColor.toArgb()
+                }
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !darkTheme
+                    isAppearanceLightNavigationBars = !darkTheme
+                }
+            }
+            MaterialTheme(colorScheme = colorScheme) {
                 CompositionLocalProvider(
                     LocalIsTv provides
                         (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION),

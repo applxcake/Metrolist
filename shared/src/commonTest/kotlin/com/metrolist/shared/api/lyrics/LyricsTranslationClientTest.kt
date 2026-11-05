@@ -215,17 +215,18 @@ class LyricsTranslationClientTest {
                 ) { install(ContentNegotiation) { json() } }
             try {
                 for (provider in listOf("DeepL", "DeepL (keyless)")) {
-                    LyricsTranslationClient(client)
-                        .translateLyricsLines(
-                            lines = listOf("Text"),
-                            provider = provider,
-                            targetLanguage = "en",
-                            mode = "Literal",
-                            apiKey = "",
-                            baseUrl = "",
-                            model = "",
-                            deepLApiKey = "test-key",
-                        ).getOrThrow()
+                    val _ =
+                        LyricsTranslationClient(client)
+                            .translateLyricsLines(
+                                lines = listOf("Text"),
+                                provider = provider,
+                                targetLanguage = "en",
+                                mode = "Literal",
+                                apiKey = "",
+                                baseUrl = "",
+                                model = "",
+                                deepLApiKey = "test-key",
+                            ).getOrThrow()
                 }
                 assertEquals(listOf("EN-GB", "en-GB"), targets)
             } finally {

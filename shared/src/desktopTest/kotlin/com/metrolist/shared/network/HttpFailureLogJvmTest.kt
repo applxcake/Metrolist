@@ -39,7 +39,7 @@ class HttpFailureLogJvmTest {
                     install(HttpFailureLog) { transportHandledByEngine = true }
                 }
             try {
-                runCatching { client.get("https://example.test/resource") }
+                val _ = runCatching { client.get("https://example.test/resource") }
 
                 assertEquals(1, PlaybackEventLog.events.value.size)
             } finally {

@@ -283,10 +283,11 @@ object DesktopBackupRestoreManager {
                 settings.likedSongIds = databaseLikedSongs.joinToString(",") { it.id }
             }
             Files.deleteIfExists(File(restoreDir, MARKER).toPath())
-            runCatching {
-                restoreDir.deleteRecursively()
-                cleanupDatabaseRecoveryFiles()
-            }
+            val _ =
+                runCatching {
+                    restoreDir.deleteRecursively()
+                    cleanupDatabaseRecoveryFiles()
+                }
             return true
         } catch (error: Throwable) {
             val rollback =
@@ -299,10 +300,11 @@ object DesktopBackupRestoreManager {
             rollback.onFailure(error::addSuppressed)
             if (rollback.isSuccess) {
                 Files.deleteIfExists(File(restoreDir, MARKER).toPath())
-                runCatching {
-                    restoreDir.deleteRecursively()
-                    cleanupDatabaseRecoveryFiles()
-                }
+                val _ =
+                    runCatching {
+                        restoreDir.deleteRecursively()
+                        cleanupDatabaseRecoveryFiles()
+                    }
             }
             throw error
         }
@@ -590,16 +592,17 @@ object DesktopBackupRestoreManager {
         file: File,
         directory: Boolean,
     ) {
-        runCatching {
-            Files.setPosixFilePermissions(
-                file.toPath(),
-                if (directory) {
-                    setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE)
-                } else {
-                    setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
-                },
-            )
-        }
+        val _ =
+            runCatching {
+                Files.setPosixFilePermissions(
+                    file.toPath(),
+                    if (directory) {
+                        setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE)
+                    } else {
+                        setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
+                    },
+                )
+            }
     }
 
     private fun String.sqliteLiteral(): String = replace("'", "''")

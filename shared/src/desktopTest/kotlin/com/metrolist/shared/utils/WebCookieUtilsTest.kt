@@ -31,7 +31,7 @@ class WebCookieUtilsTest {
                 .resolve("cookie.db")
                 .createFile()
         val localShare = userHome.resolve(".local/share").createDirectories()
-        runCatching { Files.createSymbolicLink(localShare.resolve("Metrolist"), external) }.getOrElse { return }
+        val _ = runCatching { Files.createSymbolicLink(localShare.resolve("Metrolist"), external) }.getOrElse { return }
         val profile = localShare.resolve("Metrolist/WebView")
 
         assertFailsWith<IllegalStateException> {

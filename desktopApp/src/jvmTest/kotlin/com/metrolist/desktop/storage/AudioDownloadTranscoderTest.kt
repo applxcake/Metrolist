@@ -58,8 +58,8 @@ class AudioDownloadTranscoderTest {
                 assertEquals("Electronic", grabber.getMetadata("genre"))
                 assertEquals("https://music.youtube.com/watch?v=videoId", grabber.getMetadata("comment"))
             } finally {
-                runCatching { grabber.stop() }
-                runCatching { grabber.release() }
+                val _ = runCatching { grabber.stop() }
+                val _ = runCatching { grabber.release() }
             }
         } finally {
             directory.deleteRecursively()

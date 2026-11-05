@@ -236,7 +236,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     fun handleRemoveDesktopCover() {
         val id = playlistInfo?.id ?: return
         PlaylistAlbumState.removeSelectedPlaylistCover { result ->
-            result.onSuccess { coverScope.launch(Dispatchers.IO) { coverFiles(id).forEach { runCatching { it.delete() } } } }
+            result.onSuccess { coverScope.launch(Dispatchers.IO) { coverFiles(id).forEach { val _ = runCatching { it.delete() } } } }
             result.onFailure { coverError = true }
         }
     }

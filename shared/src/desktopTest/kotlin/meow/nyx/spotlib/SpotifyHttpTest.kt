@@ -21,7 +21,7 @@ class SpotifyHttpTest {
             PlaybackEventLog.clear()
             val client = SpotifyHttp.create(SpotifyConfig(engine = sharedHttpEngine, logLevel = LogLevel.NONE))
             try {
-                runCatching { client.get("http://127.0.0.1:1/private?token=secret") }
+                val _ = runCatching { client.get("http://127.0.0.1:1/private?token=secret") }
 
                 val events = PlaybackEventLog.events.value
                 assertEquals(1, events.size)

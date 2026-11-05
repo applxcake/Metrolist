@@ -764,7 +764,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     enabled = warningSeconds == 0,
                     onClick = {
                         showBackupWarning = false
-                        runCatching { createBackupLauncher.launch("metrolist-backup.zip") }
+                        val _ = runCatching { createBackupLauncher.launch("metrolist-backup.zip") }
                     },
                     shapes = ButtonDefaults.shapes(),
                 ) {
@@ -1809,7 +1809,14 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                 stringResource(Res.string.backup_restore_import_desc)
                             },
                         enabled = controlsEnabled,
-                        onClick = { runCatching { restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) } },
+                        onClick = {
+                            val _ =
+                                runCatching {
+                                    restoreLauncher.launch(
+                                        arrayOf("application/zip", "application/octet-stream", "*/*"),
+                                    )
+                                }
+                        },
                     ),
                     SettingsSubScreenItem(
                         title = stringResource(Res.string.foreign_import_title),
@@ -1821,11 +1828,12 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             },
                         enabled = controlsEnabled,
                         onClick = {
-                            runCatching {
-                                foreignImportLauncher.launch(
-                                    arrayOf("application/zip", "application/octet-stream", "*/*"),
-                                )
-                            }
+                            val _ =
+                                runCatching {
+                                    foreignImportLauncher.launch(
+                                        arrayOf("application/zip", "application/octet-stream", "*/*"),
+                                    )
+                                }
                         },
                     ),
                 ),

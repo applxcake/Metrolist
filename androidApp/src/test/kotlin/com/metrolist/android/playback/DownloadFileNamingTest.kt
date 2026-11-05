@@ -117,7 +117,8 @@ class DownloadFileNamingTest {
         val source = directory.resolve("cache.tmp").apply { writeText("original") }
         try {
             for (throws in listOf(false, true)) {
-                assertThrows(if (throws) IOException::class.java else IllegalStateException::class.java) {
+                val expectedException: Class<out Exception> = if (throws) IOException::class.java else IllegalStateException::class.java
+                assertThrows(expectedException) {
                     prepareStoredAudio(
                         source,
                         "audio/webm",

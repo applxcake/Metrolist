@@ -32,7 +32,7 @@ class DesktopWebViewStorageTest {
         val external = Files.createTempDirectory("metrolist-external")
         try {
             external.resolve("WebView").toFile().mkdirs()
-            runCatching { Files.createSymbolicLink(dataRoot.resolve("Metrolist"), external) }.getOrElse { return }
+            val _ = runCatching { Files.createSymbolicLink(dataRoot.resolve("Metrolist"), external) }.getOrElse { return }
             assertFailsWith<IllegalStateException> {
                 prepareAppOwnedDirectory(dataRoot.resolve("Metrolist/WebView").toFile(), dataRoot.toFile())
             }

@@ -27,20 +27,21 @@ object AiSlopBlocklist {
         if (!Settings.shared.blockAiSlopArtists) return
         val now = Clock.System.now().toEpochMilliseconds()
         if (!force && entries.isNotEmpty() && now - Settings.shared.aiSlopBlocklistUpdatedAt < REFRESH_INTERVAL_MS) return
-        runCatching {
-            val response = GlobalYouTube.client.get(SOURCE_URL)
-            check(response.status.isSuccess()) { "AI blocklist request failed (${response.status.value})" }
-            val declaredSize = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-            check(declaredSize == null || declaredSize <= MAX_RESPONSE_CHARACTERS)
-            val body = response.bodyAsText()
-            check(body.length <= MAX_RESPONSE_CHARACTERS)
-            val parsed = parse(body)
-            check(parsed.isNotEmpty())
-            Settings.shared.aiSlopBlocklistCache = body
-            Settings.shared.aiSlopBlocklistUpdatedAt = now
-            entries = parsed
-            BlockedContent.notifyChanged()
-        }
+        val _ =
+            runCatching {
+                val response = GlobalYouTube.client.get(SOURCE_URL)
+                check(response.status.isSuccess()) { "AI blocklist request failed (${response.status.value})" }
+                val declaredSize = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+                check(declaredSize == null || declaredSize <= MAX_RESPONSE_CHARACTERS)
+                val body = response.bodyAsText()
+                check(body.length <= MAX_RESPONSE_CHARACTERS)
+                val parsed = parse(body)
+                check(parsed.isNotEmpty())
+                Settings.shared.aiSlopBlocklistCache = body
+                Settings.shared.aiSlopBlocklistUpdatedAt = now
+                entries = parsed
+                BlockedContent.notifyChanged()
+            }
     }
 
     fun matches(item: YTItem): Boolean {

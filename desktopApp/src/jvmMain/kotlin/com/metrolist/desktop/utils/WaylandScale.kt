@@ -539,17 +539,18 @@ object WaylandScale {
             val output = StringBuilder()
             val readerThread =
                 Thread {
-                    runCatching {
-                        process.inputStream.bufferedReader().use { reader ->
-                            val buffer = CharArray(1_024)
-                            while (true) {
-                                val count = reader.read(buffer)
-                                if (count < 0) break
-                                val remaining = MAX_COMMAND_OUTPUT_CHARS - output.length
-                                if (remaining > 0) output.appendRange(buffer, 0, minOf(count, remaining))
+                    val _ =
+                        runCatching {
+                            process.inputStream.bufferedReader().use { reader ->
+                                val buffer = CharArray(1_024)
+                                while (true) {
+                                    val count = reader.read(buffer)
+                                    if (count < 0) break
+                                    val remaining = MAX_COMMAND_OUTPUT_CHARS - output.length
+                                    if (remaining > 0) output.appendRange(buffer, 0, minOf(count, remaining))
+                                }
                             }
                         }
-                    }
                 }.apply {
                     isDaemon = true
                     start()

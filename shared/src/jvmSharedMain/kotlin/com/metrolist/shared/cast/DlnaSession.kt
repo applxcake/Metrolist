@@ -94,7 +94,7 @@ internal class DlnaSession(
         pollingJob = null
         this@DlnaSession.mediaGeneration = mediaGeneration
         if (::descriptor.isInitialized) {
-            runCatching { stop() }
+            val _ = runCatching { stop() }
         } else {
             descriptor = fetchDlnaDescriptor(descriptorLocation)
         }

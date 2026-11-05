@@ -51,7 +51,7 @@ internal fun invalidateYouTubeSessionIfCurrent(
 private fun clearStoredYouTubeSession() {
     YtLogger
         .w("YouTubeSession", "Clearing stored YouTube session data from Settings")
-    runCatching { Settings.shared.lastHomePageJson = "" }
+    val _ = runCatching { Settings.shared.lastHomePageJson = "" }
     Settings.shared.applyStringBatch(
         mapOf(
             "innerTubeCookie" to "",
@@ -64,11 +64,11 @@ private fun clearStoredYouTubeSession() {
             "accountThumbnail" to "",
         ),
     )
-    runCatching { Settings.shared.lastLibraryRefreshEpoch = 0L }
-    runCatching { Settings.shared.lastLibraryRefreshAccount = "" }
-    runCatching { Settings.shared.lastRemoteLibraryItemKeysJson = "[]" }
-    runCatching { Settings.shared.pendingRemoteLibraryRemovalKeysJson = "[]" }
-    runCatching { Settings.shared.deletedPlaylistIdsJson = "[]" }
-    runCatching { PendingYouTubePlaybackReportStore.clear() }
-    runCatching { SongLikeState.activateCurrentAccount() }
+    val _ = runCatching { Settings.shared.lastLibraryRefreshEpoch = 0L }
+    val _ = runCatching { Settings.shared.lastLibraryRefreshAccount = "" }
+    val _ = runCatching { Settings.shared.lastRemoteLibraryItemKeysJson = "[]" }
+    val _ = runCatching { Settings.shared.pendingRemoteLibraryRemovalKeysJson = "[]" }
+    val _ = runCatching { Settings.shared.deletedPlaylistIdsJson = "[]" }
+    val _ = runCatching { PendingYouTubePlaybackReportStore.clear() }
+    val _ = runCatching { SongLikeState.activateCurrentAccount() }
 }

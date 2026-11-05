@@ -184,15 +184,16 @@ class PlaylistMutationsTest {
                 assertFailsWith<IllegalArgumentException> {
                     storeCollectionCover("liked", directory, { byteArrayOf() }, settings)
                 }
-                runCatching {
-                    coroutineScope {
-                        val scope = this
-                        storeCollectionCover("liked", directory, {
-                            scope.cancel()
-                            byteArrayOf(2)
-                        }, settings)
+                val _ =
+                    runCatching {
+                        coroutineScope {
+                            val scope = this
+                            storeCollectionCover("liked", directory, {
+                                scope.cancel()
+                                byteArrayOf(2)
+                            }, settings)
+                        }
                     }
-                }
                 assertEquals(original, settings.collectionCovers["liked"])
                 assertEquals(listOf(original), directory.listFiles()!!.map { it.absolutePath })
             } finally {
@@ -227,7 +228,7 @@ class PlaylistMutationsTest {
                 playlist.copy(thumbnail = "/covers/local.jpg", customThumbnail = "/covers/local.jpg"),
                 emptyList(),
             )
-            removeStoredPlaylistCover(database, repository, playlist.id).getOrThrow()
+            val _ = removeStoredPlaylistCover(database, repository, playlist.id).getOrThrow()
             val removed = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
             assertNull(removed.customThumbnailUrl)
             assertEquals(playlist.thumbnail, removed.thumbnailUrl)
@@ -242,7 +243,7 @@ class PlaylistMutationsTest {
             database.dao().insert(SongEntity("song", "Song"))
             database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "song", position = 0))
             setStoredPlaylistCover(database, repository, playlist.id, "/covers/liked.jpg").getOrThrow()
-            removeStoredPlaylistCover(database, repository, playlist.id).getOrThrow()
+            val _ = removeStoredPlaylistCover(database, repository, playlist.id).getOrThrow()
             assertFalse(requireNotNull(database.dao().findPlaylistEntity(playlist.id)).isEditable)
             assertEquals(
                 listOf("song"),

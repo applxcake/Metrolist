@@ -21,6 +21,8 @@ Run debug verification separately from release packaging. Shared `BuildConfig.DE
 
 Android unit tests include the generated shared Compose catalog on their runtime classpath so backend viewmodel tests can resolve localized messages.
 
+After Activity, Lifecycle, Navigation3 or Adaptive updates, verify cold starts, deep links, process recreation and predictive Back on Android. Check MainActivity and crash recovery in light and dark themes, with gesture and three-button navigation. MainActivity keeps transparent system bars; crash recovery retains navigation-bar contrast. Check pane resizing and destination restoration on desktop and iOS too. The maintainer runs device checks.
+
 Android lint uses `androidApp/lint-baseline.xml`. Translation and resource checks cannot see all shared Compose accessors, so lint disables `MissingTranslation`, `MissingQuantity`, `PluralsCandidate` and `UnusedResources`.
 
 For Android's Original app icon, compare Appearance's picker preview and the launcher with the README icon in release, debug and benchmark builds. Check the black background and white glyph on API 23 to 30, wallpaper colors in light and dark mode on API 31+, different launcher masks and the monochrome glyph with themed icons enabled. Other icon choices and the default selection must retain their behavior.
