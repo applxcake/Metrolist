@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -69,7 +70,6 @@ import org.jetbrains.compose.resources.stringResource
 fun vintageOnButtonColor(buttonColor: Color): Color = if (buttonColor.luminance() > 0.5f) Color.Black else Color.White
 
 data class VintageClassicControlsText(
-    val repeat: String,
     val previous: String,
     val play: String,
     val pause: String,
@@ -79,7 +79,7 @@ data class VintageClassicControlsText(
 )
 
 /**
- * Classic Metrolist player controls: repeat, previous, a play/pause button that morphs between a
+ * Classic Metrolist player controls: previous, a play/pause button that morphs between a
  * circle (paused) and a rounded square (playing), next and like.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -88,9 +88,7 @@ fun VintageClassicControls(
     text: VintageClassicControlsText,
     isPlaying: Boolean,
     isLoading: Boolean,
-    repeatMode: Int,
     isLiked: Boolean,
-    onToggleRepeat: () -> Unit,
     onSkipPrevious: (() -> Unit)?,
     onTogglePlay: () -> Unit,
     onSkipNext: (() -> Unit)?,
@@ -119,20 +117,7 @@ fun VintageClassicControls(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            IconButton(
-                onClick = onToggleRepeat,
-                colors = iconColors,
-                modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape).alpha(if (repeatMode == 0) 0.5f else 1f),
-                shapes = IconButtonDefaults.shapes(),
-            ) {
-                Icon(
-                    imageVector = if (repeatMode == 1) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
-                    contentDescription = text.repeat,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
+        Spacer(modifier = Modifier.weight(1f))
 
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
             IconButton(
@@ -327,7 +312,7 @@ private data class VintageBottomBarSpec(
 private val VintageBottomBarIconSize = 20.dp
 
 /**
- * The classic queue row shown under the player: Queue, Sleep timer (or the remaining time) and Lyrics.
+ * The classic bottom row shows Queue, Cast when available, and Lyrics.
  *
  * The labels are measured with the current font scale and language, then the bar picks the richest layout
  * that fits without overlap: icon + label, the same with tighter spacing, or icons only. Items wrap their
@@ -336,26 +321,23 @@ private val VintageBottomBarIconSize = 20.dp
 @Composable
 fun VintageClassicBottomBar(
     queueText: String,
-    sleepTimerText: String,
     lyricsText: String,
-    sleepTimerRemaining: String?,
-    isSleepTimerEnabled: Boolean,
     onQueueClick: () -> Unit,
-    onSleepTimerClick: () -> Unit,
     onLyricsClick: () -> Unit,
     contentColor: Color,
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 30.dp,
     verticalPadding: Dp = 12.dp,
+    onCastClick: (() -> Unit)? = null,
+    isCasting: Boolean = false,
 ) {
     val textStyle = MaterialTheme.typography.labelLarge
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val sleepTimerActive = isSleepTimerEnabled && sleepTimerRemaining != null
-    val sleepLabel = if (sleepTimerActive) sleepTimerRemaining.orEmpty() else sleepTimerText
+    val castText = stringResource(Res.string.cast)
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val labels = listOf(queueText, sleepLabel, lyricsText)
+        val labels = listOfNotNull(queueText, castText.takeIf { onCastClick != null }, lyricsText)
         val textWidths =
             remember(labels, textStyle, density, textMeasurer) {
                 labels.map { label ->
@@ -382,7 +364,7 @@ fun VintageClassicBottomBar(
                             textWidths.fold(0.dp) { sum, textWidth ->
                                 sum + candidate.itemPadding * 2 + VintageBottomBarIconSize + candidate.iconGap + textWidth
                             }
-                        items + candidate.minSpacing * 2 <= maxWidth - candidate.outerPadding * 2
+                        items + candidate.minSpacing * labels.lastIndex <= maxWidth - candidate.outerPadding * 2
                     }
             } ?: specs.last()
 
@@ -402,15 +384,16 @@ fun VintageClassicBottomBar(
                 contentColor = contentColor,
                 onClick = onQueueClick,
             )
-            VintageBottomBarItem(
-                icon = MetrolistIcons.Default.Bedtime,
-                label = sleepLabel,
-                // The remaining time is information, not decoration, so it stays visible even in icon-only mode.
-                showLabel = spec.showLabels || sleepTimerActive,
-                spec = spec,
-                contentColor = contentColor,
-                onClick = onSleepTimerClick,
-            )
+            if (onCastClick != null) {
+                VintageBottomBarItem(
+                    icon = if (isCasting) MetrolistIcons.Filled.Cast else MetrolistIcons.Outlined.Cast,
+                    label = castText,
+                    showLabel = spec.showLabels,
+                    spec = spec,
+                    contentColor = if (isCasting) MaterialTheme.colorScheme.primary else contentColor,
+                    onClick = onCastClick,
+                )
+            }
             VintageBottomBarItem(
                 icon = MetrolistIcons.Default.Lyrics,
                 label = lyricsText,

@@ -140,7 +140,9 @@ import com.metrolist.shared.generated.resources.unlock_queue
 import com.metrolist.shared.generated.resources.up_next
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.moveSelection
+import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
@@ -920,6 +922,8 @@ private fun QueueBottomToolbar(
     onEvent: (QueueEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val sleepTimerState by LocalPlayerSession.current?.sleepTimerState?.collectWhilePlayerActive()
+        ?: remember { mutableStateOf(SleepTimerState()) }
     val hapticManager = rememberMetrolistHaptics()
     Row(
         modifier = modifier.width(240.dp).height(72.dp),
@@ -945,7 +949,7 @@ private fun QueueBottomToolbar(
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Outlined.Bedtime,
-                        contentDescription = stringResource(Res.string.sleep_timer),
+                        contentDescription = sleepTimerContentDescription(sleepTimerState),
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
