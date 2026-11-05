@@ -104,6 +104,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.TimeSource
@@ -416,6 +418,7 @@ internal fun MobilePlaylistScreen(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    val editMutex = remember(playlistId) { Mutex() }
     var isLoading by remember(playlistId) { mutableStateOf(true) }
     var loadError by remember(playlistId) { mutableStateOf<String?>(null) }
     var reloadKey by remember(playlistId) { mutableIntStateOf(0) }
@@ -449,7 +452,15 @@ internal fun MobilePlaylistScreen(
                     mapping,
                     successor,
                     ->
-                    moveSongInStoredPlaylist(database, GlobalYouTubeRepository.instance, playlistId, mapping, successor)
+                    editMutex.withLock {
+                        moveSongInStoredPlaylist(
+                            database,
+                            GlobalYouTubeRepository.instance,
+                            playlistId,
+                            mapping,
+                            successor,
+                        )
+                    }
                 },
                 reload = {
                     database
@@ -481,16 +492,18 @@ internal fun MobilePlaylistScreen(
             Logger.d("MobilePlaylist", "cached lookup ms=${started.elapsedNow().inWholeMilliseconds} hit=${cachedSections != null}")
             if (cachedSections != null) {
                 isLoading = false
-                val refreshStarted = TimeSource.Monotonic.markNow()
-                val refreshed =
-                    withContext(Dispatchers.Default) {
-                        database.loadAndCachePlaylistPage(GlobalYouTubeRepository.instance, playlistId)
-                    }
-                Logger.d(
-                    "MobilePlaylist",
-                    "full refresh ms=${refreshStarted.elapsedNow().inWholeMilliseconds} songs=${refreshed.songs.size}",
-                )
-                if (!refreshed.isOffline) syncedPage = refreshed
+                editMutex.withLock {
+                    val refreshStarted = TimeSource.Monotonic.markNow()
+                    val refreshed =
+                        withContext(Dispatchers.Default) {
+                            database.loadAndCachePlaylistPage(GlobalYouTubeRepository.instance, playlistId)
+                        }
+                    Logger.d(
+                        "MobilePlaylist",
+                        "full refresh ms=${refreshStarted.elapsedNow().inWholeMilliseconds} songs=${refreshed.songs.size}",
+                    )
+                    if (!refreshed.isOffline) syncedPage = refreshed
+                }
             } else {
                 val fetchStarted = TimeSource.Monotonic.markNow()
                 withContext(Dispatchers.Default) { loader.loadFirst() }
@@ -528,7 +541,9 @@ internal fun MobilePlaylistScreen(
         val complete = page?.takeIf { storedRemote && !it.hasMore && !it.isOffline } ?: return@LaunchedEffect
         val header = complete.sections["header"]?.firstOrNull() as? PlaylistItem ?: return@LaunchedEffect
         try {
-            withContext(Dispatchers.Default) { database.cacheRemotePlaylist(playlistId, header, complete.songs) }
+            editMutex.withLock {
+                if (!editingPrepared) withContext(Dispatchers.Default) { database.cacheRemotePlaylist(playlistId, header, complete.songs) }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -578,9 +593,10 @@ internal fun MobilePlaylistScreen(
         else -> {
             val data = playlistData
             val loadedSongs = remember(data) { data.playlistSongs() }
+            val metadataRevision by SongMetadataState.revision.collectAsState()
             val sourceSongs = if (reorder.entries.isNotEmpty()) reorder.entries.map { it.first } else loadedSongs
             val songs =
-                remember(sourceSongs, blockedVersion, sorting, reorderMode) {
+                remember(sourceSongs, blockedVersion, sorting, reorderMode, metadataRevision) {
                     val visible = BlockedContent.filterSongs(sourceSongs)
                     if (reorderMode) visible else visible.sortedForPlaylist(sorting.sort, sorting.direction)
                 }
@@ -602,20 +618,22 @@ internal fun MobilePlaylistScreen(
             fun withEditablePlaylist(action: () -> Unit) {
                 scope.launch {
                     try {
-                        if (!editingPrepared) {
-                            val complete = syncedPage?.songs ?: cachedSections?.playlistSongs() ?: loader.complete().songs
-                            database.cacheRemotePlaylist(playlistId, playlist, complete)
-                            val stored = checkNotNull(database.dao().findPlaylistEntity(playlistId))
-                            reorder.update(
-                                database
-                                    .dao()
-                                    .playlistSongs(stored.id)
-                                    .first()
-                                    .map { it.toSongItem() to it.map },
-                            )
-                            editingPrepared = true
+                        editMutex.withLock {
+                            if (!editingPrepared) {
+                                val complete = syncedPage?.songs ?: cachedSections?.playlistSongs() ?: loader.complete().songs
+                                database.cacheRemotePlaylist(playlistId, playlist, complete)
+                                val stored = checkNotNull(database.dao().findPlaylistEntity(playlistId))
+                                reorder.update(
+                                    database
+                                        .dao()
+                                        .playlistSongs(stored.id)
+                                        .first()
+                                        .map { it.toSongItem() to it.map },
+                                )
+                                editingPrepared = true
+                            }
+                            action()
                         }
-                        action()
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -630,14 +648,15 @@ internal fun MobilePlaylistScreen(
                         onDismiss = { showAddSong = false },
                         onAddSong = { song, allowDuplicate ->
                             scope.launch {
-                                addSongToStoredPlaylist(database, GlobalYouTubeRepository.instance, playlistId, song, allowDuplicate)
-                                    .onFailure { onSwipeFeedback(errorText) }
+                                editMutex.withLock {
+                                    addSongToStoredPlaylist(database, GlobalYouTubeRepository.instance, playlistId, song, allowDuplicate)
+                                        .onFailure { onSwipeFeedback(errorText) }
+                                }
                             }
                         },
                     )
                 }
             }
-            val metadataRevision by SongMetadataState.revision.collectAsState()
             val displayedSongs = remember(songs, selectionQuery, metadataRevision) { songs.filterForPlaylistSearch(selectionQuery) }
 
             fun key(song: SongItem) = song.playlistOccurrenceKey(songs.indexOfFirst { it === song }.coerceAtLeast(0))

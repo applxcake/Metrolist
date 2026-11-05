@@ -460,6 +460,7 @@ internal fun MobileSongCollectionScreen(
     val playlistSortDirection = playlistSorting.direction
     var playlistReorderMode by remember(type, localPlaylistId) { mutableStateOf(false) }
     val selection = rememberSelectionState(localPlaylistId ?: type)
+    LaunchedEffect(downloadFilterState) { selection.exit() }
     var selectionQuery by remember(localPlaylistId ?: type) { mutableStateOf("") }
     var confirmRemoveSelected by remember(type) { mutableStateOf(false) }
     val playbackState by remember(playbackController) {
