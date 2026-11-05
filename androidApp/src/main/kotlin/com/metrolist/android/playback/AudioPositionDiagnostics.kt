@@ -1,8 +1,11 @@
 package com.metrolist.android.playback
 
 import android.annotation.SuppressLint
+import android.media.AudioRouting
 import android.media.AudioTimestamp
 import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.audio.AudioOutput
@@ -22,12 +25,15 @@ internal class AudioPositionDiagnostics {
     fun wrap(
         provider: AudioOutputProvider,
         onOutputEvent: ((String, Map<String, String>) -> Unit)? = null,
+        onOutputSignal: (AudioOutputSignal) -> Unit = {},
     ): AudioOutputProvider =
         object : ForwardingAudioOutputProvider(provider) {
             override fun getAudioOutput(config: AudioOutputProvider.OutputConfig): AudioOutput {
                 val platformOutput = super.getAudioOutput(config)
                 val track = (platformOutput as? AudioTrackAudioOutput)?.audioTrack ?: return platformOutput
-                val diagnosticOutput = onOutputEvent?.let { DiagnosticAudioOutput(platformOutput, config, it) } ?: platformOutput
+                val diagnosticOutput =
+                    onOutputEvent?.let { DiagnosticAudioOutput(platformOutput, config, it, onOutputSignal = onOutputSignal) }
+                        ?: platformOutput
                 val output =
                     if (Util.isEncodingLinearPcm(config.encoding) && !config.isOffload && !config.isTunneling) {
                         TimestampAudioOutput(
@@ -44,6 +50,22 @@ internal class AudioPositionDiagnostics {
                     private var lastSampleNs = Long.MIN_VALUE
                     private val timestamp = AudioTimestamp()
 
+                    @Volatile private var released = false
+                    private val routingListener =
+                        AudioRouting.OnRoutingChangedListener {
+                            if (!released) {
+                                try {
+                                    onOutputSignal(track.routedDevice.outputSignal())
+                                } catch (_: RuntimeException) {
+                                    // A vendor routing getter must not interrupt playback.
+                                }
+                            }
+                        }
+
+                    init {
+                        track.addOnRoutingChangedListener(routingListener, Handler(Looper.getMainLooper()))
+                    }
+
                     override fun getPositionUs(): Long {
                         val positionUs = super.getPositionUs()
                         val nowNs = System.nanoTime()
@@ -57,6 +79,8 @@ internal class AudioPositionDiagnostics {
                     }
 
                     override fun release() {
+                        released = true
+                        track.removeOnRoutingChangedListener(routingListener)
                         details = emptyMap()
                         super.release()
                     }

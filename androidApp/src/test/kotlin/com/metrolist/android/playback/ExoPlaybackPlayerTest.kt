@@ -21,10 +21,12 @@ import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -33,10 +35,13 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -51,6 +56,8 @@ import java.time.Duration
 @Config(manifest = Config.NONE, application = Application::class, sdk = [33])
 class ExoPlaybackPlayerTest {
     private lateinit var player: ExoPlaybackPlayer
+
+    @get:Rule val temporaryFolder = TemporaryFolder()
 
     @Before
     fun createPlayer() {
@@ -118,6 +125,76 @@ class ExoPlaybackPlayerTest {
             // Progress sampling polls while playback is wanted, so stop it before runTest drains the scheduler.
             player.pause()
         }
+
+    @Test
+    fun outputRecoveryCreatesFreshSessionAndRetainsPausedQueuePositionAndGains() {
+        player.release()
+        Dispatchers.resetMain()
+        player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
+        runBlocking {
+            val audio = temporaryFolder.newFile("download.wav")
+            val frames = 48_000 * 2
+            val pcmBytes = frames * 2
+            val wav = ByteBuffer.allocate(44 + pcmBytes).order(ByteOrder.LITTLE_ENDIAN)
+            wav
+                .put("RIFF".toByteArray())
+                .putInt(36 + pcmBytes)
+                .put("WAVEfmt ".toByteArray())
+                .putInt(16)
+            wav
+                .putShort(1)
+                .putShort(1)
+                .putInt(48_000)
+                .putInt(96_000)
+                .putShort(2)
+                .putShort(16)
+            wav.put("data".toByteArray()).putInt(pcmBytes)
+            audio.writeBytes(wav.array())
+            val songs = listOf(song(), song(), song().copy(id = "last"))
+            player.setQueue(songs, startIndex = 1, preparePlayback = false)
+            player.setVolume(0.6f)
+            player.setSleepTimerGain(0.5f)
+            val resource = PlaybackResource("song", audio.toURI().toString(), emptyMap(), null, null)
+            assertTrue(player.prepareAndPlay(songs[1], resource, positionMs = 500, resumePlayback = false))
+            val previous = underlyingPlayer()
+            val instance = player.currentPlaybackInstanceId
+            val queue = player.queueSnapshot()
+            val replacement =
+                async(Dispatchers.Main.immediate) {
+                    player.prepareAndPlay(
+                        songs[1],
+                        resource,
+                        positionMs = player.getRealtimePositionMs(),
+                        resumePlayback = false,
+                        positionMsProvider = player::getRealtimePositionMs,
+                        playWhenReadyProvider = { player.wantsPlayback },
+                        recoveryPlaybackInstanceId = instance,
+                        freshAudioSession = true,
+                    )
+                }
+            // Media3 loads the local source on its playback thread, then posts readiness to the main looper.
+            for (attempt in 0 until 500) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+                if (replacement.isCompleted) break
+                Thread.sleep(1)
+            }
+            assertTrue("The downloaded source must warm without a network request", replacement.isCompleted)
+            assertTrue(replacement.await())
+            val current = underlyingPlayer()
+            assertNotSame(previous, current)
+            assertTrue(current.audioSessionId > 0)
+            assertTrue(current.audioSessionId != previous.audioSessionId)
+            assertEquals(queue, player.queueSnapshot())
+            assertSame(resource, player.currentPlaybackResource.value)
+            assertEquals(500L, player.getRealtimePositionMs())
+            assertFalse(player.wantsPlayback)
+            assertEquals(0.3f, current.volume, 0.001f)
+            assertEquals(
+                AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED,
+                current.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
+            )
+        }
+    }
 
     @Test
     fun freshShuffleKeepsSelectedTrackAndMovesEveryOtherOccurrenceUpcoming() {
@@ -449,6 +526,27 @@ class ExoPlaybackPlayerTest {
         assertEquals(listOf(0f), startingVolumes)
         player.setNextVolume(50f)
         assertEquals(0.5f, incoming.volume, 0f)
+    }
+
+    @Test
+    fun pendingRecoveryPreventsStartingACrossfadeOnTheRetiringSession() {
+        val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("nextPlayer")
+            .apply { isAccessible = true }
+            .set(player, incoming)
+        val transitions =
+            ExoPlaybackPlayer::class.java.getDeclaredField("playbackTransitions").let {
+                it.isAccessible = true
+                it.get(player) as PlaybackTransitionState
+            }
+        underlyingPlayer().playWhenReady = true
+        transitions.beginRecovery(7)
+        assertFalse(player.startNextPlayback())
+        assertFalse(incoming.playWhenReady)
+        player.finishPlaybackRecovery(7)
+        assertTrue(player.startNextPlayback())
+        assertTrue(incoming.playWhenReady)
     }
 
     @Test

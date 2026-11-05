@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 data class AndroidPlaybackRecoveryRequest(
     val transitionId: Long,
     val failure: PlaybackFailure,
+    val freshAudioSession: Boolean = false,
 )
 
 /** Playback surface used by the Android media session. */
@@ -241,6 +242,7 @@ interface AndroidPlaybackPlayer {
         playWhenReadyProvider: (() -> Boolean)? = null,
         // Swap sources on the current player instead of warming a second one; for a source that has already stalled.
         replaceInForeground: Boolean = false,
+        freshAudioSession: Boolean = false,
     ): Boolean
 
     suspend fun prepareNextTrack(

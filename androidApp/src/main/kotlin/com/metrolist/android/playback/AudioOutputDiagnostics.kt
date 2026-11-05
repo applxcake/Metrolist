@@ -1,6 +1,7 @@
 package com.metrolist.android.playback
 
 import android.media.AudioDeviceInfo
+import android.media.AudioTimestamp
 import android.os.Build
 import android.os.SystemClock
 import androidx.media3.common.C
@@ -16,9 +17,12 @@ internal class DiagnosticAudioOutput(
     private val config: AudioOutputProvider.OutputConfig,
     private val onEvent: (String, Map<String, String>) -> Unit,
     private val nowMs: () -> Long = SystemClock::elapsedRealtime,
+    private val onOutputSignal: (AudioOutputSignal) -> Unit = {},
 ) : ForwardingAudioOutput(output) {
     private val track = (output as? AudioTrackAudioOutput)?.audioTrack
     private val probe = AudioOutputProbe()
+    private val stallProbe = PcmOutputStallProbe()
+    private val timestamp = AudioTimestamp()
     private var playing = false
     private var volume = 1f
     private var lastSampleMs = Long.MIN_VALUE
@@ -65,6 +69,7 @@ internal class DiagnosticAudioOutput(
         super.play()
         playing = true
         probe.reset()
+        stallProbe.reset()
         record("play")
     }
 
@@ -72,12 +77,14 @@ internal class DiagnosticAudioOutput(
         super.pause()
         playing = false
         probe.reset()
+        stallProbe.reset()
         record("pause")
     }
 
     override fun stop() {
         playing = false
         probe.reset()
+        stallProbe.reset()
         record("stop")
         super.stop()
     }
@@ -85,6 +92,7 @@ internal class DiagnosticAudioOutput(
     override fun flush() {
         super.flush()
         probe.reset()
+        stallProbe.reset()
         writtenBytes = 0L
         silentFrames = 0L
         peak = 0
@@ -140,6 +148,15 @@ internal class DiagnosticAudioOutput(
                     expectProgress = playing && volume > 0f,
                 )?.let(::record)
         }
+        val stalled =
+            pcm16 && !config.isOffload &&
+                stallProbe.observe(
+                    nowMs = now,
+                    timestampFrame = if (track.getTimestamp(timestamp)) timestamp.framePosition else null,
+                    writtenFrames = writtenBytes / bytesPerFrame,
+                    expectProgress = playing && volume > 0f,
+                )
+        onOutputSignal(device.outputSignal(stalled))
         record("sample")
         peak = 0
     }
@@ -193,6 +210,22 @@ internal class DiagnosticAudioOutput(
 }
 
 internal fun AudioDeviceInfo?.diagnosticId(): String = this?.let { "id=${it.id},type=${it.type}" } ?: "none"
+
+internal fun AudioDeviceInfo?.outputSignal(stalled: Boolean = false): AudioOutputSignal =
+    AudioOutputSignal(
+        routeId = this?.id,
+        bluetooth =
+            this != null && type in
+                setOf(
+                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                    AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                    AudioDeviceInfo.TYPE_BLE_HEADSET,
+                    AudioDeviceInfo.TYPE_BLE_SPEAKER,
+                    AudioDeviceInfo.TYPE_BLE_BROADCAST,
+                    AudioDeviceInfo.TYPE_HEARING_AID,
+                ),
+        stalled = stalled,
+    )
 
 // These signals request diagnostics only. Neither proves that the endpoint is audible.
 internal class AudioOutputProbe {
