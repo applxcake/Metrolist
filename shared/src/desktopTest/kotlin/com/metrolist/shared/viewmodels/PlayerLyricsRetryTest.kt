@@ -81,6 +81,59 @@ import kotlin.test.assertTrue
 
 class PlayerLyricsRetryTest {
     @Test
+    fun refetchBypassesCachedLyricsAndKeepsThemWhenProvidersReturnNothing() {
+        val requested = CompletableDeferred<Unit>()
+        val response = CompletableDeferred<LyricsWithProvider?>()
+        withLyricsPlayer(audioResponse = {
+            requested.complete(Unit)
+            response.await()
+        }) { vm, controller, database, requests ->
+            val song = requireNotNull(controller.state.value.currentSong)
+            val cached = LyricsEntity(song.id, "[00:01]Cached lyrics", "LRCLIB", offsetMs = 350)
+            database.dao().saveLyrics(cached)
+            vm.loadLyrics(song.id, song.title)
+            val before = vm.uiState.first { it.rawLyrics == cached.lyrics && !it.isLyricsLoading }
+            assertTrue(requests.isEmpty())
+
+            vm.loadLyrics(song.id, song.title, skipCache = true)
+            requested.await()
+            assertTrue(vm.uiState.value.isLyricsLoading)
+            assertEquals(before.lyrics, vm.uiState.value.lyrics)
+            response.complete(null)
+            val after = vm.uiState.first { !it.isLyricsLoading }
+            assertTrue(requests.isNotEmpty())
+            assertEquals(before.lyrics, after.lyrics)
+            assertEquals(before.rawLyrics, after.rawLyrics)
+            assertEquals(before.lyricsProvider, after.lyricsProvider)
+            assertEquals(before.lyricsOffsetMs, after.lyricsOffsetMs)
+            assertEquals(cached, database.dao().cachedLyrics(song.id))
+        }
+    }
+
+    @Test
+    fun refetchReplacesCachedLyricsOnlyAfterTheNewResultArrives() {
+        val requested = CompletableDeferred<Unit>()
+        val response = CompletableDeferred<LyricsWithProvider>()
+        withLyricsPlayer(audioResponse = {
+            requested.complete(Unit)
+            response.await()
+        }) { vm, controller, database, _ ->
+            val song = requireNotNull(controller.state.value.currentSong)
+            database.dao().saveLyrics(LyricsEntity(song.id, "[00:01]Cached lyrics", "LRCLIB"))
+            vm.loadLyrics(song.id, song.title)
+            val before = vm.uiState.first { it.rawLyrics != null && !it.isLyricsLoading }
+            vm.loadLyrics(song.id, song.title, skipCache = true)
+            requested.await()
+            assertTrue(vm.uiState.value.isLyricsLoading)
+            assertEquals(before.lyrics, vm.uiState.value.lyrics)
+            response.complete(LyricsWithProvider("[00:02]Fresh lyrics", "LRCLIB"))
+            val after = vm.uiState.first { !it.isLyricsLoading }
+            assertEquals("Fresh lyrics", after.lyrics.single().text)
+            assertEquals(after.rawLyrics, database.dao().cachedLyrics(song.id)?.lyrics)
+        }
+    }
+
+    @Test
     fun artistShelfPlaybackBeforeOpeningThePlayerKeepsMetadataWhileArtworkLoads() =
         withLyricsPlayer { vm, controller, _, _ ->
             Settings.shared.enableAnimatedCovers = true
@@ -323,7 +376,7 @@ class PlayerLyricsRetryTest {
                 vm.loadLyrics(song.id, song.title, skipCache = true)
                 preparingAgain.await()
                 assertEquals(translated.lyrics, vm.uiState.value.lyrics)
-                assertFalse(vm.uiState.value.isLyricsLoading)
+                assertTrue(vm.uiState.value.isLyricsLoading)
 
                 releaseDictionary.complete(Unit)
                 val preferred = vm.uiState.first { it.rawLyrics == replacement }

@@ -381,9 +381,25 @@ class LyricsPersistenceTest {
                 assertEquals(450, reopened.getLyricsOffset("song"))
                 reopened.saveCustomLyrics("song", "Edited source")
                 assertTrue(requireNotNull(database.dao().cachedLyrics("song")).isUserSelected)
-                // An explicit refresh still returns control to automatic selection.
-                reopened.getLyrics("song", "Song", "Artist", null, preferredProviders = emptyList(), skipCache = true)
+                val edited = requireNotNull(database.dao().cachedLyrics("song"))
+                assertNull(reopened.getLyrics("song", "Song", "Artist", null, preferredProviders = emptyList(), skipCache = true))
+                assertEquals(edited, database.dao().cachedLyrics("song"))
+                // A successful refresh returns control to automatic selection.
+                val refreshed = LyricsRepository(StaticLyricsFetcher, LyricsTranslationClient(client), database.dao())
+                assertEquals(
+                    StaticLyricsFetcher.lyrics,
+                    refreshed
+                        .getLyrics(
+                            "song",
+                            "Song",
+                            "Artist",
+                            null,
+                            preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                            skipCache = true,
+                        )?.lyrics,
+                )
                 assertFalse(requireNotNull(database.dao().cachedLyrics("song")).isUserSelected)
+                assertEquals(450, refreshed.getLyricsOffset("song"))
             } finally {
                 client.close()
                 database.close()

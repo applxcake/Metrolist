@@ -100,6 +100,8 @@ On Android TV, long-press a queue track and choose **Move**. Up/Down moves the g
 
 On Android TV, the lyrics **Sources** search dialog opens the keyboard only when a field is activated with OK. Up/Down moves through the title, artist, online search and Search controls. The keyboard's Search action submits the same validated query as the Search button. Check this flow with a TV remote, including dismissing the keyboard with Back and returning to each field.
 
+Android YouTube sign-in keeps trusted HTTPS redirects and popup handoffs inside its login WebView. Untrusted hosts and external schemes, including `intent://` and `market://`, are blocked instead of launching a browser or another app. Verify sign-in and channel switching with Chrome and YouTube Music installed.
+
 Switch Channel waits for an explicit choice before saving credentials. When account discovery returns multiple channels, use the app's channel picker. If it returns zero or one channel, including after a discovery failure, Android, iOS and the desktop embedded browser stay open: choose the account or channel in YouTube Music, then press **Complete sign-in**. Canceling leaves the stored session unchanged. Check an existing browser session, a single-channel account, multiple channels, a failed discovery request and cancellation on each platform.
 
 The shared account popup opens Switch Channel from the profile picture. The account chip contains the logout button and retains its confirmation dialog. A smaller token-login row connects directly below the chip. Android, desktop and iOS share one plain-text token editor. The Show token switch starts off each time the screen opens and hides the editor and Save changes button. Turning it on reveals the combined token in a single multiline text box. The sensitive-data warning can be dismissed permanently. Save changes parses the text with the existing token parser and verifies the session before replacing stored credentials. Validation errors appear below the text box. The editor and full-width Save changes button scroll above the keyboard and navigation area. Check avatar keyboard and screen-reader actions, logout cancel/confirm, and token editing at narrow widths and large text sizes. Check warning dismissal after restart, hidden tokens after reopening, and D-pad access to the switch, text box and Save changes button.
@@ -207,6 +209,8 @@ The shared lyrics view keeps original lyrics visible when AI language detection 
 Manual translation enriches the displayed lyrics without fetching providers again. It retains the selected source, per-song offset and any video-retimed line and word boundaries on Android, desktop and iOS.
 
 The shared player keeps empty lyrics results loading until the request releases its deduplication key. A retry can start as soon as loading ends; successful requests remain deduplicated.
+
+Lyrics Refetch bypasses the saved result on Android, desktop and iOS. Progress stays visible during the lookup while the current lyrics continue scrolling. Empty or failed refreshes preserve the displayed lyrics, their timing and the saved result.
 
 - Follow the surrounding implementation. For a preference, define its key in `PreferenceKeys.kt`, expose it through `Settings` and read it through `Settings.shared`.
 - Add UI text to the shared catalog and follow [strings.md](strings.md). Derive content locale from settings or the system, never a hardcoded language fallback.

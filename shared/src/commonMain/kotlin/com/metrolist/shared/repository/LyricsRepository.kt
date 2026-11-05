@@ -417,6 +417,7 @@ class LyricsRepository(
         }
 
         val selectedResult = finalResult
+        if (skipCache && selectedResult == null && !cachedLyrics?.lyrics.isNullOrBlank()) return null
         if (databaseDao != null && selectedResult?.isComplete != false && (selectedResult != null || !hadProviderFailure)) {
             currentCoroutineContext().ensureActive()
             val offsetMs = savedLyricsOffset(videoId)
