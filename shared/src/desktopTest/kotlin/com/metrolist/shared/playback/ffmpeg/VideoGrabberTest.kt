@@ -1,13 +1,19 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.shared.playback.restartLoop
+import org.bytedeco.ffmpeg.avcodec.AVCodecContext
 import org.bytedeco.ffmpeg.avutil.AVFrame
+import org.bytedeco.ffmpeg.avutil.Free_Pointer_BytePointer
+import org.bytedeco.ffmpeg.global.avcodec.avcodec_alloc_context3
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_BGRA
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_P010LE
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_VAAPI
+import org.bytedeco.ffmpeg.global.avutil.av_buffer_create
 import org.bytedeco.ffmpeg.global.avutil.av_frame_alloc
 import org.bytedeco.ffmpeg.global.avutil.av_frame_get_buffer
 import org.bytedeco.javacpp.BytePointer
+import org.bytedeco.javacpp.IntPointer
+import org.bytedeco.javacpp.Pointer
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -19,6 +25,44 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class VideoGrabberTest {
+    @Test
+    fun hardwareFormatCallbackRemainsAliveUntilCodecShutdownCompletes() {
+        FFmpegFrameGrabber.tryLoad()
+        val grabber = FFmpegFrameGrabber("unused")
+        val codec = assertNotNull(avcodec_alloc_context3(null))
+        val formatCallback =
+            object : AVCodecContext.Get_format_AVCodecContext_IntPointer() {
+                override fun call(
+                    context: AVCodecContext?,
+                    formats: IntPointer?,
+                ): Int = AV_PIX_FMT_BGRA
+            }.retainReference<AVCodecContext.Get_format_AVCodecContext_IntPointer>()
+        var retainedDuringCodecClose = false
+        val freeCallback =
+            object : Free_Pointer_BytePointer() {
+                override fun call(
+                    opaque: Pointer?,
+                    data: BytePointer?,
+                ) {
+                    retainedDuringCodecClose = formatCallback.referenceCount() > 0
+                }
+            }.retainReference<Free_Pointer_BytePointer>()
+        try {
+            BytePointer(1L).use { data ->
+                codec.hw_device_ctx(assertNotNull(av_buffer_create(data, 1L, freeCallback, null, 0)))
+                codec.get_format(formatCallback)
+                field("video_c").set(grabber, codec)
+                field("get_format_callback").set(grabber, formatCallback)
+                grabber.release()
+                assertTrue(retainedDuringCodecClose, "Native codec destruction must precede callback release")
+                assertTrue(formatCallback.referenceCount() <= 0)
+            }
+        } finally {
+            grabber.release()
+            freeCallback.releaseReference()
+        }
+    }
+
     @Test
     fun directConversionDoesNotAllocateRgbStorageAndRewindKeepsDecoder() {
         val directory = createTempDirectory("video-grabber").toFile()
