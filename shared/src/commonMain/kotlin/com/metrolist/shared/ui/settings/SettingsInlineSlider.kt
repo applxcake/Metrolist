@@ -36,6 +36,7 @@ import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.SliderDetents
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import org.jetbrains.compose.resources.stringResource
 
 /** A slider shown directly in its settings card, with an icon button that restores [defaultValue]. */
@@ -84,7 +85,12 @@ internal fun SettingsGroupRegistryBuilder.inlineSlider(
                     onSettingValueChanged()
                 },
                 enabled = enabled,
-                modifier = Modifier.fillMaxWidth().padding(end = 8.dp).semantics { contentDescription = title },
+                modifier =
+                    Modifier
+                        .retainPlaybackKeyFocus()
+                        .fillMaxWidth()
+                        .padding(end = 8.dp)
+                        .semantics { contentDescription = title },
             )
         }
     }

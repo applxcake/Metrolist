@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.ui.components.BasicAlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import kotlinx.coroutines.cancel
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -92,7 +93,7 @@ internal fun SettingsSliderDialog(
             Slider(
                 state = sliderState,
                 onValueChange = { value = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.retainPlaybackKeyFocus().fillMaxWidth(),
                 track = { state ->
                     SliderDefaults.Track(
                         sliderState = state,

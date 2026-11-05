@@ -76,6 +76,7 @@ import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -300,7 +301,7 @@ internal fun PlayerVolumeControl() {
         Slider(
             state = sliderState,
             onValueChange = playerConnection::setVolume,
-            modifier = Modifier.weight(1f).semantics { contentDescription = volumeDescription },
+            modifier = Modifier.retainPlaybackKeyFocus().weight(1f).semantics { contentDescription = volumeDescription },
         )
     }
 }

@@ -128,11 +128,13 @@ import com.metrolist.shared.ui.player.staticConnectedLeadingButtonShapes
 import com.metrolist.shared.ui.player.staticConnectedTrailingButtonShapes
 import com.metrolist.shared.ui.utils.DragScrollableGrid
 import com.metrolist.shared.ui.utils.desktopArrowScroll
+import com.metrolist.shared.utils.isDesktop
 import com.metrolist.shared.viewmodels.LibraryPresentation
 import com.metrolist.shared.viewmodels.LibraryPresentationInput
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import sh.calvin.reorderable.DragGestureDetector
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ScrollMoveMode
 import sh.calvin.reorderable.rememberReorderableLazyGridState
@@ -480,9 +482,10 @@ fun LibraryContent(
                                 ?.let { { moveItem(item, it) } }
                         ReorderableItem(reorderState, key = item.libraryReorderKey, enabled = reorderEnabled) {
                             val dragHandleModifier =
-                                Modifier.longPressDraggableHandle(
+                                Modifier.draggableHandle(
                                     enabled = reorderEnabled,
                                     onDragStarted = { haptics.perform(HapticEvent.DRAG_START) },
+                                    dragGestureDetector = if (isDesktop) DragGestureDetector.Press else DragGestureDetector.LongPress,
                                 )
                             itemContainer(
                                 HiddenLibraryItem.from(item),

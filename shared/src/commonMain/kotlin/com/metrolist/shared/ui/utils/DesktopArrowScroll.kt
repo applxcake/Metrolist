@@ -4,8 +4,10 @@ import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -37,7 +39,8 @@ fun Modifier.desktopArrowScroll(
     horizontal: Boolean = false,
     enabled: Boolean = true,
 ): Modifier {
-    if (!isDesktop || !enabled) return this
+    if (!isDesktop) return this
+    val scrollEnabled by rememberUpdatedState(enabled)
     val focusRequester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val step = with(LocalDensity.current) { 48.dp.toPx() }
@@ -48,13 +51,14 @@ fun Modifier.desktopArrowScroll(
                 while (true) {
                     // Parents focus first; nested shelves and clicked controls can then take focus.
                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                    if (event.type == PointerEventType.Press && event.buttons.isPrimaryPressed) {
+                    if (scrollEnabled && event.type == PointerEventType.Press && event.buttons.isPrimaryPressed) {
                         focusRequester.requestFocus()
                     }
                 }
             }
         }.onKeyEvent { event ->
-            handleDesktopArrowScroll(event, state, horizontal, rtl, step, scope)
+            // Removing input nodes during reorder cancels the active child drag.
+            scrollEnabled && handleDesktopArrowScroll(event, state, horizontal, rtl, step, scope)
         }.focusRequester(focusRequester)
         .focusable()
 }

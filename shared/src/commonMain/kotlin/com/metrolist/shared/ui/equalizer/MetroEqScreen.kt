@@ -150,6 +150,7 @@ import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -878,7 +879,7 @@ private fun EqualizerGraph(
                                 value = band.gain.toFloat(),
                                 onValueChange = { updateGain(selectedBand, it.toDouble()) },
                                 valueRange = -30f..30f,
-                                modifier = Modifier.semantics { contentDescription = gainLabel },
+                                modifier = Modifier.retainPlaybackKeyFocus().semantics { contentDescription = gainLabel },
                             )
                         }
                         Slider(
@@ -887,7 +888,7 @@ private fun EqualizerGraph(
                                 updateBand(selectedBand, band.gain, 20.0 * exp(fraction * logarithmicSpan))
                             },
                             valueRange = 0f..1f,
-                            modifier = Modifier.semantics { contentDescription = frequencyLabel },
+                            modifier = Modifier.retainPlaybackKeyFocus().semantics { contentDescription = frequencyLabel },
                         )
                     }
                 }
@@ -944,6 +945,7 @@ private fun EqualizerGraph(
                 title = { Text(stringResource(Res.string.metroeq_q_value, (round(qValue * 100) / 100).toString())) },
                 text = {
                     Slider(
+                        modifier = Modifier.retainPlaybackKeyFocus(),
                         value = (ln(qValue.coerceIn(0.1f, 20f) / 0.1f) / ln(20f / 0.1f)),
                         onValueChange = { fraction -> qValue = (0.1f * exp(fraction * ln(20f / 0.1f))).coerceIn(0.1f, 20f) },
                     )
@@ -1044,6 +1046,7 @@ private fun PreampControl(reduction: Float) {
                 )
             }
             Slider(
+                modifier = Modifier.retainPlaybackKeyFocus(),
                 value = preamp,
                 onValueChange = { EqualizerProfiles.setPreamp(it.toDouble()) },
                 valueRange = MIN_AUDIO_PREAMP_DB.toFloat()..MAX_AUDIO_BOOST_DB.toFloat(),

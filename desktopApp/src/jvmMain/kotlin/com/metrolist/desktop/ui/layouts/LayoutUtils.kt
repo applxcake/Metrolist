@@ -155,13 +155,17 @@ object LayoutUtils {
 
         when (route) {
             is Screen.Artist -> {
-                if (ArtistState.selectedArtistId != route.id) {
+                if (ArtistState.loadedArtistId == route.id) {
+                    ArtistState.selectedArtistId = route.id
+                } else if (ArtistState.selectedArtistId != route.id) {
                     ArtistState.fetchArtistData(route.id, addToHistory = false)
                 }
             }
 
             is Screen.AboutArtist -> {
-                if (ArtistState.selectedArtistId != route.id) {
+                if (ArtistState.loadedArtistId == route.id) {
+                    ArtistState.selectedArtistId = route.id
+                } else if (ArtistState.selectedArtistId != route.id) {
                     ArtistState.fetchArtistData(route.id, addToHistory = false)
                 }
             }

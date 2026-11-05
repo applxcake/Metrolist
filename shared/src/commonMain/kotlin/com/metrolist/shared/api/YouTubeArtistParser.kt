@@ -289,6 +289,7 @@ internal object YouTubeArtistParser {
         // Propagate artist icon to ArtistTiny.thumbnail for all artists in all sections
         val sections = parsed.sections.toMutableMap()
         sections["header"] = listOf(artistInfo)
+        val albumArtists = if (title.isNotBlank()) listOf(ArtistTiny(channelId, title, artistThumbnail)) else emptyList()
         sections.forEach { (key, items) ->
             sections[key] =
                 items.map { item ->
@@ -309,7 +310,7 @@ internal object YouTubeArtistParser {
                         is AlbumItem -> {
                             item.copy(
                                 artists =
-                                    item.artists.map { artist ->
+                                    item.artists.ifEmpty { albumArtists }.map { artist ->
                                         if (artist.name == title && artist.thumbnail == null) {
                                             artist.copy(thumbnail = artistThumbnail)
                                         } else {

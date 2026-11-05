@@ -329,7 +329,6 @@ import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
-import com.metrolist.shared.ui.navigation.navigationPattern
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.navigation.rememberNavigationState
@@ -1590,7 +1589,7 @@ fun MetrolistApp(
                                                                             NAVIGATION_ROUTE_METADATA_KEY,
                                                                         ) as? Screen
                                                                     navigationMotion.transition(
-                                                                        navigationPattern(source, destination),
+                                                                        navigationState.containers.pagePattern(source, destination),
                                                                         origin = navigationState.containers.pageOrigin(destination),
                                                                     )
                                                                 },
@@ -1604,7 +1603,7 @@ fun MetrolistApp(
                                                                             NAVIGATION_ROUTE_METADATA_KEY,
                                                                         ) as? Screen
                                                                     navigationMotion.transition(
-                                                                        navigationPattern(source, destination),
+                                                                        navigationState.containers.pagePattern(source, destination),
                                                                         isPop = true,
                                                                         origin = navigationState.containers.pageOrigin(destination),
                                                                     )
@@ -1619,7 +1618,7 @@ fun MetrolistApp(
                                                                             NAVIGATION_ROUTE_METADATA_KEY,
                                                                         ) as? Screen
                                                                     navigationMotion.predictiveBackTransition(
-                                                                        navigationPattern(source, destination),
+                                                                        navigationState.containers.pagePattern(source, destination),
                                                                         navigationState.containers.pageOrigin(destination),
                                                                     )
                                                                 },

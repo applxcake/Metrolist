@@ -83,6 +83,7 @@ object ArtistState {
     // Core artist selection state
     var selectedArtistId by mutableStateOf<String?>(null)
     val loadedArtistId: String? get() = (artistData["header"]?.firstOrNull() as? ArtistItem)?.id
+    private val retainedArtistId: String? get() = selectedArtistId ?: loadedArtistId
     var artistData by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
     private var unfilteredArtistData: Map<String, List<YTItem>> = emptyMap()
     var artistSectionBrowseIds by mutableStateOf<Map<String, Pair<String?, String?>>>(emptyMap())
@@ -178,7 +179,7 @@ object ArtistState {
             AppState.scope.launch {
                 try {
                     val result = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getArtist(id) }
-                    if (selectedArtistId != id) return@launch
+                    if (retainedArtistId != id) return@launch
                     unfilteredArtistData = result.sections
                     artistData = markedBlockedHeader(BlockedContent.filterItemSections(unfilteredArtistData))
                     artistSectionBrowseIds = result.sectionBrowseIds
@@ -202,7 +203,7 @@ object ArtistState {
                         }
                     tracksScope.launch {
                         tracksState.collect { state ->
-                            if (selectedArtistId == id) {
+                            if (retainedArtistId == id) {
                                 artistTracksState = state
                                 unfilteredArtistData = state.unfilteredSections
                                 applyBlockedContentFilter()
@@ -218,7 +219,7 @@ object ArtistState {
                     }
                 } catch (_: Exception) {
                 } finally {
-                    if (selectedArtistId == id) isArtistLoading = false
+                    if (retainedArtistId == id) isArtistLoading = false
                 }
             }
     }
@@ -255,7 +256,7 @@ object ArtistState {
             AppState.scope.launch {
                 when (val result = AppState.animatedArtworkService.fetchArtistArtwork(artistName)) {
                     is ArtistArtworkFetchResult.Found -> {
-                        if (selectedArtistId != artistId || artistArtworkRequestKey != requestKey) return@launch
+                        if (retainedArtistId != artistId || artistArtworkRequestKey != requestKey) return@launch
                         appleMusicArtworkUrl = result.artwork.imageUrl
                         appleMusicVideoUrl = result.artwork.videoUrl
                         isAppleMusicImageLookupComplete = true
@@ -263,7 +264,7 @@ object ArtistState {
                     }
 
                     ArtistArtworkFetchResult.Missing -> {
-                        if (selectedArtistId != artistId || artistArtworkRequestKey != requestKey) return@launch
+                        if (retainedArtistId != artistId || artistArtworkRequestKey != requestKey) return@launch
                         appleMusicArtworkUrl = null
                         appleMusicVideoUrl = null
                         isAppleMusicImageLookupComplete = true
@@ -271,7 +272,7 @@ object ArtistState {
                     }
 
                     ArtistArtworkFetchResult.Unavailable -> {
-                        if (selectedArtistId == artistId && artistArtworkRequestKey == requestKey) {
+                        if (retainedArtistId == artistId && artistArtworkRequestKey == requestKey) {
                             isAppleMusicImageLookupComplete = true
                             artistArtworkRequestKey = null
                             updateAppleMusicBannerCache(artistId)
@@ -282,7 +283,7 @@ object ArtistState {
     }
 
     private fun updateAppleMusicBannerCache(artistId: String) {
-        if (selectedArtistId != artistId || artistBannerSource != ArtistSource.ITUNES) return
+        if (retainedArtistId != artistId || artistBannerSource != ArtistSource.ITUNES) return
         appleMusicArtworkUrl?.let { artistBannerCache[artistId] = it } ?: artistBannerCache.remove(artistId)
     }
 
@@ -300,7 +301,7 @@ object ArtistState {
                     val imageUrl = lastFmImageFromInfo(info) ?: scraped?.avatarUrl
 
                     withContext(Dispatchers.Main) {
-                        if (artistId != null && selectedArtistId != artistId) return@withContext
+                        if (artistId != null && retainedArtistId != artistId) return@withContext
                         artistGenres = audience.genres
                         artistLastFmListeners = audience.listeners
                         lastFmImageUrl = imageUrl

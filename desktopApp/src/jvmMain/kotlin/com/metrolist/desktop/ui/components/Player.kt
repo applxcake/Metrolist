@@ -180,6 +180,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.blockInput
+import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -295,6 +296,7 @@ internal fun SleepTimerDialog(onDismiss: () -> Unit) {
                 val sliderState = rememberSliderState(value = minutes.toFloat(), trackRange = 5f..120f, steps = 22)
                 sliderState.value = minutes.toFloat()
                 Slider(
+                    modifier = Modifier.retainPlaybackKeyFocus(),
                     state = sliderState,
                     onValueChange = { minutes = it.roundToInt() },
                 )
