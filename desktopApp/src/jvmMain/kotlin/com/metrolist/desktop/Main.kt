@@ -137,6 +137,7 @@ import com.metrolist.desktop.utils.SystemMediaManager
 import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowsAppIdentity
+import com.metrolist.desktop.utils.configureDesktopJvmErrorFile
 import com.metrolist.desktop.utils.configureLinuxWebKitRenderer
 import com.metrolist.desktop.utils.isDesktopPlatformSupported
 import com.metrolist.desktop.utils.resolveDesktopSeedColor
@@ -731,6 +732,7 @@ fun main(args: Array<String>) {
     }
     DesktopCrashRecovery.install()
     try {
+        configureDesktopJvmErrorFile()
         NativeMemoryTrimmer.limitArenasByReexec()
         val _ = runCatching { System.getProperty("metrolist.cds.cache")?.let { File(it).mkdirs() } }
         runDesktopApp(args)

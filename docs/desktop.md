@@ -275,6 +275,8 @@ Write settings snapshots and blobs through bounded file streams into owner-only 
 
 Sanitized WARNING and ERROR records always go to `$XDG_STATE_HOME/metrolist/logs/app.log`, or `~/.local/state/metrolist/logs/app.log` without XDG. On Windows the default is `%USERPROFILE%\.local\state\metrolist\logs\app.log`. The logging preference enables lower-severity records. Rotation retains five archives in addition to the current file, each limited to 10 MiB.
 
+Packaged desktop apps ask HotSpot to write native JVM crash reports to `hs_err_pid<PID>.log` in the same directory, including `%USERPROFILE%\.local\state\metrolist\logs` on Windows. Attach this file with the Windows Event Viewer Application Error entry when a native crash leaves no exception in `app.log`. Packaged JVM arguments set the default path. Startup creates the directory and relaunches once if the JVM path differs from the configured state directory, including when `XDG_STATE_HOME` is set. HotSpot cannot change `ErrorFile` after JVM startup. Native termination outside HotSpot's fatal-error handler can still leave no `hs_err` file.
+
 Desktop credential failures use this application log even when detailed logging is disabled.
 
 Playlist browse and continuation failures use this application log even when detailed logging is disabled. To capture a playlist failure, open the playlist, press Retry, wait at least five seconds or quit normally, then collect `app.log` and its rotated files from this directory. Playback exports cover playback events and may not contain browse failures.

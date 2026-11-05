@@ -697,6 +697,7 @@ compose.desktop {
             listOf(
                 "--enable-native-access=ALL-UNNAMED",
                 "-Dorg.slf4j.simpleLogger.log.org.freedesktop.dbus=warn",
+                "-XX:ErrorFile=${if (platform == "win") "\$USERPROFILE" else "\$HOME"}/.local/state/metrolist/logs/hs_err_pid%p.log",
             ) + desktopMemoryJvmArgs
 
         // Keep enough headroom for Compose while bounding total process growth on memory-constrained systems.
