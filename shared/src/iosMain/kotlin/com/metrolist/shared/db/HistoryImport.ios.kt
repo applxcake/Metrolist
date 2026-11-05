@@ -55,7 +55,8 @@ internal actual fun parseYouTubeHistoryDate(
         amount: Long,
         unit: HistoryDateUnit,
         numeric: Boolean,
-    ): String {
+    ): String? {
+        // Foundation uses weekOfMonth for relative weeks.
         val components =
             NSDateComponents().apply {
                 when (unit) {
@@ -63,7 +64,7 @@ internal actual fun parseYouTubeHistoryDate(
                     HistoryDateUnit.MINUTE -> minute = amount
                     HistoryDateUnit.HOUR -> hour = amount
                     HistoryDateUnit.DAY -> day = amount
-                    HistoryDateUnit.WEEK -> weekOfYear = amount
+                    HistoryDateUnit.WEEK -> weekOfMonth = amount
                     HistoryDateUnit.MONTH -> month = amount
                     HistoryDateUnit.YEAR -> year = amount
                 }
@@ -94,7 +95,7 @@ internal actual fun parseYouTubeHistoryDate(
             -1L to HistoryDateUnit.YEAR,
         )
     val relative =
-        headings.firstOrNull { (amount, unit) -> normalize(relative(amount, unit, false)) == heading }
+        headings.firstOrNull { (amount, unit) -> relative(amount, unit, false)?.let(::normalize) == heading }
             ?: run {
                 val count =
                     Regex("""\p{N}+""")
@@ -106,7 +107,7 @@ internal actual fun parseYouTubeHistoryDate(
                 HistoryDateUnit.entries
                     .firstOrNull { unit ->
                         count != null && count > 0 && count <= now / unit.durationMs &&
-                            normalize(relative(-count, unit, true)) == heading
+                            relative(-count, unit, true)?.let(::normalize) == heading
                     }?.let { -checkNotNull(count) to it }
             }
     val today = Instant.fromEpochMilliseconds(now).toLocalDateTime(zone).date
