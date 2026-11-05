@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
+import com.metrolist.shared.api.PlaylistNotFoundException
 import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.api.YouTubeRepository
@@ -31,6 +32,7 @@ import com.metrolist.shared.generated.resources.error_playlist_name_empty
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.playlist_metadata_unavailable
+import com.metrolist.shared.generated.resources.playlist_removed_from_youtube
 import com.metrolist.shared.generated.resources.playlist_unavailable
 import com.metrolist.shared.generated.resources.removed_songs_from_playlist
 import com.metrolist.shared.generated.resources.skipped_duplicate
@@ -308,6 +310,7 @@ class PlaylistViewModel(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (t: Throwable) {
+                        if (showMissingPlaylist(t, playlistId)) return@withLock
                         if (playlistId == null || !loadLocalPlaylist(playlistId, preferBrowseId = true)) {
                             Logger.e("PlaylistViewModel", "Error loading playlist", t)
                             _errorMessage.value = t.message ?: getString(Res.string.error_unknown)
@@ -443,6 +446,23 @@ class PlaylistViewModel(
         return true
     }
 
+    private suspend fun showMissingPlaylist(
+        error: Throwable,
+        expectedPlaylistId: String?,
+    ): Boolean {
+        if (error !is PlaylistNotFoundException || _playlistId.value != expectedPlaylistId) return false
+        publishLoadedSongs(emptyList()) {
+            _playlistInfo.value = null
+            _page.value = null
+            _playlistTrackCount.intValue = 0
+            _isFavorite.value = false
+        }
+        val message = getString(Res.string.playlist_removed_from_youtube)
+        _errorMessage.value = message
+        _operationState.value = PlaylistOperationState(message = message)
+        return true
+    }
+
     fun removeSong(song: SongItem) = removeSongs(listOf(song))
 
     fun removeSongs(songs: List<SongItem>) {
@@ -506,6 +526,7 @@ class PlaylistViewModel(
                     _operationState.value = PlaylistOperationState()
                     throw e
                 } catch (e: Exception) {
+                    if (showMissingPlaylist(e, playlistId)) return@withLock
                     _operationState.value =
                         PlaylistOperationState(
                             message =
@@ -581,6 +602,7 @@ class PlaylistViewModel(
                 } catch (e: PlaylistSongAlreadyPresentException) {
                     _operationState.value = PlaylistOperationState(message = getString(Res.string.skipped_duplicate))
                 } catch (e: Exception) {
+                    if (showMissingPlaylist(e, playlistId)) return@withLock
                     _operationState.value =
                         PlaylistOperationState(
                             message =
@@ -692,6 +714,7 @@ class PlaylistViewModel(
                     throw error
                 } catch (error: Exception) {
                     Logger.e("PlaylistViewModel", "Playlist reorder failed", error)
+                    if (showMissingPlaylist(error, playlistId)) return@withLock
                     if (_playlistId.value == playlistId) {
                         if (preparationGeneration == remoteMovePreparationGeneration) {
                             publishLoadedSongs(originalSongs, _suggestions.value) { }

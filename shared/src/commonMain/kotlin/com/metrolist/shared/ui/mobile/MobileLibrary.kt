@@ -734,6 +734,7 @@ internal fun MobileSongCollectionScreen(
                         customThumbnail = customCover,
                         author = null,
                         songCount = "${baseSongs.size}",
+                        isEditable = storedPlaylist?.playlist?.isEditable == true,
                         isLocal = localPlaylistId != null,
                     )
                 }

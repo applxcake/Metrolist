@@ -11,12 +11,14 @@ import androidx.compose.runtime.setValue
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.shared.api.PlaylistNotFoundException
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.loadAndCachePlaylistPage
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error_occurred
+import com.metrolist.shared.generated.resources.playlist_removed_from_youtube
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -235,7 +237,7 @@ object PlaylistAlbumState {
                                                 name = effectivePlaylist.title,
                                                 description = effectivePlaylist.description,
                                                 thumbnailUrl = playlist?.thumbnail ?: it.thumbnailUrl,
-                                                isEditable = effectivePlaylist.isEditable || it.isEditable,
+                                                isEditable = effectivePlaylist.isEditable,
                                             ),
                                         )
                                     }
@@ -259,7 +261,14 @@ object PlaylistAlbumState {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    if (selectedPlaylistId == id) playlistLoadError = e
+                    if (selectedPlaylistId == id) {
+                        if (e is PlaylistNotFoundException) {
+                            playlistData = emptyMap()
+                            unfilteredPlaylistData = emptyMap()
+                            isPlaylistBookmarked = false
+                        }
+                        playlistLoadError = e
+                    }
                 } finally {
                     if (selectedPlaylistId == id && currentCoroutineContext().isActive) isPlaylistLoading = false
                 }
@@ -494,7 +503,22 @@ object PlaylistAlbumState {
                 playlistData = unfilteredPlaylistData.withoutBlockedContent()
             }
             onResult(result)
-            if (result.isFailure) AppState.snackbarHostState.showSnackbar(getString(Res.string.error_occurred))
+            if (result.exceptionOrNull() is PlaylistNotFoundException && selectedPlaylistId == playlistId) {
+                playlistData = emptyMap()
+                unfilteredPlaylistData = emptyMap()
+                isPlaylistBookmarked = false
+                playlistLoadError = result.exceptionOrNull() as? PlaylistNotFoundException
+            }
+            if (result.isFailure) {
+                AppState.snackbarHostState.showSnackbar(
+                    getString(
+                        when (result.exceptionOrNull()) {
+                            is PlaylistNotFoundException -> Res.string.playlist_removed_from_youtube
+                            else -> Res.string.error_occurred
+                        },
+                    ),
+                )
+            }
         }
     }
 

@@ -42,8 +42,12 @@ class PlaylistSelectionTest {
         val weekly = PlaylistEntity(id = PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID, name = "Weekly")
         val monthly = PlaylistEntity(id = PlaylistEntity.MONTHLY_MOST_PLAYLIST_ID, name = "Monthly")
 
+        val invalidRemote =
+            listOf("OLAK5uy_album", "MPREb_album", "VLLM", "RDmix").map {
+                editable.copy(id = "local-$it", browseId = it)
+            }
         val result =
-            listOf(editable, nonEditable, unbookmarked, liked, downloaded, weekly, monthly).selectablePlaylists()
+            (listOf(editable, nonEditable, unbookmarked, liked, downloaded, weekly, monthly) + invalidRemote).selectablePlaylists()
 
         assertEquals(listOf(editable), result)
     }

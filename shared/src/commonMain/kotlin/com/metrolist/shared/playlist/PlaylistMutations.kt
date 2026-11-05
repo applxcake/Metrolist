@@ -9,6 +9,7 @@ import com.metrolist.shared.db.upsertHistorySong
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.canEdit
 import com.metrolist.shared.playlist.LibraryDeletionTracker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -51,7 +52,7 @@ suspend fun setStoredPlaylistBookmarked(
                         isAutoSync = current?.isAutoSync ?: (remoteId != null),
                         playEndpointParams = playlist.playEndpointParams ?: current?.playEndpointParams,
                         radioEndpointParams = playlist.radioEndpointParams ?: current?.radioEndpointParams,
-                        isEditable = playlist.isEditable || current?.isEditable == true,
+                        isEditable = playlist.canEdit,
                         description = playlist.description ?: current?.description,
                         bookmarkedAt = if (bookmarked) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null,
                     ),
@@ -73,6 +74,7 @@ suspend fun removeSongsFromStoredPlaylist(
                 ?: database.dao().findPlaylistEntity(playlistId.removePrefix("VL"))
         val remoteId = remotePlaylistId(entity, playlistId)
         if (remoteId == null && entity == null) throw NoSuchElementException()
+        if (entity != null) check(entity.isEditable)
         val localId = entity?.id ?: playlistId
 
         val playlistSongs =
@@ -340,7 +342,7 @@ suspend fun uploadStoredPlaylistCover(
         require(image.isNotEmpty()) { "Playlist cover image must not be empty" }
         val entity = database.dao().findPlaylistEntity(id) ?: unsavedRemotePlaylistEntity(id, playlist)
         // The loaded page reflects current ownership; a stored row can be stale. YouTube still enforces it.
-        val isEditable = entity.isEditable || (playlist?.isEditable == true && !playlist.isLocal)
+        val isEditable = playlist?.canEdit ?: entity.isEditable
         check(isEditable) { "Playlist cover cannot be uploaded to a read-only playlist" }
         val remoteId = remotePlaylistId(entity, id) ?: throw IllegalStateException("Playlist is not synced")
         val remoteThumbnail = repository.setPlaylistThumbnail(remoteId, image).getOrThrow()

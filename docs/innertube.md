@@ -47,6 +47,12 @@ Liked-song refreshes retain pending unlikes until a complete playlist response c
 
 Previously saved local-only albums can be recovered from the album menu with **Save to YouTube Music** on Android, desktop and iOS while signed in. This explicitly saves the album to the selected account using fresh canonical metadata and repairs its artist associations. Recovery preserves the bookmark date and stored tracks; failed metadata or save requests leave local data unchanged. Library refresh remains a download/reconciliation operation, so it does not silently restore albums intentionally removed from the account.
 
+A complete successful authenticated library refresh removes bookmarks for remote playlists absent from the feed, including restored database rows with no sync history. Local-only playlists, saved membership and downloaded audio remain intact. Partial or failed refreshes cannot confirm removals.
+
+Authenticated playlist browse and content edit HTTP 404 responses remove the remote playlist row and its membership while preserving song rows and downloaded audio. Other failures retain cached data. Fresh playlist metadata replaces cached editability; album-derived and system collection IDs cannot be edited.
+
+Android Auto Backup includes `song.db`, while backup rules exclude the settings datastore. Reinstalling can therefore restore playlist rows without their sync history. Library reconciliation does not depend on that history for remote playlists.
+
 Playlist renames, reorders and song removals require `STATUS_SUCCEEDED` as well as HTTP success. A rejected removal must leave cached membership and counts unchanged.
 
 Open playlist views reload after successful song removal, metadata edits and cover changes. If a remote rename succeeds but the description update fails, views still reload the saved name.

@@ -46,6 +46,7 @@ import com.metrolist.shared.db.isAvailableOffline
 import com.metrolist.shared.db.loadOfflineAlbum
 import com.metrolist.shared.db.loadOfflineArtist
 import com.metrolist.shared.db.loadOfflinePlaylist
+import com.metrolist.shared.db.removeUnavailableRemotePlaylist
 import com.metrolist.shared.db.searchOfflineMedia
 import com.metrolist.shared.db.storeAlbumPage
 import com.metrolist.shared.generated.resources.Res
@@ -74,10 +75,12 @@ import com.metrolist.shared.model.SearchSummary
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isEditablePlaylistId
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.parseDisplayCount
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.playlist.LibraryDeletionTracker
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.SongLikeState
@@ -307,7 +310,13 @@ class YouTubeRepository(
     )
 
     private val playlistEdits =
-        YouTubePlaylistEdits(innerTube, { invalidateExpiredSession(it) }, ::playlistContainsSong)
+        YouTubePlaylistEdits(innerTube, { invalidateExpiredSession(it) }, ::playlistContainsSong, ::onPlaylistNotFound)
+
+    private suspend fun onPlaylistNotFound(id: String) {
+        LibraryDeletionTracker.trackDeletedPlaylist(id)
+        databaseProvider()?.removeUnavailableRemotePlaylist(id)
+    }
+
     var lastAccountInfo: AccountInfo? = null
 
     fun setCookie(cookie: String?) {
@@ -723,10 +732,12 @@ class YouTubeRepository(
                     )
             requireCurrentSession(requestSession)
             if (!httpResponse.status.isSuccess()) Logger.w(TAG, "Playlist browse failed browseId=$id HTTP ${httpResponse.status.value}")
+            if (httpResponse.status.value == 404 && innerTube.hasSapCookieAuth(requestSession) && playlistId.isEditablePlaylistId()) {
+                throw PlaylistNotFoundException(playlistId)
+            }
             check(httpResponse.status.isSuccess()) { "Playlist browse failed with HTTP ${httpResponse.status.value}" }
             val response = httpResponse.browseResponseWithVotes(innerTube, requestSession, voteRevision)
             val parsed = parseBrowseResponse(response)
-
             val sections = YouTubePlaylistParser.parsePlaylistSections(response, parsed, playlistId)
 
             requireCurrentSession(requestSession)
@@ -739,6 +750,13 @@ class YouTubeRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            requireCurrentSession(requestSession)
+            if (innerTube.hasSapCookieAuth(requestSession) && playlistId.isEditablePlaylistId() &&
+                (e is PlaylistNotFoundException || (e is InnerTubeHttpException && e.status.value == 404))
+            ) {
+                onPlaylistNotFound(playlistId)
+                throw PlaylistNotFoundException(playlistId)
+            }
             Logger.w(TAG, "Playlist browse failed browseId=$id type=${e::class.simpleName}")
             val sections =
                 databaseProvider()?.loadOfflinePlaylist(playlistId, offlineSongAvailabilityProvider()?.songIds())
@@ -1785,7 +1803,8 @@ class YouTubeRepository(
     suspend fun getUserPlaylistsResult(): LibraryItemsResult =
         try {
             val result = getPlaylistLibraryResult(innerTube.sessionSnapshot())
-            result.copy(items = result.items.filterIsInstance<PlaylistItem>().filter(PlaylistItem::isUserPlaylist))
+            val playlists = result.items.filterIsInstance<PlaylistItem>().filter(PlaylistItem::isUserPlaylist)
+            result.copy(items = LibraryDeletionTracker.filterDeleted(playlists))
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -1870,7 +1889,9 @@ class YouTubeRepository(
     )
 
     private suspend fun PlaylistItem.withResolvedEditability(requestSession: InnerTube.SessionSnapshot): PlaylistEditabilityResolution =
-        if (isEditable) {
+        if (!id.isEditablePlaylistId()) {
+            PlaylistEditabilityResolution(copy(isEditable = false), resolved = true)
+        } else if (isEditable) {
             PlaylistEditabilityResolution(this, resolved = true)
         } else {
             try {
@@ -1881,6 +1902,8 @@ class YouTubeRepository(
                 )
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: PlaylistNotFoundException) {
+                PlaylistEditabilityResolution(copy(isEditable = false), resolved = true)
             } catch (_: Exception) {
                 requireCurrentSession(requestSession)
                 PlaylistEditabilityResolution(this, resolved = false)
@@ -1916,6 +1939,7 @@ class YouTubeRepository(
         requestSession: InnerTube.SessionSnapshot,
     ): Boolean? {
         requireCurrentSession(requestSession)
+        if (!playlistId.isEditablePlaylistId()) return false
         val key = requestSession to playlistId
         val now =
             Clock.System
@@ -1943,9 +1967,17 @@ class YouTubeRepository(
                     throw YouTubeSessionExpiredException()
                 }
                 requireCurrentSession(requestSession)
+                if (e.status.value == 404) {
+                    onPlaylistNotFound(playlistId)
+                    throw PlaylistNotFoundException(playlistId)
+                }
                 return null
             }
         requireCurrentSession(requestSession)
+        if (response.status.value == 404) {
+            onPlaylistNotFound(playlistId)
+            throw PlaylistNotFoundException(playlistId)
+        }
         if (
             isExpiredYouTubeSessionResponse(
                 response.status.value,

@@ -3,12 +3,15 @@ package com.metrolist.shared.db
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.isEditablePlaylistId
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 
 fun List<PlaylistEntity>.selectablePlaylists(): List<PlaylistEntity> =
-    filter { it.isEditable && it.bookmarkedAt != null && !it.isSystemPlaylist() }
-        .distinctBy { it.browseId?.removePrefix("VL") ?: it.id }
+    filter {
+        it.isEditable && it.bookmarkedAt != null && !it.isSystemPlaylist() &&
+            (it.isLocal || it.browseId == null || it.browseId.isEditablePlaylistId())
+    }.distinctBy { it.browseId?.removePrefix("VL") ?: it.id }
 
 fun List<Playlist>.selectablePlaylistItems(signedIn: Boolean): List<PlaylistItem> =
     selectablePlaylistDetails()

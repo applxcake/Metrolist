@@ -47,6 +47,7 @@ import com.metrolist.shared.generated.resources.seconds_short
 import com.metrolist.shared.generated.resources.song_count_with_hidden
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.canEdit
 import com.metrolist.shared.model.playlistLazyItemKeys
 import com.metrolist.shared.model.playlistSearchIndices
 import com.metrolist.shared.model.playlistTotalDuration
@@ -143,6 +144,9 @@ fun PlaylistContent(
     onEditCover: (() -> Unit)? = null,
     onAddSong: (() -> Unit)? = null,
 ) {
+    val canEdit = playlist?.canEdit == true
+    val onAddSong = onAddSong.takeIf { canEdit }
+    val onEdit = onEdit.takeIf { canEdit }
     val headerPlaylist = remember(playlist, artworkSongs) { playlist?.withLocalArtwork(artworkSongs) }
     val reportedSongCount = playlist?.songCount?.takeIf { it.isNotBlank() }
     val loadedSongCount = artworkSongs.size + hiddenSongCount

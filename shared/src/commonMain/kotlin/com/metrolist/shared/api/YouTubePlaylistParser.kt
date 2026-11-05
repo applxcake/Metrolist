@@ -11,6 +11,7 @@ import com.metrolist.shared.api.YouTubeResponseParser.primitiveText
 import com.metrolist.shared.api.YouTubeResponseParser.textContent
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isEditablePlaylistId
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -74,7 +75,7 @@ internal object YouTubePlaylistParser {
                 viewCount = statistics.getOrNull(statistics.size - 3),
                 songCount = statistics.getOrNull(if (statistics.size > 1) statistics.size - 2 else 0),
                 durationText = statistics.lastOrNull()?.takeIf { statistics.size > 1 },
-                isEditable = editable != null || response.hasPlaylistEditControls(),
+                isEditable = playlistId.isEditablePlaylistId() && (editable != null || response.hasPlaylistEditControls()),
                 description = description,
             )
 
