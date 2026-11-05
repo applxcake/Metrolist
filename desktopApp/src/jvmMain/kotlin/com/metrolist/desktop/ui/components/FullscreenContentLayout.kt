@@ -320,6 +320,7 @@ internal fun DesktopLyricsContent(
                     null
                 },
             currentPositionFlow = PlayerState.playbackPosition,
+            positionReader = PlayerState::currentMediaPositionMs,
             timingOffsetMs = if (isMatchingTrack) LyricsState.currentLyricsOffsetMs else 0,
             isPlaying = PlayerState.isPlaying,
             isVisible = isVisible,

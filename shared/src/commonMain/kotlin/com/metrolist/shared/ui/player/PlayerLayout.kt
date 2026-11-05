@@ -1725,6 +1725,7 @@ internal fun LyricsViewWithPosition(
         agents = agents,
         provider = displayedProvider,
         currentPositionFlow = viewModel.currentPosition,
+        positionReader = viewModel::currentPositionMs,
         timingOffsetMs = timingOffsetMs,
         isPlaying = uiState.isPlaying,
         isVisible = LocalPlayerContentActive.current && uiState.isLyricsVisible,
@@ -1755,6 +1756,7 @@ internal fun ActiveLyricsLine(
         rememberCaptionLyricsPositionState(
             lyrics = lyrics,
             currentPositionFlow = viewModel.currentPosition,
+            positionReader = viewModel::currentPositionMs,
             isPlaying = isPlaying,
             enabled = LocalPlayerContentActive.current,
             songId = songId,

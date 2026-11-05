@@ -2601,6 +2601,8 @@ class ExoPlaybackPlayer(
         url: String,
     ) = PlaybackResource(song.id, url, emptyMap(), null, null)
 
+    private var lastAudioPositionLogMs = Long.MIN_VALUE
+
     private fun updateProgressState(reportSample: Boolean) {
         if (controllerClock != null) return
         val isLive = currentResource?.isLive == true || currentSongValue?.isLive == true || exo.isCurrentMediaItemLive
@@ -2615,6 +2617,10 @@ class ExoPlaybackPlayer(
                 isLive = isLive,
             )
         val now = SystemClock.elapsedRealtime()
+        if (reportSample && (lastAudioPositionLogMs == Long.MIN_VALUE || now - lastAudioPositionLogMs >= 5_000L)) {
+            lastAudioPositionLogMs = now
+            recordPlaybackState("Android audio position sample.", mapOf("positionSampleElapsedRealtimeMs" to now.toString()))
+        }
         if (reportSample &&
             (
                 lastReportedInstance != currentInstance ||
@@ -2844,7 +2850,7 @@ class ExoPlaybackPlayer(
             "nextPlaying" to (nextPlayer?.isPlaying == true).toString(),
             "nextWantsPlayback" to (nextPlayer?.playWhenReady == true).toString(),
             "screenInteractive" to powerManager.isInteractive.toString(),
-        )
+        ) + silenceSupport[exo]?.positionDiagnostics.orEmpty()
 
     private fun recordPlaybackState(
         message: String,

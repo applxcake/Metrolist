@@ -461,14 +461,11 @@ internal fun AppleWordAnimation(
             }
         }
 
-        LaunchWiperAnimation(
+        val curGX by rememberWiperPosition(
             animState = animState,
             isActiveLine = isActiveLine,
             alignedSyllables = alignedSyllables,
             sylBounds = sylBounds,
-            totalWidth = totalWidth,
-            isPlaying = isPlaying,
-            playbackSpeed = playbackSpeed,
             activeSylIdxState = activeSylIdxState,
             currentPositionProvider = { currentPositionProvider() },
             lineEndX = lineEndX,
@@ -594,7 +591,7 @@ internal fun AppleWordAnimation(
                         val next =
                             if (pos < vc.wordStartMs) {
                                 false
-                            } else if (isActiveLine || (pos <= lineEndTime && animState.globalX.value > 0f)) {
+                            } else if (isActiveLine || (pos <= lineEndTime && curGX > 0f)) {
                                 true
                             } else {
                                 latched[0]
@@ -638,7 +635,6 @@ internal fun AppleWordAnimation(
                 growAnim.asState()
             }
 
-        val curGX by animState.globalX.asState()
         val finishing = { !isActiveLine && reachedLineEnd && lastSylIdx >= 0 && curGX in 1f..(lineEndX - 0.5f) }
         val curColorState by animState.colorState.asState()
         val curSimpleState by animState.simpleState.asState()

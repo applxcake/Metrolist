@@ -16,6 +16,8 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LocalVisualWorkActive
 import com.metrolist.shared.ui.components.playbackAnimationDelayMillis
 import com.metrolist.shared.ui.components.playbackAnimationOrigin
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -80,114 +82,91 @@ fun rememberSmoothLyricsPositionState(
     maxPosition: Long = Long.MAX_VALUE,
     isCasting: Boolean = false,
     enabled: Boolean = true,
+    positionReader: (() -> Long)? = null,
 ): LongState {
     val boundedMaxPosition = maxPosition.coerceAtLeast(0L)
     val smoothPosition =
         remember(songId) {
             mutableLongStateOf(positionFlow.value.coerceIn(0L, boundedMaxPosition))
         }
-    val currentPlaybackSpeed by rememberUpdatedState(playbackSpeed)
-
+    val readPosition by rememberUpdatedState(positionReader)
     val visibility = LocalVisualWorkActive.current
-    LaunchedEffect(positionFlow, enabled, isPlaying, isCasting, songId, frameInterval, boundedMaxPosition, visibility) {
-        smoothPosition.longValue = positionFlow.value.coerceIn(0L, boundedMaxPosition)
-        if (!enabled) {
-            positionFlow.collect { sample ->
-                smoothPosition.longValue = sample.coerceIn(0L, boundedMaxPosition)
-            }
-            return@LaunchedEffect
-        }
+    LaunchedEffect(positionFlow, enabled, isPlaying, isCasting, songId, frameInterval, boundedMaxPosition, playbackSpeed, visibility) {
         visibility.collectLatest { shown ->
-            val initialPosition = positionFlow.value.coerceIn(0L, boundedMaxPosition)
-            smoothPosition.longValue = initialPosition
-            if (!shown || !isPlaying || isCasting) {
+            if (!enabled || !shown || !isPlaying || isCasting) {
                 positionFlow.collect { sample ->
                     smoothPosition.longValue = sample.coerceIn(0L, boundedMaxPosition)
                 }
                 return@collectLatest
             }
-
-            var lastSamplePosition = initialPosition
-            var lastSampleMark = TimeSource.Monotonic.markNow()
-            var sampleUpdated = false
-            var estimate = lastSamplePosition.toDouble()
-            var lastFrameTime = -1L
-
+            val clock = LyricsPositionClock(playbackSpeed, boundedMaxPosition)
+            var logMark: TimeMark? = null
             coroutineScope {
                 launch {
                     positionFlow.collect { sample ->
-                        val bounded = sample.coerceIn(0L, boundedMaxPosition)
-                        val prevSample = lastSamplePosition
-                        val sampleElapsedMs = lastSampleMark.elapsedNow().inWholeMilliseconds
-                        lastSamplePosition = bounded
-                        lastSampleMark = TimeSource.Monotonic.markNow()
-                        sampleUpdated = true
-                        if (isPlaybackPositionDiscontinuity(prevSample, bounded, sampleElapsedMs, currentPlaybackSpeed)) {
-                            smoothPosition.longValue = bounded
-                            estimate = bounded.toDouble()
-                            lastFrameTime = -1L
-                        }
+                        // A StateFlow value has no capture time. Read the player now before anchoring it to now.
+                        clock.sample(sample, readPosition)
                     }
                 }
                 launch {
-                    lyricsPositionTicks(frameInterval).collect { frameTime ->
-                        if (lastFrameTime == -1L) lastFrameTime = frameTime
-                        val elapsed = frameTime - lastFrameTime
-                        lastFrameTime = frameTime
-
-                        val sampleAgeMs = lastSampleMark.elapsedNow().inWholeMilliseconds
-                        val sampleNow =
-                            advanceSmoothPlaybackPosition(
-                                lastSamplePosition.toDouble(),
-                                sampleAgeMs,
-                                currentPlaybackSpeed,
-                                boundedMaxPosition,
+                    lyricsPositionTicks(frameInterval).collect {
+                        val position = clock.positionMs()
+                        smoothPosition.longValue = position
+                        if (readPosition != null && (logMark == null || logMark!!.elapsedNow().inWholeMilliseconds >= 5_000L)) {
+                            logMark = TimeSource.Monotonic.markNow()
+                            PlaybackEventLog.debug(
+                                PlaybackEventKind.PLAYER,
+                                "Lyrics playback clock.",
+                                videoId = songId,
+                                details =
+                                    mapOf(
+                                        "flowPositionMs" to positionFlow.value.toString(),
+                                        "anchorPositionMs" to clock.anchorPositionMs.toString(),
+                                        "anchorAgeMs" to clock.anchorAgeMs.toString(),
+                                        "renderPositionMs" to position.toString(),
+                                        "playbackSpeed" to playbackSpeed.toString(),
+                                        "livePositionReader" to (readPosition != null).toString(),
+                                    ),
                             )
-                        // Slow down slightly if the interpolated clock drifted ahead of the player sample
-                        // so smoothPosition never jumps backwards during normal forward playback.
-                        val speedScale =
-                            when {
-                                estimate - sampleNow > 80.0 -> 0.25f
-                                estimate - sampleNow > 25.0 -> 0.65f
-                                else -> 1.0f
-                            }
-
-                        val prevEstimate = estimate
-                        estimate =
-                            advanceSmoothPlaybackPosition(
-                                estimate,
-                                elapsed,
-                                currentPlaybackSpeed * speedScale,
-                                boundedMaxPosition,
-                            )
-
-                        if (sampleUpdated) {
-                            sampleUpdated = false
-                            val corrected =
-                                correctSmoothEstimate(
-                                    estimate,
-                                    lastSamplePosition,
-                                    boundedMaxPosition,
-                                    sampleAgeMs,
-                                    currentPlaybackSpeed,
-                                )
-                            // Keep position monotonic during normal playback unless a real discontinuity occurred.
-                            estimate =
-                                if (prevEstimate - corrected in 0.0..300.0) {
-                                    prevEstimate
-                                } else {
-                                    corrected
-                                }
                         }
-
-                        smoothPosition.longValue = estimate.toLong()
                     }
                 }
             }
         }
     }
-
     return smoothPosition
+}
+
+internal class LyricsPositionClock(
+    private val playbackSpeed: Float,
+    private val maxPosition: Long = Long.MAX_VALUE,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
+) {
+    var anchorPositionMs = 0L
+        private set
+    private var anchorMark = timeSource.markNow()
+    private var lastPositionMs = 0L
+    private var initialized = false
+    val anchorAgeMs: Long get() = anchorMark.elapsedNow().inWholeMilliseconds
+
+    fun sample(
+        positionMs: Long,
+        positionReader: (() -> Long)? = null,
+    ) {
+        val bounded = (positionReader?.invoke() ?: positionMs).coerceIn(0L, maxPosition)
+        if (!initialized || isPlaybackPositionDiscontinuity(anchorPositionMs, bounded, anchorAgeMs, playbackSpeed)) {
+            lastPositionMs = bounded
+        }
+        anchorPositionMs = bounded
+        anchorMark = timeSource.markNow()
+        initialized = true
+    }
+
+    fun positionMs(): Long {
+        val position = advanceSmoothPlaybackPosition(anchorPositionMs.toDouble(), anchorAgeMs, playbackSpeed, maxPosition).toLong()
+        lastPositionMs = maxOf(lastPositionMs, position)
+        return lastPositionMs
+    }
 }
 
 @Composable
@@ -239,29 +218,6 @@ internal fun advanceSmoothPlaybackPosition(
 ): Double =
     (position + elapsedMillis.coerceAtLeast(0L) * playbackSpeed.coerceAtLeast(0.02f))
         .coerceIn(0.0, maxPosition.coerceAtLeast(0L).toDouble())
-
-internal fun correctSmoothEstimate(
-    estimate: Double,
-    samplePosition: Long,
-    maxPosition: Long,
-    sampleAgeMillis: Long,
-    playbackSpeed: Float,
-): Double {
-    // Compare both positions at this frame, not the estimate now against the sample's past time.
-    val sampleNow = advanceSmoothPlaybackPosition(samplePosition.toDouble(), sampleAgeMillis, playbackSpeed, Long.MAX_VALUE)
-    val error = sampleNow - estimate
-    val absError = abs(error)
-    val corrected =
-        estimate +
-            when {
-                absError > 300.0 -> error
-                error < 0.0 -> 0.0
-                absError > 150.0 -> error
-                absError > 30.0 -> error * 0.85
-                else -> error * 0.5
-            }
-    return corrected.coerceIn(0.0, maxPosition.coerceAtLeast(0L).toDouble())
-}
 
 internal fun isPlaybackPositionDiscontinuity(
     previousPositionMs: Long,

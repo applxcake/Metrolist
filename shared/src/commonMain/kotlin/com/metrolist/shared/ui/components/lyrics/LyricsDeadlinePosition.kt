@@ -201,6 +201,7 @@ fun rememberCaptionLyricsPositionState(
     timingOffsetMs: Int,
     isCasting: Boolean,
     currentPositionFlow: StateFlow<Long>? = null,
+    positionReader: (() -> Long)? = null,
     currentPosition: Long = 0L,
     enabled: Boolean = true,
     finalLineDurationMs: Long? = null,
@@ -221,6 +222,7 @@ fun rememberCaptionLyricsPositionState(
         val position =
             rememberSmoothLyricsPositionState(
                 positionFlow = positionFlow,
+                positionReader = positionReader,
                 isPlaying = isPlaying,
                 songId = songId,
                 isCasting = isCasting,
