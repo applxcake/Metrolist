@@ -27,7 +27,18 @@ internal class AudioPositionDiagnostics {
             override fun getAudioOutput(config: AudioOutputProvider.OutputConfig): AudioOutput {
                 val platformOutput = super.getAudioOutput(config)
                 val track = (platformOutput as? AudioTrackAudioOutput)?.audioTrack ?: return platformOutput
-                val output = onOutputEvent?.let { DiagnosticAudioOutput(platformOutput, config, it) } ?: platformOutput
+                val diagnosticOutput = onOutputEvent?.let { DiagnosticAudioOutput(platformOutput, config, it) } ?: platformOutput
+                val output =
+                    if (Util.isEncodingLinearPcm(config.encoding) && !config.isOffload && !config.isTunneling) {
+                        TimestampAudioOutput(
+                            diagnosticOutput,
+                            Util.getPcmFrameSize(config.encoding, track.channelCount),
+                            track::getTimestamp,
+                            { track.routedDevice?.id },
+                        )
+                    } else {
+                        diagnosticOutput
+                    }
                 details = emptyMap()
                 return object : ForwardingAudioOutput(output) {
                     private var lastSampleNs = Long.MIN_VALUE
