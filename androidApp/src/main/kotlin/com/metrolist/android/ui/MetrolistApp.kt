@@ -183,6 +183,7 @@ import com.metrolist.android.ui.components.AccountMenu
 import com.metrolist.android.ui.components.DesktopCaptionBar
 import com.metrolist.android.ui.components.DesktopMiniPlayerHeight
 import com.metrolist.android.ui.components.MiniPlayer
+import com.metrolist.android.ui.components.shouldUseDesktopCaption
 import com.metrolist.android.ui.player.AndroidPlayerPlatform
 import com.metrolist.android.ui.player.MusicVideoSurface
 import com.metrolist.android.ui.player.PictureInPictureHelper
@@ -700,14 +701,15 @@ fun MetrolistApp(
                 isAndroidTv -> AdaptiveFormFactor.TELEVISION
                 else -> AdaptiveFormFactor.TOUCH
             }
+        val hasPointerDevice = rememberHasPointerDevice()
         val adaptiveLayout =
             currentAdaptiveLayout(
                 adaptiveFormFactor,
                 Settings.shared.forceBottomNavBar,
-            ).withPointerInput(rememberHasPointerDevice())
+            ).withPointerInput(hasPointerDevice)
         val useDesktopUi = adaptiveLayout.formFactor == AdaptiveFormFactor.DESKTOP
         val captionHeight = WindowInsets.captionBar.getTop(LocalDensity.current)
-        val hasDesktopCaption = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && captionHeight > 0
+        val hasDesktopCaption = shouldUseDesktopCaption(Build.VERSION.SDK_INT, captionHeight, hasPointerDevice)
         val shouldShowNavigationBar =
             (useDesktopUi || currentRoute in topLevelRoutes) &&
                 !(currentRoute == Screen.Search && searchResultsVisible)
@@ -969,7 +971,13 @@ fun MetrolistApp(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .then(if (hasDesktopCaption) Modifier.consumeWindowInsets(WindowInsets.captionBar) else Modifier),
+                        .then(
+                            if (hasDesktopCaption) {
+                                Modifier.consumeWindowInsets(WindowInsets.captionBar)
+                            } else {
+                                Modifier.windowInsetsPadding(WindowInsets.captionBar)
+                            },
+                        ),
                 ) {
                     val maxHeight = this.maxHeight
 
