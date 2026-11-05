@@ -119,6 +119,7 @@ import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.zoomedLyricsTextSize
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.expressiveEntrance
 import com.metrolist.shared.ui.components.lyrics.words.FixedMotionDurationScale
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
@@ -316,7 +317,7 @@ fun LyricsView(
                 lyrics.any { it.hasAnimatedWordTiming(Settings.shared.lyricsRomanizationEnabled) }
         }
 
-    val clockEnabled = isVisible && !isLoading && isLrcSynced
+    val clockEnabled = isVisible && lyrics.isNotEmpty() && isLrcSynced
     val deadlines =
         remember(timelineItems, lyrics, isWordByWord) {
             if (isWordByWord) emptyList() else buildLineLyricsDeadlines(timelineItems, lyrics)
@@ -981,7 +982,7 @@ fun LyricsView(
             contentAlignment = Alignment.Center,
         ) {
             when {
-                isLoading -> {
+                isLoading && lyrics.isEmpty() -> {
                     val lineHeight = with(density) { (Settings.shared.lyricsTextSize * textSizeMultiplier).sp.toDp() }
                     LyricsLoadingPlaceholder(
                         textColor = textColor,
@@ -1391,6 +1392,10 @@ fun LyricsView(
                     }
                 }
             }
+        }
+
+        if (isLoading && lyrics.isNotEmpty()) {
+            ContainedLoadingIndicator(Modifier.align(Alignment.TopCenter).padding(16.dp).size(32.dp))
         }
 
         if (translationErrorText != null && lyrics.isNotEmpty() && !isLoading) {

@@ -1375,7 +1375,7 @@ class PlayerViewModel(
                 previousFetchJob?.join()
                 previousRetimeJob?.join()
                 if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-                _uiState.value = _uiState.value.copy(isLyricsLoading = _uiState.value.lyrics.isEmpty())
+                _uiState.value = _uiState.value.copy(isLyricsLoading = skipCache || _uiState.value.lyrics.isEmpty())
                 var loaded = false
                 try {
                     val currentSong = _uiState.value.currentSong
@@ -1408,6 +1408,7 @@ class PlayerViewModel(
                                 val lines = doc?.lines ?: rawLyrics?.let(LyricsUtils::parseLyrics).orEmpty()
                                 doc to lines
                             }
+                        if (skipCache && parsedLyrics.isEmpty() && _uiState.value.lyrics.isNotEmpty()) return null
                         var published = false
 
                         fun publishEntries(entries: List<LyricsEntry>) {
@@ -1432,7 +1433,7 @@ class PlayerViewModel(
                                     lyricsProvider = lyricsProviderLabel(result?.provider, lyricsDoc),
                                     lyricsOffsetMs = if (loaded) _uiState.value.lyricsOffsetMs else lyricsOffsetMs,
                                     // Empty results finish loading after finally releases the request key.
-                                    isLyricsLoading = entries.isEmpty(),
+                                    isLyricsLoading = skipCache || entries.isEmpty(),
                                     manualAiTranslationEnabled = forceAiTranslation,
                                     mvLyricsRetimed = false,
                                 )

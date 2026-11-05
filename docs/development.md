@@ -208,6 +208,8 @@ Manual translation enriches the displayed lyrics without fetching providers agai
 
 The shared player keeps empty lyrics results loading until the request releases its deduplication key. A retry can start as soon as loading ends; successful requests remain deduplicated.
 
+Lyrics Refetch bypasses the saved result on Android, desktop and iOS. Progress stays visible during the lookup while the current lyrics continue scrolling. Empty or failed refreshes preserve the displayed lyrics, their timing and the saved result.
+
 - Follow the surrounding implementation. For a preference, define its key in `PreferenceKeys.kt`, expose it through `Settings` and read it through `Settings.shared`.
 - Add UI text to the shared catalog and follow [strings.md](strings.md). Derive content locale from settings or the system, never a hardcoded language fallback.
 - Update tests for changed backend behavior. Shared tests live under `shared/src/commonTest/` and `shared/src/desktopTest/`; Android and desktop app tests are under their respective `src/test/` and `src/jvmTest/` directories. Do not add UI tests.

@@ -40,6 +40,47 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopLyricsStateTest {
     @Test
+    fun refetchKeepsLyricsAndTheirTimelineUntilAReplacementArrives() {
+        for (fail in listOf(false, true)) {
+            val requested = CompletableDeferred<Unit>()
+            val response = CompletableDeferred<LyricsWithProvider?>()
+            var refreshing = false
+            withLyricsState(fetch = {
+                if (refreshing) {
+                    requested.complete(Unit)
+                    response.await()
+                } else {
+                    LyricsWithProvider("[00:01]Original lyrics", "LRCLIB")
+                }
+            }) {
+                state.fetchLyrics(song)
+                awaitJobs()
+                val original = state.currentLyrics
+                val entries = state.currentLyricsEntries
+                state.currentLyricsOffsetMs = 350
+                state.mvLyricsRetimed = true
+                refreshing = true
+                state.fetchLyrics(song, skipCache = true)
+                requested.await()
+                assertTrue(state.isLyricsLoading)
+                assertEquals(original, state.currentLyrics)
+                assertEquals(entries, state.currentLyricsEntries)
+                if (fail) response.completeExceptionally(IllegalStateException("Provider unavailable")) else response.complete(null)
+                awaitJobs()
+                assertFalse(state.isLyricsLoading)
+                assertEquals(original, state.currentLyrics)
+                assertEquals(entries, state.currentLyricsEntries)
+                assertEquals(350, state.currentLyricsOffsetMs)
+                assertTrue(state.mvLyricsRetimed)
+
+                state.fetchLyrics(song, skipCache = true)
+                awaitJobs()
+                assertEquals(original, state.currentLyrics)
+            }
+        }
+    }
+
+    @Test
     fun translatingTheDisplayedSourceDoesNotFetchOrResetItsTimeline() {
         var calls = 0
         withLyricsState(fetch = {

@@ -209,22 +209,25 @@ open class DesktopLyricsState internal constructor(
         providerResultsJob?.cancel()
         previousRetimeJob?.cancel()
         lyricsOffsetSaveJob?.cancel()
-        currentLyrics = null
-        currentLyricsAgents = emptyMap()
-        currentLyricsSongwriters = emptyList()
-        currentLyricsEntries = emptyList()
+        val keepCurrentLyrics = skipCache && currentLyricsSongId == song.id && currentLyricsEntries.isNotEmpty()
+        if (!keepCurrentLyrics) {
+            currentLyrics = null
+            currentLyricsAgents = emptyMap()
+            currentLyricsSongwriters = emptyList()
+            currentLyricsEntries = emptyList()
+            manualAiTranslationEnabled = false
+            currentLyricsProvider = null
+            currentLyricsOffsetMs = 0
+            mvLyricsRetimed = false
+        }
         translationFailed = false
-        manualAiTranslationEnabled = false
         currentLyricsSongId = song.id
-        currentLyricsProvider = null
-        currentLyricsOffsetMs = 0
         showLyricsOffsetEditor = false
         providerResults = emptyList()
         isProviderResultsLoading = false
         queryTitle = resolvedTitle
         queryArtist = resolvedArtist
-        mvLyricsRetimed = false
-        isLyricsLoading = false
+        isLyricsLoading = skipCache
         lyricsFetchJob =
             scope.launch {
                 withContext(Dispatchers.IO) {
@@ -250,7 +253,7 @@ open class DesktopLyricsState internal constructor(
                     val offsetMs = withContext(Dispatchers.IO) { lyricsRepository.getLyricsOffset(activeLyricsVideoId(song)) }
                     if (currentTrack()?.id != song.id || requestId != lyricsRequestId) return@launch
                     lyricsMissExpiresAt = cachedMiss
-                    currentLyricsOffsetMs = offsetMs
+                    if (!keepCurrentLyrics) currentLyricsOffsetMs = offsetMs
                     if (cachedMiss != null) return@launch
                     isLyricsLoading = true
                     val publicationContext = currentCoroutineContext()
@@ -285,7 +288,7 @@ open class DesktopLyricsState internal constructor(
                             currentLyricsEntries = entries
                             currentLyricsProvider = result?.provider
                             mvLyricsRetimed = false
-                            isLyricsLoading = false
+                            isLyricsLoading = skipCache
                         }
                         val prepared =
                             enrichLyrics(
@@ -413,10 +416,7 @@ open class DesktopLyricsState internal constructor(
                     }
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
-                    if (currentTrack()?.id == song.id && requestId == lyricsRequestId) {
-                        currentLyrics = null
-                        currentLyricsEntries = emptyList()
-                    }
+                    Logger.w("LyricsState", "Lyrics lookup failed: ${error::class.simpleName}")
                 } finally {
                     if (currentTrack()?.id == song.id && requestId == lyricsRequestId) {
                         if (currentLyrics.isNullOrBlank() && lyricsMissExpiresAt == null) lyricsRequestKey = null
