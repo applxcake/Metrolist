@@ -2410,4 +2410,5 @@
     <string name="queue_select_hint">Selezione multipla: premi OK per selezionare le tracce. Premi Destra o tieni premuto OK per aprire le azioni.</string>
     <string name="device_connect_direct_title">Connettiti con indirizzo IP</string>
     <string name="device_connect_direct_address">Indirizzo IP e porta</string>
+    <string name="device_connect_direct_hint">Questo dispositivo ascolta sulla porta %1$d. Immetti l\'IP della LAN o VPN dell\'altro dispositivo e la sua porta di ascolto come IPv4:porta o [IPv6]:porta. Confronta il codice di accoppiamento su entrambi i dispositivi.</string>
 </resources>
