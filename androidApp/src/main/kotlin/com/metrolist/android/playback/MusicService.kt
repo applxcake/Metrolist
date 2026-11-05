@@ -2738,10 +2738,14 @@ class MusicService :
                 (application as App).startup.await()
                 automotiveLibrary.refreshLikedSongs()
             }
-            Timber.tag(TAG).d(
-                "Automotive library root requested browsableOnly=%s maxCommandsForMediaItems=%d",
-                browsableOnly,
-                browser.maxCommandsForMediaItems,
+            PlaybackEventLog.info(
+                PlaybackEventKind.PLAYER,
+                "Automotive library root requested.",
+                details =
+                    mapOf(
+                        "browsableOnly" to browsableOnly.toString(),
+                        "maxCommandsForMediaItems" to browser.maxCommandsForMediaItems.toString(),
+                    ),
             )
             return Futures.immediateFuture(LibraryResult.ofItem(automotiveLibrary.rootItem, params))
         }
