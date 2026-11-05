@@ -144,6 +144,7 @@ fun FullscreenPlayerContent(
     onAltShareSong: (() -> Unit)? = null,
     onToggleFullscreen: () -> Unit,
     onShowPlayerMenu: () -> Unit,
+    onShowSleepTimer: () -> Unit,
     onOpenCast: () -> Unit,
     isCasting: Boolean,
     canControlPlayback: Boolean,
@@ -294,6 +295,7 @@ fun FullscreenPlayerContent(
                     } else if (uiState.isQueueVisible) {
                         QueueScreen(
                             onClose = { viewModel.setQueueVisible(false) },
+                            onShowSleepTimer = onShowSleepTimer,
                             onNavigateToArtist = onNavigateToArtist,
                             modifier = Modifier.fillMaxSize(),
                             viewModel = viewModel,

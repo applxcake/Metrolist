@@ -1072,6 +1072,7 @@ fun PlayerScreen(
                                 onAltShareSong = { viewModel.copySongLink(true) },
                                 onToggleFullscreen = viewModel::toggleFullscreen,
                                 onShowPlayerMenu = { showPlayerMenu = true },
+                                onShowSleepTimer = { showSleepTimerDialog = true },
                                 onOpenCast = openCastDialog,
                                 isCasting = castState.isConnected,
                             )
