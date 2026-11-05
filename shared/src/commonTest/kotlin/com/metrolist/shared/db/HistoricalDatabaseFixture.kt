@@ -2,6 +2,7 @@ package com.metrolist.shared.db
 
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.execSQL
+import com.metrolist.shared.db.entities.SpeedDialItem
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -67,5 +68,28 @@ internal fun createHistoricalLibrary(
         )
         connection.execSQL("INSERT INTO lyrics (id, lyrics, provider) VALUES ('local', 'My edit', 'METROLIST_LOCAL')")
         if (version >= 57) connection.execSQL("UPDATE lyrics SET isUserSelected = 1 WHERE id = 'local'")
+        connection.execSQL(
+            "INSERT INTO speed_dial (id, secondaryId, title, subtitle, thumbnailUrl, type, explicit, `index`, createDate) " +
+                "VALUES ('pin', 'secondary', 'Saved pin', 'Saved artist', 'saved-thumbnail', 'SONG', 1, 4, 1234)",
+        )
+        if (version >= 39) {
+            connection.execSQL("UPDATE speed_dial SET subtitleIds = 'artist', albumId = 'album', albumName = 'Saved album'")
+        }
     }
 }
+
+internal fun historicalSpeedDialItem(version: Int): SpeedDialItem =
+    SpeedDialItem(
+        id = "pin",
+        secondaryId = "secondary",
+        title = "Saved pin",
+        subtitle = "Saved artist",
+        thumbnailUrl = "saved-thumbnail",
+        type = "SONG",
+        explicit = true,
+        index = 4,
+        createDate = 1234,
+        subtitleIds = "artist".takeIf { version >= 39 },
+        albumId = "album".takeIf { version >= 39 },
+        albumName = "Saved album".takeIf { version >= 39 },
+    )

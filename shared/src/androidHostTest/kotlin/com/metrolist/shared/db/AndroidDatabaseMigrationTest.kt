@@ -48,6 +48,7 @@ class AndroidDatabaseMigrationTest {
                     )
                     assertEquals(1, database.dao().eventCount().first())
                     assertEquals(425, database.dao().cachedLyrics("song")?.offsetMs)
+                    assertEquals(listOf(historicalSpeedDialItem(version)), database.speedDialDao().getAllOnce())
                 } finally {
                     database.close()
                 }
@@ -98,6 +99,7 @@ class AndroidDatabaseMigrationTest {
                         .map { it.song.id },
                 )
                 assertEquals(1, database.dao().eventCount().first())
+                assertEquals(listOf(historicalSpeedDialItem(38)), database.speedDialDao().getAllOnce())
             } finally {
                 database.close()
                 context.deleteDatabase("song.db")

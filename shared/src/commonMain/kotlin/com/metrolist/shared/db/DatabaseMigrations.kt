@@ -182,7 +182,19 @@ val MIGRATION_37_38 =
 
 val MIGRATION_38_39 =
     object : Migration(38, 39) {
-        override suspend fun migrate(connection: SQLiteConnection) = normalizeLegacySpeedDial(connection)
+        override suspend fun migrate(connection: SQLiteConnection) {
+            normalizeLegacySpeedDial(connection)
+            val columns =
+                connection.prepare("PRAGMA table_info(speed_dial)").use { statement ->
+                    buildSet {
+                        while (statement.step()) add(statement.getText(1))
+                    }
+                }
+            // Legacy imports can already contain these columns at version 38.
+            for (column in listOf("subtitleIds", "albumId", "albumName")) {
+                if (column !in columns) connection.execSQL("ALTER TABLE speed_dial ADD COLUMN `$column` TEXT")
+            }
+        }
     }
 
 private fun normalizeLegacySpeedDial(connection: SQLiteConnection) {

@@ -51,6 +51,7 @@ class DesktopDatabaseMigrationTest {
                         )
                         assertEquals(1, database.dao().eventCount().first())
                         assertTrue(database.pendingScrobbleDao().all().isEmpty())
+                        assertEquals(listOf(historicalSpeedDialItem(version)), database.speedDialDao().getAllOnce())
                         val cached = requireNotNull(database.dao().cachedLyrics("song"))
                         assertEquals("[00:01]Saved source", cached.lyrics)
                         assertEquals("SimpMusic", cached.provider)
@@ -69,6 +70,42 @@ class DesktopDatabaseMigrationTest {
                             assertEquals(DATABASE_VERSION.toLong(), it.getLong(0))
                         }
                         connection.prepare("PRAGMA foreign_key_check").use { assertFalse(it.step()) }
+                    }
+                }
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun version38PreservesExistingSpeedDialMetadataColumns() =
+        runBlocking<Unit> {
+            val directory = createTempDirectory("speed-dial-migration").toFile()
+            val columns = listOf("subtitleIds", "albumId", "albumName")
+            val values = listOf("artist", "album", "Saved album")
+            try {
+                for (shape in 0..7) {
+                    val file = File(directory, "library-$shape.db")
+                    createHistoricalLibrary(file.absolutePath, 38, JdbcSQLiteDriver())
+                    JdbcSQLiteDriver().open(file.path).use { connection ->
+                        columns.forEachIndexed { index, column ->
+                            if (shape and (1 shl index) != 0) {
+                                connection.execSQL("ALTER TABLE speed_dial ADD COLUMN `$column` TEXT")
+                                connection.execSQL("UPDATE speed_dial SET `$column` = '${values[index]}'")
+                            }
+                        }
+                    }
+                    val database = getDesktopDatabaseBuilder(file).build()
+                    try {
+                        val expected =
+                            historicalSpeedDialItem(38).copy(
+                                subtitleIds = values[0].takeIf { shape and 1 != 0 },
+                                albumId = values[1].takeIf { shape and 2 != 0 },
+                                albumName = values[2].takeIf { shape and 4 != 0 },
+                            )
+                        assertEquals(listOf(expected), database.speedDialDao().getAllOnce(), "shape $shape")
+                    } finally {
+                        database.close()
                     }
                 }
             } finally {
