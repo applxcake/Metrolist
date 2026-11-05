@@ -8,7 +8,6 @@ package com.metrolist.shared.ui.components.lyrics.words
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -37,7 +36,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
@@ -183,16 +181,6 @@ internal fun ExpressiveWordAnimation(
     prewarmMasks: Boolean = isActiveLine,
     useFixedTone: Boolean = true,
 ) {
-    val tone =
-        if (useFixedTone && !Settings.shared.lyricsNeutralColor) {
-            MaterialTheme.colorScheme.run { if (expressiveAccent.luminance() > 0.5f) primaryFixed else onPrimaryFixedVariant }
-        } else {
-            expressiveAccent
-        }
-    val toneLineColor: () -> Color = remember(tone, lineColor) { { tone.copy(alpha = lineColor().alpha) } }
-    val expressiveAccent = tone
-    val lineColor = toneLineColor
-
     val useOgRtlEngine = remember(mainText) { mainText.containsRtl() || mainText.containsJoinedIndic() }
     if (useOgRtlEngine) {
         OgRtlExpressiveWordAnimation(

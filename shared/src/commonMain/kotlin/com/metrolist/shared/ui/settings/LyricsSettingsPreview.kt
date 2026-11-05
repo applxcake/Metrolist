@@ -153,7 +153,12 @@ fun LyricsSettingsPreview(
                 }
 
                 else -> {
-                    key(Settings.shared.lyricsAutoScroll, if (useCurrentLyrics) songId else LYRICS_PREVIEW_VIDEO_ID) {
+                    key(
+                        Settings.shared.lyricsAutoScroll,
+                        Settings.shared.lyricsNeutralColor,
+                        Settings.shared.lyricsAnimationStyle,
+                        if (useCurrentLyrics) songId else LYRICS_PREVIEW_VIDEO_ID,
+                    ) {
                         LyricsView(
                             noLyricsText = noLyrics,
                             autoScrollText = autoScroll,
