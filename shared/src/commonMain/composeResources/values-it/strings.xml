@@ -2379,4 +2379,32 @@
         <item quantity="many">Importa playlist</item>
         <item quantity="other">Importa playlist</item>
     </plurals>
+    <plurals name="import_playlists_notice">
+        <item quantity="one">Importazione di %1$s da una playlist. L\'importazione continuerà in background e ti notificherà quando finisce.</item>
+        <item quantity="many">Importazione di %1$s da %2$d playlist. L\'importazione continuerà in background e ti notificherà quando finisce.</item>
+        <item quantity="other">Importazione di %1$s da %2$d playlist. L\'importazione continuerà in background e ti notificherà quando finisce.</item>
+    </plurals>
+    <string name="settings_storage_summary">%1$s usati • %2$s liberi</string>
+    <string name="live">LIVE</string>
+    <string name="playback_event_log_raw_description">Diagnostica di riproduzione sempre attiva. Copia o esporta questo log in caso di errori.</string>
+    <string name="playback_event_log_raw_empty">Nessun evento di riproduzione. Riproduci una traccia per acquisire la diagnostica.</string>
+    <string name="download_error_incomplete">YouTube non ha provvisto il file audio completo. Riprova più tardi o usa una rete diversa.</string>
+    <string name="chip_content_description">%1$s, chip</string>
+    <string name="global_lyrics_offset">Offset globale testi</string>
+    <string name="global_lyrics_offset_description">Applicato a tutti i brani assieme ai parametri di ciascuna. I valori positivi mostrano il testo in anticipo; i valori negativi lo mostrano in ritardo.</string>
+    <string name="tempo_pitch_presets">Preset salvati</string>
+    <string name="tempo_pitch_save_preset">Salva preset</string>
+    <string name="tempo_pitch_preset_name">Nome preset</string>
+    <string name="tempo_pitch_delete_preset">Eliminare il preset \"%1$s\"?</string>
+    <string name="back_again_to_exit">Premi di nuovo indietro per uscire</string>
+    <string name="system_equalizer_unavailable">Equalizzatore di sistema non disponibile. Avvia la riproduzione e assicurati che sia installata un\'app per l\'equalizzazione.</string>
+    <string name="download_filter_in_playlist">In playlist</string>
+    <string name="download_filter_not_in_playlist">Non in playlist</string>
+    <string name="download_filter_unavailable">Impossibile caricare la playlist completa. Mostrati tutti i download. Riprova ad applicare il filtro playlist.</string>
+    <string name="statistics_share">Condividi statistiche di ascolto</string>
+    <string name="statistics_save_image">Salva immagine statistiche</string>
+    <string name="statistics_share_failed">Non è stato possibile creare o condividere l\'immagine delle statistiche. Riprova.</string>
+    <string name="queue_move">Sposta</string>
+    <string name="queue_multi_select">Selezione multipla</string>
+    <string name="queue_move_hint">Sposta: premi OK per selezionare o posizionare una traccia, Su/Giù per spostarla, e Indietro per terminare.</string>
 </resources>
