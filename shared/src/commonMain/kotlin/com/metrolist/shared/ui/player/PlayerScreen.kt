@@ -144,7 +144,6 @@ import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_art
-import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.expand

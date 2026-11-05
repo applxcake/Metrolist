@@ -98,7 +98,6 @@ import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_art
-import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.expand
@@ -528,7 +527,7 @@ internal fun TabletPlayerContent(
                 Spacer(modifier = Modifier.height(sectionGap))
 
                 Column(
-                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                    modifier = Modifier.widthIn(max = minOf(360.dp, contentMaxWidth)).fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     PlayerBottomControls(
