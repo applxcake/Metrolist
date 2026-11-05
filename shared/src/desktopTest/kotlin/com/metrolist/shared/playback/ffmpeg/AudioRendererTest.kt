@@ -34,6 +34,44 @@ import kotlin.test.assertTrue
 
 class AudioRendererTest {
     @Test
+    fun lyricsPositionExcludes150MsOfWrittenButUnplayedAudio() {
+        val line = TestSourceDataLine(autoPlayWrites = false).apply { availableBytes = 300 }
+        val renderer = AudioRenderer(1_000, 1, line.line)
+        try {
+            renderer.resetPosition(45_000L)
+            renderer.writePcmData(ByteArray(300))
+            assertEquals(45_000L, renderer.getPlayedPositionMs())
+            line.framePosition = 80L
+            assertEquals(45_080L, renderer.getPlayedPositionMs())
+            renderer.pause()
+            assertEquals(45_080L, renderer.getPlayedPositionMs())
+            renderer.resume()
+            line.framePosition = 150L
+            assertEquals(45_150L, renderer.getPlayedPositionMs())
+            renderer.flush()
+            renderer.resetPosition(20_000L)
+            assertEquals(20_000L, renderer.getPlayedPositionMs())
+        } finally {
+            renderer.close()
+        }
+    }
+
+    @Test
+    fun queuedTempoBoundariesUsePlayedFramesWithoutSubtractingTheBufferTwice() {
+        val clock = AudioPositionClock(1_000f)
+        clock.reset(45_000L, 0L, 1f)
+        clock.changeSpeed(150L, 2f)
+        assertEquals(45_000L, clock.position(0L))
+        assertEquals(45_149L, clock.position(149L))
+        assertEquals(45_150L, clock.position(150L))
+        assertEquals(45_250L, clock.position(200L))
+        clock.changeSpeed(300L, 0.5f)
+        assertEquals(45_448L, clock.position(299L))
+        assertEquals(45_450L, clock.position(300L))
+        assertEquals(45_500L, clock.position(400L))
+    }
+
+    @Test
     fun deviceWriteFailureStopsPlaybackAndReportsTheRendererFailure() {
         val failure = IllegalStateException("Audio device disconnected")
         val audioLine = TestSourceDataLine(writeFailure = failure).apply { availableBytes = 4_096 }
@@ -564,6 +602,7 @@ class AudioRendererTest {
 private class TestSourceDataLine(
     private val masterGain: FloatControl? = null,
     private val writeFailure: RuntimeException? = null,
+    private val autoPlayWrites: Boolean = true,
 ) {
     val availabilityChecks = AtomicInteger()
     val availabilityChecked = CountDownLatch(1)
@@ -577,7 +616,7 @@ private class TestSourceDataLine(
     private var active = false
     private var bufferSize = 0
     private var format = AudioFormat(48_000f, 16, 2, true, false)
-    private var framePosition = 0L
+    var framePosition = 0L
 
     fun writtenBytes(): ByteArray =
         synchronized(writes) {
@@ -648,7 +687,7 @@ private class TestSourceDataLine(
                     val length = arguments[2] as Int
                     writes += data.copyOfRange(offset, offset + length)
                     availableBytes = (availableBytes - length).coerceAtLeast(0)
-                    framePosition += length / format.frameSize
+                    if (autoPlayWrites) framePosition += length / format.frameSize
                     length
                 }
 

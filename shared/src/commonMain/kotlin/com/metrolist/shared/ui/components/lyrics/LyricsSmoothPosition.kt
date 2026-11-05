@@ -154,7 +154,7 @@ internal fun smoothLyricsPositions(
                 }
                 launch {
                     lyricsPositionTicks(frameInterval, tickOrigin).collect {
-                        val position = clock.positionMs()
+                        val position = clock.positionMs(positionReader)
                         send(position)
                         if (positionReader != null && (logMark == null || logMark!!.elapsedNow().inWholeMilliseconds >= 5_000L)) {
                             logMark = timeSource.markNow()
@@ -204,8 +204,10 @@ internal class LyricsPositionClock(
         initialized = true
     }
 
-    fun positionMs(): Long {
-        val position = advanceSmoothPlaybackPosition(anchorPositionMs.toDouble(), anchorAgeMs, playbackSpeed, maxPosition).toLong()
+    fun positionMs(positionReader: (() -> Long)? = null): Long {
+        val position =
+            positionReader?.invoke()?.coerceIn(0L, maxPosition)
+                ?: advanceSmoothPlaybackPosition(anchorPositionMs.toDouble(), anchorAgeMs, playbackSpeed, maxPosition).toLong()
         lastPositionMs = maxOf(lastPositionMs, position)
         return lastPositionMs
     }
