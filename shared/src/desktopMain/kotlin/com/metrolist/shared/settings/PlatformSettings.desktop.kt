@@ -689,13 +689,14 @@ internal class LinuxSecretServiceStore(
     private val legacyFile: File,
     private val secretToolPath: String? = findExecutable("secret-tool"),
     private val runCommand: (List<String>, String) -> CredentialCommandResult = { command, input ->
-        runCredentialCommand(command, input)
+        runLinuxCredentialCommand(command, input)
     },
     private val findSecretTool: () -> String? = { findExecutable("secret-tool") },
 ) : SecretStore {
     private val lock = Any()
     private val ioLock = Any()
     private val properties = mutableMapOf<String, String>()
+    private var lastLookupChars = 0
 
     // This is an overlay, not a replacement snapshot: unread keyring entries must survive partial writes.
     private var pending = loadProperties(legacyFile)
@@ -805,7 +806,8 @@ internal class LinuxSecretServiceStore(
                         val readBack = loadFromSecretService(tool)
                         if (readBack != recovered) {
                             credentialWarning(
-                                "Credential read-back mismatch expectedEntries=${recovered.size} actualEntries=${readBack.size}",
+                                "Credential read-back mismatch expectedEntries=${recovered.size} actualEntries=${readBack.size} " +
+                                    "expectedChars=${payload.length} actualChars=$lastLookupChars",
                             )
                             error("Secret Service read-back mismatch")
                         }
@@ -862,6 +864,7 @@ internal class LinuxSecretServiceStore(
 
     private fun loadFromSecretService(tool: String): Map<String, String> {
         val (exit, output, error) = runCommand(listOf(tool, "lookup") + attributes, "")
+        lastLookupChars = output.length
         val text =
             when {
                 exit == 0 && output.isNotBlank() -> {
@@ -1211,11 +1214,7 @@ internal fun runCredentialCommand(
     input: String = "",
     timeoutMs: Long = 30_000L,
 ): CredentialCommandResult {
-    val deadline =
-        minOf(
-            System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs),
-            startupCredentialDeadline.get() ?: Long.MAX_VALUE,
-        )
+    val deadline = credentialDeadlineNanos(timeoutMs)
     if (deadline <= System.nanoTime()) throw CredentialServiceTimeoutException()
     val process = ProcessBuilder(command).start()
     val workers = Executors.newFixedThreadPool(3) { task -> Thread(task, "DesktopCredentialIO").apply { isDaemon = true } }
@@ -1242,6 +1241,12 @@ internal fun runCredentialCommand(
         workers.shutdownNow()
     }
 }
+
+internal fun credentialDeadlineNanos(timeoutMs: Long = 30_000L): Long =
+    minOf(
+        System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs),
+        startupCredentialDeadline.get() ?: Long.MAX_VALUE,
+    )
 
 internal fun mergeFallbackSecrets(
     secure: Properties,
