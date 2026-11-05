@@ -531,6 +531,7 @@ internal suspend fun MusicDatabase.visibleHistoryRows(
                     }.orEmpty()
             val distinctSongs =
                 "AND e.id = (SELECT latest.id FROM event latest WHERE latest.songId = e.songId " +
+                    "AND latest.timestamp BETWEEN ${sinceMs ?: Long.MIN_VALUE} AND ${untilMs ?: Long.MAX_VALUE} " +
                     "ORDER BY latest.timestamp DESC, latest.remoteOrder DESC, latest.id DESC LIMIT 1)"
             val search = historySearch(query)
             val order = historyOrder(sortMode, direction)

@@ -295,16 +295,16 @@ class HistoryQueryTest {
         }
 
     @Test
-    fun keysetPagesRetainTimestampTiesAndSkipBlockedRowsWithoutTruncation() =
+    fun keysetPagesReturnDistinctSongsAndSkipBlockedRowsWithoutTruncation() =
         databaseTest { db ->
             val song = SongItem("visible", "Visible", null, emptyList(), null)
             db.withDatabaseTransaction {
-                repeat(305) { db.recordHistoryPlay(song, 1000, playTimeMs = 1) }
+                repeat(305) { index -> db.recordHistoryPlay(song.copy(id = "visible-$index"), 1000, playTimeMs = 1) }
+                repeat(2) { db.recordHistoryPlay(song, 1000, playTimeMs = 1) }
                 repeat(310) { db.recordHistoryPlay(song.copy(id = "blocked"), 2000, playTimeMs = 1) }
                 db.recordHistoryPlay(song, 500, playTimeMs = 1)
             }
             Settings.shared.dislikedSongIds = "blocked"
-            val expected = db.history().visibleHistory()
             val loaded = mutableListOf<StoredHistoryRow>()
             var cursor: HistoryCursor? = null
             do {
@@ -312,9 +312,22 @@ class HistoryQueryTest {
                 loaded += page
                 cursor = page.lastOrNull()?.let { HistoryCursor(it.playedAt, it.id) }
             } while (page.size == 100)
-            assertEquals(expected, loaded)
-            assertEquals(306, loaded.map { it.id }.distinct().size)
-            assertEquals(305, db.recentVisibleHistory(Int.MAX_VALUE, 1000, 1000).size)
+            assertEquals(306, loaded.size)
+            assertEquals(loaded.size, loaded.map { it.songId }.distinct().size)
+            assertEquals(1, loaded.count { it.songId == "visible" })
+            assertEquals(306, db.recentVisibleHistory(Int.MAX_VALUE, 1000, 1000).size)
+        }
+
+    @Test
+    fun boundedHistoryKeepsLatestPlayWithinRequestedWindow() =
+        databaseTest { db ->
+            val song = SongItem("bounded", "Bounded", null, emptyList(), null)
+            db.recordHistoryPlay(song, 1000, playTimeMs = 1)
+            db.recordHistoryPlay(song, 2000, playTimeMs = 1)
+
+            val rows = db.recentVisibleHistory(10, sinceMs = 1000, untilMs = 1000)
+
+            assertEquals(listOf(1000L), rows.map { it.playedAt })
         }
 
     @Test
