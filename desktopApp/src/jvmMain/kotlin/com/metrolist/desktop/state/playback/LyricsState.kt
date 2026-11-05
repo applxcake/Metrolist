@@ -62,6 +62,7 @@ open class DesktopLyricsState internal constructor(
     var currentLyricsEntries by mutableStateOf<List<LyricsEntry>>(emptyList())
     var isLyricsLoading by mutableStateOf(false)
     var translationFailed by mutableStateOf(false)
+    var manualAiTranslationEnabled by mutableStateOf(false)
     var currentLyricsProvider by mutableStateOf<String?>(null)
     var currentLyricsOffsetMs by mutableStateOf(0)
     var showLyricsOffsetEditor by mutableStateOf(false)
@@ -133,6 +134,7 @@ open class DesktopLyricsState internal constructor(
         currentLyricsSongwriters = emptyList()
         currentLyricsEntries = emptyList()
         translationFailed = false
+        manualAiTranslationEnabled = false
         currentLyricsSongId = null
         isLyricsLoading = false
         currentLyricsProvider = null
@@ -212,6 +214,7 @@ open class DesktopLyricsState internal constructor(
         currentLyricsSongwriters = emptyList()
         currentLyricsEntries = emptyList()
         translationFailed = false
+        manualAiTranslationEnabled = false
         currentLyricsSongId = song.id
         currentLyricsProvider = null
         currentLyricsOffsetMs = 0
@@ -500,6 +503,7 @@ open class DesktopLyricsState internal constructor(
         providerResultsJob?.cancel()
         isLyricsLoading = true
         translationFailed = false
+        manualAiTranslationEnabled = false
         isProviderResultsLoading = false
         lyricsFetchJob =
             scope.launch {
@@ -573,6 +577,7 @@ open class DesktopLyricsState internal constructor(
         previousRetimeJob?.cancel()
         isLyricsLoading = false
         translationFailed = false
+        manualAiTranslationEnabled = false
         lyricsFetchJob =
             scope.launch {
                 withContext(Dispatchers.IO) {
@@ -598,6 +603,32 @@ open class DesktopLyricsState internal constructor(
             }
     }
 
+    fun setManualLyricsTranslation(enabled: Boolean) {
+        val songId = currentTrack()?.id ?: return
+        if (currentLyricsSongId != songId || currentLyricsEntries.isEmpty()) return
+        val entries = currentLyricsEntries
+        val requestId = ++lyricsRequestId
+        val previousFetchJob = lyricsFetchJob
+        val previousRetimeJob = lyricsRetimingJob
+        previousFetchJob?.cancel()
+        previousRetimeJob?.cancel()
+        lyricsRequestCacheOnly = false
+        manualAiTranslationEnabled = enabled
+        translationFailed = false
+        lyricsFetchJob =
+            scope.launch {
+                previousFetchJob?.join()
+                previousRetimeJob?.join()
+                if (currentTrack()?.id != songId || requestId != lyricsRequestId) return@launch
+                try {
+                    val enriched = enrichLyrics(songId, entries, requestId)
+                    if (currentTrack()?.id == songId && requestId == lyricsRequestId) currentLyricsEntries = enriched
+                } finally {
+                    if (currentTrack()?.id == songId && requestId == lyricsRequestId) isLyricsLoading = false
+                }
+            }
+    }
+
     private suspend fun enrichLyrics(
         songId: String,
         entries: List<LyricsEntry>,
@@ -611,6 +642,7 @@ open class DesktopLyricsState internal constructor(
                 lyricsRepository.enrichLyricsEntries(
                     songId,
                     entries,
+                    forceAiTranslation = manualAiTranslationEnabled,
                     allowRemoteTranslation = allowRemoteTranslation,
                     onDictionaryPreparation = onDictionaryPreparation,
                 ) { failed = true }

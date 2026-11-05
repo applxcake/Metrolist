@@ -1513,6 +1513,33 @@ class PlayerViewModel(
             }
     }
 
+    fun setManualLyricsTranslation(enabled: Boolean) {
+        val state = _uiState.value
+        val songId = state.currentSong?.id ?: return
+        if (state.lyrics.isEmpty()) return
+        lyricsRequestCacheOnly = false
+        val requestId = ++lyricsRequestId
+        val previousFetchJob = lyricsFetchJob
+        val previousRetimeJob = retimeLyricsJob
+        previousFetchJob?.cancel()
+        previousRetimeJob?.cancel()
+        _uiState.value = state.copy(manualAiTranslationEnabled = enabled, lyricsTranslationFailed = false)
+        lyricsFetchJob =
+            viewModelScope.launch {
+                previousFetchJob?.join()
+                previousRetimeJob?.join()
+                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
+                try {
+                    val enriched = enrichLyrics(songId, state.lyrics, requestId, forceAiTranslation = enabled)
+                    if (isCurrentLyricsRequest(songId, requestId)) {
+                        _uiState.value = _uiState.value.copy(lyrics = enriched)
+                    }
+                } finally {
+                    if (isCurrentLyricsRequest(songId, requestId)) _uiState.value = _uiState.value.copy(isLyricsLoading = false)
+                }
+            }
+    }
+
     private fun isCurrentLyricsRequest(
         songId: String,
         requestId: Long,

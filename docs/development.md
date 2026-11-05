@@ -186,7 +186,7 @@ Android, desktop and iOS use the shared settings registry. Appearance keeps them
 
 Slim bottom navigation hides every tab label, including the selected tab, and uses a 56 dp content height above system insets. Screen readers retain each tab's name and selected state. Check compact and wider bottom layouts, gesture and three-button navigation, tab changes and the mini-player. Wide navigation rails keep their labels.
 
-Playback keeps audio quality, speed, pitch and seeking under General, normalization, MetroEQ and crossfade under Sound, and queue options on their own page. The equalizer is also available from settings home. Content keeps language, filters and artwork sources on the main page and moves section visibility and automatic playlist shortcuts into Home and library. Lyrics keeps every display, timing and alignment control on its main page. Sliders that sit directly in a card provide an icon button that restores the preference default.
+Playback keeps audio quality, speed, pitch and seeking under General, normalization, MetroEQ and crossfade under Sound, and queue options on their own page. The equalizer is also available from settings home. Content keeps language, filters and artwork sources on the main page and moves section visibility and automatic playlist shortcuts into Home and library. Lyrics keeps every display, timing and alignment control on its main page. Its text color choice uses the theme by default or neutral white/black text for the current surface. Pinching the lyrics view changes the saved text size within the same 10 to 40 range as the settings slider. Sliders that sit directly in a card provide an icon button that restores the preference default.
 
 The settings shell owns navigation for registered pages, including platform-rendered pages. At 840 dp and wider, category selection and search replace the detail pane, and nested pages keep a Back action inside that pane. Hosts mark external actions explicitly, such as Android's system supported-links settings. Platform pages rendered inside the shell reuse its title and Back action. Their scroll containers remain active, but only a visible collapsing toolbar attaches its own nested-scroll connection.
 
@@ -199,6 +199,8 @@ Lyprio fetches remove a leading title-and-artist header only when the entire lin
 Shared lyrics HTTP reads retry a 503 response twice with 500 ms and 1 s backoff. They honor Retry-After within a five-second total wait budget and preserve cancellation. Lyprio keeps its protocol polling budget; exhausted 503 admission responses are expected service failures. iOS Sentry skips automatic 503 reports for Lyprio search, Paxsenix lyrics and LrcLib search. Other status codes, endpoints and malformed responses retain their diagnostics.
 
 The shared lyrics view keeps original lyrics visible when AI language detection or translation fails and shows the localized translation-unavailable message above them. The message follows the current request's failure state and clears on a successful retry or song change. Verify this on desktop and mobile with both synced and plain lyrics; provider success still requires a live account check.
+
+Manual translation enriches the displayed lyrics without fetching providers again. It retains the selected source, per-song offset and any video-retimed line and word boundaries on Android, desktop and iOS.
 
 The shared player keeps empty lyrics results loading until the request releases its deduplication key. A retry can start as soon as loading ends; successful requests remain deduplicated.
 

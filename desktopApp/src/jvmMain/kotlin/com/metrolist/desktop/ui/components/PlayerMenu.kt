@@ -150,7 +150,7 @@ fun LyricsActionsMenuCard(
     var respectAgentPositioning by remember { mutableStateOf(Settings.shared.respectAgentPositioning) }
     var showIntervalIndicator by remember { mutableStateOf(true) }
     var romanizeChecked by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
-    var aiTranslationChecked by remember { mutableStateOf(Settings.shared.lyricsAiTranslationEnabled) }
+    var aiTranslationChecked by remember(LyricsState.manualAiTranslationEnabled) { mutableStateOf(LyricsState.manualAiTranslationEnabled) }
     var showTranslationsChecked by remember { mutableStateOf(Settings.shared.lyricsShowTranslations) }
 
     // --- Edit Lyrics Dialog ---
@@ -421,7 +421,7 @@ fun LyricsActionsMenuCard(
                         colorScheme = colorScheme,
                         onCheckedChange = {
                             aiTranslationChecked = it
-                            Settings.shared.lyricsAiTranslationEnabled = it
+                            LyricsState.setManualLyricsTranslation(it)
                         },
                     )
 

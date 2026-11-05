@@ -83,7 +83,7 @@ val desktopFfmpegNatives =
     }
 
 val icu4jSource = configurations.create("icu4jSource") { isTransitive = false }
-dependencies.add(icu4jSource.name, "com.ibm.icu:icu4j:78.3")
+dependencies.add(icu4jSource.name, "com.ibm.icu:icu4j:79.1")
 val icu4jSourceJar = icu4jSource.elements.map { it.single().asFile }
 // RelativeDateTimeFormatter (history headings) and ULocale (content regions) need
 // locale, likely-subtag, plural, number and currency data; collation, break iteration, time zones, units, display
@@ -91,7 +91,7 @@ val icu4jSourceJar = icu4jSource.elements.map { it.single().asFile }
 // jar for every ICU locale, unit, and numeric/named style.
 val desktopIcu4j =
     tasks.register<Jar>("desktopIcu4j") {
-        archiveFileName.set("icu4j-78.3-relative-dates.jar")
+        archiveFileName.set("icu4j-79.1-relative-dates.jar")
         destinationDirectory.set(layout.buildDirectory.dir("platform-libs"))
         isPreserveFileTimestamps = false
         isReproducibleFileOrder = true
@@ -435,7 +435,7 @@ kotlin {
                 }
                 implementation(libs.ktor.client.darwin)
                 implementation(libs.sqlite.bundled)
-                implementation("no.synth:kmp-zip:1.0.0")
+                implementation("no.synth:kmp-zip:2.1.0")
             }
         }
     }

@@ -29,6 +29,36 @@ internal const val LYRICS_GAP_MIN_MS = 7000L
 internal const val LYRICS_GAP_START_LAG_MS = 310L
 internal const val LYRICS_GAP_END_LEAD_MS = 800L
 
+internal fun buildLyricsListItems(
+    lyrics: List<LyricsEntry>,
+    provider: String? = null,
+    songwriters: List<String> = emptyList(),
+): List<LyricsListItem> {
+    val lines = lyrics.mapIndexed { index, entry -> LyricsListItem.Line(index, entry) }
+    val timeline = buildLyricsTimelineItems(lines, lyrics)
+    return buildList {
+        var lastEndTime: Long? = null
+        if ((lyrics.firstOrNull()?.time ?: 0L) >= LYRICS_GAP_MIN_MS) {
+            add(LyricsListItem.Indicator(0L, lyrics.first().time - LYRICS_GAP_END_LEAD_MS, -1))
+        }
+        for (line in lines) {
+            val previousEnd = lastEndTime
+            if (previousEnd != null && line.entry.time - previousEnd >= LYRICS_GAP_MIN_MS) {
+                add(
+                    LyricsListItem.Indicator(
+                        previousEnd + LYRICS_GAP_START_LAG_MS,
+                        line.entry.time - LYRICS_GAP_END_LEAD_MS,
+                        line.index - 1,
+                    ),
+                )
+            }
+            add(line)
+            lastEndTime = maxOf(previousEnd ?: 0L, timeline[line.index].endTimeMs)
+        }
+        if (!provider.isNullOrEmpty() || songwriters.isNotEmpty()) add(LyricsListItem.Provider(provider, songwriters))
+    }
+}
+
 class LyricsItemIndex(
     val firstLineListIndex: Int,
     val lineListIndices: IntArray,
