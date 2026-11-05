@@ -119,4 +119,44 @@ class AudioOutputRecoveryTest {
             assertFalse(probe.observe(second * 1_000, second * 48_000, (second + 1) * 48_000, true))
         }
     }
+
+    @Test
+    fun a2dpStopRequiresFiveSecondsOfAcceptedPcmAndUsesTheRouteBudget() {
+        val pcm = earbuds.copy(pcmAccepted = true)
+        var state = AudioOutputRecoveryState()
+        for (time in listOf(0L, 42L, 1_000L, 4_999L)) {
+            val decision = decideAudioOutputRecovery(state, pcm, true, time, a2dpPlaying = false)
+            assertFalse(decision.rebuild)
+            state = decision.state
+        }
+        val stopped = decideAudioOutputRecovery(state, pcm, true, 5_000, a2dpPlaying = false)
+        assertTrue(stopped.rebuild)
+        assertEquals("a2dp_not_playing", stopped.reason)
+        assertFalse(decideAudioOutputRecovery(stopped.state, pcm, true, 500_000, a2dpPlaying = false).rebuild)
+    }
+
+    @Test
+    fun shortReconfigurationPauseBufferingMissingPermissionAndBackpressureResetA2dpTimer() {
+        val pcm = earbuds.copy(pcmAccepted = true)
+        val initial = decideAudioOutputRecovery(AudioOutputRecoveryState(), pcm, true, 0, a2dpPlaying = false).state
+        for (
+        (signal, eligible, playing) in
+        listOf(
+            Triple(pcm, true, true),
+            Triple(pcm, true, null),
+            Triple(pcm, false, false),
+            Triple(earbuds, true, false),
+            Triple(speaker, true, false),
+        )
+        ) {
+            val interrupted = decideAudioOutputRecovery(initial, signal, eligible, 42, a2dpPlaying = playing)
+            assertFalse(interrupted.rebuild)
+            assertEquals(null, interrupted.state.a2dpNotPlayingSinceMs)
+            val resumed = decideAudioOutputRecovery(interrupted.state, pcm.copy(initialRoute = true), true, 10_000, a2dpPlaying = false)
+            assertFalse(resumed.rebuild)
+        }
+        val poll = decideAudioOutputRecovery(initial, null, true, 4_000, a2dpPlaying = false)
+        assertEquals(0L, poll.state.a2dpNotPlayingSinceMs)
+        assertFalse(poll.rebuild)
+    }
 }

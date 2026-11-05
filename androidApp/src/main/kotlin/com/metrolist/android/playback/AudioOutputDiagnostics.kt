@@ -31,6 +31,7 @@ internal class DiagnosticAudioOutput(
     private var peak = 0
     private var silentFrames = 0L
     private var writtenBytes = 0L
+    private var sampledWrittenBytes = 0L
     private var probeAvailable = true
     private val bytesPerFrame = Integer.bitCount(config.channelMask) * 2
     private val pcm16 = config.encoding == C.ENCODING_PCM_16BIT
@@ -94,6 +95,7 @@ internal class DiagnosticAudioOutput(
         probe.reset()
         stallProbe.reset()
         writtenBytes = 0L
+        sampledWrittenBytes = 0L
         silentFrames = 0L
         peak = 0
         record("flush")
@@ -156,7 +158,12 @@ internal class DiagnosticAudioOutput(
                     writtenFrames = writtenBytes / bytesPerFrame,
                     expectProgress = playing && volume > 0f,
                 )
-        onOutputSignal(device.outputSignal(stalled))
+        onOutputSignal(
+            device.outputSignal(stalled).copy(
+                pcmAccepted = pcm16 && !config.isOffload && playing && volume > 0f && writtenBytes > sampledWrittenBytes,
+            ),
+        )
+        sampledWrittenBytes = writtenBytes
         record("sample")
         peak = 0
     }
@@ -225,6 +232,14 @@ internal fun AudioDeviceInfo?.outputSignal(stalled: Boolean = false): AudioOutpu
                     AudioDeviceInfo.TYPE_HEARING_AID,
                 ),
         stalled = stalled,
+        a2dpAddress =
+            if (this?.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+            ) {
+                address
+            } else {
+                null
+            },
     )
 
 // These signals request diagnostics only. Neither proves that the endpoint is audible.

@@ -334,6 +334,7 @@ class ExoPlaybackPlayer(
     private val progressWatchdog = PlaybackProgressWatchdog()
     private var audioOutputEnabled = true
     private var outputRecoveryState = AudioOutputRecoveryState()
+    private val a2dpMonitor = BluetoothA2dpMonitor(this.context) { maybeRecoverAudioOutput() }
 
     private fun createPlayer(
         bufferForPlaybackMs: Int = 2_000,
@@ -1186,6 +1187,7 @@ class ExoPlaybackPlayer(
 
     override fun release() {
         cancelScreenOffFocusRecovery()
+        a2dpMonitor.close()
         requestCounter++
         playbackTransitions.clear()
         cancelNextInternal()
@@ -2795,6 +2797,7 @@ class ExoPlaybackPlayer(
     }
 
     private fun maybeRecoverAudioOutput(signal: AudioOutputSignal? = null) {
+        if (signal?.routeId != null) a2dpMonitor.setRoute(signal.a2dpAddress)
         val decision =
             decideAudioOutputRecovery(
                 state = outputRecoveryState,
@@ -2805,6 +2808,7 @@ class ExoPlaybackPlayer(
                         !playbackTransitions.pending.value && !nextStarted && transitionGain == 1f &&
                         streamFailureState.subscriptionCount.value > 0,
                 nowMs = SystemClock.elapsedRealtime(),
+                a2dpPlaying = a2dpMonitor.playing,
             )
         outputRecoveryState = decision.state
         if (!decision.rebuild) return
@@ -2812,13 +2816,13 @@ class ExoPlaybackPlayer(
             "Android Bluetooth output recovery requested.",
             mapOf(
                 "outputRecoveryRouteId" to decision.state.routeId.toString(),
-                "outputRecoverySignal" to if (signal?.stalled == true) "timestamp_stalled" else "route_changed",
+                "outputRecoverySignal" to decision.reason.orEmpty(),
             ),
         )
         emitPlaybackFailure(
             PlaybackFailure(
                 stage = "audio_output",
-                message = "Bluetooth audio route changed or PCM output stalled",
+                message = "Bluetooth audio output failure: ${decision.reason}",
                 sourceName = "Media3",
                 videoId = currentResource?.videoId,
                 playbackInstanceId = currentInstance,
