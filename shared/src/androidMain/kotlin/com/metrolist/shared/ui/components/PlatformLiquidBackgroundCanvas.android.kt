@@ -537,6 +537,30 @@ private class ArtworkShaderRenderer {
         }
         val pad = ARTWORK_TEXTURE_PADDING.toFloat()
         val size = ARTWORK_TEXTURE_SIZE.toFloat()
+        if (image.width <= 64 && image.height <= 64) {
+            val pad = ARTWORK_TEXTURE_PADDING.toFloat()
+            val size = ARTWORK_TEXTURE_SIZE.toFloat()
+            val w = image.width
+            val h = image.height
+            val blurredImage = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val pixels = IntArray(w * h)
+            image.getPixels(pixels, 0, w, 0, 0, w, h)
+            blurArtworkPixels(pixels, w, h, 6, 6)
+            blurredImage.setPixels(pixels, 0, w, 0, 0, w, h)
+            val fastShader =
+                BitmapShader(blurredImage, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                    setLocalMatrix(
+                        Matrix().apply {
+                            setScale(size / w, size / h)
+                            postTranslate(pad, pad)
+                        },
+                    )
+                    setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
+                }
+            if (textures.size >= 4) textures.remove(textures.keys.first())
+            textures[key] = fastShader
+            return fastShader
+        }
         val side = ARTWORK_TEXTURE_SIZE + ARTWORK_TEXTURE_PADDING * 2
         val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
         val canvas = AndroidCanvas(bitmap)

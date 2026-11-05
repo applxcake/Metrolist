@@ -93,3 +93,197 @@ private fun Modifier.queueVerticalBlurTiramisu(
         }
     }
 }
+
+@Composable
+actual fun Modifier.artworkHorizontalProgressiveBlur(
+    leftStartFraction: Float,
+    leftEndFraction: Float,
+    rightStartFraction: Float,
+    rightEndFraction: Float,
+    maxRadius: Dp,
+    enabled: Boolean,
+): Modifier {
+    if (!enabled) return this
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        return artworkHorizontalProgressiveBlurTiramisu(
+            leftStartFraction,
+            leftEndFraction,
+            rightStartFraction,
+            rightEndFraction,
+            maxRadius,
+        )
+    }
+
+    return this.blur {
+        val w = size.width
+        if (w > 0.dp) {
+            val stops = mutableListOf<BlurStop>()
+            if (leftEndFraction > leftStartFraction) {
+                val leftMid = (leftStartFraction + leftEndFraction) / 2f
+                stops.add(BlurStop(fraction = leftStartFraction, radius = maxRadius))
+                stops.add(BlurStop(fraction = (leftStartFraction + leftMid) / 2f, radius = maxRadius * 0.65f))
+                stops.add(BlurStop(fraction = leftMid, radius = maxRadius * 0.35f))
+                stops.add(BlurStop(fraction = leftEndFraction, radius = 0.dp))
+            } else {
+                stops.add(BlurStop(fraction = 0f, radius = 0.dp))
+            }
+            val midFraction = (rightStartFraction + rightEndFraction) / 2f
+            stops.add(BlurStop(fraction = rightStartFraction, radius = 0.dp))
+            stops.add(BlurStop(fraction = (rightStartFraction + midFraction) / 2f, radius = maxRadius * 0.35f))
+            stops.add(BlurStop(fraction = midFraction, radius = maxRadius * 0.65f))
+            stops.add(BlurStop(fraction = rightEndFraction, radius = maxRadius))
+
+            blurRadiusSpec = BlurRadiusSpec.horizontalGradient(stops = stops)
+            edgeTreatment = BlurredEdgeTreatment.Unbounded
+        }
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun Modifier.artworkHorizontalProgressiveBlurTiramisu(
+    leftStartFraction: Float,
+    leftEndFraction: Float,
+    rightStartFraction: Float,
+    rightEndFraction: Float,
+    maxRadius: Dp,
+): Modifier {
+    val density = LocalDensity.current
+    val shaderH = remember { runCatching { RuntimeShader(PROGRESSIVE_BLUR_HORIZONTAL_H_SKSL) }.getOrNull() }
+    val shaderV = remember { runCatching { RuntimeShader(PROGRESSIVE_BLUR_HORIZONTAL_V_SKSL) }.getOrNull() }
+
+    if (shaderH == null || shaderV == null) {
+        return this
+    }
+
+    return this.graphicsLayer {
+        val w = size.width
+        val h = size.height
+        if (w > 0f && h > 0f) {
+            val maxRadiusPx = with(density) { maxRadius.toPx() }
+            val leftStartX = w * leftStartFraction
+            val leftEndX = w * leftEndFraction
+            val rightStartX = w * rightStartFraction
+            val rightEndX = w * rightEndFraction
+
+            shaderH.setFloatUniform("blurRadius", maxRadiusPx)
+            shaderH.setFloatUniform("crop", 0f, 0f, w, h)
+            shaderH.setFloatUniform("leftStartX", leftStartX)
+            shaderH.setFloatUniform("leftEndX", leftEndX)
+            shaderH.setFloatUniform("rightStartX", rightStartX)
+            shaderH.setFloatUniform("rightEndX", rightEndX)
+
+            val effectH = RenderEffect.createRuntimeShaderEffect(shaderH, "content")
+
+            shaderV.setFloatUniform("blurRadius", maxRadiusPx)
+            shaderV.setFloatUniform("crop", 0f, 0f, w, h)
+            shaderV.setFloatUniform("leftStartX", leftStartX)
+            shaderV.setFloatUniform("leftEndX", leftEndX)
+            shaderV.setFloatUniform("rightStartX", rightStartX)
+            shaderV.setFloatUniform("rightEndX", rightEndX)
+
+            val effectV = RenderEffect.createRuntimeShaderEffect(shaderV, "content")
+            val chained = RenderEffect.createChainEffect(effectV, effectH)
+
+            renderEffect = chained.asComposeRenderEffect()
+        }
+    }
+}
+
+@Composable
+actual fun Modifier.artworkVerticalProgressiveBlur(
+    topStartFraction: Float,
+    topEndFraction: Float,
+    bottomStartFraction: Float,
+    bottomEndFraction: Float,
+    maxRadius: Dp,
+    enabled: Boolean,
+): Modifier {
+    if (!enabled) return this
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        return artworkVerticalProgressiveBlurTiramisu(
+            topStartFraction,
+            topEndFraction,
+            bottomStartFraction,
+            bottomEndFraction,
+            maxRadius,
+        )
+    }
+
+    return this.blur {
+        val h = size.height
+        if (h > 0.dp) {
+            val stops = mutableListOf<BlurStop>()
+            if (topEndFraction > topStartFraction) {
+                val topMid = (topStartFraction + topEndFraction) / 2f
+                stops.add(BlurStop(fraction = topStartFraction, radius = maxRadius))
+                stops.add(BlurStop(fraction = (topStartFraction + topMid) / 2f, radius = maxRadius * 0.65f))
+                stops.add(BlurStop(fraction = topMid, radius = maxRadius * 0.35f))
+                stops.add(BlurStop(fraction = topEndFraction, radius = 0.dp))
+            } else {
+                stops.add(BlurStop(fraction = 0f, radius = 0.dp))
+            }
+            val midFraction = (bottomStartFraction + bottomEndFraction) / 2f
+            stops.add(BlurStop(fraction = bottomStartFraction, radius = 0.dp))
+            stops.add(BlurStop(fraction = (bottomStartFraction + midFraction) / 2f, radius = maxRadius * 0.35f))
+            stops.add(BlurStop(fraction = midFraction, radius = maxRadius * 0.65f))
+            stops.add(BlurStop(fraction = bottomEndFraction, radius = maxRadius))
+
+            blurRadiusSpec = BlurRadiusSpec.verticalGradient(stops = stops)
+            edgeTreatment = BlurredEdgeTreatment.Unbounded
+        }
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun Modifier.artworkVerticalProgressiveBlurTiramisu(
+    topStartFraction: Float,
+    topEndFraction: Float,
+    bottomStartFraction: Float,
+    bottomEndFraction: Float,
+    maxRadius: Dp,
+): Modifier {
+    val density = LocalDensity.current
+    val shaderH = remember { runCatching { RuntimeShader(PROGRESSIVE_BLUR_VERTICAL_H_SKSL) }.getOrNull() }
+    val shaderV = remember { runCatching { RuntimeShader(PROGRESSIVE_BLUR_VERTICAL_V_SKSL) }.getOrNull() }
+
+    if (shaderH == null || shaderV == null) {
+        return this
+    }
+
+    return this.graphicsLayer {
+        val w = size.width
+        val h = size.height
+        if (w > 0f && h > 0f) {
+            val maxRadiusPx = with(density) { maxRadius.toPx() }
+            val topStartY = h * topStartFraction
+            val topEndY = h * topEndFraction
+            val bottomStartY = h * bottomStartFraction
+            val bottomEndY = h * bottomEndFraction
+
+            shaderH.setFloatUniform("blurRadius", maxRadiusPx)
+            shaderH.setFloatUniform("crop", 0f, 0f, w, h)
+            shaderH.setFloatUniform("topStartY", topStartY)
+            shaderH.setFloatUniform("topEndY", topEndY)
+            shaderH.setFloatUniform("bottomStartY", bottomStartY)
+            shaderH.setFloatUniform("bottomEndY", bottomEndY)
+
+            val effectH = RenderEffect.createRuntimeShaderEffect(shaderH, "content")
+
+            shaderV.setFloatUniform("blurRadius", maxRadiusPx)
+            shaderV.setFloatUniform("crop", 0f, 0f, w, h)
+            shaderV.setFloatUniform("topStartY", topStartY)
+            shaderV.setFloatUniform("topEndY", topEndY)
+            shaderV.setFloatUniform("bottomStartY", bottomStartY)
+            shaderV.setFloatUniform("bottomEndY", bottomEndY)
+
+            val effectV = RenderEffect.createRuntimeShaderEffect(shaderV, "content")
+            val chained = RenderEffect.createChainEffect(effectV, effectH)
+
+            renderEffect = chained.asComposeRenderEffect()
+        }
+    }
+}

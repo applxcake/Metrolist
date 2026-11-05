@@ -128,6 +128,7 @@ internal data class ArtworkBackdropStyle(
     val mirrorSeam: Float = 0f,
     val mirrorFadeStart: Float = 0f,
     val pendingScrimAlpha: Float = scrimAlpha,
+    val cropOverride: FloatArray? = null,
 )
 
 internal fun artworkCrop(
@@ -136,6 +137,9 @@ internal fun artworkCrop(
     ratio: Float,
     style: ArtworkBackdropStyle,
 ): FloatArray {
+    if (style.cropOverride != null) {
+        return style.cropOverride
+    }
     val imageHeight = if (style.mirrorSeam > 0f) height * style.mirrorSeam else max(height, width / ratio)
     val imageWidth = imageHeight * ratio
     return floatArrayOf(
@@ -170,11 +174,21 @@ internal fun BlurredArtworkBackground(
     mirrorSeam: Float = 0f,
     mirrorFadeStart: Float = 0f,
     pendingScrimAlpha: Float = scrimAlpha,
+    cropOverride: FloatArray? = null,
 ) {
     PlatformArtworkBackgroundCanvas(
         artwork,
         modifier,
-        ArtworkBackdropStyle(blurRadiusPx, scrimAlpha, lyricsGradient, verticalBias, mirrorSeam, mirrorFadeStart, pendingScrimAlpha),
+        ArtworkBackdropStyle(
+            blurRadiusPx = blurRadiusPx,
+            scrimAlpha = scrimAlpha,
+            lyricsGradient = lyricsGradient,
+            verticalBias = verticalBias,
+            mirrorSeam = mirrorSeam,
+            mirrorFadeStart = mirrorFadeStart,
+            pendingScrimAlpha = pendingScrimAlpha,
+            cropOverride = cropOverride,
+        ),
     )
 }
 
