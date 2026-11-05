@@ -121,6 +121,19 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
             ) { settings.lyricsHideStatusBarInFullscreen = it }
         }
         group("display", stringResource(Res.string.lyrics_display)) {
+            val colorChoices =
+                listOf(
+                    SettingsChoice("Theme", stringResource(Res.string.lyrics_color_follow_theme)),
+                    SettingsChoice("Neutral", stringResource(Res.string.theme_palette_neutral)),
+                )
+            val colorChoice = if (settings.lyricsNeutralColor) "Neutral" else "Theme"
+            choice(
+                id = "lyricsColor",
+                title = stringResource(Res.string.lyrics_text_color),
+                valueLabel = colorChoices.first { it.id == colorChoice }.label,
+                choices = colorChoices,
+                selectedChoiceId = colorChoice,
+            ) { settings.lyricsNeutralColor = it == "Neutral" }
             choice(
                 id = "lyricsAnimation",
                 title = stringResource(Res.string.lyrics_animation_style),

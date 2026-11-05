@@ -73,6 +73,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -220,6 +221,12 @@ fun LyricsView(
     isVisible: Boolean = true,
     isLiquidBackground: Boolean = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.LIQUID,
 ) {
+    val textColor =
+        if (Settings.shared.lyricsNeutralColor) {
+            if (textColor.luminance() > 0.5f) Color.White else Color.Black
+        } else {
+            textColor
+        }
     val effectiveOffsetMs = LyricsUtils.combinedLyricsOffsetMs(timingOffsetMs, Settings.shared.globalLyricsOffsetMs)
     val isPlusLighter = isLiquidBackground && Settings.shared.lyricsPlusLighter
     val selection = selectionState ?: remember(songId, lyrics) { LyricsSelectionState() }

@@ -184,7 +184,7 @@ internal fun ExpressiveWordAnimation(
     useFixedTone: Boolean = true,
 ) {
     val tone =
-        if (useFixedTone) {
+        if (useFixedTone && !Settings.shared.lyricsNeutralColor) {
             MaterialTheme.colorScheme.run { if (expressiveAccent.luminance() > 0.5f) primaryFixed else onPrimaryFixedVariant }
         } else {
             expressiveAccent

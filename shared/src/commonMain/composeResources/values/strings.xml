@@ -3008,6 +3008,8 @@
     <!-- Translators: Option or section label for simple style in the settings. -->
     <string name="simple_style">Simple</string>
     <!-- Translators: Label for text size in the lyrics. -->
+    <string name="lyrics_text_color">Lyrics text color</string>
+    <string name="lyrics_color_follow_theme">Follow theme</string>
     <string name="lyrics_text_size">Lyrics text size</string>
     <!-- Translators: Label for line spacing in the lyrics. -->
     <string name="lyrics_line_spacing">Lyrics line spacing</string>

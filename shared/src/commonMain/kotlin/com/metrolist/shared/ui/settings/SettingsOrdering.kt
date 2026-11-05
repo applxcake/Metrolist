@@ -128,7 +128,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                 }
 
                 SettingsPageId.LYRICS to "display" -> {
-                    listOf("lyricsTextSize", "lyricsAnimation", "lyricsLineSpacing", "subtitleTextSize")
+                    listOf("lyricsTextSize", "lyricsColor", "lyricsAnimation", "lyricsLineSpacing", "subtitleTextSize")
                 }
 
                 SettingsPageId.LYRICS to "accessibility" -> {
