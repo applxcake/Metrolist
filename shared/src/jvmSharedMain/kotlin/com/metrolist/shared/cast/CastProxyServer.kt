@@ -124,7 +124,7 @@ internal class CastProxyServer(
     val port: Int
         get() = server.localPort
 
-    init {
+    private val acceptThread =
         thread(name = "cast-media-accept", isDaemon = true) {
             while (!closed) {
                 val socket = runCatching { server.accept() }.getOrNull() ?: break
@@ -150,7 +150,6 @@ internal class CastProxyServer(
                 }
             }
         }
-    }
 
     fun mediaUrl(): String {
         val rawHost = requireNotNull(localAddress.hostAddress).substringBefore('%')
@@ -322,7 +321,11 @@ internal class CastProxyServer(
 
     override fun close() {
         closed = true
-        runCatching { server.close() }
+        runCatching {
+            server.close()
+            // The JDK can defer closing the listener until the blocked accept call exits.
+            if (Thread.currentThread() !== acceptThread) acceptThread.join(ACCEPT_THREAD_JOIN_TIMEOUT_MS)
+        }
         workers.shutdownNow()
         sockets.forEach(::closeClient)
         calls.forEach(Call::cancel)
@@ -330,6 +333,7 @@ internal class CastProxyServer(
 }
 
 private const val PROXY_BACKLOG = 8
+private const val ACCEPT_THREAD_JOIN_TIMEOUT_MS = 2_000L
 
 internal fun validatedGoogleVideoUrl(value: String): String {
     val uri = URI(value)
