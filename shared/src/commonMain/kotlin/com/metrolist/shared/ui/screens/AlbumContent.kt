@@ -47,10 +47,10 @@ import com.metrolist.shared.ui.components.AlbumHeader
 import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
 import com.metrolist.shared.ui.components.CollectionHeaderNavigation
 import com.metrolist.shared.ui.components.GroupedListItem
-import com.metrolist.shared.ui.components.HeaderPlaybackButtons
 import com.metrolist.shared.ui.components.InlineSearchRow
 import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.OtherVersionItem
+import com.metrolist.shared.ui.components.PlaylistHeaderActions
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.menu.onSecondaryClick
@@ -83,6 +83,8 @@ fun AlbumContent(
     onPlayAll: (List<SongItem>) -> Unit,
     onShuffle: (List<SongItem>) -> Unit,
     onMoreOptions: (() -> Unit)? = null,
+    isFavorite: Boolean = false,
+    onFavorite: (() -> Unit)? = null,
     onArtistClick: (String) -> Unit,
     onTrackClick: (SongItem, List<SongItem>, Int) -> Unit,
     onTrackMenuClick: (SongItem) -> Unit,
@@ -163,15 +165,17 @@ fun AlbumContent(
                 val isWide = maxWidth >= 960.dp
                 val isMedium = maxWidth >= 600.dp && !isWide
                 val playbackActions: @Composable (() -> Unit)? =
-                    if (showPlayback) {
+                    if (showPlayback || onFavorite != null) {
                         {
-                            HeaderPlaybackButtons(
+                            PlaylistHeaderActions(
                                 onPlayAll = { onPlayAll(displayedSongs) },
                                 onShuffle = { onShuffle(displayedSongs) },
                                 playLabel = text.play,
                                 shuffleLabel = text.shuffle,
                                 buttonHeight = if (isWide) 48.dp else 40.dp,
-                                modifier = Modifier.fillMaxWidth(),
+                                showPlayback = showPlayback,
+                                isFavorite = isFavorite,
+                                onFavorite = onFavorite,
                             )
                         }
                     } else {

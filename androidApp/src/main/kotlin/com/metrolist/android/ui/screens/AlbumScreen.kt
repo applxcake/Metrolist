@@ -357,6 +357,8 @@ fun AlbumScreen(
                                 }
                             },
                             onMoreOptions = { showMenu = true },
+                            isFavorite = isFavorite,
+                            onFavorite = { viewModel.toggleFavorite(info, songs) }.takeIf { albumInfo != null },
                             onArtistClick = onArtistClick,
                             onTrackLongClick = { song -> selection.begin(song.id) },
                             trackTrailingContent = { song, _ ->
