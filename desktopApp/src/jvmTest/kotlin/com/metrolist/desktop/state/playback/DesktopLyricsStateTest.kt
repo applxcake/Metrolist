@@ -6,6 +6,7 @@ import com.metrolist.shared.api.lyrics.MlxBuilder
 import com.metrolist.shared.api.lyrics.MlxWord
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.CounterpartSegment
+import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_OMV
@@ -38,6 +39,32 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopLyricsStateTest {
+    @Test
+    fun translatingTheDisplayedSourceDoesNotFetchOrResetItsTimeline() {
+        var calls = 0
+        withLyricsState(fetch = {
+            calls++
+            LyricsWithProvider("[00:01]Automatic", "LRCLIB")
+        }) {
+            state.fetchLyrics(song)
+            awaitJobs()
+            state.currentLyrics = "[00:02]Selected"
+            state.currentLyricsProvider = "Chosen"
+            state.currentLyricsEntries = listOf(LyricsEntry(7000, "Selected"))
+            state.mvLyricsRetimed = true
+            val before = calls
+            state.setManualLyricsTranslation(true)
+            awaitJobs()
+            assertEquals(before, calls)
+            assertEquals("Chosen", state.currentLyricsProvider)
+            assertEquals("[00:02]Selected", state.currentLyrics)
+            assertEquals(7000L, state.currentLyricsEntries.single().time)
+            assertTrue(state.mvLyricsRetimed)
+            assertTrue(state.manualAiTranslationEnabled)
+            assertFalse(state.isLyricsLoading)
+        }
+    }
+
     @Test
     fun cacheOnlyLyricsDoNotStartVideoRetiming() =
         withLyricsState {

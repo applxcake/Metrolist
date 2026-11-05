@@ -381,7 +381,7 @@ class AndroidPlayerPlatform(
             isProviderResultsLoading = uiState.isLyricsProviderResultsLoading,
             onDismiss = onDismiss,
             onManualAiTranslationChange = { enabled ->
-                currentSong?.let { song -> viewModel.loadLyrics(song = song, forceAiTranslation = enabled) }
+                viewModel.setManualLyricsTranslation(enabled)
             },
             onRefetchLyrics = { customTitle, customArtist ->
                 currentSong?.let { song ->
@@ -430,7 +430,7 @@ class AndroidPlayerPlatform(
                 onDismiss()
             },
             onNewAiTranslation = {
-                currentSong?.let { song -> viewModel.loadLyrics(song = song, skipCache = true, forceAiTranslation = true) }
+                viewModel.setManualLyricsTranslation(true)
             },
         )
     }

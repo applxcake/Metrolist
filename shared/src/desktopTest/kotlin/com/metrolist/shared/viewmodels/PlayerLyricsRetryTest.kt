@@ -62,6 +62,81 @@ import kotlin.test.assertTrue
 
 class PlayerLyricsRetryTest {
     @Test
+    fun manualTranslationKeepsTheChosenSourceAndItsVideoTimeline() {
+        lateinit var repository: LyricsRepository
+        withLyricsPlayer(onRepository = { repository = it }) { vm, controller, database, requests ->
+            val song = requireNotNull(controller.state.value.currentSong)
+            val source = "[00:02]Chosen lyrics"
+            vm.selectLyricsProviderResult(
+                song.id,
+                LyricsProviderResult(LyricsProvider.LYRICSPLUS, "Chosen", source, LyricsTimingKind.LINE_SYNCED),
+            )
+            vm.uiState.first { it.lyricsUserSelected && it.rawLyrics == source }
+            controller.state.value = controller.state.value.copy(isVideoModeActive = true)
+            val retimed = vm.uiState.first { it.mvLyricsRetimed }
+            Settings.shared.lyricsAiTranslationEnabled = true
+            Settings.shared.lyricsAiActivationMode = "Manual"
+            Settings.shared.lyricsAiTargetLanguage = "fr"
+            val cached = requireNotNull(database.dao().cachedLyrics(song.id))
+            database.dao().saveLyrics(
+                cached.copy(
+                    translatedLyrics = "Paroles choisies",
+                    translationLanguage = "fr",
+                    translationMode = Settings.shared.lyricsAiTranslationMode,
+                    translationSourceHash = "Chosen lyrics".hashCode().toString(),
+                    translationConfigKey = repository.buildTranslationConfigKey() + "|passages-v1|true",
+                ),
+            )
+            val providerRequests = requests.toList()
+
+            vm.setManualLyricsTranslation(true)
+            val translated = vm.uiState.first { it.lyrics.singleOrNull()?.translatedText == "Paroles choisies" }
+            assertEquals(source, translated.rawLyrics)
+            assertEquals("Chosen", translated.lyricsProvider)
+            assertTrue(translated.lyricsUserSelected)
+            assertTrue(translated.mvLyricsRetimed)
+            assertTrue(translated.manualAiTranslationEnabled)
+            assertEquals(retimed.lyrics.map { it.time }, translated.lyrics.map { it.time })
+            assertEquals(providerRequests, requests.toList())
+            assertEquals(source, database.dao().cachedLyrics(song.id)?.lyrics)
+        }
+    }
+
+    @Test
+    fun aTranslationCompletionCannotReplaceANewerSourceSelection() {
+        val preparing = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        withLyricsPlayer(prepareJapaneseDictionary = {
+            preparing.complete(Unit)
+            withContext(NonCancellable) { release.await() }
+            false
+        }) { vm, controller, _, _ ->
+            try {
+                val song = requireNotNull(controller.state.value.currentSong)
+                vm.selectLyricsProviderResult(
+                    song.id,
+                    LyricsProviderResult(LyricsProvider.LYRICSPLUS, "First", "あい", LyricsTimingKind.UNSYNCED),
+                )
+                vm.uiState.first { it.rawLyrics == "あい" }
+                Settings.shared.lyricsRomanizationEnabled = true
+                Settings.shared.lyricsRomanizeLanguages = "Japanese:true"
+                vm.setManualLyricsTranslation(true)
+                preparing.await()
+                vm.selectLyricsProviderResult(
+                    song.id,
+                    LyricsProviderResult(LyricsProvider.LYRICSPLUS, "Second", "New selection", LyricsTimingKind.UNSYNCED),
+                )
+                release.complete(Unit)
+                val selected = vm.uiState.first { it.rawLyrics == "New selection" }
+                assertEquals("Second", selected.lyricsProvider)
+                assertEquals("New selection", selected.lyrics.single().text)
+            } finally {
+                release.complete(Unit)
+            }
+        }
+    }
+
+    @Test
     fun cacheOnlyPlayerLineKeepsSavedLyricsUntilTheLyricsViewRequestsProviders() =
         withLyricsPlayer(audioResponse = { LyricsWithProvider("[00:02]Fetched lyrics", "LRCLIB") }) { vm, controller, database, requests ->
             val song = requireNotNull(controller.state.value.currentSong)
@@ -1068,6 +1143,7 @@ class PlayerLyricsRetryTest {
         }
 
     private fun withLyricsPlayer(
+        onRepository: (LyricsRepository) -> Unit = {},
         audioResponse: (suspend (LyricsProvider) -> LyricsWithProvider?)? = null,
         prepareJapaneseDictionary: suspend () -> Boolean = { error("Unexpected dictionary preparation") },
         videoResponse: suspend () -> LyricsWithProvider = {
@@ -1129,7 +1205,7 @@ class PlayerLyricsRetryTest {
                             LyricsTranslationClient(client),
                             database.dao(),
                             prepareJapaneseDictionary = prepareJapaneseDictionary,
-                        ),
+                        ).also(onRepository),
                         AnimatedArtworkService(client),
                         MusicVideoResolver(
                             counterpartLookup = {
