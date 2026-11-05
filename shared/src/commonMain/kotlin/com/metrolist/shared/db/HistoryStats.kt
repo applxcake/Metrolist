@@ -529,6 +529,9 @@ internal suspend fun MusicDatabase.visibleHistoryRows(
                     ?.let {
                         "AND e.timestamp <= ${it.playedAt} AND (e.timestamp < ${it.playedAt} OR e.remoteOrder < ${it.remoteOrder} OR (e.remoteOrder = ${it.remoteOrder} AND e.id < ${it.id}))"
                     }.orEmpty()
+            val distinctSongs =
+                "AND e.id = (SELECT latest.id FROM event latest WHERE latest.songId = e.songId " +
+                    "ORDER BY latest.timestamp DESC, latest.remoteOrder DESC, latest.id DESC LIMIT 1)"
             val search = historySearch(query)
             val order = historyOrder(sortMode, direction)
             dao()
@@ -545,7 +548,7 @@ internal suspend fun MusicDatabase.visibleHistoryRows(
                         sinceMs ?: Long.MIN_VALUE,
                         untilMs ?: Long.MAX_VALUE,
                         catalogArtistIds,
-                        "$cursor ${search.first} ORDER BY $order LIMIT $limit OFFSET $offset",
+                        "$cursor $distinctSongs ${search.first} ORDER BY $order LIMIT $limit OFFSET $offset",
                         suffixArgs = search.second,
                     ),
                 ).map { it.toStoredHistoryRow() }
