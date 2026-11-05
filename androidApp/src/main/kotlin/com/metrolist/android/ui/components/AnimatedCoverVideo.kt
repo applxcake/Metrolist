@@ -245,7 +245,7 @@ fun AnimatedCoverVideo(
         AndroidView(
             factory = { viewContext ->
                 AspectRatioFrameLayout(viewContext).apply {
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     addView(
                         TextureView(viewContext).apply {
                             isOpaque = false
@@ -297,7 +297,7 @@ fun AnimatedCoverVideo(
                         FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT,
-                            Gravity.CENTER,
+                            Gravity.TOP or Gravity.CENTER_HORIZONTAL,
                         ),
                     )
                 }

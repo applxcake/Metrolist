@@ -689,17 +689,7 @@ fun PlayerScreen(
             if (isCanvasBackdropVisible) {
                 Color.White
             } else {
-                when (playerBackground) {
-                    PlayerBackgroundStyle.BLURRED_ARTWORK,
-                    PlayerBackgroundStyle.LIQUID,
-                    -> if (currentSong?.displayThumbnail != null) Color.White else MaterialTheme.colorScheme.onSurface
-
-                    PlayerBackgroundStyle.GRADIENT,
-                    PlayerBackgroundStyle.ANIMATED_GRADIENT,
-                    -> Color.White
-
-                    PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.onSurface
-                }
+                MaterialTheme.colorScheme.onSurface
             },
         animationSpec = if (!playerContentState.isActive) snap() else spring(),
         label = "TextBackgroundColor",
@@ -751,7 +741,10 @@ fun PlayerScreen(
         if (isCanvasBackdropVisible) {
             Pair(Color.Black.copy(alpha = 0.2f), Color.White)
         } else {
-            Pair(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+            Pair(
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                MaterialTheme.colorScheme.onPrimaryContainer,
+            )
         }
 
     val palette = MaterialTheme.colorScheme
@@ -888,23 +881,22 @@ fun PlayerScreen(
             var playerRootHeightPx by remember { mutableFloatStateOf(0f) }
             var songTitleTopPx by remember { mutableFloatStateOf(Float.NaN) }
             var artistBottomPx by remember { mutableFloatStateOf(Float.NaN) }
+            val density = LocalDensity.current
             val fullscreenTransitionBounds =
-                remember {
+                remember(density) {
                     derivedStateOf {
                         if (
                             playerRootHeightPx > 0f &&
-                            !songTitleTopPx.isNaN() &&
-                            !artistBottomPx.isNaN()
+                            !songTitleTopPx.isNaN()
                         ) {
-                            val start =
-                                (
-                                    (songTitleTopPx - playerRootHeightPx * FULLSCREEN_TITLE_TRANSITION_OFFSET_FRACTION) /
-                                        playerRootHeightPx
-                                ).coerceIn(0f, 0.85f)
+                            val gapPx = with(density) { 16.dp.toPx() }
                             val end =
-                                (artistBottomPx / playerRootHeightPx)
-                                    .coerceAtLeast(start + FULLSCREEN_MIN_FADE_SPAN_FRACTION)
-                                    .coerceIn(start, 1f)
+                                (
+                                    (songTitleTopPx - gapPx) / playerRootHeightPx
+                                ).coerceIn(0.40f, FULLSCREEN_PORTRAIT_MAX_SEAM)
+                            val start =
+                                (end - FULLSCREEN_MIN_FADE_SPAN_FRACTION)
+                                    .coerceIn(0.24f, FULLSCREEN_PORTRAIT_MAX_FADE_START)
                             FullscreenTransitionBounds(
                                 bottomTransitionStartFraction = start,
                                 bottomTransitionEndFraction = end,
@@ -1307,14 +1299,14 @@ fun PlayerScreen(
                                                                         colors =
                                                                             ToggleButtonDefaults.colors(
                                                                                 containerColor =
-                                                                                    MaterialTheme.colorScheme.surfaceVariant.copy(
+                                                                                    MaterialTheme.colorScheme.primaryContainer.copy(
                                                                                         alpha = 0.5f,
                                                                                     ),
                                                                                 contentColor = textBackgroundColor.copy(alpha = 0.7f),
                                                                                 checkedContainerColor = MaterialTheme.colorScheme.primary,
                                                                                 checkedContentColor = MaterialTheme.colorScheme.onPrimary,
                                                                                 disabledContainerColor =
-                                                                                    MaterialTheme.colorScheme.surfaceVariant.copy(
+                                                                                    MaterialTheme.colorScheme.primaryContainer.copy(
                                                                                         alpha = 0.3f,
                                                                                     ),
                                                                                 disabledContentColor =
@@ -1394,14 +1386,14 @@ fun PlayerScreen(
                                                                         colors =
                                                                             ToggleButtonDefaults.colors(
                                                                                 containerColor =
-                                                                                    MaterialTheme.colorScheme.surfaceVariant.copy(
+                                                                                    MaterialTheme.colorScheme.primaryContainer.copy(
                                                                                         alpha = 0.5f,
                                                                                     ),
                                                                                 contentColor = textBackgroundColor.copy(alpha = 0.7f),
                                                                                 checkedContainerColor = MaterialTheme.colorScheme.primary,
                                                                                 checkedContentColor = MaterialTheme.colorScheme.onPrimary,
                                                                                 disabledContainerColor =
-                                                                                    MaterialTheme.colorScheme.surfaceVariant.copy(
+                                                                                    MaterialTheme.colorScheme.primaryContainer.copy(
                                                                                         alpha = 0.3f,
                                                                                     ),
                                                                                 disabledContentColor =
@@ -1505,7 +1497,7 @@ fun PlayerScreen(
                                                         colors =
                                                             IconButtonDefaults.filledIconButtonColors(
                                                                 containerColor =
-                                                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
                                                                 contentColor = textBackgroundColor,
                                                             ),
                                                         modifier =
@@ -1540,7 +1532,9 @@ fun PlayerScreen(
                                                                             if (castState.isConnected) {
                                                                                 MaterialTheme.colorScheme.primary
                                                                             } else {
-                                                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                                                                MaterialTheme.colorScheme.primaryContainer.copy(
+                                                                                    alpha = 0.5f,
+                                                                                )
                                                                             },
                                                                         contentColor =
                                                                             if (castState.isConnected) {
@@ -1706,7 +1700,18 @@ fun PlayerScreen(
                                     )
                                 }
 
-                                Spacer(modifier = Modifier.height(if (showLyricsOffsetEditor || compactPortraitHeight) 8.dp else 24.dp))
+                                Spacer(
+                                    modifier =
+                                        Modifier.height(
+                                            if (showLyricsOffsetEditor || compactPortraitHeight) {
+                                                8.dp
+                                            } else if (usesFullscreenThumbnail) {
+                                                16.dp
+                                            } else {
+                                                24.dp
+                                            },
+                                        ),
+                                )
 
                                 Row(
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1933,6 +1938,8 @@ fun PlayerScreen(
                                                 compactPortraitHeight
                                             ) {
                                                 12.dp
+                                            } else if (usesFullscreenThumbnail) {
+                                                16.dp
                                             } else {
                                                 24.dp
                                             },
@@ -1968,6 +1975,8 @@ fun PlayerScreen(
                                                             compactPortraitHeight
                                                         ) {
                                                             8.dp
+                                                        } else if (usesFullscreenThumbnail) {
+                                                            16.dp
                                                         } else {
                                                             24.dp
                                                         },
@@ -2102,7 +2111,12 @@ fun PlayerScreen(
                                     enter = canvasControlsEnter,
                                     exit = canvasControlsExit,
                                 ) {
-                                    Spacer(modifier = Modifier.height(QueuePeekHeight + 32.dp))
+                                    Spacer(
+                                        modifier =
+                                            Modifier.height(
+                                                QueuePeekHeight + if (usesFullscreenThumbnail) 16.dp else 32.dp,
+                                            ),
+                                    )
                                 }
                                 lyricsFullscreenTransition.AnimatedVisibility(
                                     visible = { expanded ->
