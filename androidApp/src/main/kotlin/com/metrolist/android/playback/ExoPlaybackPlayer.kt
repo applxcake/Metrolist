@@ -1419,8 +1419,6 @@ class ExoPlaybackPlayer(
                     bufferForPlaybackMs = SWITCH_READY_BUFFER_MS.toInt(),
                     role = AndroidPlaybackPlayerRole.SECONDARY,
                 )
-            // Sharing the output session keeps Android audio effects consistent during overlap and promotion.
-            exo.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
             normalizationProcessors[candidate]?.resource = resource
             var candidateAudioSource: SeekableMediaSource? = null
             var candidateVideoSource: SeekableMediaSource? = null
@@ -2207,8 +2205,6 @@ class ExoPlaybackPlayer(
                     candidate.volume = 0f
                     setPlaybackParameters(candidate, currentTempoPitch())
                     candidate.setPreferredAudioDevice(preferredAudioDevice)
-                    // A new ExoPlayer generates its own session unless we explicitly reuse the old one.
-                    if (!freshAudioSession) previousPlayer.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
                     candidate.playWhenReady = !stalledSourceReplacement && warmingPlayback()
                     val preparation =
                         if (stalledSourceReplacement) {

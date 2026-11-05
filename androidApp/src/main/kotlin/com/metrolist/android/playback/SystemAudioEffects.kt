@@ -36,7 +36,7 @@ internal class SystemAudioEffects(
             if (id == next) return
             val previous = id
             id = next
-            // Replacement players can share an AudioTrack session while both are alive.
+            // Close a session only after its last attached owner releases it.
             if (previous > 0 && sessions.values.none { it.id == previous }) {
                 broadcast(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION, previous)
             }
