@@ -26,8 +26,6 @@ import com.metrolist.shared.generated.resources.playlist_unavailable
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
-import com.metrolist.shared.model.isPodcast
-import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.MusicQueueState
@@ -664,7 +662,7 @@ class PlayerConnection(
         song: SongItem,
         url: String,
         startPositionMs: Long = 0L,
-        startVideo: Boolean = song.isVideoSong && !song.isPodcast,
+        startVideo: Boolean = false,
     ) {
         if (song.isUnavailable) return
         cancelPlaylistRequest()
@@ -835,7 +833,7 @@ class PlayerConnection(
         shuffleModeEnabled: Boolean? = null,
         playlistPage: PlaylistPage? = null,
         songsOnly: Boolean = false,
-        startVideo: Boolean = songs.getOrNull(startIndex)?.let { it.isVideoSong && !it.isPodcast } == true,
+        startVideo: Boolean = false,
     ) {
         if (songs.any { it.isUnavailable }) {
             val queue = MusicQueue().apply { setQueue(songs, startIndex) }

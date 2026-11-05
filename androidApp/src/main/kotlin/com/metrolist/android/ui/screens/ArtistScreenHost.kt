@@ -74,6 +74,7 @@ fun ArtistScreenHost(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
+    onNavigateToVideoBrowse: (String, String?, String) -> Unit = onNavigateToBrowse,
     onNavigateToAboutArtist: (ArtistItem) -> Unit = {},
     onBackClick: () -> Unit = {},
 ) {
@@ -196,6 +197,17 @@ fun ArtistScreenHost(
         onAlbumArtworkClick = { album, token ->
             onNavigateToAlbum(album.id, sections.values.flatten().filterIsInstance<AlbumItem>(), token)
         },
+        onVideoItemClick = { item ->
+            if (item is SongItem) {
+                val tracks = artistShelfQueue(item, sections)
+                playerConnection?.playQueue(
+                    tracks,
+                    startIndex = tracks.indexOfFirst { it.id == item.id },
+                    finite = true,
+                    startVideo = true,
+                )
+            }
+        },
         onItemClick = { item ->
             if (item is SongItem) {
                 val tracks = artistShelfQueue(item, sections)
@@ -222,6 +234,7 @@ fun ArtistScreenHost(
             }
         },
         onSectionClick = onNavigateToBrowse,
+        onVideoSectionClick = onNavigateToVideoBrowse,
         onPlayItem = { item ->
             if (item is AlbumItem) {
                 playerConnection?.playAlbum(item.id, item.title)

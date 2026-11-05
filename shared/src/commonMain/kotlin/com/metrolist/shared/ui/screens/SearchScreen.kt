@@ -107,6 +107,7 @@ fun SearchScreen(
     onSearch: (String) -> Unit,
     onBack: () -> Unit,
     onItemClick: (YTItem) -> Unit,
+    onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onItemLongClick: (YTItem) -> Unit,
     onSongSave: (SongItem) -> Unit,
     onHistoryItemClick: (String) -> Unit,
@@ -185,6 +186,10 @@ fun SearchScreen(
                     onItemClick = {
                         dismissKeyboard()
                         onItemClick(it)
+                    },
+                    onVideoItemClick = {
+                        dismissKeyboard()
+                        onVideoItemClick(it)
                     },
                     onItemLongClick = onItemLongClick,
                     onSongSave = onSongSave,

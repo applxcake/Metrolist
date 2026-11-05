@@ -2281,6 +2281,9 @@ fun getEntryProvider(
                 onNavigateToBrowse = { browseId, params, title ->
                     navigator.navigate(Screen.Browse(browseId, params, title))
                 },
+                onNavigateToVideoBrowse = { browseId, params, title ->
+                    navigator.navigate(Screen.Browse(browseId, params, title, startVideo = true))
+                },
                 onNavigateToHomeSection = { key, title -> navigator.navigate(Screen.HomeSection(key, title)) },
                 scrollToTopEvents = homeScrollToTopEvents,
             )
@@ -2312,6 +2315,7 @@ fun getEntryProvider(
                 browseId = browse.browseId,
                 params = browse.params,
                 title = browse.title,
+                startVideo = browse.startVideo,
                 onBackClick = { navigator.goBack() },
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
@@ -2424,6 +2428,9 @@ fun getEntryProvider(
                     onNavigateToPodcast = { podcastId -> navigator.navigateFrom(artist, Screen.Podcast(podcastId)) },
                     onNavigateToBrowse = { browseId, params, title ->
                         navigator.navigateFrom(artist, Screen.Browse(browseId, params, title))
+                    },
+                    onNavigateToVideoBrowse = { browseId, params, title ->
+                        navigator.navigateFrom(artist, Screen.Browse(browseId, params, title, startVideo = true))
                     },
                     onNavigateToAboutArtist = { item ->
                         navigator.navigateFrom(artist, Screen.AboutArtist(item.id, item.title, item))

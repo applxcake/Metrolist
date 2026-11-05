@@ -2,8 +2,6 @@ package com.metrolist.android.ui.utils
 
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.isPodcast
-import com.metrolist.shared.model.isVideoSong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -12,7 +10,7 @@ fun playSong(
     playerConnection: PlayerConnection?,
     scope: CoroutineScope,
     songs: List<SongItem> = emptyList(),
-    startVideo: Boolean = song.isVideoSong && !song.isPodcast,
+    startVideo: Boolean = false,
 ) {
     playerConnection?.let { pc ->
         scope.launch {

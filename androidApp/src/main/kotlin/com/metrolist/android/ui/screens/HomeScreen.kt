@@ -115,6 +115,7 @@ import com.metrolist.shared.generated.resources.try_again
 import com.metrolist.shared.generated.resources.unpin_from_speed_dial
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
@@ -166,6 +167,7 @@ fun HomeScreen(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToRecognition: () -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
+    onNavigateToVideoBrowse: (String, String?, String) -> Unit = onNavigateToBrowse,
     onNavigateToHomeSection: (String, String) -> Unit = { _, _ -> },
     onNavigateToLibrary: () -> Unit = {},
     floatingActionsBottomInset: State<Dp>,
@@ -301,6 +303,13 @@ fun HomeScreen(
             shelfCache = viewModel.shared.shelfCache,
             onLoadMoreRetry = viewModel.shared::loadMoreSections,
             text = sharedText,
+            onVideoItemClick = { item ->
+                when (item) {
+                    is SongItem -> playSong(item, playerConnection, scope, startVideo = true)
+                    is BrowseItem -> onNavigateToVideoBrowse(item.id, item.params, item.title)
+                    else -> Unit
+                }
+            },
             onItemClick = { item ->
                 handleItemClick(
                     item,

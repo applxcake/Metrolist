@@ -219,6 +219,7 @@ fun SearchContent(
     uiState: SearchUiState,
     text: SearchContentText,
     onItemClick: (YTItem) -> Unit,
+    onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onItemLongClick: (YTItem) -> Unit,
     onSongSave: (SongItem) -> Unit,
     onHistoryItemClick: (String) -> Unit,
@@ -280,6 +281,7 @@ fun SearchContent(
                             recentSearchItems = if (Settings.shared.hideRecentSearches) emptyList() else uiState.recentSearchItems,
                             searchHistory = uiState.searchHistory,
                             onRecentItemClick = onItemClick,
+                            onVideoItemClick = onVideoItemClick,
                             onHistoryItemClick = onHistoryItemClick,
                             onHistoryItemInsert = onHistoryItemInsert,
                             onRemoveHistoryItem = onRemoveHistoryItem,
@@ -297,7 +299,8 @@ fun SearchContent(
                         SearchResultsList(
                             uiState = uiState,
                             onFilterSelected = onFilterSelected,
-                            onItemClick = onItemClick,
+                            onItemClick = if (uiState.selectedFilter == SearchFilter.VIDEO) onVideoItemClick else onItemClick,
+                            onVideoItemClick = onVideoItemClick,
                             onItemLongClick = onItemLongClick,
                             onSongSave = onSongSave,
                             onLoadMore = onLoadMore,
@@ -344,6 +347,7 @@ private fun SearchEmptyState(
     recentSearchItems: List<YTItem>,
     searchHistory: List<String>,
     onRecentItemClick: (YTItem) -> Unit,
+    onVideoItemClick: (YTItem) -> Unit,
     onHistoryItemClick: (String) -> Unit,
     onHistoryItemInsert: (String) -> Unit,
     onRemoveHistoryItem: (String) -> Unit,
@@ -432,7 +436,7 @@ private fun SearchEmptyState(
                         if (recentSearchItems.isVideoShelf()) {
                             VideoShelf(
                                 items = recentSearchItems.take(10),
-                                onItemClick = onRecentItemClick,
+                                onItemClick = onVideoItemClick,
                                 onItemLongClick = { recentItemToRemove = it },
                                 menuActionLabel = text.removeRecentSearchItemAction,
                                 isWide = isWide,
@@ -934,6 +938,7 @@ private fun SearchResultsList(
     uiState: SearchUiState,
     onFilterSelected: (SearchFilter?) -> Unit,
     onItemClick: (YTItem) -> Unit,
+    onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onItemLongClick: (YTItem) -> Unit,
     onSongSave: (SongItem) -> Unit,
     onLoadMore: () -> Unit,
@@ -1079,6 +1084,7 @@ private fun SearchResultsList(
                             SearchResultGroup(
                                 items = listOf(item),
                                 onItemClick = onItemClick,
+                                onVideoItemClick = onVideoItemClick,
                                 onItemLongClick = onItemLongClick,
                                 onSongSave = onSongSave,
                                 currentSongId = currentSongId,
@@ -1128,6 +1134,7 @@ private fun SearchResultsList(
                                         title = sectionTitle,
                                         items = summary.items,
                                         onItemClick = onItemClick,
+                                        onVideoItemClick = onVideoItemClick,
                                         onItemLongClick = onItemLongClick,
                                         onSongSave = onSongSave,
                                         currentSongId = currentSongId,
@@ -1847,6 +1854,7 @@ internal fun SongItem.topResultArtists(mainArtist: ArtistItem): List<ArtistTiny>
 private fun SearchResultGroup(
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
+    onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onItemLongClick: (YTItem) -> Unit,
     onSongSave: (SongItem) -> Unit,
     currentSongId: String?,
@@ -1873,7 +1881,7 @@ private fun SearchResultGroup(
         if (!isTopResults && title != null && items.isVideoShelf()) {
             VideoShelf(
                 items = items,
-                onItemClick = onItemClick,
+                onItemClick = onVideoItemClick,
                 onItemLongClick = onItemLongClick,
                 isWide = isWide,
                 contentPadding = PaddingValues(horizontal = 16.dp),

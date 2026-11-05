@@ -39,6 +39,7 @@ fun BrowseScreen(
     browseId: String,
     params: String? = null,
     title: String? = null,
+    startVideo: Boolean = false,
     onBackClick: () -> Unit = {},
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
@@ -82,6 +83,7 @@ fun BrowseScreen(
                 scope,
                 onNavigateToBrowse,
                 songs,
+                startVideo = startVideo,
             )
         },
         onItemLongClick = {

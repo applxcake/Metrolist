@@ -4,6 +4,7 @@ import com.metrolist.innertubex.sabr.SabrFormatId
 import com.metrolist.innertubex.sabr.SabrVideoVariant
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isVideoSong
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -83,12 +84,16 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
-    fun songModeResolvesVideoItemsAsAudioUnlessVideoWasExplicitlySelected() {
-        assertFalse(shouldRequestQueueVideo(isVideoSong = true, isVideoModeActive = false))
+    fun everyVideoRowFollowsTheCurrentModeRegardlessOfVideoType() {
+        for (type in listOf("MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_UGC", "MUSIC_VIDEO_TYPE_VIDEO", "MUSIC_VIDEO_TYPE_LIVE")) {
+            val video = SongItem("video", "Video", null, emptyList(), null, musicVideoType = type)
+            for (videoMode in listOf(false, true)) {
+                val wantVideo = shouldRequestQueueVideo(isVideoSong = video.isVideoSong, isVideoModeActive = videoMode)
+                assertEquals(videoMode, wantVideo)
+                assertEquals(!videoMode, shouldResolveMusicTrackCounterpart(sourceIsVideoSong = video.isVideoSong, wantVideo = wantVideo))
+            }
+        }
         assertFalse(shouldRequestQueueVideo(isVideoSong = false, isVideoModeActive = false))
-        assertTrue(shouldRequestQueueVideo(isVideoSong = true, isVideoModeActive = true))
-        assertTrue(shouldResolveMusicTrackCounterpart(sourceIsVideoSong = true, wantVideo = false))
-        assertFalse(shouldResolveMusicTrackCounterpart(sourceIsVideoSong = true, wantVideo = true))
     }
 
     @Test
