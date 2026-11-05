@@ -2407,4 +2407,7 @@
     <string name="queue_move">Sposta</string>
     <string name="queue_multi_select">Selezione multipla</string>
     <string name="queue_move_hint">Sposta: premi OK per selezionare o posizionare una traccia, Su/Giù per spostarla, e Indietro per terminare.</string>
+    <string name="queue_select_hint">Selezione multipla: premi OK per selezionare le tracce. Premi Destra o tieni premuto OK per aprire le azioni.</string>
+    <string name="device_connect_direct_title">Connettiti con indirizzo IP</string>
+    <string name="device_connect_direct_address">Indirizzo IP e porta</string>
 </resources>
