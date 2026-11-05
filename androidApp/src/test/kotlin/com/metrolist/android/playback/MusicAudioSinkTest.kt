@@ -1,10 +1,12 @@
 package com.metrolist.android.playback
 
 import android.app.Application
+import android.media.AudioTimestamp
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.audio.AudioOutput
 import androidx.media3.exoplayer.audio.AudioOutputProvider
 import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
@@ -31,6 +33,130 @@ class MusicAudioSinkTest {
 
     @Test(timeout = 10_000)
     fun rapidExtremePitchChangesDoNotReconfigureOutputRepeatedlyOrReachHardware() = verifyPitchChanges(true, rapid = true)
+
+    @Test
+    fun presentationFramesKeepProcessorSpeedTrimmingAndSkippedSilenceMapping() {
+        for (hardware in listOf(false, true)) {
+            for (skipSilence in listOf(false, true)) {
+                verifyTimestampMapping(hardware, skipSilence)
+            }
+        }
+    }
+
+    private fun verifyTimestampMapping(
+        hardware: Boolean,
+        skipSilence: Boolean,
+    ) {
+        val context = RuntimeEnvironment.getApplication()
+        val processors = musicAudioProcessorChain(NormalizationAudioProcessor { 1f })
+        var nowNs = 1_000_000_000L
+        var presentedFrames = 0L
+        var writtenBytes = 0L
+        var parameters = PlaybackParameters.DEFAULT
+        val platform =
+            Proxy.newProxyInstance(AudioOutput::class.java.classLoader, arrayOf(AudioOutput::class.java)) { _, method, args ->
+                when (method.name) {
+                    "getSampleRate" -> {
+                        48_000
+                    }
+
+                    "getPositionUs" -> {
+                        0L
+                    }
+
+                    "getAudioSessionId" -> {
+                        1
+                    }
+
+                    "getBufferSizeInFrames" -> {
+                        96_000L
+                    }
+
+                    "getPlaybackParameters" -> {
+                        parameters
+                    }
+
+                    "setPlaybackParameters" -> {
+                        parameters = args!![0] as PlaybackParameters
+                        null
+                    }
+
+                    "isOffloadedPlayback", "isStalled" -> {
+                        false
+                    }
+
+                    "write" -> {
+                        val buffer = args!![0] as ByteBuffer
+                        writtenBytes += buffer.remaining()
+                        buffer.position(buffer.limit())
+                        true
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            } as AudioOutput
+        val sink =
+            pitchSafeAudioSink(context, hardware, processors) {
+                object : ForwardingAudioOutputProvider(AudioTrackAudioOutputProvider.Builder(context).build()) {
+                    override fun getAudioOutput(config: AudioOutputProvider.OutputConfig): AudioOutput =
+                        TimestampAudioOutput(
+                            platform,
+                            4,
+                            { timestamp: AudioTimestamp ->
+                                timestamp.framePosition = presentedFrames
+                                timestamp.nanoTime = nowNs
+                                true
+                            },
+                            { 1 },
+                            { nowNs },
+                        )
+                }
+            }
+        try {
+            sink.configure(
+                Format
+                    .Builder()
+                    .setSampleMimeType(MimeTypes.AUDIO_RAW)
+                    .setSampleRate(48_000)
+                    .setChannelCount(2)
+                    .setPcmEncoding(C.ENCODING_PCM_16BIT)
+                    .setEncoderDelay(312)
+                    .setEncoderPadding(960)
+                    .build(),
+                0,
+                null,
+            )
+            sink.setPlaybackParameters(PlaybackParameters(2f, if (hardware) 1f else 0.75f))
+            sink.skipSilenceEnabled = skipSilence
+            sink.play()
+            val input =
+                ByteBuffer.allocateDirect(96_000 * 4).order(ByteOrder.nativeOrder()).apply {
+                    repeat(96_000) { frame ->
+                        val sample: Short = if (frame in 20_000..60_000) 0 else 2_000
+                        putShort(sample)
+                        putShort(sample)
+                    }
+                    flip()
+                }
+            assertTrue(sink.handleBuffer(input, 30_000_000L, 1))
+            sink.getCurrentPositionUs(false)
+            presentedFrames = if (hardware) 4_800 else 2_400
+            assertTrue(writtenBytes / 4 > presentedFrames)
+            nowNs += 50_000_000L
+            val outputUs = Util.sampleCountToDurationUs(presentedFrames, 48_000)
+            val skippedFrames = processors.skippedOutputFrameCount
+            assertEquals(skipSilence, skippedFrames > 0L)
+            assertEquals(
+                30_000_000L + processors.getMediaDuration(outputUs) + Util.sampleCountToDurationUs(skippedFrames, 48_000),
+                sink.getCurrentPositionUs(false),
+            )
+        } finally {
+            sink.reset()
+            sink.release()
+        }
+    }
 
     private fun verifyPitchChanges(
         hardware: Boolean,
