@@ -16,6 +16,7 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.artistMediaMenuModel
+import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -37,8 +38,15 @@ fun ArtistMenu(
     var details by remember(artist.id) { mutableStateOf(artist) }
     LaunchedEffect(artist.id) {
         if (artist.thumbnail != null && !artist.description.isNullOrBlank()) return@LaunchedEffect
-        GlobalYouTubeRepository.instance
-            .getArtist(artist.id)
+        val page =
+            try {
+                GlobalYouTubeRepository.instance.getArtist(artist.id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                return@LaunchedEffect
+            }
+        page
             .sections["header"]
             ?.filterIsInstance<ArtistItem>()
             ?.firstOrNull()

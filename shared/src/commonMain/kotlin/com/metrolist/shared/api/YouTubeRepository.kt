@@ -86,6 +86,8 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.logging.YtLogger
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.StreamResolver
 import io.ktor.client.plugins.ResponseException
@@ -647,17 +649,28 @@ class YouTubeRepository(
 
     suspend fun getArtist(channelId: String): ArtistPageResult {
         if (!PlaybackNetworkStateStore.current.connected) return offlineArtist(channelId)
+        var failureStage = "artist_browse"
+        var httpStatus: Int? = null
         return try {
-            val response =
-                innerTube
-                    .browse(YouTubeClient.WEB_REMIX, browseId = channelId, setLogin = true)
-                    .bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
-            YouTubeArtistParser.parseArtist(response, channelId)
+            val response = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = channelId, setLogin = true)
+            httpStatus = response.status.value
+            failureStage = "artist_response"
+            YouTubeArtistParser.parseArtist(response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT), channelId)
         } catch (e: CancellationException) {
             throw e
         } catch (error: Exception) {
             YtLogger.e(TAG, "getArtist failed type=${error::class.simpleName ?: "unknown"}")
-            offlineArtist(channelId)
+            PlaybackEventLog.error(
+                kind = PlaybackEventKind.NETWORK,
+                message = "Artist page request or response handling failed.",
+                details =
+                    mapOf(
+                        "failureStage" to failureStage,
+                        "httpStatus" to ((error as? InnerTubeHttpException)?.status?.value ?: httpStatus)?.toString().orEmpty(),
+                    ),
+                error = error,
+            )
+            offlineArtist(channelId).takeIf { it.sections.isNotEmpty() } ?: throw error
         }
     }
 

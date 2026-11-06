@@ -146,7 +146,7 @@ fun ArtistScreenHost() {
         },
         sectionBrowseIds = ArtistState.artistSectionBrowseIds,
         isLoading = ArtistState.isArtistLoading,
-        errorMessage = null,
+        errorMessage = ArtistState.artistLoadError,
         onRefresh = {
             artistId?.let { ArtistState.fetchArtistData(it, addToHistory = false) }
         },

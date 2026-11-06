@@ -41,6 +41,13 @@ data class PlaybackResource(
     val musicVideoId: String? = null,
     val allowPlaybackTrackingFallback: Boolean = false,
 ) {
+    /** The transport URL used for route checks, excluding local paths and SABR resource identifiers. */
+    val networkUrl: String?
+        get() =
+            (sabrBootstrap?.serverAbrStreamingUrl ?: url).takeIf {
+                it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
+            }
+
     /** A single media file that can be cached or downloaded with HTTP GET. */
     val isDirectFile: Boolean
         get() =

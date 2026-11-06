@@ -1426,12 +1426,14 @@ class MusicPlayer(
         }
     }
 
-    fun invalidateActiveStreamForNetworkChange() {
+    fun invalidateActiveStreamForNetworkChange(forceRecovery: Boolean = false) {
         val failure =
             synchronized(playerLock) {
                 val song = _currentSong.value ?: return
                 val resource = _currentPlaybackResource.value ?: return
                 if (resource.videoId != song.id || activeAudioIsLocal) return
+                // Route snapshots can change while the active connection still carries audio.
+                if (!forceRecovery && !audioPlayer.hasFailed) return
                 PlaybackFailure(
                     stage = "network_change",
                     message = "Playback network changed",

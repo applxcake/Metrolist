@@ -26,11 +26,13 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.localizedPageLoadError
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.ArtistSubscriptionState
 import com.metrolist.shared.viewmodels.ArtistTracksLoader
 import com.metrolist.shared.viewmodels.ArtistViewModel.ArtistUiState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -88,6 +90,8 @@ object ArtistState {
     private var unfilteredArtistData: Map<String, List<YTItem>> = emptyMap()
     var artistSectionBrowseIds by mutableStateOf<Map<String, Pair<String?, String?>>>(emptyMap())
     var isArtistLoading by mutableStateOf(false)
+    var artistLoadError by mutableStateOf<String?>(null)
+        private set
     private var artistSubscription by mutableStateOf(ArtistSubscriptionState())
     val artistIsSubscribed get() = artistSubscription.isSubscribed
     val artistSubscribeSuccessCount get() = artistSubscription.subscribeSuccessCount
@@ -152,6 +156,7 @@ object ArtistState {
         PlaylistAlbumState.selectedPlaylistId = null
         PlaylistAlbumState.selectedAlbumId = null
         isArtistLoading = true
+        artistLoadError = null
         if (artistChanged) {
             artistData = emptyMap()
             unfilteredArtistData = emptyMap()
@@ -217,7 +222,11 @@ object ArtistState {
                         loadArtistLastFmMetadata(name, header.id)
                         loadAppleMusicArtwork(id, name)
                     }
-                } catch (_: Exception) {
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    val message = error.localizedPageLoadError()
+                    if (retainedArtistId == id) artistLoadError = message
                 } finally {
                     if (retainedArtistId == id) isArtistLoading = false
                 }

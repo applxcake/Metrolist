@@ -17,6 +17,7 @@ QuackJS handles player signature and throttling transforms. Unsupported transfor
 
 App callers use `YouTubeRepository` under `shared/src/commonMain/kotlin/com/metrolist/shared/api/`. Preserve these behaviors when changing loading or synchronization:
 
+- Artist browse failures retain available offline data. Without offline data, propagate the original failure and show its HTTP status or exception type through the shared page-error message. Log the browse/response stage and status without response bodies or request credentials.
 - `getPlaylistPages` and `playlistPages` are cold flows without prefetch. `first()` must not request a continuation. Retain the last successful cursor to resume through `playlistPages(cursor).drop(1)`.
 - History pagination fetches at most four continuation branches concurrently, including when traversing the full history without a request-count cap. Cancellation stops the active batch and queued branches.
 - Imported history stores absolute date-bucket labels in the request locale and a separate server row order. Relative headings resolve to calendar dates (including locale week boundaries); month headings stay month-only. Refresh repairs token-matched remote rows without overwriting measured local timestamps. These labels remain valid offline and are refreshed in the current content locale on synchronization.
@@ -160,6 +161,8 @@ To verify on a device, remove this song's downloaded/cached copy, keep the playb
 ## Playback network changes
 
 Desktop fingerprints the source addresses and interfaces selected by the OS for the active stream host, or the configured proxy. Before a stream is selected it checks the route to YouTube Music. Creating or removing an unrelated Docker bridge, veth or VPN interface does not invalidate playback. A VPN that carries the selected route still changes the network scope. The route probe does not send packets, so it cannot prove internet access; stream resolution and preparation establish that separately.
+
+SABR route checks use the bootstrap's HTTPS streaming URL. The `sabr://<video-id>` resource identifier is not a DNS host. Local resources use the YouTube Music route check. A changed desktop snapshot invalidates resolver caches but leaves healthy audio playing. DNS address-family changes and switching between the metadata and media hosts can change that snapshot without breaking an active connection. Automatic network-change recovery requires a failed audio player; Play can explicitly retry an interrupted stream after recovery exhaustion.
 
 Desktop and Android keep buffered audio during network recovery. They re-resolve and prepare a replacement with retry delays rising from one to ten seconds. Each attempt has a 30-second deadline. Only stalled playback with play intent consumes the two-minute reconnect window; paused playback can wait indefinitely. The player shows **Reconnecting...** after one second without progress. Recovery uses the current position and play/pause intent at handoff. Track changes and stop cancel stale replacements. Exhaustion retains the queue and position so Play retries the selected track.
 
