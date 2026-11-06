@@ -37,6 +37,8 @@ Podcast rows and browse cards show Played from existing episode history or a pos
 
 Podcast pages retain the episode subtitle and playback duration text supplied by YouTube, including localized dates and units in either `runs` or `simpleText`. Display does not depend on recognizing English metadata; numeric durations remain separate for playback and progress indicators.
 
+Playable search card subtitles put a localized row type before the first bullet. Remove that segment before parsing artist and album metadata, preserving navigation endpoints on the remaining runs. Ordinary rows and radio or queue bylines do not use that prefix rule. Fresh queue metadata repairs synthetic history artists on the next history write. Refetch metadata replaces saved artist associations; existing offline metadata needs that refresh before it can change.
+
 Offline loading checks use `PodcastPagerTest` and `PodcastContinuationTest`: first-page demand makes one request without prefetch, duplicate demand cannot overlap requests, retry requests only the failed cursor, and a warm first-page cache makes no browse request. These are deterministic request-count and simulated-latency checks, not measurements of live YouTube or device rendering time.
 
 Desktop keeps cached liked songs visible during refresh. With no cached likes, it displays page previews while loading; only a complete successful refresh replaces saved membership. Full-collection actions wait for completion. Partial likes cannot be reordered, and local votes made during loading are preserved.

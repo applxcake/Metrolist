@@ -2,6 +2,7 @@ package com.metrolist.shared.db
 
 import androidx.room3.useWriterConnection
 import androidx.sqlite.SQLiteException
+import com.metrolist.shared.api.YouTubeRadioParser
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Event
@@ -27,6 +28,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDateTime
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,6 +40,50 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HistorySongPersistenceTest {
+    @Test
+    fun freshQueueMetadataReplacesAPersistedUnlinkedTypeLabel() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-song-type-label", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val stale = SongItem("track", "No Surprises", null, listOf(ArtistTiny(null, "Titel")), null)
+                database.dao().upsertHistorySong(stale)
+                val fresh =
+                    requireNotNull(
+                        YouTubeRadioParser.parsePlaylistPanelItem(
+                            Json
+                                .parseToJsonElement(
+                                    """{"playlistPanelVideoRenderer":{
+                                  "videoId":"track",
+                                  "title":{"runs":[{"text":"No Surprises"}]},
+                                  "shortBylineText":{"runs":[{"text":"Radiohead"}]}
+                                }}""",
+                                ).jsonObject,
+                        ),
+                    )
+
+                database.dao().upsertHistorySong(fresh)
+                assertEquals(
+                    "Radiohead",
+                    requireNotNull(database.dao().getSongById(stale.id))
+                        .toSongItem()
+                        .artists
+                        .single()
+                        .name,
+                )
+
+                database.dao().upsertHistorySong(stale)
+                refetchSongMetadata(database, MusicVideoResolver(), stale) { fresh }
+                val stored = requireNotNull(database.dao().getSongById(stale.id)).toSongItem()
+                assertEquals("Radiohead", stored.artists.single().name)
+                assertEquals(1, database.dao().songArtistMap(stale.id).size)
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @Test
     fun historyRoundTripPreservesKnownAndUnknownExplicitness() =
         runBlocking {

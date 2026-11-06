@@ -210,6 +210,8 @@ import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.utils.supportsNativeBlur
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.PlayerViewModel
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -494,6 +496,28 @@ fun PlayerScreen(
         ?: remember { mutableStateOf(false) }
     val playbackResource by playerConnection?.currentPlaybackResource?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
         ?: remember { mutableStateOf(null) }
+
+    LaunchedEffect(isPlayerContentVisible, isScreenVisible, playbackResource?.videoId, currentSong?.id) {
+        val mediaId = playerConnection?.currentPlaybackResource?.value?.videoId
+        val metadataId = currentSong?.id
+        if (isPlayerContentVisible && isScreenVisible && mediaId != null && metadataId != null && mediaId != metadataId) {
+            PlaybackEventLog.info(
+                PlaybackEventKind.PLAYER,
+                "Full player media and displayed metadata IDs differ.",
+                videoId = mediaId,
+                details =
+                    mapOf(
+                        "mediaId" to mediaId,
+                        "metadataId" to metadataId,
+                        "viewModelMetadataId" to
+                            viewModel.uiState.value.currentSong
+                                ?.id
+                                .orEmpty(),
+                        "isPlaybackLoading" to isPlaybackLoading.toString(),
+                    ),
+            )
+        }
+    }
 
     val isVideoViewerVisible by playerConnection?.isVideoViewerVisible?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
         ?: remember { mutableStateOf(true) }

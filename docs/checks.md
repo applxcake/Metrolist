@@ -21,6 +21,8 @@ Run debug verification separately from release packaging. Shared `BuildConfig.DE
 
 Android unit tests include the generated shared Compose catalog on their runtime classpath so backend viewmodel tests can resolve localized messages.
 
+For player metadata, start a search top result with unlinked artist names and a non-English content language. Check the title and artist through rapid Next and Previous, queue edits, audio/video switching and reopening the full player. If audio and metadata differ, export the Devtools playback log. The shared full player records differing media and displayed metadata IDs. Android also records backend mismatches with their queue request and playback instance. Record the build, app and content languages, starting source and button sequence. The maintainer runs device checks.
+
 After Activity, Lifecycle, Navigation3 or Adaptive updates, verify cold starts, deep links, process recreation and predictive Back on Android. Check MainActivity and crash recovery in light and dark themes, with gesture and three-button navigation. MainActivity keeps transparent system bars; crash recovery retains navigation-bar contrast. Check pane resizing and destination restoration on desktop and iOS too. The maintainer runs device checks.
 
 Android lint uses `androidApp/lint-baseline.xml`. Translation and resource checks cannot see all shared Compose accessors, so lint disables `MissingTranslation`, `MissingQuantity`, `PluralsCandidate` and `UnusedResources`.

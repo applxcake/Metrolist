@@ -14,12 +14,73 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class SearchCardShelfTest {
+    @Test
+    fun cardWithOnlyATypeLabelHasNoArtist() {
+        val card =
+            Json
+                .parseToJsonElement(
+                    """{
+                  "title":{"runs":[{"text":"No Surprises"}]},
+                  "onTap":{"watchEndpoint":{"videoId":"track"}},
+                  "subtitle":{"runs":[{"text":"Titel"}]}
+                }""",
+                ).jsonObject
+
+        assertTrue(assertIs<SongItem>(YouTubeSearchParser.parseCardShelfItem(card)).artists.isEmpty())
+    }
+
+    @Test
+    fun cardTypeLabelsDoNotBecomeUnlinkedArtists() {
+        for (subtitle in listOf(
+            """[{"text":"Titel"},{"text":" • "},{"text":"Radiohead"},{"text":" • "},{"text":"OK Computer"}]""",
+            """[{"text":"Titre • Radiohead • OK Computer"}]""",
+            """[{"text":"row type"},{"text":" • "},{"text":"Radiohead"},{"text":" • "},{"text":"OK Computer","navigationEndpoint":{"browseEndpoint":{"browseId":"MPREbalbum"}}}]""",
+        )) {
+            val card =
+                Json
+                    .parseToJsonElement(
+                        """{
+                      "title":{"runs":[{"text":"No Surprises"}]},
+                      "onTap":{"watchEndpoint":{"videoId":"track"}},
+                      "subtitle":{"runs":$subtitle}
+                    }""",
+                    ).jsonObject
+            val song = assertIs<SongItem>(YouTubeSearchParser.parseCardShelfItem(card))
+
+            assertEquals("Radiohead", song.artists.single().name)
+            assertEquals("OK Computer", song.album?.name)
+        }
+    }
+
+    @Test
+    fun artistAndAlbumLinksSurviveRemovingTheCardType() {
+        val card =
+            Json
+                .parseToJsonElement(
+                    """{
+                  "title":{"runs":[{"text":"No Surprises"}]},
+                  "onTap":{"watchEndpoint":{"videoId":"track"}},
+                  "subtitle":{"runs":[
+                    {"text":"Titel"},{"text":" • "},
+                    {"text":"Radiohead","navigationEndpoint":{"browseEndpoint":{"browseId":"UCband"}}},
+                    {"text":" • "},
+                    {"text":"OK Computer","navigationEndpoint":{"browseEndpoint":{"browseId":"MPREbalbum"}}}
+                  ]}
+                }""",
+                ).jsonObject
+        val song = assertIs<SongItem>(YouTubeSearchParser.parseCardShelfItem(card))
+
+        assertEquals("UCband", song.artists.single().id)
+        assertEquals("MPREbalbum", song.album?.id)
+    }
+
     @Test
     fun keepsUnlabeledBrowseResults() =
         runBlocking {
@@ -106,7 +167,7 @@ class SearchCardShelfTest {
             {"contents": {"sectionListRenderer": {"contents": [{
               "musicCardShelfRenderer": {
                 "title": {"runs": [{"text": "Top song", "navigationEndpoint": {"watchEndpoint": {"videoId": "video"}}}]},
-                "subtitle": {"runs": [{"text": "Artist", "navigationEndpoint": {"browseEndpoint": {"browseId": "UCartist"}}}]},
+                "subtitle": {"runs": [{"text": "Titel"}, {"text": " • "}, {"text": "Artist"}]},
                 "subtitleBadges": [{"musicInlineBadgeRenderer": {"icon": {"iconType": "MUSIC_EXPLICIT_BADGE"}}}],
                 "badges": [{"musicInlineBadgeRenderer": {"icon": {"iconType": "MUSIC_NEW_RELEASE_BADGE"}}}]
               }
