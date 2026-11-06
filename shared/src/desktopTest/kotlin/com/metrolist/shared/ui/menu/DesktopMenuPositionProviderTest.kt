@@ -71,6 +71,63 @@ class DesktopMenuPositionProviderTest {
     }
 
     @Test
+    fun playerMenusUseTheFullHeightBesideTheButton() {
+        val button = IntRect(350, 400, 398, 448)
+        val position = DesktopMenuPositionProvider(null, button, 8, menu.width)
+        val size = IntSize(menu.width, position.availableHeight(window))
+        assertEquals(window.height, size.height)
+        assertEquals(IntOffset(406, 0), position.calculatePosition(IntRect.Zero, window, LayoutDirection.Ltr, size))
+        assertFalse(IntRect(IntOffset(406, 0), size).overlaps(button))
+        assertEquals(0f, position.transformOrigin.pivotFractionX)
+    }
+
+    @Test
+    fun playerMenusAlignWithTheirButtonAndFlipSidesAtWindowEdges() {
+        val size = IntSize(menu.width, 500)
+        for (direction in LayoutDirection.entries) {
+            val leftButton = IntRect(180, 540, 228, 588)
+            val rightButton = IntRect(740, 540, 788, 588)
+            val leftPosition = DesktopMenuPositionProvider(null, leftButton, 8, size.width)
+            val rightPosition = DesktopMenuPositionProvider(null, rightButton, 8, size.width)
+            assertEquals(IntOffset(236, 100), leftPosition.calculatePosition(IntRect.Zero, window, direction, size))
+            assertEquals(IntOffset(372, 100), rightPosition.calculatePosition(IntRect.Zero, window, direction, size))
+        }
+        val button = IntRect(350, 30, 398, 78)
+        val position = DesktopMenuPositionProvider(null, button, 8, size.width)
+        assertEquals(IntOffset(406, 30), position.calculatePosition(IntRect.Zero, window, LayoutDirection.Ltr, size))
+    }
+
+    @Test
+    fun playerMenusPreferTheLayoutDirectionWhenBothSidesFit() {
+        val button = IntRect(550, 400, 598, 448)
+        val position = DesktopMenuPositionProvider(null, button, 8, menu.width)
+        val window = IntSize(1200, 600)
+        assertEquals(IntOffset(606, 300), position.calculatePosition(IntRect.Zero, window, LayoutDirection.Ltr, menu))
+        assertEquals(IntOffset(182, 300), position.calculatePosition(IntRect.Zero, window, LayoutDirection.Rtl, menu))
+    }
+
+    @Test
+    fun playerMenusFallBackAboveOrBelowWhenNeitherSideFits() {
+        val window = IntSize(500, 400)
+        for (button in listOf(IntRect(226, 330, 274, 378), IntRect(226, 22, 274, 70))) {
+            val position = DesktopMenuPositionProvider(null, button, 8, menu.width)
+            assertEquals(322, position.availableHeight(window))
+            val size = IntSize(menu.width, position.availableHeight(window))
+            val offset = position.calculatePosition(IntRect.Zero, window, LayoutDirection.Ltr, size)
+            assertFalse(IntRect(offset, size).overlaps(button))
+            assertTrue(offset.y >= 0 && offset.y + size.height <= window.height)
+        }
+    }
+
+    @Test
+    fun rightClickPlayerMenusKeepTheirCursorPlacement() {
+        val button = IntRect(100, 100, 148, 148)
+        val position = DesktopMenuPositionProvider(IntOffset(780, 580), button, 8, menu.width)
+        assertEquals(window.height, position.availableHeight(window))
+        assertEquals(IntOffset(420, 280), position.calculatePosition(IntRect.Zero, window, LayoutDirection.Ltr, menu))
+    }
+
+    @Test
     fun anchorBoundsStayFixedThroughClosingAndRefreshOnReopen() {
         val anchor = DesktopMenuAnchor()
         val first = IntRect(100, 100, 148, 148)

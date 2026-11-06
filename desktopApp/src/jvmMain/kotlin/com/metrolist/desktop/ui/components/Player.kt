@@ -179,6 +179,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.blockInput
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
@@ -899,7 +900,7 @@ fun StandardBottomPlayer(
                             ) {
                                 IconButton(
                                     onClick = playerMenu::openAnchored,
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier.fillMaxSize().navigationPopupSource(),
                                     shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(

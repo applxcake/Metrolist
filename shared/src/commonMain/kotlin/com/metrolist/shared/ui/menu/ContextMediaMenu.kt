@@ -82,6 +82,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -243,10 +244,12 @@ fun CursorDropdownMenu(
     anchorOffset: DpOffset = DpOffset.Zero,
     animated: Boolean = true,
     modifier: Modifier = Modifier,
+    sidePlacementWidth: Dp? = null,
+    tonalElevation: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (isDesktop) {
-        DesktopDropdownMenu(expanded, offset, onDismissRequest, modifier, content)
+        DesktopDropdownMenu(expanded, offset, onDismissRequest, modifier, sidePlacementWidth, tonalElevation, content)
         return
     }
     if (offset == DpOffset.Zero && animated) {
@@ -346,10 +349,21 @@ fun MediaContextMenu(
     primaryActions: List<PlayerMenuAction> = emptyList(),
     actionGroups: List<List<PlayerMenuAction>>,
     subtitleLinks: AnnotatedString? = null,
+    preferSidePlacement: Boolean = false,
+    tonalElevation: Dp = 0.dp,
 ) {
-    CursorDropdownMenu(expanded, offset, onDismiss, anchorOffset, animated) {
+    val menuWidth = 360.dp
+    CursorDropdownMenu(
+        expanded,
+        offset,
+        onDismiss,
+        anchorOffset,
+        animated,
+        sidePlacementWidth = menuWidth.takeIf { preferSidePlacement },
+        tonalElevation = tonalElevation,
+    ) {
         Column(
-            modifier = Modifier.width(360.dp).padding(horizontal = 8.dp),
+            modifier = Modifier.width(menuWidth).padding(horizontal = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             MediaContextMenuHeader(

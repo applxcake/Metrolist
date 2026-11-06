@@ -621,6 +621,8 @@ fun PlayerMenuPanel(
         expanded = expanded,
         offset = offset,
         onDismiss = onDismiss,
+        preferSidePlacement = true,
+        tonalElevation = 6.dp,
         title = currentTrack?.title ?: stringResource(Res.string.no_track_playing),
         subtitle = currentTrack?.artists?.joinToString(", ") { it.displayName },
         subtitleLinks =
