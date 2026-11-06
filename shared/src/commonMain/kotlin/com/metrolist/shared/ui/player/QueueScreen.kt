@@ -84,8 +84,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -356,6 +358,7 @@ fun QueueScreen(
     reorderEnabled: Boolean = true,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     session: QueueSession? = null,
+    isDesktopPanel: Boolean = false,
     headerActions: @Composable RowScope.() -> Unit = {},
 ) {
     val lazyListState = session?.listState ?: rememberLazyListState()
@@ -394,16 +397,17 @@ fun QueueScreen(
     val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val allTracks = remember(state.tracks, state.suggestedTracks) { state.tracks + state.suggestedTracks }
     var hasScrolledToCurrent by remember { mutableStateOf(false) }
+    val queueHeadingCount = if (!isDesktopPanel && state.tracks.isNotEmpty()) 1 else 0
     val currentListIndex =
-        remember(state.tracks, state.suggestedTracks, state.currentEntryKey) {
+        remember(state.tracks, state.suggestedTracks, state.currentEntryKey, queueHeadingCount) {
             state.tracks
                 .indexOfFirst { it.entryKey == state.currentEntryKey }
                 .takeIf { it >= 0 }
-                ?.plus(1)
+                ?.plus(queueHeadingCount)
                 ?: state.suggestedTracks
                     .indexOfFirst { it.entryKey == state.currentEntryKey }
                     .takeIf { it >= 0 }
-                    ?.let { state.tracks.size + 3 + it }
+                    ?.let { state.tracks.size + queueHeadingCount + 2 + it }
                 ?: -1
         }
 
@@ -507,6 +511,12 @@ fun QueueScreen(
 
                 PlaylistHeader(
                     playlist = state.playlist,
+                    shape =
+                        if (isDesktopPanel) {
+                            RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 12.dp, bottomEnd = 12.dp)
+                        } else {
+                            queueItemShape
+                        },
                     isQueueLoading = state.isQueueLoading,
                     selectedCount = if (isTv) state.selectedEntryKeys.size else 0,
                     allSelected =
@@ -629,7 +639,7 @@ fun QueueScreen(
                                 bottom = if (!isTv && hasSelection) 8.dp else (if (isTv) 8.dp else 90.dp) + navigationBarBottomPadding,
                             ),
                     ) {
-                        if (state.tracks.isNotEmpty()) {
+                        if (queueHeadingCount > 0) {
                             item(key = "queue-heading") {
                                 QueueSectionHeading(stringResource(Res.string.queue))
                             }
@@ -875,6 +885,8 @@ fun QueueScreen(
             QueueBottomToolbar(
                 isShuffleOn = state.isShuffleOn,
                 repeatMode = state.repeatMode,
+                collapseIcon =
+                    if (isDesktopPanel) MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight else MetrolistIcons.Rounded.KeyboardArrowDown,
                 onEvent = onEvent,
                 modifier =
                     Modifier
@@ -912,6 +924,7 @@ internal fun QueueSheetDragHandle(modifier: Modifier = Modifier) {
 private fun QueueBottomToolbar(
     isShuffleOn: Boolean,
     repeatMode: Int,
+    collapseIcon: ImageVector,
     onEvent: (QueueEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -993,7 +1006,7 @@ private fun QueueBottomToolbar(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = MetrolistIcons.Rounded.KeyboardArrowDown,
+                    imageVector = collapseIcon,
                     contentDescription = stringResource(Res.string.collapse),
                     modifier = Modifier.size(24.dp),
                 )
@@ -1005,6 +1018,7 @@ private fun QueueBottomToolbar(
 @Composable
 private fun PlaylistHeader(
     playlist: PlaylistInfo?,
+    shape: Shape,
     isQueueLoading: Boolean,
     selectedCount: Int,
     allSelected: Boolean,
@@ -1017,7 +1031,7 @@ private fun PlaylistHeader(
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = queueItemShape,
+        shape = shape,
         modifier =
             modifier
                 .padding(horizontal = queueHorizontalInset)

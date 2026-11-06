@@ -79,7 +79,6 @@ import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_fullscreen_player
-import com.metrolist.shared.generated.resources.close_queue
 import com.metrolist.shared.generated.resources.exit_expanded_mode
 import com.metrolist.shared.generated.resources.lock_queue
 import com.metrolist.shared.generated.resources.n_song

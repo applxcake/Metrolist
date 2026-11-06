@@ -1636,7 +1636,6 @@
     <string name="search_music">Procurar música</string>
     <string name="remove_from_search_history">Remover %1$s do histórico de pesquisa</string>
     <string name="stop_downloading">Parando o download</string>
-    <string name="close_queue">Fechar a fila</string>
     <string name="search_for_music">Procurando por músicas…</string>
     <string name="close_video_fullscreen">Fechar o vídeo em tela cheia</string>
     <string name="enter_focus_mode">Entrar no modo de foco</string>

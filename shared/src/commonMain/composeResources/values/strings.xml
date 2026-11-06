@@ -3967,8 +3967,6 @@
     <string name="close_fullscreen_player">Close fullscreen player</string>
     <!-- Translators: Label for exit expanded mode in the desktop player. -->
     <string name="exit_expanded_mode">Exit expanded mode</string>
-    <!-- Translators: Imperative action label for close queue in the playback queue. -->
-    <string name="close_queue">Close queue</string>
     <!-- Translators: Empty-state message for no recommendations in the playback queue and desktop player. -->
     <!-- Translators: Imperative action label for close search in the search. -->
     <string name="close_search">Close search</string>

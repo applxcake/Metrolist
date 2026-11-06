@@ -5,13 +5,9 @@ package com.metrolist.desktop.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -33,7 +29,6 @@ import com.metrolist.desktop.state.playback.SuggestedSongKeys
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.close_queue
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.remove_from_queue
 import com.metrolist.shared.generated.resources.removed_from_queue
@@ -47,7 +42,6 @@ import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.PopupVisibility
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.player.PlaylistInfo
 import com.metrolist.shared.ui.player.QueueEvent
 import com.metrolist.shared.ui.player.QueueScreen
@@ -179,6 +173,7 @@ internal fun DesktopQueueContent(
                         isPlaying = PlayerState.isPlaying,
                     ),
                 isListenTogetherGuest = isListenTogetherGuest,
+                isDesktopPanel = true,
                 onDismiss = onDismiss,
                 backHandlerEnabled = false,
                 reorderEnabled = !isQueueLocked,
@@ -294,16 +289,6 @@ internal fun DesktopQueueContent(
                         QueueEvent.Dismiss -> {
                             onDismiss()
                         }
-                    }
-                },
-                headerActions = {
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp), shapes = IconButtonDefaults.shapes()) {
-                        Icon(
-                            MetrolistIcons.Default.Close,
-                            contentDescription = stringResource(Res.string.close_queue),
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
                     }
                 },
             )
