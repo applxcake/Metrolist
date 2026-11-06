@@ -959,4 +959,14 @@
     <string name="playback_reconnecting">Opätovné pripájanie...</string>
     <string name="token_login_saved">Token overený a uložený.</string>
     <string name="token_login_save_failed">Token sa nepodarilo overiť a uložiť. Skontrolujte svoje pripojenie a token, potom to skúste znova.</string>
+    <string name="playlist_removed_from_youtube">Tento playlist už nie je v službe YouTube Music k dispozícii a bol odstránený z vašej knižnice. Stiahnuté skladby sú naďalej k dispozícii.</string>
+    <string name="error_audio_output_unavailable">Pri Zvukový výstup nie je k dispozícii. Skontrolujte nastavenia zvuku v systéme a potom skúste prehrávanie znova.zmene skladieb ponechať pozastavené.</string>
+    <string name="keep_paused_on_song_change_description">Pri preskakovaní alebo výbere inej skladby na tomto zariadení zostaňte v režime pozastavenia.</string>
+    <string name="artist_similar_artists">Podobní interpreti na Last.fm</string>
+    <string name="token_login_saving">Overovanie tokenu…</string>
+    <string name="artist_lastfm_read_more">Prečitaj viac na Last.fm</string>
+    <string name="artist_lastfm_biography">Last.fm životopis</string>
+    <string name="artist_lastfm_scrobbles">Last.fm scrobblovane</string>
+    <string name="artist_lastfm_listeners">Laat.fm poslucháči</string>
+    <string name="android_auto_quick_add_playlist_not_set">V nastaveniach systému Android Auto vyberte playlist na rýchle pridanie.</string>
 </resources>
