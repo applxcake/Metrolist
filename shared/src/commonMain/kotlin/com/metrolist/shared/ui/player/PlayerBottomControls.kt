@@ -82,6 +82,10 @@ import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import com.metrolist.shared.settings.PlayerBackgroundStyle
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 
 @Composable
 internal fun Modifier.focusedPlayerBorder(
@@ -126,6 +130,8 @@ internal fun PlayerBottomControls(
     val platform = LocalPlayerPlatform.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
+    val playerBackground = Settings.shared.playerBackgroundStyle
+    val darkTheme = Settings.shared.getCurrentThemeIsDark()
 
     LaunchedEffect(volume) {
         if (volume > 0.01f) lastAudibleVolume = volume
@@ -276,10 +282,17 @@ internal fun PlayerBottomControls(
                         onShowPlayerMenu()
                     },
                     shapes = IconButtonDefaults.shapes(shape = CircleShape),
-                    modifier = Modifier.size(touchTarget).focusedPlayerBorder(CircleShape).navigationPopupSource(),
+                    modifier = Modifier
+                        .size(touchTarget)
+                        .focusedPlayerBorder(CircleShape)
+                        .navigationPopupSource()
+                        .graphicsLayer {
+                            blendMode = if (playerBackground != PlayerBackgroundStyle.SOLID && darkTheme) BlendMode.Screen else BlendMode.SrcOver
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        },
                     colors =
                         IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         ),
                 ) {

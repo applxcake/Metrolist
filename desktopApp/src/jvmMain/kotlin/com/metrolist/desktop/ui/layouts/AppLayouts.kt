@@ -471,7 +471,7 @@ private fun WindowScope.AdaptiveDesktopLayout(
                 exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
             ) {
                 CompositionLocalProvider(LocalNavVisibilityScope provides this) {
-                    Box(Modifier.fillMaxWidth().navigationContainerTransform("player", MaterialTheme.shapes.large)) {
+                    Box(Modifier.fillMaxWidth().navigationContainerTransform("player")) {
                         StandardBottomPlayer(colorScheme, toggleWindowFullscreen)
                     }
                 }

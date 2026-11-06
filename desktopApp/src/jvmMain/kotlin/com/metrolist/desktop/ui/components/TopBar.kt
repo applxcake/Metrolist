@@ -548,7 +548,7 @@ fun WindowScope.TopBarWithPlayer(
                                             Box(
                                                 modifier =
                                                     Modifier
-                                                        .navigationContainerTransform("player", MaterialTheme.shapes.large)
+                                                        .navigationContainerTransform("player")
                                                         .songThumbSize(
                                                             currentTrack,
                                                             32.dp,

@@ -21,6 +21,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 
 /** A popup offer lasts until a popup consumes it or navigation clears it. */
@@ -77,7 +78,7 @@ val LocalNavigationRoute = staticCompositionLocalOf<Screen?> { null }
 @Composable
 fun Modifier.navigationContainerTransform(
     source: String?,
-    shape: Shape,
+    shape: Shape = RectangleShape,
     visibilityScope: AnimatedVisibilityScope? = LocalNavVisibilityScope.current,
     fadeContent: Boolean = true,
 ): Modifier {
