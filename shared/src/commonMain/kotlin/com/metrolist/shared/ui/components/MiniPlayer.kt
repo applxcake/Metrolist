@@ -98,6 +98,7 @@ import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayer
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.getGradientColors
@@ -136,6 +137,26 @@ fun MiniPlayer(
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val active = isVisible && lifecycleState == Lifecycle.State.RESUMED
     val marqueeModifier = rememberTrackMarquee(song.id, active, 3_000L)
+    if (Settings.shared.miniPlayerType == MiniPlayerType.EXPRESSIVE) {
+        val pixelSensitivity = (173f - Settings.shared.swipeSensitivity.coerceIn(0f, 100f)) / 100f
+        ExpressiveMiniPlayer(
+            song = song,
+            isPlaying = isPlaying,
+            isLoading = isLoading,
+            active = active,
+            onTogglePlay = onTogglePlay,
+            onSkipNext = onSkipNext,
+            onSkipPrevious = onSkipPrevious,
+            onExpand = onExpand,
+            canSkipNext = canSkipNext,
+            canSkipPrevious = canSkipPrevious,
+            playbackEnabled = playbackEnabled,
+            swipeThresholdPx = with(LocalDensity.current) { 80.dp.toPx() } * pixelSensitivity,
+            isVisible = isVisible,
+            modifier = modifier.padding(horizontal = 12.dp),
+        )
+        return
+    }
     val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
     val isVideoSong = song.isVideoSong
     val cornerRadius = if (isModern) ModernMiniPlayerHeight / 2 else 16.dp

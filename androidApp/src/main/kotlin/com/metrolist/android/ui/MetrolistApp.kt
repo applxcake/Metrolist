@@ -182,6 +182,7 @@ import com.metrolist.android.ui.component.TabTopBarHeight
 import com.metrolist.android.ui.components.AccountMenu
 import com.metrolist.android.ui.components.DesktopCaptionBar
 import com.metrolist.android.ui.components.DesktopMiniPlayerHeight
+import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayerHeight
 import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.components.shouldUseDesktopCaption
 import com.metrolist.android.ui.player.AndroidPlayerPlatform
@@ -782,8 +783,15 @@ fun MetrolistApp(
                 label = "navigationVisibility",
             )
         val hasBottomNavigation = navigationSuiteType.isNavigationBar
+        val isExpressiveMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.EXPRESSIVE && !useDesktopUi
         val isModernMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.MODERN && !useDesktopUi
-        val miniPlayerBottomSpacing = if (isModernMiniPlayer) ModernMiniPlayerBottomSpacing else 0.dp
+        // Keep the Expressive mini player visually separated from the attached rounded nav bar.
+        val miniPlayerBottomSpacing =
+            when {
+                isExpressiveMiniPlayer -> 12.dp
+                isModernMiniPlayer -> ModernMiniPlayerBottomSpacing
+                else -> 0.dp
+            }
         val hiddenMiniPlayerBottomOffset = safeBottomPadding + miniPlayerBottomSpacing
         val miniPlayerBottomOffset =
             if (hasBottomNavigation && shouldShowNavigationBar) {
@@ -794,6 +802,8 @@ fun MetrolistApp(
         val miniPlayerHeight =
             if (useDesktopUi) {
                 DesktopMiniPlayerHeight
+            } else if (isExpressiveMiniPlayer) {
+                ExpressiveMiniPlayerHeight
             } else if (isModernMiniPlayer) {
                 ModernMiniPlayerHeight
             } else {
