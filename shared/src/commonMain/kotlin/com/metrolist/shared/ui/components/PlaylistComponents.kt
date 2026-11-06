@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
@@ -76,6 +77,7 @@ fun PlaylistHeader(
     fallbackIcon: ImageVector? = null,
     isMedium: Boolean = false,
     onEditCover: (() -> Unit)? = null,
+    mediumArtworkSize: Dp = 160.dp,
     actions: @Composable (() -> Unit)? = null,
 ) {
     Box(modifier) {
@@ -104,6 +106,7 @@ fun PlaylistHeader(
                     onAuthorClick = onAuthorClick,
                     fallbackIcon = fallbackIcon,
                     onEditCover = onEditCover,
+                    artworkSize = mediumArtworkSize,
                     actions = actions,
                 )
             }
@@ -136,6 +139,7 @@ fun PlaylistHeaderMedium(
     fallbackIcon: ImageVector?,
     modifier: Modifier = Modifier,
     onEditCover: (() -> Unit)? = null,
+    artworkSize: Dp = 160.dp,
     actions: @Composable (() -> Unit)? = null,
 ) {
     Column(
@@ -148,21 +152,21 @@ fun PlaylistHeaderMedium(
         ) {
             Box {
                 if (cover != null) {
-                    Image(painterResource(cover), null, Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
+                    Image(painterResource(cover), null, Modifier.size(artworkSize).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
                 } else if (!playlist?.customThumbnail.isNullOrBlank()) {
                     PlaylistCoverImage(
                         url = playlist.customThumbnail,
-                        modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
+                        modifier = Modifier.size(artworkSize).clip(RoundedCornerShape(16.dp)),
                     )
                 } else if (playlist?.isLocal == true) {
                     LocalPlaylistArtwork(
                         playlist.artworkThumbnails,
-                        Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
+                        Modifier.size(artworkSize).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
                         fallbackUrl = playlist.thumbnail,
                     )
                 } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
                     Surface(
-                        modifier = Modifier.size(160.dp),
+                        modifier = Modifier.size(artworkSize),
                         shape = RoundedCornerShape(uiEnhanced(8.dp, 16.dp)),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
@@ -170,7 +174,7 @@ fun PlaylistHeaderMedium(
                             Icon(
                                 fallbackIcon,
                                 contentDescription = null,
-                                modifier = Modifier.size(64.dp),
+                                modifier = Modifier.size(artworkSize * 0.4f),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -179,7 +183,7 @@ fun PlaylistHeaderMedium(
                     PlaylistCoverImage(
                         url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
                         previewUrl = previewThumbnail,
-                        modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
+                        modifier = Modifier.size(artworkSize).clip(RoundedCornerShape(16.dp)),
                     )
                 }
                 if (onEditCover != null) {

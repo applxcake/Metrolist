@@ -68,6 +68,7 @@ fun AlbumHeader(
     showMoreLabel: String,
     showLessLabel: String,
     isMedium: Boolean = false,
+    mediumArtworkSize: Dp = 176.dp,
     actions: @Composable (() -> Unit)? = null,
 ) {
     Box(modifier) {
@@ -92,6 +93,7 @@ fun AlbumHeader(
                     description = description,
                     showMoreLabel = showMoreLabel,
                     showLessLabel = showLessLabel,
+                    artworkSize = mediumArtworkSize,
                     actions = actions,
                 )
             }
@@ -120,6 +122,7 @@ fun AlbumHeaderMedium(
     showMoreLabel: String,
     showLessLabel: String,
     modifier: Modifier = Modifier,
+    artworkSize: Dp = 176.dp,
     actions: @Composable (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 16.dp)) {
@@ -128,7 +131,7 @@ fun AlbumHeaderMedium(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AlbumHeaderArtwork(album, Modifier.size(176.dp), uiEnhanced(8.dp, 16.dp))
+            AlbumHeaderArtwork(album, Modifier.size(artworkSize), uiEnhanced(8.dp, 16.dp))
             AlbumInfoCard(
                 album = album,
                 songs = songs,
