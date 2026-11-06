@@ -22,7 +22,10 @@ fun HomeSection.isLibrarySection(userPlaylistIds: Set<String> = emptySet()): Boo
             return false
         }
         if (items.any { (it as? PlaylistItem)?.isEditable == true }) return true
-        if (userPlaylistIds.isNotEmpty() && items.any { canonicalHomeItemId(it) in userPlaylistIds }) return true
+        if (userPlaylistIds.isNotEmpty()) {
+            val canonicalPlaylistIds = userPlaylistIds.mapTo(mutableSetOf(), ::speedDialItemId)
+            if (items.any { canonicalHomeItemId(it) in canonicalPlaylistIds }) return true
+        }
     }
     return false
 }
@@ -32,6 +35,7 @@ fun List<HomeSection>.withoutRegionalCharts(signedIn: Boolean): List<HomeSection
     if (signedIn) filterNot { it.browseId?.startsWith("FEmusic_charts") == true } else this
 
 fun canonicalHomeItemId(item: YTItem): String {
+    if (item is PlaylistItem) BuiltinPlaylist.fromId(item.id)?.let { return it.id }
     if (item is BrowseItem && !item.params.isNullOrBlank()) {
         return "${item.id}_${item.params}"
     }

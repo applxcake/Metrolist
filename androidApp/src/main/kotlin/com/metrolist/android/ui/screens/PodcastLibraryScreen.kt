@@ -87,6 +87,7 @@ import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.sort_by_create_date
 import com.metrolist.shared.generated.resources.sort_by_name
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.ChipShelf
@@ -95,6 +96,7 @@ import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.components.menuAnchorSemantics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.BuiltinPlaylistMenuButton
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.launch
@@ -390,6 +392,7 @@ private fun AutoPlaylistCard(
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            BuiltinPlaylist.fromId("auto:$type")?.let { BuiltinPlaylistMenuButton(it, koinInject<MusicDatabase>()) }
             Icon(MetrolistIcons.Outlined.ChevronRight, contentDescription = null)
         }
     }

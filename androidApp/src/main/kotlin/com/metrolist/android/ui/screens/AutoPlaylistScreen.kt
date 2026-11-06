@@ -133,6 +133,7 @@ import com.metrolist.shared.generated.resources.uploaded_song_to_youtube_music
 import com.metrolist.shared.generated.resources.uploading
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -651,6 +652,11 @@ fun AutoPlaylistScreen(
                             "uploaded" -> ({ uploadLauncher.launch(arrayOf("audio/*", "application/ogg", "application/octet-stream")) })
                             else -> null
                         }
+                    if (currentType != "liked") {
+                        IconButton(onClick = { showCollectionMenu = true }, shapes = IconButtonDefaults.shapes()) {
+                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_actions))
+                        }
+                    }
                     if (action != null) {
                         IconButton(
                             modifier = Modifier.navigationPopupSource(),
@@ -715,7 +721,7 @@ fun AutoPlaylistScreen(
             Box(modifier = Modifier.fillMaxSize().padding(bottom = paddingValues.calculateBottomPadding())) {
                 PlaylistContent(
                     selectionActive = selection.active,
-                    onMoreOptions = if (isLikedCollection) ({ showCollectionMenu = true }) else null,
+                    onMoreOptions = { showCollectionMenu = true },
                     playlist =
                         PlaylistItem(
                             id = currentType,
@@ -942,7 +948,9 @@ fun AutoPlaylistScreen(
     if (showCollectionMenu) {
         val title = autoPlaylistTitle(currentType)
         PlaylistMenu(
-            playlist = PlaylistItem(id = "auto:$currentType", title = title, thumbnail = null),
+            playlist =
+                BuiltinPlaylist.fromId("auto:$currentType")?.playlist(title)
+                    ?: PlaylistItem(id = "auto:$currentType", title = title, thumbnail = null),
             fallbackIcon = MetrolistIcons.Filled.Favorite,
             onDismiss = { showCollectionMenu = false },
             onPlay = { playerConnection?.playQueue(songs, queueTitle = title, finite = true) },
@@ -954,7 +962,6 @@ fun AutoPlaylistScreen(
             },
             onExport = { showExportDialog = true },
             loadSongs = { songs },
-            showSpeedDialAction = false,
         )
     }
     PopupVisibility(visible = showExportDialog) {

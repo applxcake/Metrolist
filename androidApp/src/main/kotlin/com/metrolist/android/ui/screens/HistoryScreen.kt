@@ -13,11 +13,13 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.viewmodels.HistoryError
 import com.metrolist.android.viewmodels.HistoryViewModel
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_failed
 import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.Settings
@@ -25,12 +27,14 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.BuiltinPlaylistMenuButton
 import com.metrolist.shared.ui.screens.DeleteHistoryDialog
 import com.metrolist.shared.ui.screens.EditHistoryDialog
 import com.metrolist.shared.ui.screens.HistoryContent
 import com.metrolist.shared.utils.formatHistoryMonth
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 @Composable
 fun HistoryScreen(
@@ -53,6 +57,7 @@ fun HistoryScreen(
     val displayedEntries = uiState.uiDisplayedEntries
 
     HistoryContent(
+        headerActions = { BuiltinPlaylistMenuButton(BuiltinPlaylist.HISTORY, koinInject<MusicDatabase>()) },
         entries = entries,
         onLoadMore = if (uiState.hasMore) viewModel::loadMore else null,
         displayedEntries = displayedEntries,

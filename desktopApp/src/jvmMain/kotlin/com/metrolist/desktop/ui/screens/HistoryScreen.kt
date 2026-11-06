@@ -13,18 +13,22 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.history.HistoryScreenState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error_occurred
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.defaultDirection
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.menu.BuiltinPlaylistMenuButton
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.screens.HistoryContent
 import com.metrolist.shared.utils.formatHistoryMonth
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import org.koin.core.context.GlobalContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -54,6 +58,7 @@ fun HistoryScreen() {
     LaunchedEffect(state.entries, state.debouncedQuery, state.sortMode, state.sortDirection) { state.preparePresentation() }
 
     HistoryContent(
+        headerActions = { BuiltinPlaylistMenuButton(BuiltinPlaylist.HISTORY, GlobalContext.get().get<MusicDatabase>()) },
         modifier = Modifier.cursorContextMenu(songMenu, openOnSecondaryClick = false),
         entries = state.uiEntries,
         displayedEntries = state.displayedEntries,

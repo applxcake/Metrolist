@@ -44,6 +44,8 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.storage.trackedDownloadPlaylistId
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ModalBottomSheet
+import com.metrolist.shared.ui.components.localizedBuiltinPlaylist
+import com.metrolist.shared.ui.menu.BuiltinPlaylistMenu
 import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuPlaybackActions
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
@@ -72,7 +74,9 @@ private suspend fun loadPlaylistMenuSongs(
     database: MusicDatabase,
 ): List<SongItem> {
     val songs =
-        if (item.isLocal) {
+        if (item.id == "auto:liked") {
+            SongLikeState.awaitCompleteLikes().orEmpty()
+        } else if (item.isLocal) {
             database
                 .dao()
                 .playlistSongs(item.id)
@@ -112,6 +116,10 @@ internal fun MobileItemMenu(
     scope: CoroutineScope,
     onShareText: ((String) -> Unit)? = null,
 ) {
+    if (item is PlaylistItem && item.id.startsWith("auto:") && item.id != "auto:liked") {
+        BuiltinPlaylistMenu(item, database, onDismiss)
+        return
+    }
     val inRoom by listenTogetherManager.isInRoom.collectAsState()
     val role by listenTogetherManager.role.collectAsState()
     val isGuest = inRoom && role == ListenTogetherRoomRole.GUEST
@@ -221,6 +229,7 @@ internal fun MobileItemMenu(
         }
 
         is PlaylistItem -> {
+            val item = localizedBuiltinPlaylist(item)
             val errorText = stringResource(Res.string.error_occurred)
             val bookmark = rememberPlaylistBookmark(item, database, scope) { onError(errorText) }
             val pin = rememberSpeedDialToggle(item, database)
@@ -272,7 +281,7 @@ internal fun MobileItemMenu(
                         playlistMediaMenuModel(
                             playlist = item,
                             isFavorite = bookmark.isBookmarked,
-                            onFavorite = bookmark.toggle,
+                            onFavorite = bookmark.toggle.takeUnless { item.id.startsWith("auto:") },
                             onRename =
                                 if (item.isLocal ||
                                     (item.isEditable && GlobalYouTubeRepository.instance.canManagePlaylists())
@@ -298,10 +307,15 @@ internal fun MobileItemMenu(
                             onPlayNext = playbackActions::playNext,
                             onAddToQueue = playbackActions::addToQueue,
                             onTogglePin = pin.toggle,
-                            onShare = {
-                                onDismiss()
-                                onCopyText("https://music.youtube.com/playlist?list=${item.id}")
-                            },
+                            onShare =
+                                if (item.id.startsWith("auto:")) {
+                                    null
+                                } else {
+                                    {
+                                        onDismiss()
+                                        onCopyText("https://music.youtube.com/playlist?list=${item.id}")
+                                    }
+                                },
                         ),
                     )
                 }

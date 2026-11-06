@@ -18,6 +18,7 @@ import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.api.shouldLoadPlaylistPage
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.cacheRemotePlaylist
+import com.metrolist.shared.db.emptyHistoryPlaylist
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
@@ -265,6 +266,15 @@ class PlaylistViewModel(
                         }
 
                         val localEntity = database.dao().findPlaylistEntity(id)
+                        if (localEntity == null) {
+                            emptyHistoryPlaylist(id)?.let { header ->
+                                publishLoadedSongs(emptyList()) {
+                                    _playlistInfo.value = header
+                                    _playlistTrackCount.intValue = 0
+                                }
+                                return@launch
+                            }
+                        }
                         if (localEntity != null && localEntity.browseId == null) {
                             loadLocalPlaylist(localEntity.id)
                             _suggestions.value = emptyList()

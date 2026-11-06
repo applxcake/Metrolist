@@ -1,5 +1,6 @@
 package com.metrolist.shared.db
 
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.utils.getCurrentTimeMillis
 import kotlinx.coroutines.CancellationException
@@ -11,7 +12,7 @@ internal suspend fun MusicDatabase.refreshSpeedDialArtwork(
     loadPlaylist: suspend (String) -> PlaylistItem?,
 ) {
     val dao = speedDialDao()
-    val pins = dao.getAllOnce().filter { it.type == "PLAYLIST" && !it.id.startsWith("MPSP") }
+    val pins = dao.getAllOnce().filter { it.type == "PLAYLIST" && !it.id.startsWith("MPSP") && BuiltinPlaylist.fromId(it.id) == null }
     refreshedAt.keys.retainAll(pins.mapTo(mutableSetOf()) { it.id })
     pins.forEach { pin ->
         try {

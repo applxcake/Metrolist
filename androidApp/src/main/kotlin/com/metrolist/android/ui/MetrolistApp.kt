@@ -280,6 +280,7 @@ import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
 import com.metrolist.shared.listentogether.parseListenTogetherInvitation
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.LocalPlayerSession
@@ -2474,13 +2475,32 @@ fun getEntryProvider(
         }
 
         entry<Screen.Playlist>(metadata = navTabMetadata) { playlist ->
-            PlaylistScreen(
-                playlistId = playlist.id,
-                thumbnailHint = playlist.thumbnailHint,
-                onBackClick = { navigator.goBack() },
-                onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
-            )
+            val builtin = BuiltinPlaylist.fromId(playlist.id)
+            val collectionType = builtin?.collectionType
+            when {
+                builtin == BuiltinPlaylist.HISTORY -> {
+                    HistoryScreen(onNavigateBack = { navigator.goBack() })
+                }
+
+                collectionType != null -> {
+                    AutoPlaylistScreen(
+                        type = collectionType,
+                        onBackClick = { navigator.goBack() },
+                        onArtistClick = { navigator.navigate(Screen.Artist(it)) },
+                        onOpenDownloadQueue = { navigator.navigate(Screen.Downloads) },
+                    )
+                }
+
+                else -> {
+                    PlaylistScreen(
+                        playlistId = playlist.id,
+                        thumbnailHint = playlist.thumbnailHint,
+                        onBackClick = { navigator.goBack() },
+                        onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                        onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+                    )
+                }
+            }
         }
 
         entry<Screen.Podcast>(metadata = navTabMetadata) { podcast ->

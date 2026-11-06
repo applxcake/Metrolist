@@ -62,28 +62,22 @@ import com.metrolist.shared.db.mostPlayedHistorySongs
 import com.metrolist.shared.db.refreshUploadedSongs
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
-import com.metrolist.shared.generated.resources.cached_playlist
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.delete
-import com.metrolist.shared.generated.resources.episodes_for_later
 import com.metrolist.shared.generated.resources.error
-import com.metrolist.shared.generated.resources.filter_downloaded
 import com.metrolist.shared.generated.resources.hide_from_library_local
 import com.metrolist.shared.generated.resources.library_empty
-import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.more_options
-import com.metrolist.shared.generated.resources.my_top_100
 import com.metrolist.shared.generated.resources.new_playlist
 import com.metrolist.shared.generated.resources.play
-import com.metrolist.shared.generated.resources.podcasts
 import com.metrolist.shared.generated.resources.remove
 import com.metrolist.shared.generated.resources.remove_selected_count
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.stored_remove_selected_message
 import com.metrolist.shared.generated.resources.stored_remove_selected_title
-import com.metrolist.shared.generated.resources.uploaded_playlist_name
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.CollectionMeta
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistItem
@@ -134,6 +128,7 @@ import com.metrolist.shared.ui.components.rememberDownloadPlaylistFilter
 import com.metrolist.shared.ui.components.rememberScrollingFabState
 import com.metrolist.shared.ui.components.topPlaylistOrderControlsText
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.SpeedDialPinMenuItem
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -170,6 +165,7 @@ import com.metrolist.shared.model.toSongItem as episodeToSongItem
 @Composable
 internal fun MobileLibrary(
     viewModel: LibraryViewModel,
+    database: MusicDatabase,
     playbackController: PlaybackController,
     onItemClick: (YTItem) -> Unit,
     onAutoPlaylistClick: (String, String) -> Unit,
@@ -341,6 +337,10 @@ internal fun MobileLibrary(
                         )
                         DropdownMenuPopup(expanded = autoMenuExpanded, onDismissRequest = { autoMenuExpanded = false }) {
                             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                                BuiltinPlaylist.fromId("auto:${hiddenItem.id}")?.let { builtin ->
+                                    val playlist = builtin.playlist(stringResource(builtin.title))
+                                    SpeedDialPinMenuItem(playlist, database) { autoMenuExpanded = false }
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(Res.string.hide_from_library_local)) },
                                     onClick = {
@@ -658,26 +658,8 @@ internal fun MobileSongCollectionScreen(
         }
     val errorText = stringResource(Res.string.error)
     val retryText = stringResource(Res.string.retry)
-    val defaultLikedTitle = stringResource(Res.string.liked_songs)
-    val defaultDownloadedTitle = stringResource(Res.string.filter_downloaded)
-    val defaultTopTitle = stringResource(Res.string.my_top_100)
-    val defaultCachedTitle = stringResource(Res.string.cached_playlist)
-    val defaultUploadedTitle = stringResource(Res.string.uploaded_playlist_name)
-    val defaultPodcastsTitle = stringResource(Res.string.podcasts)
-    val defaultSeTitle = stringResource(Res.string.episodes_for_later)
-    val resolvedTitle =
-        title.ifBlank {
-            when (type) {
-                "liked" -> defaultLikedTitle
-                "downloaded" -> defaultDownloadedTitle
-                "top100" -> defaultTopTitle
-                "cached" -> defaultCachedTitle
-                "uploaded" -> defaultUploadedTitle
-                "podcasts" -> defaultPodcastsTitle
-                "SE" -> defaultSeTitle
-                else -> title
-            }
-        }
+    val builtin = BuiltinPlaylist.fromId(localPlaylistId ?: "auto:$type")
+    val resolvedTitle = builtin?.let { stringResource(it.title) } ?: title
 
     when {
         isLoading -> {
@@ -729,7 +711,7 @@ internal fun MobileSongCollectionScreen(
                 remember(type, localPlaylistId, resolvedTitle, baseSongs, storedPlaylist, customCover) {
                     PlaylistItem(
                         id = localPlaylistId ?: type,
-                        title = storedPlaylist?.title ?: resolvedTitle,
+                        title = if (builtin != null) resolvedTitle else storedPlaylist?.title ?: resolvedTitle,
                         thumbnail = customCover ?: storedPlaylist?.thumbnailUrl ?: baseSongs.firstOrNull()?.thumbnail,
                         customThumbnail = customCover,
                         author = null,
@@ -817,12 +799,8 @@ internal fun MobileSongCollectionScreen(
                             { onMoreOptions(playlist.copy(isLocal = true)) }
                         }
 
-                        isLikedCollection -> {
-                            { onMoreOptions(playlist.copy(id = "LM")) }
-                        }
-
                         else -> {
-                            null
+                            { onMoreOptions(playlist.copy(id = "auto:$type")) }
                         }
                     },
                 onTrackClick = { song, index ->

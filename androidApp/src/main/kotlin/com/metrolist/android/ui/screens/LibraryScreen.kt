@@ -594,7 +594,6 @@ fun LibraryScreen(
                     onExport = { autoPlaylistToExport = autoPlaylist },
                     fallbackIcon = autoPlaylist.icon,
                     loadSongs = { loadAutoPlaylistSongs(autoPlaylist.type) },
-                    showSpeedDialAction = false,
                 )
             }
 

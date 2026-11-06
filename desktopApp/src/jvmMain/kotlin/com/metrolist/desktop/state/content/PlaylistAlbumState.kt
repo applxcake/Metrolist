@@ -14,6 +14,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.api.PlaylistNotFoundException
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.emptyHistoryPlaylist
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.loadAndCachePlaylistPage
 import com.metrolist.shared.generated.resources.Res
@@ -179,6 +180,19 @@ object PlaylistAlbumState {
                         if (localPlaylist.playlist.isLocal || localPlaylist.playlist.browseId == null) return@launch
                     }
 
+                    if (localPlaylist == null) {
+                        emptyHistoryPlaylist(id)?.let { header ->
+                            if (selectedPlaylistId == id) {
+                                playlistHasMore = false
+                                playlistTrackCount = 0
+                                isPlaylistBookmarked = false
+                                playlistDurationComplete = true
+                                unfilteredPlaylistData = mapOf("header" to listOf(header), "songs" to emptyList())
+                                playlistData = unfilteredPlaylistData
+                            }
+                            return@launch
+                        }
+                    }
                     val targetFetchId = localPlaylist?.playlist?.browseId ?: id
                     val loadedPage =
                         withContext(Dispatchers.IO) {
