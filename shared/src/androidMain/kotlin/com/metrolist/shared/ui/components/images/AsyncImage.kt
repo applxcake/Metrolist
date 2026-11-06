@@ -20,6 +20,8 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Scale
 import com.metrolist.shared.utils.rememberCachedArtworkPreview
+import androidx.compose.ui.graphics.ColorFilter
+mport androidx.compose.ui.graphics.ColorMatrix
 
 @Composable
 actual fun AsyncImage(
@@ -31,6 +33,7 @@ actual fun AsyncImage(
     shape: Shape?,
     error: Painter?,
     previewUrl: String?,
+    saturation: Float = 1f
 ) {
     val context = LocalPlatformContext.current
 
@@ -54,6 +57,13 @@ actual fun AsyncImage(
     val errorPainter = error.takeIf { state is AsyncImagePainter.State.Error }
     val showImage = state is AsyncImagePainter.State.Success || errorPainter != null
 
+    val saturationMatrix = remember(saturation) {
+        ColorMatrix().apply { setToSaturation(saturation) }
+    }
+    val saturationFilter = remember(saturationMatrix) {
+        ColorFilter.colorMatrix(saturationMatrix)
+    }
+
     Box(modifier = (if (shape != null) modifier.clip(shape) else modifier).then(sizeResolver)) {
         if (!url.isNullOrBlank() && !showImage && preview == null) {
             if (previewUrl != null && previewUrl != url) {
@@ -71,6 +81,7 @@ actual fun AsyncImage(
             modifier = Modifier.fillMaxSize(),
             contentScale = contentScale,
             alignment = alignment,
+            colorFilter = saturationFilter
         )
     }
 }

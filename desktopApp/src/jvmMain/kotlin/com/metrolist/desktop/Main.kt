@@ -533,7 +533,7 @@ private fun WindowScope.AppContent(
                 exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
             ) {
                 CompositionLocalProvider(LocalNavVisibilityScope provides this) {
-                    Box(modifier = Modifier.fillMaxSize().navigationContainerTransform("player", MaterialTheme.shapes.large)) {
+                    Box(modifier = Modifier.fillMaxSize().navigationContainerTransform("player")) {
                         FullscreenPlayerView(
                             seedColor = UiState.seedColor,
                             toggleFullscreen = { toggleWindowFullscreen() },

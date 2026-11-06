@@ -86,6 +86,10 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import java.text.NumberFormat
 import java.util.Locale
+import com.metrolist.shared.settings.PlayerBackgroundStyle
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 
 @Composable
 actual fun PlayerConnectedButtonGroup(
@@ -120,6 +124,8 @@ actual fun PlayerConnectedButtonGroup(
     touchTarget: Dp,
     sectioned: Boolean,
 ) {
+    val playerBackground = Settings.shared.playerBackgroundStyle
+    val darkTheme = Settings.shared.getCurrentThemeIsDark()
     val height = if (compact) 36.dp else touchTarget
     val iconSize = if (compact) 20.dp else 24.dp
     val leftActions =
@@ -259,6 +265,7 @@ actual fun PlayerConnectedButtonGroup(
             onVolumeChange((volume - delta * 0.05f).coerceIn(0f, 1f))
             event.changes.forEach { it.consume() }
         }
+    val filledTonalToggleButtonDefaults = FilledTonalToggleButtonDefaults.colors()
 
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         val groups =
@@ -313,7 +320,11 @@ actual fun PlayerConnectedButtonGroup(
                     Modifier
                         .height(height)
                         .onSizeChanged { measuredWidth = it.width }
-                        .then(if (sectioned) Modifier else Modifier.weight(1f, fill = false)),
+                        .then(if (sectioned) Modifier else Modifier.weight(1f, fill = false))
+                        .graphicsLayer {
+                            blendMode = if (playerBackground != PlayerBackgroundStyle.SOLID && darkTheme) BlendMode.Screen else BlendMode.SrcOver
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        },
             ) {
                 actions.forEachIndexed { index, action ->
                     customItem(
@@ -347,7 +358,9 @@ actual fun PlayerConnectedButtonGroup(
                                                 ButtonGroupDefaults.connectedMiddleButtonShapes()
                                             }
                                         }.withStaticCorners(),
-                                    colors = FilledTonalToggleButtonDefaults.colors(),
+                                    colors = FilledTonalToggleButtonDefaults.colors(
+                                        containerColor = filledTonalToggleButtonDefaults.containerColor.copy(alpha = if (darkTheme) 0.5f else 1f)
+                                    ),
                                     contentPadding = PaddingValues(horizontal = if (action.text != null) 8.dp else 0.dp),
                                     modifier =
                                         Modifier
@@ -410,7 +423,7 @@ actual fun PlayerConnectedButtonGroup(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(20.dp),
-                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(0.75f),
                                             modifier = Modifier.hoverable(popupHover).then(volumeScrollModifier),
                                         ) {
                                             Column(

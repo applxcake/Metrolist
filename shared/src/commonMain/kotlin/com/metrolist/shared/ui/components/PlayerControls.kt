@@ -81,6 +81,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import com.metrolist.shared.settings.PlayerBackgroundStyle
+import com.metrolist.shared.settings.Settings
 
 data class PlayerControlAction(
     val icon: ImageVector,
@@ -116,6 +121,7 @@ fun PlayerPrimaryControls(
     nextText: String = stringResource(Res.string.next),
     showLoadingIndicator: Boolean = true,
 ) {
+    val darkTheme = Settings.shared.getCurrentThemeIsDark()
     val haptics = rememberMetrolistHaptics()
     val prevInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }
@@ -205,7 +211,7 @@ fun PlayerPrimaryControls(
             interactionSource = prevInteractionSource,
             colors =
                 ButtonDefaults.filledTonalButtonColors(
-                    containerColor = sideButtonContainerColor,
+                    containerColor = sideButtonContainerColor.copy(alpha = 0.8f),
                     contentColor = sideButtonContentColor,
                 ),
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
@@ -213,7 +219,11 @@ fun PlayerPrimaryControls(
                 Modifier
                     .height(effectiveSideButtonHeight)
                     .weight(backButtonWeight)
-                    .tvFocusHighlight(sideShape, scale = 1f),
+                    .tvFocusHighlight(sideShape, scale = 1f)
+                    .graphicsLayer {
+                        blendMode = if (darkTheme) BlendMode.Screen else BlendMode.SrcOver
+                        compositingStrategy = CompositingStrategy.Offscreen
+                    },
         ) {
             Icon(MetrolistIcons.Rounded.SkipPrevious, previousText, modifier = Modifier.size(iconSize))
         }
@@ -314,7 +324,7 @@ fun PlayerPrimaryControls(
             interactionSource = nextInteractionSource,
             colors =
                 ButtonDefaults.filledTonalButtonColors(
-                    containerColor = sideButtonContainerColor,
+                    containerColor = sideButtonContainerColor.copy(alpha = 0.85f),
                     contentColor = sideButtonContentColor,
                 ),
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
@@ -322,7 +332,11 @@ fun PlayerPrimaryControls(
                 Modifier
                     .height(effectiveSideButtonHeight)
                     .weight(nextButtonWeight)
-                    .tvFocusHighlight(sideShape, scale = 1f),
+                    .tvFocusHighlight(sideShape, scale = 1f)
+                    .graphicsLayer {
+                        blendMode = if (darkTheme) BlendMode.Screen else BlendMode.SrcOver
+                        compositingStrategy = CompositingStrategy.Offscreen
+                    },
         ) {
             Icon(MetrolistIcons.Rounded.SkipNext, nextText, modifier = Modifier.size(iconSize))
         }
@@ -342,6 +356,9 @@ fun PlayerLikeShareButtons(
     isMoreActive: Boolean = false,
     onAltShareClick: (() -> Unit)? = null,
 ) {
+    val playerBackground = Settings.shared.playerBackgroundStyle
+    val darkTheme = Settings.shared.getCurrentThemeIsDark()
+
     var isCopied by remember { mutableStateOf(false) }
     var copyJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val coroutineScope = rememberCoroutineScope()
@@ -386,14 +403,14 @@ fun PlayerLikeShareButtons(
 
     val buttonColors =
         ToggleButtonDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (darkTheme) 0.5f else 1f),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
             checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         )
     val likeButtonColors =
         ToggleButtonDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (darkTheme) 0.5f else 1f),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             checkedContainerColor = MaterialTheme.colorScheme.primary,
             checkedContentColor = MaterialTheme.colorScheme.onPrimary,
@@ -408,7 +425,12 @@ fun PlayerLikeShareButtons(
             expandedRatio = 1f,
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.height(groupHeight),
+            modifier = Modifier
+                .height(groupHeight)
+                .graphicsLayer {
+                    blendMode = if (playerBackground != PlayerBackgroundStyle.SOLID && darkTheme) BlendMode.Screen else BlendMode.SrcOver
+                    compositingStrategy = CompositingStrategy.Offscreen
+                },
         ) {
             customItem(
                 buttonGroupContent = {

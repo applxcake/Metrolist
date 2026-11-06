@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -168,13 +169,14 @@ fun FullscreenPlayerView(
             }
 
             PlayerBackgroundStyle.BLURRED_ARTWORK -> {
-                Box(modifier = Modifier.fillMaxSize().scale(1.6f).blur(60.dp)) {
+                Box(modifier = Modifier.fillMaxSize().scale(1.6f).blur(radius = 64.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)) {
                     AsyncImage(
                         url = PlayerState.currentArtworkUrl ?: "",
                         artworkPreview = PlayerState.artworkPreview,
                         modifier = Modifier.fillMaxSize(),
                         extractColor = true,
                         contentScale = ContentScale.Crop,
+                        saturation = 1.25f
                     )
                 }
                 Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
