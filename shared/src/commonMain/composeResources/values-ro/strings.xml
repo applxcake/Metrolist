@@ -2467,7 +2467,6 @@
     <string name="artist_photo_uploaded">S-a încărcat %1$s</string>
     <string name="artist_photo_view_author">Vezi profilul de Last.fm al celui care a încărcat</string>
     <string name="artist_photo_details_unavailable">Detaliile imaginii nu sunt disponibile</string>
-    <string name="android_auto_quick_add_playlist"></string>
     <string name="artist_lastfm_listeners">Ascultători Last.fm</string>
     <string name="artist_lastfm_scrobbles">Scrobble-uri Last.fm</string>
     <string name="artist_lastfm_biography">Biografie Last.fm</string>
