@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.api.PlaylistNotFoundException
 import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
@@ -44,6 +45,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.playlist_removed_from_youtube
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.unable_to_load_podcast
 import com.metrolist.shared.model.AlbumItem
@@ -55,6 +57,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.canEdit
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.indexOfPlaylistOccurrence
 import com.metrolist.shared.model.playlistOccurrenceKey
@@ -419,6 +422,7 @@ internal fun MobilePlaylistScreen(
 ) {
     val scope = rememberCoroutineScope()
     val editMutex = remember(playlistId) { Mutex() }
+    val missingPlaylistText = stringResource(Res.string.playlist_removed_from_youtube)
     var isLoading by remember(playlistId) { mutableStateOf(true) }
     var loadError by remember(playlistId) { mutableStateOf<String?>(null) }
     var reloadKey by remember(playlistId) { mutableIntStateOf(0) }
@@ -530,8 +534,14 @@ internal fun MobilePlaylistScreen(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            if (cachedSections == null) loadError = errorText
+        } catch (error: Exception) {
+            if (error is PlaylistNotFoundException) {
+                cachedSections = null
+                syncedPage = null
+                loadError = missingPlaylistText
+            } else if (cachedSections == null) {
+                loadError = errorText
+            }
         } finally {
             isLoading = false
         }
@@ -613,7 +623,7 @@ internal fun MobilePlaylistScreen(
                 }
 
             val bookmark = rememberPlaylistBookmark(playlist, database, scope) { onSwipeFeedback(errorText) }
-            val canEdit = playlist.isEditable && GlobalYouTubeRepository.instance.canManagePlaylists()
+            val canEdit = playlist.canEdit && GlobalYouTubeRepository.instance.canManagePlaylists()
 
             fun withEditablePlaylist(action: () -> Unit) {
                 scope.launch {
@@ -821,7 +831,7 @@ internal fun MobilePlaylistScreen(
                         onDownload = { onDownload(selectedSongs) },
                         onAddToPlaylist = { onAddToPlaylist(selectedSongs) },
                         onRemove =
-                            if (playlist.isEditable) {
+                            if (canEdit) {
                                 {
                                     scope.launch {
                                         removeSongsFromStoredPlaylist(
@@ -832,7 +842,7 @@ internal fun MobilePlaylistScreen(
                                         ).onSuccess {
                                             selection.exit()
                                             reloadKey++
-                                        }.onFailure { loadError = errorText }
+                                        }.onFailure { loadError = if (it is PlaylistNotFoundException) missingPlaylistText else errorText }
                                     }
                                 }
                             } else {

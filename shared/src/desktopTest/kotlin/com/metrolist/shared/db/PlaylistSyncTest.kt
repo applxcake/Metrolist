@@ -173,7 +173,7 @@ class PlaylistSyncTest {
                     }
                 assertFalse(page.hasMore)
                 assertFalse(page.isOffline)
-                assertTrue((page.sections["header"]!!.single() as PlaylistItem).isEditable)
+                assertFalse((page.sections["header"]!!.single() as PlaylistItem).isEditable)
                 assertEquals(listOf("first", "second"), page.songs.map { it.playlistSetVideoId })
                 assertEquals(
                     listOf("first", "second"),
@@ -304,7 +304,7 @@ class PlaylistSyncTest {
         }
 
     @Test
-    fun detailsKeepLocallyKnownOwnershipAndDeletedPlaylistsCannotBeRecached() =
+    fun detailsRevokeStaleOwnershipAndDeletedPlaylistsCannotBeRecached() =
         runBlocking {
             val path = Files.createTempFile("created-playlist", ".db")
             Files.delete(path)
@@ -325,8 +325,8 @@ class PlaylistSyncTest {
                 database.dao().insert(created)
                 val result = database.loadAndCachePlaylist(YouTubeRepository(InnerTube(client)), "PLcreated")
                 val header = result["header"]!!.single() as PlaylistItem
-                assertTrue(header.isEditable)
-                assertTrue(database.dao().findPlaylistEntity(created.id)!!.isEditable)
+                assertFalse(header.isEditable)
+                assertFalse(database.dao().findPlaylistEntity(created.id)!!.isEditable)
                 LibraryDeletionTracker.trackDeletedPlaylist("PLcreated")
                 database.dao().delete(created)
                 database.cacheRemotePlaylist("PLcreated", header, emptyList())

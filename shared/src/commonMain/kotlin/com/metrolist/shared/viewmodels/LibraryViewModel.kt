@@ -681,7 +681,7 @@ class LibraryViewModel(
             dao.allPlaylists().first().forEach { playlist ->
                 val remoteId = playlist.browseId?.removePrefix("VL")
                 if (!playlist.isLocal && playlist.bookmarkedAt != null && remoteId != null &&
-                    "playlist:$remoteId" in confirmedRemovals && remoteId !in remotePlaylistIds
+                    remoteId !in remotePlaylistIds
                 ) {
                     dao.update(playlist.copy(bookmarkedAt = null))
                 }

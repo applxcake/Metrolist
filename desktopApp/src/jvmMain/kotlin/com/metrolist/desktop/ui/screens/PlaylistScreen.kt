@@ -61,6 +61,7 @@ import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.SongSwipeActions
 import com.metrolist.desktop.utils.readPlaylistCover
 import com.metrolist.innertubex.InnerTubeHttpException
+import com.metrolist.shared.api.PlaylistNotFoundException
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
@@ -82,6 +83,7 @@ import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.playlist_cover_update_failed
 import com.metrolist.shared.generated.resources.playlist_name
+import com.metrolist.shared.generated.resources.playlist_removed_from_youtube
 import com.metrolist.shared.generated.resources.playlist_rename_action
 import com.metrolist.shared.generated.resources.playlist_unavailable
 import com.metrolist.shared.generated.resources.playlist_update_failed
@@ -93,6 +95,7 @@ import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.song_already_in_playlist
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.canEdit
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
@@ -383,7 +386,15 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             header = {
                 PlaylistAlbumState.playlistLoadError?.let { error ->
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                        Text(stringResource(Res.string.playlist_unavailable), color = colorScheme.error)
+                        Text(
+                            stringResource(
+                                when (error) {
+                                    is PlaylistNotFoundException -> Res.string.playlist_removed_from_youtube
+                                    else -> Res.string.playlist_unavailable
+                                },
+                            ),
+                            color = colorScheme.error,
+                        )
                         (error as? InnerTubeHttpException)?.status?.value?.let { status ->
                             Text(stringResource(Res.string.http_status_code, status))
                         }
@@ -816,5 +827,5 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
 }
 
 private fun PlaylistItem?.isUserCreatedPlaylist(): Boolean =
-    this?.isEditable == true &&
+    this?.canEdit == true &&
         id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED")

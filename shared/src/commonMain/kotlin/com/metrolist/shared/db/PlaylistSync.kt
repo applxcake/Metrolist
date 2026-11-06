@@ -8,8 +8,11 @@ import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.canEdit
+import com.metrolist.shared.model.isEditablePlaylistId
 import com.metrolist.shared.model.parseDisplayCount
 import com.metrolist.shared.playlist.LibraryDeletionTracker
+import com.metrolist.shared.playlist.PlaylistChanges
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
@@ -26,6 +29,7 @@ suspend fun MusicDatabase.preserveKnownPlaylistEditability(
         if (
             item is PlaylistItem &&
             item.id in unresolvedPlaylistEditabilityIds &&
+            item.id.isEditablePlaylistId() &&
             dao.findPlaylistEntity(item.id)?.isEditable == true
         ) {
             item.copy(isEditable = true)
@@ -50,7 +54,7 @@ suspend fun MusicDatabase.syncRemotePlaylists(remotePlaylists: Iterable<Playlist
                     remoteSongCount = parseDisplayCount(item.songCount) ?: existing.remoteSongCount,
                     playEndpointParams = item.playEndpointParams ?: existing.playEndpointParams,
                     radioEndpointParams = item.radioEndpointParams ?: existing.radioEndpointParams,
-                    isEditable = item.isEditable,
+                    isEditable = item.canEdit,
                     description = item.description ?: existing.description,
                     bookmarkedAt = existing.bookmarkedAt ?: now,
                 ) ?: PlaylistEntity(
@@ -60,7 +64,7 @@ suspend fun MusicDatabase.syncRemotePlaylists(remotePlaylists: Iterable<Playlist
                     remoteSongCount = parseDisplayCount(item.songCount),
                     playEndpointParams = item.playEndpointParams,
                     radioEndpointParams = item.radioEndpointParams,
-                    isEditable = item.isEditable,
+                    isEditable = item.canEdit,
                     description = item.description,
                     bookmarkedAt = now,
                 ),
@@ -84,7 +88,7 @@ suspend fun MusicDatabase.cacheRemotePlaylist(
             name = playlist.title,
             browseId = (existing?.browseId ?: requestedId).removePrefix("VL"),
             thumbnailUrl = playlist.thumbnail.takeUnless { it == playlist.customThumbnail } ?: existing?.thumbnailUrl,
-            isEditable = playlist.isEditable || existing?.isEditable == true,
+            isEditable = playlist.canEdit,
             remoteSongCount = songs.size,
             description = playlist.description,
             lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
@@ -165,10 +169,27 @@ suspend fun MusicDatabase.loadAndCachePlaylistPage(
     val firstPage = repository.getPlaylistPageData(remoteId, applyContentFilters = false)
     onFirstPage(firstPage)
     val page = repository.completePlaylistPage(firstPage, applyContentFilters = false)
-    val header =
-        checkNotNull(page.sections["header"]?.firstOrNull() as? PlaylistItem).let { playlist ->
-            playlist.copy(isEditable = playlist.isEditable || dao().findPlaylistEntity(id)?.isEditable == true)
-        }
+    val header = checkNotNull(page.sections["header"]?.firstOrNull() as? PlaylistItem)
     if (!page.isOffline) cacheRemotePlaylist(id, header, page.songs)
     return page.copy(sections = page.sections + ("header" to listOf(header)))
+}
+
+/** Remove only the remote collection and its membership. Song rows and downloaded audio survive. */
+suspend fun MusicDatabase.removeUnavailableRemotePlaylist(remoteId: String) {
+    val normalizedId = remoteId.removePrefix("VL")
+    val removed =
+        withDatabaseTransaction {
+            val dao = dao()
+            val matches =
+                dao.allPlaylists().first().filter {
+                    !it.isLocal && it.browseId?.removePrefix("VL") == normalizedId
+                }
+            LibraryDeletionTracker.trackDeletedPlaylist(normalizedId)
+            matches.forEach {
+                dao.clearPlaylist(it.id)
+                dao.delete(it)
+            }
+            matches.isNotEmpty()
+        }
+    if (removed) PlaylistChanges.notifyChanged(normalizedId)
 }
