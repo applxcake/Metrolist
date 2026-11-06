@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
 import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
+import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import kotlin.math.max
@@ -66,6 +67,7 @@ internal fun DesktopDropdownMenu(
             Column(
                 modifier =
                     modifier
+                        .blockInput(!expanded)
                         .widthIn(min = 200.dp, max = 400.dp)
                         .heightIn(max = maxHeight)
                         .verticalScrollWithDrag(rememberScrollState())
