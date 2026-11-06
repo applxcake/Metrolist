@@ -2062,7 +2062,7 @@
     <string name="playlist_add_stopped">%1$d (de) piese au fost adăugate sau erau deja prezente; adăugarea a %2$d (de) piese rămâne neconfirmată. Piesele adăugate au fost păstrate.</string>
     <string name="playlist_add_uncertain">Este posibil ca ultima solicitare să fi reușit. Verifică playlistul înainte de a încerca din nou.</string>
     <string name="upload_sign_in_required">Autentifică-te la YouTube Music înainte de a încărca melodii.</string>
-    <string name="upload_unsupported_type">Tip de fișier neacceptat. Folosește mp3, m4a, wma, flac sau ogg.</string>
+    <string name="upload_unsupported_type">YouTube Music nu acceptă acest format de fișier. Convertește-l la MP3, M4A, WMA, FLAC sau OGG înainte de a-l încărca. Fișierele OGG Opus (.opus) sunt de asemenea acceptate.</string>
     <string name="upload_empty_file">Fișierul selectat este gol sau dimensiunea lui nu este disponibilă.</string>
     <string name="upload_too_large">Fișierele încărcate pe YouTube Music trebuie să fie mai mici de 300 MB.</string>
     <string name="upload_http_error">Încărcarea a eșuat (%1$d).</string>
@@ -2292,4 +2292,42 @@
     </plurals>
     <string name="settings_cast_title">Difuzare</string>
     <string name="about_play_favorite_song">Vrei să redai melodia sa preferată?</string>
+    <string name="lyrics_offset_earlier">%1$d ms mai devreme</string>
+    <string name="lyrics_offset_later">%1$d ms mai târziu</string>
+    <string name="lyrics_offset_in_sync">În sincron</string>
+    <plurals name="import_review_playlists">
+        <item quantity="one">Examinează playlist %1$s</item>
+        <item quantity="few">Examinează playlisturi %1$s</item>
+        <item quantity="other">Examinează playlisturi %1$s</item>
+    </plurals>
+    <plurals name="import_playlists">
+        <item quantity="one">Importă playlist</item>
+        <item quantity="few">Importă playlisturi</item>
+        <item quantity="other">Importă playlisturi</item>
+    </plurals>
+    <string name="settings_storage_summary">%1$s utilizat • %2$s liber</string>
+    <string name="live">ÎN DIRECT</string>
+    <string name="playback_event_log_raw_description">Diagnosticele de redare sunt mereu pornite. Copiază sau emisia acestjurnal brut atunci când redarea se defectează.</string>
+    <string name="playback_event_log_raw_empty">Nociv eveniment de redare înregistrat încă. Redă o piesă pentru a captura diagnostice.</string>
+    <string name="audio_boost">Preamp</string>
+    <string name="equalizer_usage_warning">Echipa Metrolist nu își asumă nicio responsabilitate pentru utilizarea ta a MetroEQ.</string>
+    <string name="playlist_cover_updated">Coperta playlistului a fost actualizată</string>
+    <string name="playlist_cover_removed">Coperta personalizată a fost eliminată</string>
+    <string name="login">Autentificare</string>
+    <string name="app_version">Versiunea aplicației</string>
+    <string name="yeah">Da!</string>
+    <string name="navigation">Navigare</string>
+    <string name="prompt_continue_playback_desc">Restaurează coada anterioară întreruptă și întreabă înainte de a continua redarea la deschiderea aplicației</string>
+    <string name="import_youtube_playlist">Importă playlist YouTube</string>
+    <string name="scrobble_login_failed">Autentificare eșuată</string>
+    <string name="lastfm_friends_title">Activitatea prietenilor</string>
+    <string name="lastfm_friends_description">Afișează ceea ce ascultă prietenii tăi în meniul lateral</string>
+    <string name="listen_together_join_with_code">Alătură-te cu un cod</string>
+    <string name="together">Împreună</string>
+    <string name="listen_together_join_room_title">Alătură-te unei camere</string>
+    <string name="equalizer_create_custom">Creează EQ personalizat</string>
+    <string name="equalizer_band_gain">%1$s Hz · %2$s dB</string>
+    <string name="api_key">Chei API</string>
+    <string name="credits">Credite</string>
+    <string name="genre">Gen</string>
 </resources>
