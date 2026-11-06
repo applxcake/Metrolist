@@ -26,6 +26,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SliderDefaults
@@ -138,13 +139,12 @@ actual fun PlayerConnectedButtonGroup(
                 onQueueClick,
                 isQueueActive,
             ),
-            onSleepTimerClick?.let {
+            onLyricsClick?.let {
                 PlayerControlAction(
-                    MetrolistIcons.Outlined.Bedtime,
-                    sleepTimerContentDescription ?: stringResource(Res.string.sleep_timer),
+                    MetrolistIcons.Default.Lyrics,
+                    stringResource(Res.string.lyrics),
                     it,
-                    isSleepTimerActive,
-                    text = sleepTimerDisplay,
+                    isLyricsActive,
                 )
             },
             onShuffleClick?.let {
@@ -153,14 +153,6 @@ actual fun PlayerConnectedButtonGroup(
                     stringResource(Res.string.shuffle),
                     it,
                     isShuffled,
-                )
-            },
-            onLyricsClick?.let {
-                PlayerControlAction(
-                    MetrolistIcons.Default.Lyrics,
-                    stringResource(Res.string.lyrics),
-                    it,
-                    isLyricsActive,
                 )
             },
             onRepeatClick?.let {
@@ -175,6 +167,15 @@ actual fun PlayerConnectedButtonGroup(
                     repeatContentDescription(repeatMode),
                     it,
                     repeatMode != RepeatMode.OFF,
+                )
+            },
+            onSleepTimerClick?.let {
+                PlayerControlAction(
+                    MetrolistIcons.Outlined.Bedtime,
+                    sleepTimerContentDescription ?: stringResource(Res.string.sleep_timer),
+                    it,
+                    isSleepTimerActive,
+                    text = sleepTimerDisplay,
                 )
             },
         )
@@ -310,10 +311,25 @@ actual fun PlayerConnectedButtonGroup(
                     }
                 }
             ButtonGroup(
-                overflowIndicator = {
+                overflowIndicator = { menuState ->
                     ButtonGroupDefaults.OverflowIndicator(
-                        menuState = it,
+                        menuState = menuState,
                         modifier = Modifier.onSizeChanged { size -> overflowWidth = size.width },
+                        colors =
+                            IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor =
+                                    if (menuState.isShowing) {
+                                        MaterialTheme.colorScheme.secondary
+                                    } else {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    },
+                                contentColor =
+                                    if (menuState.isShowing) {
+                                        MaterialTheme.colorScheme.onSecondary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    },
+                            ),
                     )
                 },
                 expandedRatio = 1f,

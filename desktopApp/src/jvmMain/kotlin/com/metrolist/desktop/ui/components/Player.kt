@@ -783,10 +783,6 @@ fun StandardBottomPlayer(
                                     ),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                if (PlayerState.currentTrack?.isExplicit == true) {
-                                    ExplicitBadge()
-                                    Spacer(Modifier.width(4.dp))
-                                }
                                 artists.forEachIndexed { idx, artist ->
                                     Text(
                                         text = artist.displayName,
@@ -809,6 +805,10 @@ fun StandardBottomPlayer(
                                             color = colorScheme.onSurfaceVariant,
                                         )
                                     }
+                                }
+                                if (PlayerState.currentTrack?.isExplicit == true) {
+                                    Spacer(Modifier.width(4.dp))
+                                    ExplicitBadge()
                                 }
                             }
                         }
@@ -1042,10 +1042,6 @@ fun StandardBottomPlayer(
                                         ),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    if (PlayerState.currentTrack?.isExplicit == true) {
-                                        ExplicitBadge()
-                                        Spacer(Modifier.width(4.dp))
-                                    }
                                     artists.forEachIndexed { idx, artist ->
                                         Text(
                                             text = artist.displayName,
@@ -1068,6 +1064,10 @@ fun StandardBottomPlayer(
                                                 color = colorScheme.onSurfaceVariant,
                                             )
                                         }
+                                    }
+                                    if (PlayerState.currentTrack?.isExplicit == true) {
+                                        Spacer(Modifier.width(4.dp))
+                                        ExplicitBadge()
                                     }
                                 }
                             }
@@ -1245,6 +1245,10 @@ fun StandardBottomPlayer(
                             showMiniplayer = PlayerState.showMiniplayer,
                             onFullscreenClick = toggleWindowFullscreen,
                             isFullscreen = PlayerState.isFullscreen,
+                            onShuffleClick = if (!isListenTogetherGuest) ({ PlayerState.toggleShuffle() }) else null,
+                            isShuffled = PlayerState.shuffleEnabled,
+                            onRepeatClick = if (!isListenTogetherGuest) ({ PlayerState.cycleRepeatMode() }) else null,
+                            repeatMode = PlayerState.repeatMode,
                             onVideoClick =
                                 if (shouldShowVideoButton()) {
                                     { PlayerState.requestVideoMode() }

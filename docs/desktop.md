@@ -18,6 +18,8 @@ Main-window and mini-player render callbacks retain the previous frame time when
 
 The player volume popup shows the current percentage above its vertical slider, formatted for the app locale and updated while dragging. Scrolling over the volume icon or anywhere in the popup adjusts volume by five percentage points per wheel tick. These events cannot scroll the page, even at minimum or maximum volume. Check scrolling in both directions, zero, intermediate and full volume in the player bar, expanded player and fullscreen video, including locales with different digits or percent spacing.
 
+Desktop connected player controls show Queue, Lyrics, Shuffle, Repeat and Volume in that order. Overflow retains the same order and uses the inactive button colors until its menu opens. Check the bottom bar, expanded player and fullscreen video at narrow and wide widths, including connected end shapes and Listen Together guest controls. The bottom bar places the explicit badge after the artist names in both compact and wider layouts.
+
 After songs are successfully added to an existing or newly created playlist, the picker closes and the bottom snackbar briefly shows the song count and playlist name. Failed or cancelled additions keep their existing in-dialog feedback.
 
 Playlist artist names open the artist page when an artist ID and navigation callback are available, including in Liked Songs, reorder mode and suggestion rows. Check artist clicks in narrow and wide desktop windows, with reordering both off and on. Android and iOS playlist metadata remains non-clickable.
