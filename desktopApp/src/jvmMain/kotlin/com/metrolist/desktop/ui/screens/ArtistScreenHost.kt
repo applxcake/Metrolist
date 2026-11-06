@@ -211,7 +211,6 @@ fun ArtistScreenHost() {
             }
             val dismissItemMenu = {
                 itemMenu.dismiss()
-                selectedItem.value = null
             }
             when (val item = selectedItem.value) {
                 is SongItem -> {

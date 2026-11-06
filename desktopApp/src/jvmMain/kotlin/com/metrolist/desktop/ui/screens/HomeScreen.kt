@@ -80,8 +80,6 @@ fun HomeScreen() {
 
     fun dismissContextMenu() {
         contextMenu.dismiss()
-        selectedMenuItem = null
-        showSurpriseMenu = false
     }
 
     if (uiState.showLoadingPlaceholder) {

@@ -101,7 +101,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.BottomPlayerHeight
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
@@ -918,8 +917,6 @@ fun StandardBottomPlayer(
                             PlayerMenuPanel(
                                 expanded = playerMenu.expanded,
                                 offset = playerMenu.offset,
-                                anchorOffset = DpOffset((-6).dp, -(BottomPlayerHeight - 16.dp)),
-                                animated = true,
                                 onDismiss = playerMenu::dismiss,
                                 onShowAddToPlaylistDialog = {
                                     playerMenu.dismiss()
@@ -1099,8 +1096,6 @@ fun StandardBottomPlayer(
                                     PlayerMenuPanel(
                                         expanded = playerMenu.expanded,
                                         offset = playerMenu.offset,
-                                        anchorOffset = DpOffset((-6).dp, -(BottomPlayerHeight - 16.dp)),
-                                        animated = true,
                                         onDismiss = playerMenu::dismiss,
                                         onShowAddToPlaylistDialog = {
                                             playerMenu.dismiss()

@@ -49,10 +49,12 @@ fun BrowseScreen(colorScheme: ColorScheme) {
             onItemClick = ::openBrowseItem,
             onItemLongClick = {
                 if (it is SongItem) {
+                    selectedAlbum.value = null
                     selectedSong.value = it
                     menu.open()
                 }
                 if (it is AlbumItem) {
+                    selectedSong.value = null
                     selectedAlbum.value = it
                     menu.open()
                 }
@@ -68,7 +70,6 @@ fun BrowseScreen(colorScheme: ColorScheme) {
                 offset = menu.offset,
                 onDismiss = {
                     menu.dismiss()
-                    selectedAlbum.value = null
                 },
             )
         }
@@ -79,7 +80,6 @@ fun BrowseScreen(colorScheme: ColorScheme) {
                 offset = menu.offset,
                 onDismiss = {
                     menu.dismiss()
-                    selectedSong.value = null
                 },
             )
         }

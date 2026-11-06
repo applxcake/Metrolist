@@ -112,8 +112,6 @@ fun StatsScreen() {
     menuSong?.let { song ->
         SongContextMenu(song = song, expanded = songMenu.expanded, offset = songMenu.offset, onDismiss = {
             songMenu.dismiss()
-            menuSong =
-                null
         })
     }
     StatisticsScreen(

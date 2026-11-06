@@ -385,27 +385,25 @@ fun PlayerCoreContent(
                         }
                     }
 
-                    if (playerMenu.expanded) {
-                        PlayerMenuPanel(
-                            expanded = playerMenu.expanded,
-                            offset = playerMenu.offset,
-                            onDismiss = playerMenu::dismiss,
-                            onShowAddToPlaylistDialog = {
-                                PlayerState.currentTrack?.let { song ->
-                                    PlayerState.showAddToPlaylistSong = song
-                                }
-                                playerMenu.dismiss()
-                            },
-                            onShowDetailsDialog = {
-                                playerMenu.dismiss()
-                                showDetailsDialog = true
-                            },
-                            onShowSleepTimerDialog = {
-                                playerMenu.dismiss()
-                                showSleepDialog = true
-                            },
-                        )
-                    }
+                    PlayerMenuPanel(
+                        expanded = playerMenu.expanded,
+                        offset = playerMenu.offset,
+                        onDismiss = playerMenu::dismiss,
+                        onShowAddToPlaylistDialog = {
+                            PlayerState.currentTrack?.let { song ->
+                                PlayerState.showAddToPlaylistSong = song
+                            }
+                            playerMenu.dismiss()
+                        },
+                        onShowDetailsDialog = {
+                            playerMenu.dismiss()
+                            showDetailsDialog = true
+                        },
+                        onShowSleepTimerDialog = {
+                            playerMenu.dismiss()
+                            showSleepDialog = true
+                        },
+                    )
                 }
             }
         }

@@ -67,6 +67,7 @@ internal fun DesktopQueueContent(
     val isQueueLocked = Settings.shared.isQueueLocked
     var selectedEntryKeys by remember { mutableStateOf(setOf<Long>()) }
     var menuSong by remember { mutableStateOf<Pair<Long, SongItem>?>(null) }
+    var menuExpanded by remember { mutableStateOf(false) }
     var menuOffset by remember { mutableStateOf(DpOffset.Zero) }
     var pendingRemoval by remember { mutableStateOf<QueueRemoval?>(null) }
     var showSleepDialog by remember { mutableStateOf(false) }
@@ -191,6 +192,7 @@ internal fun DesktopQueueContent(
                         is QueueEvent.OpenTrackMenu -> {
                             menuSong = songFor(event.entryKey)?.let { event.entryKey to it }
                             menuOffset = event.offset
+                            menuExpanded = menuSong != null
                         }
 
                         is QueueEvent.AddTrackToPlaylist -> {
@@ -296,7 +298,7 @@ internal fun DesktopQueueContent(
             menuSong?.let { (entryKey, song) ->
                 SongContextMenu(
                     song = song,
-                    expanded = true,
+                    expanded = menuExpanded,
                     offset = menuOffset,
                     onRemoveFromPlaylist =
                         if (!isListenTogetherGuest && tracks.any { it.entryKey == entryKey && it.canRemove }) {
@@ -305,7 +307,7 @@ internal fun DesktopQueueContent(
                             null
                         },
                     removeLabel = stringResource(Res.string.remove_from_queue),
-                    onDismiss = { menuSong = null },
+                    onDismiss = { menuExpanded = false },
                 )
             }
         }

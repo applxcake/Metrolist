@@ -101,6 +101,7 @@ import com.metrolist.shared.ui.components.isAutoPlaylistIcon
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
+import com.metrolist.shared.utils.isDesktop
 import org.jetbrains.compose.resources.stringResource
 
 @Stable
@@ -130,9 +131,10 @@ class CursorContextMenuState {
         position: Offset,
         density: Density,
         pointerType: PointerType,
+        secondary: Boolean = true,
     ) {
         isMouseInput = pointerType == PointerType.Mouse
-        with(density) { offset = DpOffset(position.x.toDp(), position.y.toDp()) }
+        offset = if (isDesktop && !secondary) DpOffset.Zero else with(density) { DpOffset(position.x.toDp(), position.y.toDp()) }
     }
 }
 
@@ -146,12 +148,19 @@ fun Modifier.contextMenuAnchor(state: CursorContextMenuState): Modifier =
         val density = LocalDensity.current
         var origin by remember { mutableStateOf(Offset.Zero) }
         onGloballyPositioned { origin = it.localToWindow(Offset.Zero) }
-            .pointerInput(state, density, origin) {
+            .onPreviewKeyEvent { event ->
+                if (isDesktop && event.type == KeyEventType.KeyDown) {
+                    state.updateCursor(Offset.Zero, density, PointerType.Unknown)
+                }
+                false
+            }.pointerInput(state, density, origin) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.type == PointerEventType.Press) {
-                            event.changes.firstOrNull()?.let { state.updateCursor(origin + it.position, density, it.type) }
+                            event.changes.firstOrNull()?.let {
+                                state.updateCursor(origin + it.position, density, it.type, event.buttons.isSecondaryPressed)
+                            }
                         }
                     }
                 }
@@ -236,6 +245,10 @@ fun CursorDropdownMenu(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (isDesktop) {
+        DesktopDropdownMenu(expanded, offset, onDismissRequest, modifier, content)
+        return
+    }
     if (offset == DpOffset.Zero && animated) {
         DropdownMenu(
             expanded = expanded,
