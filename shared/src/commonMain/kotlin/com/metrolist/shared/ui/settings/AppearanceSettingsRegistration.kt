@@ -806,6 +806,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             listOf(
                 SettingsChoice(MiniPlayerType.MODERN.name, stringResource(Res.string.player_type_modern)),
                 SettingsChoice(MiniPlayerType.VINTAGE.name, stringResource(Res.string.player_type_vintage)),
+                SettingsChoice(MiniPlayerType.EXPRESSIVE.name, stringResource(Res.string.player_type_expressive))
             )
         val miniPlayerBackgroundChoices =
             listOf(
@@ -831,13 +832,15 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     choices = miniPlayerTypeChoices,
                     selectedChoiceId = settings.miniPlayerType.name,
                 ) { settings.miniPlayerType = MiniPlayerType.valueOf(it) }
-                choice(
-                    id = "miniPlayerBackground",
-                    title = stringResource(Res.string.player_background_style),
-                    valueLabel = miniPlayerBackgroundChoices.first { it.id == selectedMiniPlayerBackground }.label,
-                    choices = miniPlayerBackgroundChoices,
-                    selectedChoiceId = selectedMiniPlayerBackground,
-                ) { settings.miniPlayerBackgroundStyle = it }
+                if (settings.miniPlayerType != MiniPlayerType.EXPRESSIVE) {
+                    choice(
+                        id = "miniPlayerBackground",
+                        title = stringResource(Res.string.player_background_style),
+                        valueLabel = miniPlayerBackgroundChoices.first { it.id == selectedMiniPlayerBackground }.label,
+                        choices = miniPlayerBackgroundChoices,
+                        selectedChoiceId = selectedMiniPlayerBackground,
+                    ) { settings.miniPlayerBackgroundStyle = it }
+                }
             }
             if (settings.miniPlayerType == MiniPlayerType.MODERN) {
                 group("controls", stringResource(Res.string.menu_controls)) {

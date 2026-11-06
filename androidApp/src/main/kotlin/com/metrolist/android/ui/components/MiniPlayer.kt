@@ -149,6 +149,8 @@ import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.MiniPlayerActions
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberTrackMarquee
+import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayer
+import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayerHeight
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.MetrolistHaptics
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
@@ -285,6 +287,7 @@ fun MiniPlayer(
 
     val layoutDirection = LocalLayoutDirection.current
     val useDesktopUi = LocalUseDesktopUi.current
+    val isExpressiveMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.EXPRESSIVE && !useDesktopUi
     val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN && !useDesktopUi
     val dragOffset = remember { mutableStateOf(Offset.Zero) }
     var offsetResetJob by remember { mutableStateOf<Job?>(null) }
@@ -320,13 +323,15 @@ fun MiniPlayer(
                 .height(
                     if (useDesktopUi) {
                         DesktopMiniPlayerHeight
+                    } else if (isExpressiveMiniPlayer) {
+                        ExpressiveMiniPlayerHeight
                     } else if (isModern) {
                         ModernMiniPlayerHeight
                     } else {
                         MiniPlayerHeight
                     },
                 ).then(
-                    if (isModern) {
+                    if (isModern || isExpressiveMiniPlayer) {
                         Modifier
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                             .padding(horizontal = ModernMiniPlayerHorizontalPadding)
@@ -349,6 +354,30 @@ fun MiniPlayer(
                     onSkipPrevious = { playerConnection.skipToPrevious() },
                 ),
     ) {
+        if (isExpressiveMiniPlayer) {
+            ExpressiveMiniPlayer(
+                song = song,
+                isPlaying = isPlaying,
+                isLoading = isPlaybackLoading && miniPlayerActive,
+                active = miniPlayerActive,
+                onTogglePlay = {
+                    hapticManager.perform(HapticEvent.PRESS)
+                    if (isListenTogetherGuest) playerConnection.setVolume(if (volume > 0.01f) 0f else 1f)
+                    else playerConnection.togglePlayPause()
+                },
+                onSkipNext = { hapticManager.perform(HapticEvent.PRESS); playerConnection.skipToNext() },
+                onSkipPrevious = { playerConnection.skipToPrevious() },
+                onExpand = { hapticManager.perform(HapticEvent.PRESS); onExpand() },
+                canSkipNext = canSkipNext && !isListenTogetherGuest,
+                canSkipPrevious = canSkipPrevious && !isListenTogetherGuest,
+                playbackEnabled = true,
+                swipeThresholdPx = swipeThreshold,
+                isVisible = true,
+                modifier = Modifier.graphicsLayer { translationX = dragOffset.value.x },
+                swipeEnabled = false,
+            )
+            return
+        }
         MiniPlayerCard(
             currentSong = song,
             isLive = isLive,
