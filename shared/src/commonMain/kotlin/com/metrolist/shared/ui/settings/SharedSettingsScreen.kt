@@ -170,7 +170,7 @@ internal fun SharedSettingsRegistryScreen(
     var settingsRevision by remember { mutableIntStateOf(0) }
     val registry = registryFactory(settingsRevision)
     var pageStack by rememberSaveable {
-        mutableStateOf(host.initialPage?.let { listOf(it.name) }.orEmpty())
+        mutableStateOf(host.initialPage?.let(registry::settingsPageStack).orEmpty())
     }
     var highlightedItemId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedPageName = pageStack.lastOrNull()
@@ -187,7 +187,7 @@ internal fun SharedSettingsRegistryScreen(
         highlightedId: String? = null,
     ) {
         if (registry[pageId] == null) return
-        val nextStack = settingsPageStackOnNavigate(pageStack, pageId, parentPageId, host.externalPages)
+        val nextStack = registry.settingsPageStackOnNavigate(pageStack, pageId, parentPageId, host.externalPages)
         if (nextStack == null) {
             host.onOpenPage(pageId)
         } else {

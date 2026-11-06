@@ -4,7 +4,6 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -180,7 +179,6 @@ fun AccountMenu(
                     .then(if (modal) Modifier.pointerInput(Unit) { detectTapGestures {} } else Modifier),
             shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             AccountMenuContent(
                 isSignedIn = isSignedIn,
