@@ -162,6 +162,41 @@ class LyricsLineTimingTest {
         assertTrue(3000L in buildLineLyricsDeadlines(timeline, lines))
     }
 
+    @Test
+    fun resetAndSeekLookaheadDoNotActivateTheUpcomingLine() {
+        for (wordSync in listOf(false, true)) {
+            val engine = engine(listOf(line(1000, 2000), line(6000, 7000)))
+            val initial = engine.update(5999, true, wordSync, seekGeneration = 0)
+            assertTrue(initial.activeLineIndices.isEmpty())
+            assertEquals(1, initial.primaryLineIndex)
+            assertActive(engine, 6000, wordSync, 1)
+
+            val backward = engine.update(999, true, wordSync, seekGeneration = 1)
+            assertTrue(backward.isSeek)
+            assertTrue(backward.activeLineIndices.isEmpty())
+            assertEquals(0, backward.primaryLineIndex)
+            assertEquals(listOf(0), engine.update(1000, true, wordSync, seekGeneration = 1).activeLineIndices)
+
+            val forward = engine.update(5999, true, wordSync, seekGeneration = 2)
+            assertTrue(forward.isSeek)
+            assertTrue(forward.activeLineIndices.isEmpty())
+            assertEquals(1, forward.primaryLineIndex)
+            assertEquals(listOf(1), engine.update(6000, true, wordSync, seekGeneration = 2).activeLineIndices)
+        }
+    }
+
+    @Test
+    fun scrollingFollowsTheUpcomingLineThroughAGapWithoutHighlightingIt() {
+        val engine = engine(listOf(line(1000, 2000), line(6000, 7000)))
+        assertActive(engine, 1000, false, 0)
+        assertActive(engine, 3500, false)
+        val approaching = engine.update(5800, true, false, seekGeneration = 0)
+        assertTrue(approaching.activeLineIndices.isEmpty())
+        assertEquals(1, approaching.primaryLineIndex)
+        assertEquals(1, approaching.playbackListIndex)
+        assertActive(engine, 6000, false, 1)
+    }
+
     private fun line(
         start: Long,
         end: Long,

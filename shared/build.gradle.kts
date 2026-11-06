@@ -295,7 +295,7 @@ val generateOpusTestFixture =
     }
 
 tasks.matching { it.name == "lintAnalyzeAndroidHostTest" || it.name == "generateAndroidHostTestLintModel" }.configureEach {
-    dependsOn(generateRoomMigrationTestSchemas)
+    dependsOn(generateRoomMigrationTestSchemas, generateOpusTestFixture)
 }
 
 val appVersion = providers.gradleProperty("appVersion").get()
