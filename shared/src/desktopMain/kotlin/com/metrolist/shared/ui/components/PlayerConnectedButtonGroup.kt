@@ -467,7 +467,7 @@ actual fun PlayerConnectedButtonGroup(
                                     shape = MenuDefaults.itemShape(0, 1).shape,
                                     text = { Text(action.contentDescription) },
                                     leadingIcon = { Icon(action.icon, null) },
-                                    trailingIcon = {
+                                    trailingContent = {
                                         when {
                                             action.trailingText != null -> Text(action.trailingText)
                                             action.checked == true -> Icon(MetrolistIcons.Default.Check, null)
