@@ -608,20 +608,20 @@ class MusicPlayer internal constructor(
             message,
             details =
                 buildMap {
-                    put("category", session.category)
-                    put("mode", session.mode)
+                    put("category", session.category.orEmpty())
+                    put("mode", session.mode.orEmpty())
                     put("categoryOptions", session.categoryOptions.toString())
                     put(
                         "outputPorts",
                         session.currentRoute.outputs
                             .filterIsInstance<AVAudioSessionPortDescription>()
-                            .joinToString(",") { it.portType },
+                            .joinToString(",") { it.portType.orEmpty() },
                     )
                     put(
                         "inputPorts",
                         session.currentRoute.inputs
                             .filterIsInstance<AVAudioSessionPortDescription>()
-                            .joinToString(",") { it.portType },
+                            .joinToString(",") { it.portType.orEmpty() },
                     )
                     put("sessionSampleRate", session.sampleRate.toString())
                     put("ioBufferDuration", session.IOBufferDuration.toString())
