@@ -94,6 +94,52 @@ class AndroidPlaybackResourceRecoveryTest {
         }
 
     @Test
+    fun nextTrackFallbackExplicitlySelectsSamsungWithoutInvalidatingPlayback() =
+        runBlocking {
+            Settings.shared.audioQuality = AudioQuality.HIGH.name
+            val resolver = RecordingResolver()
+            resolver.fresh = current.copy(clientName = "TVHTML5", profileId = "TVHTML5_SAMSUNG__nopo")
+            val cutoff = current.copy(clientName = "VISIONOS", profileId = "VISIONOS_0_1__nopo")
+            val hints = ContentHints(wantVideo = true)
+            assertSame(resolver.fresh, resolveNextTrackResource(resolver, cutoff, song, hints))
+            assertEquals("TVHTML5_SAMSUNG", resolver.lastHints?.playbackClientOverrideId)
+            assertEquals(true, resolver.lastHints?.wantVideo)
+            assertEquals(listOf(AudioQuality.HIGH), resolver.qualities)
+            assertEquals(listOf(false), resolver.remoteRefreshes)
+            assertTrue("VISIONOS_0_1__nopo" in resolver.lastExclusions)
+            assertTrue("VISIONOS_SABR__nopo" in resolver.lastExclusions)
+            assertFalse("TVHTML5_SAMSUNG__nopo" in resolver.lastExclusions)
+        }
+
+    @Test
+    fun nextTrackTokenPathsSamsungAndManualSelectionsDoNotStartAnotherResolve() =
+        runBlocking {
+            val resolver = RecordingResolver()
+            for (profile in listOf("WEB_REMIX__po", "TVHTML5_SAMSUNG__nopo")) {
+                val resource = current.copy(profileId = profile)
+                assertSame(resource, resolveNextTrackResource(resolver, resource, song, ContentHints()))
+            }
+            val cutoff = current.copy(profileId = "VISIONOS_0_1__nopo")
+            val manual = ContentHints(playbackClientOverrideId = "VISIONOS_0_1")
+            assertSame(cutoff, resolveNextTrackResource(resolver, cutoff, song, manual))
+            assertTrue(resolver.calls.isEmpty())
+            assertTrue(TokenlessStreamRenewal.recoveryExclusions(current.copy(profileId = "TVHTML5_SAMSUNG__nopo"), 90_000L).isEmpty())
+        }
+
+    @Test
+    fun failedNextTrackSamsungKeepsTheExistingResourceAndCancellationPropagates() =
+        runBlocking {
+            val cutoff = current.copy(profileId = "VISIONOS_0_1__nopo")
+            assertSame(cutoff, resolveNextTrackResource(RecordingResolver(IOException("Unavailable")), cutoff, song, ContentHints()))
+            try {
+                resolveNextTrackResource(RecordingResolver(CancellationException()), cutoff, song, ContentHints())
+                error("Cancellation swallowed")
+            } catch (_: CancellationException) {
+                assertEquals("VISIONOS_0_1__nopo", cutoff.profileId)
+            }
+        }
+
+    @Test
     fun replacementOutputFailuresKeepTheirRendererClassification() {
         for (code in listOf(PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED, PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED)) {
             assertEquals(PlaybackFailureCategory.RENDERER, TestPlaybackException(code).media3PlaybackFailureCategory())
@@ -398,9 +444,10 @@ class AndroidPlaybackResourceRecoveryTest {
     ) : StreamResolver {
         val calls = mutableListOf<String>()
         val qualities = mutableListOf<AudioQuality>()
+        val remoteRefreshes = mutableListOf<Boolean>()
         var lastHints: ContentHints? = null
         var lastExclusions: Set<String> = emptySet()
-        val fresh = current.copy(url = "https://example.com/refreshed")
+        var fresh = current.copy(url = "https://example.com/refreshed")
 
         override suspend fun resolve(
             videoId: String,
@@ -421,7 +468,7 @@ class AndroidPlaybackResourceRecoveryTest {
             refresh: Boolean,
             excludedProfiles: Set<String>,
         ): PlaybackResource {
-            assertEquals(true, refresh)
+            remoteRefreshes += refresh
             lastExclusions = excludedProfiles
             return refresh(videoId, hints, audioQuality, sourceSong)
         }

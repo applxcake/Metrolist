@@ -11,6 +11,48 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class QueuePlaybackResolveDeadlineTest {
     @Test
+    fun samsungPreRollCanFinishAfterThirtySeconds() =
+        runTest {
+            val budget = queuePlaybackResolveBudget(0L, "TVHTML5_SAMSUNG")
+            val result =
+                withQueuePlaybackResolveDeadline(budget.deadlineAtMs, { testScheduler.currentTime }) {
+                    delay(31_000L)
+                    "resolved"
+                }
+
+            assertEquals("resolved", result)
+            assertEquals(31_000L, testScheduler.currentTime)
+        }
+
+    @Test
+    fun samsungResolveStillStopsAtFiftyFiveSeconds() =
+        runTest {
+            val budget = queuePlaybackResolveBudget(0L, "TVHTML5_SAMSUNG")
+            val result =
+                withQueuePlaybackResolveDeadline(budget.deadlineAtMs, { testScheduler.currentTime }) {
+                    delay(60_000L)
+                    "resolved"
+                }
+
+            assertNull(result)
+            assertEquals(55_000L, testScheduler.currentTime)
+        }
+
+    @Test
+    fun automaticResolveRetainsThirtySecondQueueDeadline() =
+        runTest {
+            val budget = queuePlaybackResolveBudget(0L, null)
+            val result =
+                withQueuePlaybackResolveDeadline(budget.deadlineAtMs, { testScheduler.currentTime }) {
+                    delay(31_000L)
+                    "resolved"
+                }
+
+            assertNull(result)
+            assertEquals(30_000L, testScheduler.currentTime)
+        }
+
+    @Test
     fun initialResolveIsBoundedByTheWholeQueueDeadline() =
         runTest {
             var resolveStarted = false

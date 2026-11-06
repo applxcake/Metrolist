@@ -1,10 +1,12 @@
-@file:OptIn(ExperimentalCoroutinesApi::class, ExperimentalForeignApi::class)
+@file:OptIn(ExperimentalCoroutinesApi::class, ExperimentalForeignApi::class, BetaInteropApi::class)
 
 package com.metrolist.shared.storage
 
 import com.metrolist.shared.playback.IOS_OPUS_MAX_INPUT_BYTES
 import com.metrolist.shared.playback.opus.OpusMp4Remuxer
 import com.metrolist.shared.playback.opus.opusWebmFixture
+import com.metrolist.shared.playback.sabrAudioResource
+import com.metrolist.shared.playback.sabrAudioResponse
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
@@ -13,7 +15,14 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.ObjCObjectVar
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.value
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,9 +34,20 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import platform.AVFoundation.AVKeyValueStatusLoaded
+import platform.AVFoundation.AVMediaTypeAudio
+import platform.AVFoundation.cancelLoading
+import platform.AVFoundation.duration
+import platform.AVFoundation.playable
+import platform.AVFoundation.tracksWithMediaType
+import platform.CoreFoundation.CFRunLoopRunInMode
+import platform.CoreFoundation.kCFRunLoopDefaultMode
+import platform.CoreMedia.CMTimeGetSeconds
+import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUUID
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -37,8 +57,168 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 class IosPlaybackCacheTest {
+    @Test
+    fun fragmentedSabrAacLoadsThroughTheResourceLoader() {
+        assertSabrAssetLoads(fragmentedAacFixture(), itag = 140, durationMs = 4000)
+    }
+
+    @Test
+    fun sabrOpusLoadsThroughTheResourceLoader() {
+        assertSabrAssetLoads(opusWebmFixture(), itag = 251, durationMs = 2000)
+    }
+
+    // The simulator's AVPlayerItem fails with -12746 for both formats, so playback needs a real iPhone.
+    private fun assertSabrAssetLoads(
+        input: ByteArray,
+        itag: Int,
+        durationMs: Long,
+    ) {
+        Settings.replaceSharedForTest(Settings(MapSettings()).apply { songCacheEnabled = false })
+        // Use the real main dispatcher, since AVFoundation calls the loader on the main queue.
+        val scope = CoroutineScope(Dispatchers.Main + Job())
+        val client =
+            HttpClient(
+                MockEngine {
+                    respond(
+                        sabrAudioResponse(input, itag, durationMs),
+                        headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump"),
+                    )
+                },
+            )
+        val cache = IosPlaybackCache(client, scope)
+        val label = if (itag == 140) "fragmented AAC" else "remuxed Opus control"
+        try {
+            val capture = assertNotNull(cache.acquire(sabrAudioResource(input.size.toLong(), itag, durationMs)))
+            assertFalse(capture.mayPublish)
+            val asset = capture.asset
+            try {
+                val keys = listOf("playable", "tracks", "duration")
+                val loaded = CompletableDeferred<Unit>()
+                asset.loadValuesAsynchronouslyForKeys(keys) { loaded.complete(Unit) }
+                waitForNative("$label asset properties did not load") {
+                    assertFalse(capture.failed, "$label capture failed: ${capture.failure}")
+                    loaded.isCompleted
+                }
+                for (key in keys) {
+                    memScoped {
+                        val error = alloc<ObjCObjectVar<NSError?>>()
+                        error.value = null
+                        val status = asset.statusOfValueForKey(key, error.ptr)
+                        assertEquals(AVKeyValueStatusLoaded, status, "$label asset key $key: ${error.value}")
+                    }
+                }
+                assertTrue(asset.playable, "$label asset is not playable")
+                assertTrue(asset.tracksWithMediaType(AVMediaTypeAudio).isNotEmpty(), "$label has no audio track")
+                val expectedSeconds = durationMs / 1000.0
+                val actualSeconds = CMTimeGetSeconds(asset.duration)
+                assertTrue(abs(actualSeconds - expectedSeconds) < 0.1, "$label duration is $actualSeconds")
+            } finally {
+                asset.cancelLoading()
+                cache.release(capture)
+            }
+        } finally {
+            scope.cancel()
+            cache.close()
+            client.close()
+            Settings.replaceSharedForTest(null)
+        }
+    }
+
+    private fun waitForNative(
+        message: String,
+        condition: () -> Boolean,
+    ) {
+        val started = TimeSource.Monotonic.markNow()
+        while (!condition()) {
+            assertTrue(started.elapsedNow() < 15.seconds, message)
+            // Blocking the main queue would prevent the real resource loader from answering AVFoundation.
+            CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, false)
+        }
+    }
+
+    @Test
+    fun sabrCaptureUsesTheSameRemuxAndLeasesWithCachingDisabled() =
+        runTest {
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+            Settings.replaceSharedForTest(Settings(MapSettings()).apply { songCacheEnabled = false })
+            try {
+                for (itag in listOf(251, 140)) {
+                    val input = if (itag == 251) opusWebmFixture() else ByteArray(4096) { it.toByte() }
+                    val resource = sabrAudioResource(input.size.toLong(), itag)
+                    val client =
+                        HttpClient(
+                            MockEngine {
+                                respond(
+                                    sabrAudioResponse(input, itag),
+                                    headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump"),
+                                )
+                            },
+                        )
+                    val cache = IosPlaybackCache(client, backgroundScope)
+                    try {
+                        val capture = assertNotNull(cache.acquire(resource))
+                        assertSame(capture, cache.acquire(resource))
+                        assertFalse(capture.mayPublish)
+                        val expected = if (itag == 251) OpusMp4Remuxer.remux(input) else input
+                        assertEquals("audio/mp4" to expected.size.toLong(), capture.playbackInformation())
+                        assertContentEquals(expected, capture.playbackBytes(0, expected.size))
+                        assertNull(cache.acquireForPublication(resource))
+                        cache.release(capture)
+                        assertEquals(1, capture.users)
+                        assertContentEquals(expected.copyOfRange(10, 100), capture.playbackBytes(10, 90))
+                        cache.release(capture)
+                        assertTrue(
+                            NSFileManager.defaultManager
+                                .contentsOfDirectoryAtPath(cache.directory, null)
+                                .orEmpty()
+                                .isEmpty(),
+                        )
+                    } finally {
+                        cache.close()
+                        client.close()
+                    }
+                }
+            } finally {
+                Settings.replaceSharedForTest(null)
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun failedSabrCaptureDeletesItsFileAndAllowsAnotherProfile() =
+        runTest {
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+            Settings.replaceSharedForTest(Settings(MapSettings()).apply { songCacheEnabled = false })
+            val client =
+                HttpClient(MockEngine { respond(byteArrayOf(), headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump")) })
+            val cache = IosPlaybackCache(client, backgroundScope)
+            try {
+                val resource = sabrAudioResource(20L * 1024 * 1024)
+                val capture = assertNotNull(cache.acquire(resource))
+                assertFailsWith<Exception> { capture.playbackInformation() }
+                capture.markFailed()
+                assertTrue(
+                    NSFileManager.defaultManager
+                        .contentsOfDirectoryAtPath(cache.directory, null)
+                        .orEmpty()
+                        .isEmpty(),
+                )
+                assertNull(cache.acquire(resource))
+                val fallback = assertNotNull(cache.acquire(resource.copy(profileId = "WEB_SABR__po")))
+                cache.release(fallback)
+                cache.release(capture)
+            } finally {
+                cache.close()
+                client.close()
+                Settings.replaceSharedForTest(null)
+                Dispatchers.resetMain()
+            }
+        }
+
     @Test
     fun opusCaptureRemuxesWithCachingOffAndNeverPublishesRawWebm() =
         runTest {

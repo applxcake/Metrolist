@@ -421,6 +421,11 @@ class MusicService :
                 musicVideoResolver = musicVideoResolver,
                 queue = queueCoordinator,
                 fetchPlaybackResource = { song, wantVideo -> fetchPlaybackResource(song, wantVideo).resource },
+                fetchPreloadResource = { song, wantVideo ->
+                    fetchPlaybackResource(song, wantVideo).resource?.let { resource ->
+                        resolveNextTrackResource(streamResolver, resource, song, song.toAndroidContentHints(wantVideo))
+                    }
+                },
                 episodeResumePosition = { song, duration ->
                     withContext(Dispatchers.IO) { PodcastLibrary.resumePosition(database, song, durationMs = duration) }
                 },
@@ -1551,7 +1556,7 @@ class MusicService :
                     )
                 }
                 var hints = playbackSong.toAndroidContentHints(wantVideo = wantVideo)
-                var resolveBudget = PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime())
+                var resolveBudget = queuePlaybackResolveBudget(SystemClock.elapsedRealtime(), hints.playbackClientOverrideId)
                 val resolveTimeoutMessage = getString(Res.string.playback_unable_to_play_queued_track)
 
                 suspend fun resolveWithinBudget(video: Boolean = wantVideo): PlaybackFetchResult =

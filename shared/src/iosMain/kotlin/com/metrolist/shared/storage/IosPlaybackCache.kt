@@ -6,6 +6,7 @@ import com.metrolist.shared.playback.IOS_OPUS_MAX_INPUT_BYTES
 import com.metrolist.shared.playback.canReuseCachedAudio
 import com.metrolist.shared.playback.isWebmOpus
 import com.metrolist.shared.playback.opus.OpusMp4Remuxer
+import com.metrolist.shared.playback.requiresIosAudioCapture
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.client.HttpClient
@@ -81,10 +82,10 @@ internal class IosPlaybackCache(
 
     fun acquire(resource: PlaybackResource): IosPlaybackCapture? {
         val remuxOpus = resource.isWebmOpus()
-        val required = remuxOpus || resource.requireBoundedRange
-        val publish = Settings.shared.songCacheEnabled && Settings.shared.maxSongCacheSize != 0 && !remuxOpus
+        val required = resource.requiresIosAudioCapture
+        val publish = Settings.shared.songCacheEnabled && Settings.shared.maxSongCacheSize != 0 && !remuxOpus && !resource.isSabr
         if ((!publish && !required) ||
-            !resource.isDirectFile || !isTrustedAudioDownloadUrl(resource.url) ||
+            (!resource.isSabr && (!resource.isDirectFile || !isTrustedAudioDownloadUrl(resource.url))) ||
             (!remuxOpus && !isIosPlayableAudioMimeType(resource.mimeType))
         ) {
             return null
@@ -108,7 +109,7 @@ internal class IosPlaybackCache(
                 minOf(configured, MAX_CAPTURE_BYTES)
             }
         val captureDirectory = runCatching { initializedDirectory }.getOrNull() ?: return null
-        val knownLength = resource.contentLengthBytes?.takeIf { it > 0L }
+        val knownLength = (resource.sabrBootstrap?.contentLengthBytes ?: resource.contentLengthBytes)?.takeIf { it > 0L }
         if (knownLength != null && knownLength !in MINIMUM_AUDIO_BYTES..budget) return null
         var reservation: Long
         while (true) {
@@ -206,6 +207,8 @@ internal class IosPlaybackCapture(
         }
     var failed = false
         private set
+    var failure: Throwable? = null
+        private set
     private val currentResource = MutableStateFlow(resource)
     private val resources = mutableListOf(resource)
     private val requests = mutableMapOf<AVAssetResourceLoadingRequest, Job>()
@@ -286,19 +289,24 @@ internal class IosPlaybackCapture(
 
     fun markFailed() {
         failed = true
+        cancelRequests()
+        close()
     }
 
     fun failedFor(other: PlaybackResource): Boolean =
-        failed && resource.videoId == other.videoId && resource.itag == other.itag &&
+        failed && resource.isSabr == other.isSabr && (!resource.isSabr || resource.profileId == other.profileId) &&
+            resource.videoId == other.videoId && resource.itag == other.itag &&
             resource.mimeType == other.mimeType && resource.codecs == other.codecs
 
     fun matches(other: PlaybackResource): Boolean =
-        resource.videoId == other.videoId &&
+        resource.isSabr == other.isSabr && resource.videoId == other.videoId &&
             (
                 resource == other ||
-                    resource.contentLengthBytes?.let { size ->
-                        canReuseCachedAudio(other, resource.itag, resource.mimeType, resource.codecs, size)
-                    } == true
+                    (
+                        !resource.isSabr && resource.contentLengthBytes?.let { size ->
+                            canReuseCachedAudio(other, resource.itag, resource.mimeType, resource.codecs, size)
+                        } == true
+                    )
             )
 
     @ObjCSignatureOverride
@@ -336,7 +344,8 @@ internal class IosPlaybackCapture(
                     if (!request.cancelled) request.finishLoading()
                 } catch (error: CancellationException) {
                     throw error
-                } catch (_: Exception) {
+                } catch (error: Exception) {
+                    failure = error
                     markFailed()
                     if (!request.cancelled) request.finishLoadingWithError(NSError(NSURLErrorDomain, NSURLErrorCannotLoadFromNetwork, null))
                 } finally {

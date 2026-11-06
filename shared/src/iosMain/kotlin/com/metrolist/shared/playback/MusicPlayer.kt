@@ -37,6 +37,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -49,8 +51,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.impl.use
 import platform.AVFAudio.AVAudioSession
@@ -96,6 +101,7 @@ import platform.AVFoundation.error
 import platform.AVFoundation.loadedTimeRanges
 import platform.AVFoundation.pause
 import platform.AVFoundation.play
+import platform.AVFoundation.prerollAtRate
 import platform.AVFoundation.rate
 import platform.AVFoundation.removeTimeObserver
 import platform.AVFoundation.replaceCurrentItemWithPlayerItem
@@ -135,7 +141,10 @@ import platform.MediaPlayer.MPRemoteCommandHandlerStatusCommandFailed
 import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
 import platform.UIKit.UIImage
 import platform.darwin.NSObjectProtocol
+import kotlin.coroutines.resume
+import kotlin.math.abs
 import kotlin.math.roundToLong
+import kotlin.time.TimeSource
 
 internal sealed interface IosPlaybackOverlapEvent {
     val outgoing: Pair<Long, SongItem>
@@ -158,11 +167,6 @@ internal sealed interface IosPlaybackOverlapEvent {
     ) : IosPlaybackOverlapEvent
 }
 
-internal data class IosAudioCaptureFailure(
-    val resource: PlaybackResource,
-    val startPlaying: Boolean,
-)
-
 @OptIn(ExperimentalForeignApi::class)
 class MusicPlayer internal constructor(
     initialPlayer: AVPlayer? = null,
@@ -175,6 +179,7 @@ class MusicPlayer internal constructor(
 
     private var player: AVPlayer = initialPlayer ?: newPlayer()
     internal var playbackCache: IosPlaybackCache? = null
+    internal val sabrPreparationFailures = MutableSharedFlow<IosAudioCaptureFailure>(extraBufferCapacity = 8)
     internal var audioCaptureFailure: IosAudioCaptureFailure? = null
         private set
     private var playbackCapture: IosPlaybackCapture? = null
@@ -767,9 +772,15 @@ class MusicPlayer internal constructor(
         }
 
         val capture = if (reusablePrepared != null) reusablePrepared.capture else resource?.let { playbackCache?.acquire(it) }
-        if (resource != null && (resource.isWebmOpus() || resource.requireBoundedRange) && capture == null) {
+        if (resource != null && resource.requiresIosAudioCapture && capture == null) {
             audioCaptureFailure = IosAudioCaptureFailure(resource, if (preservePlaybackInstance) wasPlaying else startPlaying)
-            _loadError.value = "unsupported-audio-representation"
+            val fallback = resourceReloadFallback
+            if (preservePlaybackInstance && fallback != null) {
+                if (resource.isSabr) sabrPreparationFailures.tryEmit(checkNotNull(audioCaptureFailure))
+                restoreReloadFallback(fallback)
+            } else {
+                _loadError.value = "unsupported-audio-representation"
+            }
             return false
         }
         val asset =
@@ -892,11 +903,120 @@ class MusicPlayer internal constructor(
         song: SongItem,
         resource: PlaybackResource,
     ): Boolean {
-        require(!resource.isSabr) { "Unsupported iOS playback transport" }
         if (_currentSong.value?.id != song.id || playbackInstanceId == 0L) return false
         cancelActiveCrossfade()
         return play(song, resource.url, resource.headers, resource, preservePlaybackInstance = true)
     }
+
+    internal suspend fun replacePlaybackResourceInBackground(
+        song: SongItem,
+        resource: PlaybackResource,
+        shouldCommit: () -> Boolean,
+    ): Boolean =
+        withContext(Dispatchers.Main.immediate) {
+            if (!shouldCommit() || _currentSong.value?.id != song.id) return@withContext false
+            val source = player
+            val instance = playbackInstanceId
+            val prepared = createPreparedPlayback(song, resource, queue.currentIndex.value) ?: return@withContext false
+            var committed = false
+
+            fun isCurrent() = shouldCommit() && player === source && playbackInstanceId == instance
+            try {
+                withTimeoutOrNull(if (resource.isSabr) IOS_SABR_PREPARATION_TIMEOUT_MS else 5_000L) {
+                    while (isCurrent() && (prepared.item.status != AVPlayerItemStatusReadyToPlay || !prepared.audioProcessingReady)) {
+                        if (prepared.item.status == AVPlayerItemStatusFailed) {
+                            return@withTimeoutOrNull false
+                        }
+                        delay(20L)
+                    }
+                    // A stalled source never reaches a target ahead of it, so hand off where it stopped.
+                    var stalled = false
+
+                    fun advancing() = wantsPlayback && !stalled
+                    while (isCurrent()) {
+                        val playing = advancing()
+                        val targetMs = currentPositionMs() + if (playing) 1_000L else 0L
+                        val sought =
+                            suspendCancellableCoroutine<Boolean> { continuation ->
+                                val time = CMTimeMakeWithSeconds(targetMs.toDouble() / 1000.0, 600)
+                                val zero = CMTimeMakeWithSeconds(0.0, 600)
+                                prepared.player.seekToTime(time, toleranceBefore = zero, toleranceAfter = zero) { finished ->
+                                    if (continuation.isActive) continuation.resume(finished)
+                                }
+                            }
+                        if (!sought || !isCurrent()) return@withTimeoutOrNull false
+                        val ready =
+                            suspendCancellableCoroutine<Boolean> { continuation ->
+                                prepared.player.prerollAtRate(_playbackSpeed.value) { finished ->
+                                    if (continuation.isActive) continuation.resume(finished)
+                                }
+                            }
+                        if (!ready) return@withTimeoutOrNull false
+                        var lastPositionMs = currentPositionMs()
+                        var lastProgress = TimeSource.Monotonic.markNow()
+                        while (isCurrent() && playing == advancing() && lastPositionMs < targetMs - 20L) {
+                            delay(10L)
+                            val positionMs = currentPositionMs()
+                            if (positionMs != lastPositionMs) {
+                                lastPositionMs = positionMs
+                                lastProgress = TimeSource.Monotonic.markNow()
+                            } else if (lastProgress.elapsedNow() >= WARM_REPLACEMENT_STALL) {
+                                stalled = true
+                            }
+                        }
+                        if (!isCurrent()) return@withTimeoutOrNull false
+                        if (playing != advancing() || abs(currentPositionMs() - targetMs) > 100L) continue
+
+                        cancelPreparedPlayback()
+                        cleanupItemObservers()
+                        prepared.closeObservations()
+                        source.pause()
+                        player = prepared.player
+                        if (playbackCapture ===
+                            prepared.capture
+                        ) {
+                            playbackCache?.release(prepared.capture)
+                        } else {
+                            playbackCapture = prepared.capture
+                        }
+                        audioProcessingReady = prepared.audioProcessingReady
+                        audioTapInstalled = prepared.audioTapInstalled
+                        audioTapGain = prepared.audioTapGain
+                        activePitchAvailability.value = prepared.pitchAvailability
+                        resourceReloadGeneration++
+                        isResourceReloadSeekPending = false
+                        resourceReloadFallback = null
+                        _currentPosition.value = targetMs
+                        _currentPlaybackResource.value = resource
+                        _loadError.value = null
+                        metadataDurationSeconds = song.duration?.takeIf { it > 0L } ?: resource.durationSeconds?.takeIf { it > 0L }
+                        observePlayerItem(prepared.item)
+                        playbackReporter.onPlaybackRecovered(instance, instance, targetMs, format = resource.itag)
+                        applyPlaybackVolume()
+                        if (wantsPlayback) {
+                            player.play()
+                            if (_playbackSpeed.value != 1f) player.rate = _playbackSpeed.value
+                        }
+                        source.replaceCurrentItemWithPlayerItem(null)
+                        committed = true
+                        updateNowPlayingInfo()
+                        return@withTimeoutOrNull true
+                    }
+                    false
+                } ?: false
+            } finally {
+                if (!committed) {
+                    // A quality change cancels this work deliberately; that says nothing about the profile.
+                    if (resource.isSabr && isCurrent() && currentCoroutineContext().isActive) {
+                        sabrPreparationFailures.tryEmit(IosAudioCaptureFailure(resource, wantsPlayback, prepared.capture?.failure))
+                    }
+                    prepared.closeObservations()
+                    prepared.player.pause()
+                    prepared.player.replaceCurrentItemWithPlayerItem(null)
+                    playbackCache?.release(prepared.capture)
+                }
+            }
+        }
 
     fun play(
         song: SongItem,
@@ -904,7 +1024,6 @@ class MusicPlayer internal constructor(
         startPlaying: Boolean = true,
         startPositionMs: Long = 0L,
     ) {
-        require(!resource.isSabr) { "Unsupported iOS playback transport" }
         play(song, resource.url, resource.headers, resource, startPlaying = startPlaying, startPositionMs = startPositionMs)
     }
 
@@ -927,7 +1046,12 @@ class MusicPlayer internal constructor(
         updateNowPlayingInfo()
     }
 
-    internal fun suspendForQueueTransition() {
+    internal fun suspendForQueueTransition(nextVideoId: String? = null) {
+        if (preparedPlayback?.song?.id != nextVideoId) cancelPreparedPlayback()
+        if (_currentSong.value?.id != nextVideoId) {
+            resourceReloadFallback = null
+            if (_currentPlaybackResource.value?.isSabr == true) playbackCapture = null
+        }
         pendingEofPlaybackInstanceId = null
         isQueueTransitionPending = true
         pause()
@@ -1105,7 +1229,6 @@ class MusicPlayer internal constructor(
         queueIndex: Int,
     ) {
         if (isListenTogetherActive()) return
-        require(!resource.isSabr) { "Unsupported iOS playback transport" }
         if (queue.songs.value
                 .getOrNull(queueIndex)
                 ?.id != song.id || !isNextQueueIndex(queueIndex)
@@ -1114,9 +1237,20 @@ class MusicPlayer internal constructor(
         }
         preparedPlayback?.takeIf { it.song.id == song.id && it.resource.url == resource.url && it.queueIndex == queueIndex }?.let { return }
         cancelPreparedPlayback()
-        val url = NSURL.URLWithString(resource.url) ?: return
+        preparedPlayback = createPreparedPlayback(song, resource, queueIndex)
+    }
+
+    private fun createPreparedPlayback(
+        song: SongItem,
+        resource: PlaybackResource,
+        queueIndex: Int,
+    ): PreparedPlayback? {
+        val url = NSURL.URLWithString(resource.url) ?: return null
         val capture = playbackCache?.acquire(resource)
-        if ((resource.isWebmOpus() || resource.requireBoundedRange) && capture == null) return
+        if (resource.requiresIosAudioCapture && capture == null) {
+            if (resource.isSabr) sabrPreparationFailures.tryEmit(IosAudioCaptureFailure(resource, wantsPlayback))
+            return null
+        }
         val asset =
             capture?.asset ?: AVURLAsset(
                 uRL = url,
@@ -1143,7 +1277,6 @@ class MusicPlayer internal constructor(
                 capture = capture,
                 audioProcessingReady = !canUseIosAudioProcessingTap(resource, resource.url),
             )
-        preparedPlayback = prepared
         prepared.observations =
             listOf(
                 IosKeyValueObservation(nextPlayer, listOf("timeControlStatus", "rate"), scope) { sampleChanges.trySend(Unit) },
@@ -1184,6 +1317,7 @@ class MusicPlayer internal constructor(
                 }
             }
         }
+        return prepared
     }
 
     internal fun cancelCrossfadeTransition() {
@@ -1335,6 +1469,10 @@ class MusicPlayer internal constructor(
         durationMs: Long,
     ) {
         val prepared = preparedPlayback ?: return
+        if (prepared.item.status == AVPlayerItemStatusFailed && prepared.resource.isSabr) {
+            sabrPreparationFailures.tryEmit(IosAudioCaptureFailure(prepared.resource, wantsPlayback, prepared.capture?.failure))
+            prepared.capture?.markFailed()
+        }
         if (prepared.item.status == AVPlayerItemStatusFailed || queue.songs.value
                 .getOrNull(prepared.queueIndex)
                 ?.id != prepared.song.id ||
@@ -1712,6 +1850,9 @@ class MusicPlayer internal constructor(
     }
 
     private fun restoreReloadFallback(fallback: ResourceReloadFallback) {
+        fallback.capture?.let { it.users++ }
+        if (playbackCapture === fallback.capture) playbackCache?.release(fallback.capture) else playbackCapture = fallback.capture
+        resourceReloadFallback = null
         val positionMs = _currentPosition.value.coerceAtMost(fallback.durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE)
         player.pause()
         cleanupItemObservers()
@@ -1818,8 +1959,8 @@ class MusicPlayer internal constructor(
                 capture.markFailed()
                 val song = _currentSong.value
                 val resource = _currentPlaybackResource.value
-                if (resource != null && (resource.isWebmOpus() || resource.requireBoundedRange)) {
-                    audioCaptureFailure = IosAudioCaptureFailure(resource, wantsPlayback)
+                if (resource != null && resource.requiresIosAudioCapture) {
+                    audioCaptureFailure = IosAudioCaptureFailure(resource, wantsPlayback, capture.failure)
                 } else if (resourceReloadFallback == null && playbackInstanceId > 0L && song != null && resource != null) {
                     // A disk/loader failure must not penalize the YouTube client or restart the listen.
                     if (play(song, resource.url, resource.headers, resource, preservePlaybackInstance = true)) {
@@ -1829,9 +1970,9 @@ class MusicPlayer internal constructor(
                 }
             }
             resourceReloadFallback?.let { fallback ->
-                fallback.capture?.let { it.users++ }
-                if (playbackCapture === fallback.capture) playbackCache?.release(fallback.capture) else playbackCapture = fallback.capture
-                resourceReloadFallback = null
+                if (failedResource?.isSabr == true) {
+                    sabrPreparationFailures.tryEmit(IosAudioCaptureFailure(failedResource, wantsPlayback, audioCaptureFailure?.cause))
+                }
                 restoreReloadFallback(fallback)
                 Logger.w("IosMusicPlayer", "Audio quality replacement failed; restored previous stream")
                 return

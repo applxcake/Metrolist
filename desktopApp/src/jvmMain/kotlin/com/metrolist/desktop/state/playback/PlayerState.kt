@@ -732,7 +732,7 @@ object PlayerState {
             player,
             queue,
             video,
-            fetch = { fetchPlaybackResource(it) },
+            fetch = { fetchNextTrackResource(it) },
             onSongChanged = { song, resource ->
                 updateCurrentTrack(song, startArtworkFetch = true)
                 if (!resource.hasVideo) attachBackgroundVideoResource(song, playbackTransitionGeneration)
@@ -1313,14 +1313,16 @@ object PlayerState {
                     },
                 ) { fresh ->
                     withContext(Dispatchers.IO) {
+                        val context = currentCoroutineContext()
                         player.playRecovered(
                             song,
                             fresh,
                             positionMs = player.currentPlaybackPositionMs(),
                             resumePlayback = player.wantsPlayback,
                             handoffPosition = { it },
-                            shouldCommit = isCurrent,
+                            shouldCommit = { context.isActive && isCurrent() },
                             recoveryPlaybackInstanceId = instance,
+                            warmReplacement = true,
                         )
                     }
                 }
@@ -1871,7 +1873,7 @@ object PlayerState {
                 }
                 preCacheJob =
                     scope.launch {
-                        val resource = fetchPlaybackResource(next) ?: return@launch
+                        val resource = fetchNextTrackResource(next) ?: return@launch
                         if (currentTrack?.id != selection.currentSongId || queue.peekNext()?.id != next.id) return@launch
                         withContext(Dispatchers.IO) { SongCacheManager.prefetchPlayback(resource) }
                     }
@@ -2544,6 +2546,21 @@ object PlayerState {
             startPaused = !localSongChangeStartsPlayback(),
             songsOnly = songsOnly || (list === queue.items.value && queue.recommendationsSongsOnly),
         )
+    }
+
+    private suspend fun fetchNextTrackResource(song: SongItem): PlaybackResource? {
+        val resource = fetchPlaybackResource(song) ?: return null
+        if (forcedPlaybackClientId() != null) return resource
+        val resolver = GlobalYouTubeRepository.streamResolver ?: return resource
+        return TokenlessStreamRenewal.resolveForPreload(resource) { override, excluded ->
+            resolver.resolveRemote(
+                song.id,
+                song.toContentHints().copy(wantVideo = resource.hasVideo, playbackClientOverrideId = override),
+                playbackAudioQuality(),
+                song,
+                excludedProfiles = excluded,
+            )
+        }
     }
 
     internal suspend fun fetchPlaybackResource(

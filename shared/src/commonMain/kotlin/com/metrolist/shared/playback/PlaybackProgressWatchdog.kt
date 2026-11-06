@@ -1,5 +1,9 @@
 package com.metrolist.shared.playback
 
+import kotlin.time.Duration.Companion.milliseconds
+
+internal val WARM_REPLACEMENT_STALL = 1_500.milliseconds
+
 class PlaybackProgressWatchdog(
     private val timeoutMs: Long = 12_000L,
     private val endToleranceMs: Long = 2_000L,

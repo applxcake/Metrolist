@@ -6,18 +6,19 @@ import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.shared.youtube.playback.PlaybackResource
 
 internal const val IOS_OPUS_MAX_INPUT_BYTES = 32L * 1024 * 1024
+internal const val IOS_SABR_PREPARATION_TIMEOUT_MS = 120_000L
 
 internal fun PlaybackResource.isWebmOpus(): Boolean =
-    isDirectFile && mimeType?.substringBefore(';')?.equals("audio/webm", ignoreCase = true) == true &&
+    (isDirectFile || isSabr) && mimeType?.substringBefore(';')?.equals("audio/webm", ignoreCase = true) == true &&
         codecs?.trim()?.equals("opus", ignoreCase = true) == true
 
 internal fun iosPlaybackAudioQuality(setting: String): AudioQuality =
     runCatching { AudioQuality.valueOf(setting) }.getOrDefault(AudioQuality.AUTO)
 
 internal fun ContentHints.withIosAudioCapabilities(allowHls: Boolean = false) =
-    withStreamCapabilities(
+    copy(sabrFirst = false).withStreamCapabilities(
         allowHls = allowHls,
-        allowSabr = false,
+        allowSabr = true,
         allowBoundedRange = true,
     )
 
@@ -38,12 +39,14 @@ internal suspend fun resolveIosAudioResource(
                 if (requestedQuality == AudioQuality.MP4 || !error.hasNoPlayableStream()) throw error
                 return resolve(AudioQuality.MP4, refresh, allowHls)
             }
-        if (resource.mimeType?.startsWith("audio/mp4", ignoreCase = true) == true ||
-            (
-                !forDownload && (
-                    !resource.isDirectFile ||
-                        (!forceAac && resource.isWebmOpus() && (resource.contentLengthBytes ?: 0L) <= IOS_OPUS_MAX_INPUT_BYTES)
-                )
+        if ((!forDownload || resource.isDirectFile) && (
+                resource.mimeType?.startsWith("audio/mp4", ignoreCase = true) == true ||
+                    (
+                        !forDownload && (
+                            (!resource.isDirectFile && !resource.isSabr) ||
+                                (!forceAac && resource.isWebmOpus() && (resource.contentLengthBytes ?: 0L) <= IOS_OPUS_MAX_INPUT_BYTES)
+                        )
+                    )
             )
         ) {
             return resource
@@ -61,6 +64,9 @@ internal suspend fun resolveIosAudioResource(
         resolveProgressiveOrHls(allowHls = true)
     }
 }
+
+internal val PlaybackResource.requiresIosAudioCapture: Boolean
+    get() = isSabr || isWebmOpus() || requireBoundedRange
 
 private fun StreamResolveException.hasNoPlayableStream(): Boolean =
     reason == StreamResolveException.Reason.NO_PLAYABLE_STREAM || reason == StreamResolveException.Reason.EXPLICIT_UNSUPPORTED

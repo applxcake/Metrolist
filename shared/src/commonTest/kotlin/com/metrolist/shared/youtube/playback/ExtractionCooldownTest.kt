@@ -43,6 +43,9 @@ class ExtractionCooldownTest {
                 val client =
                     HttpClient(
                         MockEngine { request ->
+                            if (request.url.encodedPath == "/s/player/test/base.js") {
+                                return@MockEngine respond("", HttpStatusCode.NotFound)
+                            }
                             assertEquals("/youtubei/v1/player", request.url.encodedPath)
                             requestedClients += request.headers["X-YouTube-Client-Name"]
                             respond("", status, headersOf(HttpHeaders.RetryAfter, "60"))

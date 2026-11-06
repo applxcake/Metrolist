@@ -1193,7 +1193,7 @@ class IosPlaybackControllerTest {
                         sourceSong: SongItem?,
                     ): PlaybackResource {
                         assertFalse(hints.wantVideo)
-                        assertFalse(hints.allowSabr)
+                        assertTrue(hints.allowSabr)
                         assertTrue(hints.allowBoundedRange)
                         requestedQualities += audioQuality
                         check(audioQuality != rejectedQuality) { "Test stream unavailable" }

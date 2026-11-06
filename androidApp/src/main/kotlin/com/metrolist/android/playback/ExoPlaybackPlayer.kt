@@ -3259,6 +3259,7 @@ private fun buildAudioMediaSource(
                         sabrAudioPlaybackChunks(
                             httpClient = httpClient,
                             bootstrap = bootstrap,
+                            tokenSupplier = resource.sabrTokenSupplier,
                             playbackPositionMs = position,
                             initialPlayerTimeMs = initial,
                             onResponse = { diagnostics ->

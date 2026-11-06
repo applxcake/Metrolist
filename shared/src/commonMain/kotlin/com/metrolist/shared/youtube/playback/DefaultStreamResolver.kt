@@ -988,6 +988,7 @@ class DefaultStreamResolver(
             videoItag = videoItag,
             videoContentLengthBytes = videoContentLengthBytes,
             sabrBootstrap = sabrBootstrap,
+            sabrTokenSupplier = sabrBootstrap?.let { sabrStreamingTokenSupplier(it, profileId, innerTube, tokenProvider) },
             sabrVideoBootstrap = sabrVideoBootstrap,
             availableVideoHeights = availableVideoHeights,
         )
