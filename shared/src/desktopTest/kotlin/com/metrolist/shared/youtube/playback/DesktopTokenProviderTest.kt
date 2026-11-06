@@ -40,6 +40,67 @@ import kotlin.time.Duration.Companion.milliseconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopTokenProviderTest {
     @Test
+    fun pageBoundMinterRequestsDesktopPageForMobileUserAgent() =
+        runTest {
+            val mobileUserAgent =
+                "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 " +
+                    "(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+            val requests = mutableListOf<String>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        requests += request.url.encodedPath
+                        when (request.url.encodedPath) {
+                            "/watch" -> {
+                                assertEquals(mobileUserAgent, request.headers[HttpHeaders.UserAgent])
+                                assertEquals("video", request.url.parameters["v"])
+                                assertEquals("visitor", request.headers["X-Goog-Visitor-Id"])
+                                assertEquals("session=test; SOCS=CAI", request.headers[HttpHeaders.Cookie])
+                                if (request.url.parameters["app"] == "desktop") {
+                                    respond(pageAttestation())
+                                } else {
+                                    respond(
+                                        "",
+                                        HttpStatusCode.Found,
+                                        headersOf(HttpHeaders.Location, "https://m.youtube.com/watch?v=video"),
+                                    )
+                                }
+                            }
+
+                            "/botguard.js" -> {
+                                respond("interpreter-source")
+                            }
+
+                            "/api/jnn/v1/GenerateIT" -> {
+                                respond("[\"AQID\",1200]")
+                            }
+
+                            else -> {
+                                error("Unexpected request: ${request.url}")
+                            }
+                        }
+                    },
+                )
+            try {
+                val minter =
+                    PageBoundPoTokenMinter.create(
+                        client,
+                        ScriptedDesktopPoTokenRuntime(),
+                        "visitor",
+                        "session=test",
+                        "video",
+                        mobileUserAgent,
+                    )
+
+                assertEquals("AQID", minter.generate("visitor"))
+                assertEquals("BAUG", minter.generate("video"))
+                assertEquals(listOf("/watch", "/botguard.js", "/api/jnn/v1/GenerateIT"), requests)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
     fun minterDeadlineIsAFailureRatherThanCallerCancellation() =
         runTest {
             val client = pageBoundClient()
