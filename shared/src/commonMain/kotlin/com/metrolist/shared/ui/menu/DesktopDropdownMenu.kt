@@ -116,21 +116,25 @@ internal class DesktopMenuPositionProvider(
         val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
         val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
         val x =
-            if (cursor != null) {
-                if (cursor.x + popupContentSize.width <= windowSize.width) cursor.x else cursor.x - popupContentSize.width
-            } else if (layoutDirection == LayoutDirection.Ltr) {
-                anchor.right - popupContentSize.width
-            } else {
-                anchor.left
-            }.coerceIn(0, maxX)
+            (
+                if (cursor != null) {
+                    if (cursor.x + popupContentSize.width <= windowSize.width) cursor.x else cursor.x - popupContentSize.width
+                } else if (layoutDirection == LayoutDirection.Ltr) {
+                    anchor.right - popupContentSize.width
+                } else {
+                    anchor.left
+                }
+            ).coerceIn(0, maxX)
         val y =
-            if (cursor != null) {
-                if (cursor.y + popupContentSize.height <= windowSize.height) cursor.y else cursor.y - popupContentSize.height
-            } else if (anchor.bottom + gap + popupContentSize.height <= windowSize.height) {
-                anchor.bottom + gap
-            } else {
-                anchor.top - gap - popupContentSize.height
-            }.coerceIn(0, maxY)
+            (
+                if (cursor != null) {
+                    if (cursor.y + popupContentSize.height <= windowSize.height) cursor.y else cursor.y - popupContentSize.height
+                } else if (anchor.bottom + gap + popupContentSize.height <= windowSize.height) {
+                    anchor.bottom + gap
+                } else {
+                    anchor.top - gap - popupContentSize.height
+                }
+            ).coerceIn(0, maxY)
         val pivot = cursor ?: anchor.center
         transformOrigin =
             TransformOrigin(
