@@ -638,6 +638,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     valueLabel = playerBackgroundChoices.first { it.id == selectedBackground.name }.label,
                     choices = playerBackgroundChoices,
                     selectedChoiceId = selectedBackground.name,
+                    enabled = selectedThumbnailStyle != PlayerThumbnailStyle.FULLSCREEN,
                 ) { settings.playerBackgroundStyle = PlayerBackgroundStyle.valueOf(it) }
             }
             group("progress", stringResource(Res.string.progress_bar)) {

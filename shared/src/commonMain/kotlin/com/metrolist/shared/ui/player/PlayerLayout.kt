@@ -648,11 +648,11 @@ private fun LandscapePlayerModeSwitcher(
         stringResource(Res.string.video)
     val colors =
         ToggleButtonDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
             contentColor = textColor.copy(alpha = 0.7f),
             checkedContainerColor = MaterialTheme.colorScheme.primary,
             checkedContentColor = MaterialTheme.colorScheme.onPrimary,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            disabledContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
             disabledContentColor = textColor.copy(alpha = 0.25f),
         )
 
@@ -729,7 +729,7 @@ private fun LandscapePlayerCollapseButton(
         shapes = IconButtonDefaults.shapes(shape = CircleShape),
         colors =
             IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
                 contentColor = textColor.copy(alpha = 0.7f),
             ),
         modifier = modifier.size(buttonSize).tvFocusHighlight(CircleShape),
@@ -759,7 +759,7 @@ private fun LandscapePlayerCastButton(
                     if (isCasting) {
                         MaterialTheme.colorScheme.primary
                     } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
                     },
                 contentColor =
                     if (isCasting) {
@@ -1486,8 +1486,8 @@ internal fun LandscapePlayerContent(
                                 shapes = IconButtonDefaults.shapes(shape = CircleShape),
                                 colors =
                                     IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                     ),
                                 modifier = Modifier.size(if (compactHeight) 36.dp else 40.dp).navigationPopupSource(),
                             ) {
@@ -1845,7 +1845,7 @@ internal fun ActiveLyricsLine(
 
             if (hasBackground) {
                 Surface(
-                    color = lerp(MaterialTheme.colorScheme.secondaryContainer, Color.Black, 0.25f).copy(alpha = 0.88f),
+                    color = lerp(MaterialTheme.colorScheme.secondaryContainer, Color.Black, 0.40f).copy(alpha = 0.12f),
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier.padding(horizontal = 24.dp),
                 ) {

@@ -114,15 +114,21 @@ uniform float leftEndX;
 uniform float rightStartX;
 uniform float rightEndX;
 
-float getIntensity(float x) {
+float getIntensity(float2 coord) {
+    float h = max(crop.w - crop.y, 1.0);
+    float dy = 2.0 * ((coord.y - crop.y) / h - 0.5);
+    float curve = h * 0.11 * max(0.0, 1.0 - dy * dy);
+
     float left = 0.0;
-    if (leftEndX > leftStartX) {
-        float f = clamp((leftEndX - x) / max(leftEndX - leftStartX, 1.0), 0.0, 1.0);
+    float curLeftEndX = leftEndX + curve;
+    if (curLeftEndX > leftStartX) {
+        float f = clamp((curLeftEndX - coord.x) / max(curLeftEndX - leftStartX, 1.0), 0.0, 1.0);
         left = f * f * (3.0 - 2.0 * f);
     }
     float right = 0.0;
-    if (rightEndX > rightStartX) {
-        float f = clamp((x - rightStartX) / max(rightEndX - rightStartX, 1.0), 0.0, 1.0);
+    float curRightStartX = rightStartX - curve;
+    if (rightEndX > curRightStartX) {
+        float f = clamp((coord.x - curRightStartX) / max(rightEndX - curRightStartX, 1.0), 0.0, 1.0);
         right = f * f * (3.0 - 2.0 * f);
     }
     return max(left, right);
@@ -148,7 +154,7 @@ float4 blurH(float2 coord, float radius) {
 }
 
 half4 main(float2 coord) {
-    float radius = blurRadius * getIntensity(coord.x);
+    float radius = blurRadius * getIntensity(coord);
     return half4(blurH(coord, radius));
 }
 """
@@ -162,15 +168,21 @@ uniform float leftEndX;
 uniform float rightStartX;
 uniform float rightEndX;
 
-float getIntensity(float x) {
+float getIntensity(float2 coord) {
+    float h = max(crop.w - crop.y, 1.0);
+    float dy = 2.0 * ((coord.y - crop.y) / h - 0.5);
+    float curve = h * 0.11 * max(0.0, 1.0 - dy * dy);
+
     float left = 0.0;
-    if (leftEndX > leftStartX) {
-        float f = clamp((leftEndX - x) / max(leftEndX - leftStartX, 1.0), 0.0, 1.0);
+    float curLeftEndX = leftEndX + curve;
+    if (curLeftEndX > leftStartX) {
+        float f = clamp((curLeftEndX - coord.x) / max(curLeftEndX - leftStartX, 1.0), 0.0, 1.0);
         left = f * f * (3.0 - 2.0 * f);
     }
     float right = 0.0;
-    if (rightEndX > rightStartX) {
-        float f = clamp((x - rightStartX) / max(rightEndX - rightStartX, 1.0), 0.0, 1.0);
+    float curRightStartX = rightStartX - curve;
+    if (rightEndX > curRightStartX) {
+        float f = clamp((coord.x - curRightStartX) / max(rightEndX - curRightStartX, 1.0), 0.0, 1.0);
         right = f * f * (3.0 - 2.0 * f);
     }
     return max(left, right);
@@ -196,7 +208,7 @@ float4 blurV(float2 coord, float radius) {
 }
 
 half4 main(float2 coord) {
-    float radius = blurRadius * getIntensity(coord.x);
+    float radius = blurRadius * getIntensity(coord);
     return half4(blurV(coord, radius));
 }
 """
@@ -210,15 +222,21 @@ uniform float topEndY;
 uniform float bottomStartY;
 uniform float bottomEndY;
 
-float getIntensity(float y) {
+float getIntensity(float2 coord) {
+    float w = max(crop.z - crop.x, 1.0);
+    float dx = 2.0 * ((coord.x - crop.x) / w - 0.5);
+    float curve = w * 0.11 * max(0.0, 1.0 - dx * dx);
+
     float top = 0.0;
-    if (topEndY > topStartY) {
-        float f = clamp((topEndY - y) / max(topEndY - topStartY, 1.0), 0.0, 1.0);
+    float curTopEndY = topEndY + curve;
+    if (curTopEndY > topStartY) {
+        float f = clamp((curTopEndY - coord.y) / max(curTopEndY - topStartY, 1.0), 0.0, 1.0);
         top = f * f * (3.0 - 2.0 * f);
     }
     float bottom = 0.0;
-    if (bottomEndY > bottomStartY) {
-        float f = clamp((y - bottomStartY) / max(bottomEndY - bottomStartY, 1.0), 0.0, 1.0);
+    float curBottomStartY = bottomStartY - curve;
+    if (bottomEndY > curBottomStartY) {
+        float f = clamp((coord.y - curBottomStartY) / max(bottomEndY - curBottomStartY, 1.0), 0.0, 1.0);
         bottom = f * f * (3.0 - 2.0 * f);
     }
     return max(top, bottom);
@@ -244,7 +262,7 @@ float4 blurH(float2 coord, float radius) {
 }
 
 half4 main(float2 coord) {
-    float radius = blurRadius * getIntensity(coord.y);
+    float radius = blurRadius * getIntensity(coord);
     return half4(blurH(coord, radius));
 }
 """
@@ -258,15 +276,21 @@ uniform float topEndY;
 uniform float bottomStartY;
 uniform float bottomEndY;
 
-float getIntensity(float y) {
+float getIntensity(float2 coord) {
+    float w = max(crop.z - crop.x, 1.0);
+    float dx = 2.0 * ((coord.x - crop.x) / w - 0.5);
+    float curve = w * 0.11 * max(0.0, 1.0 - dx * dx);
+
     float top = 0.0;
-    if (topEndY > topStartY) {
-        float f = clamp((topEndY - y) / max(topEndY - topStartY, 1.0), 0.0, 1.0);
+    float curTopEndY = topEndY + curve;
+    if (curTopEndY > topStartY) {
+        float f = clamp((curTopEndY - coord.y) / max(curTopEndY - topStartY, 1.0), 0.0, 1.0);
         top = f * f * (3.0 - 2.0 * f);
     }
     float bottom = 0.0;
-    if (bottomEndY > bottomStartY) {
-        float f = clamp((y - bottomStartY) / max(bottomEndY - bottomStartY, 1.0), 0.0, 1.0);
+    float curBottomStartY = bottomStartY - curve;
+    if (bottomEndY > curBottomStartY) {
+        float f = clamp((coord.y - curBottomStartY) / max(bottomEndY - curBottomStartY, 1.0), 0.0, 1.0);
         bottom = f * f * (3.0 - 2.0 * f);
     }
     return max(top, bottom);
@@ -292,7 +316,7 @@ float4 blurV(float2 coord, float radius) {
 }
 
 half4 main(float2 coord) {
-    float radius = blurRadius * getIntensity(coord.y);
+    float radius = blurRadius * getIntensity(coord);
     return half4(blurV(coord, radius));
 }
 """

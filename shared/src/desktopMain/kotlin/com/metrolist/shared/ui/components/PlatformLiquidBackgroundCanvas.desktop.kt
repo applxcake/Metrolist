@@ -344,6 +344,7 @@ private data class TextureKey(
     val radius: Int,
     val liquid: Boolean,
     val transparentEdges: Boolean,
+    val saturation: Float = 1f,
 )
 
 private class BlurredTexture(
@@ -370,12 +371,14 @@ private class ArtworkShaderRenderer : RememberObserver {
         radius: Int,
         liquid: Boolean,
         transparentEdges: Boolean,
+        saturation: Float = 1f,
     ): BlurredTexture {
-        val key = TextureKey(image, radius, liquid, transparentEdges)
+        val key = TextureKey(image, radius, liquid, transparentEdges, saturation)
         // Native Image hashes change on close; compare source identity without hash keys.
         val index =
             textures.indexOfFirst { (cached, _) ->
-                cached.image === image && cached.radius == radius && cached.liquid == liquid && cached.transparentEdges == transparentEdges
+                cached.image === image && cached.radius == radius && cached.liquid == liquid &&
+                    cached.transparentEdges == transparentEdges && cached.saturation == saturation
             }
         if (index >= 0) {
             val cached = textures.removeAt(index)
@@ -391,6 +394,9 @@ private class ArtworkShaderRenderer : RememberObserver {
                 Paint().use { layer ->
                     if (liquid) {
                         val matrix = ComposeColorMatrix().apply { setToSaturation(2.5f) }
+                        layer.colorFilter = SkiaColorFilter.makeMatrix(SkiaColorMatrix(matrix.values))
+                    } else if (saturation != 1f) {
+                        val matrix = ComposeColorMatrix().apply { setToSaturation(saturation) }
                         layer.colorFilter = SkiaColorFilter.makeMatrix(SkiaColorMatrix(matrix.values))
                     }
                     // Clamp static artwork outside its bounds; liquid layers need a transparent border.
@@ -417,19 +423,23 @@ private class ArtworkShaderRenderer : RememberObserver {
                     layer.colorFilter?.close()
                     layer.colorFilter = null
                 }
-                surface.makeImageSnapshot().use { source ->
-                    surface.canvas.clear(0)
-                    ImageFilter
-                        .makeBlur(
-                            radius.toFloat() * image.height / image.width,
-                            radius.toFloat(),
-                            FilterTileMode.CLAMP,
-                        ).use { filter ->
-                            Paint().use { blur ->
-                                blur.imageFilter = filter
-                                surface.canvas.drawImage(source, 0f, 0f, blur)
+                if (radius > 0) {
+                    surface.makeImageSnapshot().use { source ->
+                        surface.canvas.clear(0)
+                        ImageFilter
+                            .makeBlur(
+                                radius.toFloat() * image.height / image.width,
+                                radius.toFloat(),
+                                FilterTileMode.CLAMP,
+                            ).use { filter ->
+                                Paint().use { blur ->
+                                    blur.imageFilter = filter
+                                    surface.canvas.drawImage(source, 0f, 0f, blur)
+                                }
                             }
-                        }
+                        BlurredTexture(surface.makeImageSnapshot())
+                    }
+                } else {
                     BlurredTexture(surface.makeImageSnapshot())
                 }
             }
@@ -454,9 +464,10 @@ private class ArtworkShaderRenderer : RememberObserver {
             val ratio = active.width.toFloat() / active.height
             val crop = artworkCrop(w, h, ratio, style ?: ArtworkBackdropStyle(0f))
             val radius = if (style == null) 11 else artworkBlurBucket(style.blurRadiusPx, crop[3])
-            val activeTexture = texture(active, radius, style == null, style == null || style.mirrorSeam > 0f)
+            val saturation = style?.saturation ?: 1f
+            val activeTexture = texture(active, radius, style == null, style == null || style.mirrorSeam > 0f, saturation)
             val previousTexture =
-                previous?.let { texture(it, radius, style == null, style == null || style.mirrorSeam > 0f) } ?: activeTexture
+                previous?.let { texture(it, radius, style == null, style == null || style.mirrorSeam > 0f, saturation) } ?: activeTexture
             builder.child("artwork", activeTexture.shader)
             builder.child("previous", previousTexture.shader)
             builder.uniform("viewport", w, h)

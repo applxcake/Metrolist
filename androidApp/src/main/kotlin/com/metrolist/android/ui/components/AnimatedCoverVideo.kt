@@ -269,8 +269,9 @@ fun AnimatedCoverVideo(
 
                                     override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
                                         session.onFrameRendered()
+                                        hasRenderedFrame = true
                                         val callback = currentOnFrame.value ?: return
-                                        if (!active || !hasRenderedFrame) return
+                                        if (!active) return
                                         val (sampleWidth, sampleHeight) =
                                             frameSampler.sampleSize(SystemClock.elapsedRealtime(), width, height) ?: return
                                         val bitmap = runCatching { getBitmap(sampleWidth, sampleHeight) }.getOrNull() ?: return

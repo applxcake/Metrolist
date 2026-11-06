@@ -16,6 +16,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -112,13 +114,23 @@ internal fun liquidRotationAngles(timeMs: Long): FloatArray =
 internal fun artworkBlurBucket(
     radiusPx: Float,
     displayedHeight: Float,
-): Int = (ceil(radiusPx * ARTWORK_TEXTURE_SIZE / displayedHeight.coerceAtLeast(1f) / 2f).toInt() * 2).coerceIn(2, 16)
+): Int =
+    if (radiusPx <= 0f) {
+        0
+    } else {
+        (ceil(radiusPx * ARTWORK_TEXTURE_SIZE / displayedHeight.coerceAtLeast(1f) / 2f).toInt() * 2).coerceIn(2, 16)
+    }
 
 internal fun artworkLegacyBlurRadius(
     radiusPx: Float,
     displayedHeight: Float,
     textureHeight: Int,
-): Int = (artworkBlurBucket(radiusPx, displayedHeight) * textureHeight.toFloat() / ARTWORK_TEXTURE_SIZE).toInt().coerceAtLeast(1)
+): Int =
+    if (radiusPx <= 0f) {
+        0
+    } else {
+        (artworkBlurBucket(radiusPx, displayedHeight) * textureHeight.toFloat() / ARTWORK_TEXTURE_SIZE).toInt().coerceAtLeast(1)
+    }
 
 internal data class ArtworkBackdropStyle(
     val blurRadiusPx: Float,
@@ -129,6 +141,7 @@ internal data class ArtworkBackdropStyle(
     val mirrorFadeStart: Float = 0f,
     val pendingScrimAlpha: Float = scrimAlpha,
     val cropOverride: FloatArray? = null,
+    val saturation: Float = 1f,
 )
 
 internal fun artworkCrop(
@@ -175,6 +188,7 @@ internal fun BlurredArtworkBackground(
     mirrorFadeStart: Float = 0f,
     pendingScrimAlpha: Float = scrimAlpha,
     cropOverride: FloatArray? = null,
+    saturation: Float = 1f,
 ) {
     PlatformArtworkBackgroundCanvas(
         artwork,
@@ -188,6 +202,7 @@ internal fun BlurredArtworkBackground(
             mirrorFadeStart = mirrorFadeStart,
             pendingScrimAlpha = pendingScrimAlpha,
             cropOverride = cropOverride,
+            saturation = saturation,
         ),
     )
 }
@@ -279,12 +294,19 @@ internal fun LegacyArtworkBackground(
             },
     ) {
         val crop = artworkCrop(size.width, size.height, artwork.width.toFloat() / artwork.height, style)
+        val colorFilter =
+            if (style.saturation != 1f) {
+                ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(style.saturation) })
+            } else {
+                null
+            }
 
         fun DrawScope.image() {
             drawImage(
                 artwork,
                 dstOffset = IntOffset(crop[0].toInt(), crop[1].toInt()),
                 dstSize = IntSize(crop[2].toInt().coerceAtLeast(1), crop[3].toInt().coerceAtLeast(1)),
+                colorFilter = colorFilter,
             )
         }
         if (style.mirrorSeam > 0f) {

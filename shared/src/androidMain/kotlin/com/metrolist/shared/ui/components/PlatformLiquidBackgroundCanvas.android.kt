@@ -514,6 +514,7 @@ private data class TextureKey(
     val radius: Int,
     val liquid: Boolean,
     val transparentEdges: Boolean,
+    val saturation: Float = 1f,
 )
 
 @RequiresApi(33)
@@ -529,8 +530,9 @@ private class ArtworkShaderRenderer {
         radius: Int,
         liquid: Boolean,
         transparentEdges: Boolean,
+        saturation: Float = 1f,
     ): BitmapShader {
-        val key = TextureKey(image, radius, liquid, transparentEdges)
+        val key = TextureKey(image, radius, liquid, transparentEdges, saturation)
         textures.remove(key)?.let {
             textures[key] = it
             return it
@@ -565,7 +567,11 @@ private class ArtworkShaderRenderer {
         val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
         val canvas = AndroidCanvas(bitmap)
         val layer = AndroidPaint(AndroidPaint.FILTER_BITMAP_FLAG)
-        if (liquid) layer.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(2.5f) })
+        if (liquid) {
+            layer.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(2.5f) })
+        } else if (saturation != 1f) {
+            layer.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(saturation) })
+        }
         if (transparentEdges) {
             canvas.drawBitmap(image, null, RectF(pad, pad, pad + size, pad + size), layer)
         } else {
@@ -580,10 +586,12 @@ private class ArtworkShaderRenderer {
                 }
             canvas.drawPaint(layer)
         }
-        val pixels = IntArray(side * side)
-        bitmap.getPixels(pixels, 0, side, 0, 0, side, side)
-        blurArtworkPixels(pixels, side, side, radius, (radius.toFloat() * image.height / image.width).roundToInt().coerceAtLeast(1))
-        bitmap.setPixels(pixels, 0, side, 0, 0, side, side)
+        if (radius > 0) {
+            val pixels = IntArray(side * side)
+            bitmap.getPixels(pixels, 0, side, 0, 0, side, side)
+            blurArtworkPixels(pixels, side, side, radius, (radius.toFloat() * image.height / image.width).roundToInt().coerceAtLeast(1))
+            bitmap.setPixels(pixels, 0, side, 0, 0, side, side)
+        }
         val result =
             BitmapShader(
                 bitmap,
@@ -611,9 +619,10 @@ private class ArtworkShaderRenderer {
             val ratio = active.width.toFloat() / active.height
             val crop = artworkCrop(w, h, ratio, style ?: ArtworkBackdropStyle(0f))
             val radius = if (style == null) 7 else artworkBlurBucket(style.blurRadiusPx, crop[3])
-            val activeTexture = texture(active, radius, style == null, style == null || style.mirrorSeam > 0f)
+            val saturation = style?.saturation ?: 1f
+            val activeTexture = texture(active, radius, style == null, style == null || style.mirrorSeam > 0f, saturation)
             val previousTexture =
-                previous?.let { texture(it, radius, style == null, style == null || style.mirrorSeam > 0f) } ?: activeTexture
+                previous?.let { texture(it, radius, style == null, style == null || style.mirrorSeam > 0f, saturation) } ?: activeTexture
             shader.setInputShader("artwork", activeTexture)
             shader.setInputShader("previous", previousTexture)
             shader.setFloatUniform("viewport", w, h)

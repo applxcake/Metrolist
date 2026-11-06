@@ -686,7 +686,7 @@ fun PlayerScreen(
             !uiState.isLyricsVisible
     val textBackgroundColor by animateColorAsState(
         targetValue =
-            if (isCanvasBackdropVisible) {
+            if (isCanvasBackdropVisible || (usesFullscreenThumbnail && currentSong?.displayThumbnail != null)) {
                 Color.White
             } else {
                 when (playerBackground) {
@@ -941,7 +941,9 @@ fun PlayerScreen(
                     if (isPlayerContentVisible && !isInPipMode && !isFullscreen) {
                         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (queueCoversPlayer) 0f else 1f }) {
                             // Retain the painter and blur renderer when lyrics replace the player content.
-                            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {
+                            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null &&
+                                !(showFullscreenThumbnailBackground && !uiState.isLyricsVisible && !showVideoSurface)
+                            ) {
                                 PlayerBackgroundArtwork(currentSong.displayThumbnail!!, artworkCrossfade) { backgroundUrl ->
                                     PlayerBlurredArtworkBackground(
                                         thumbnailUrl = backgroundUrl,
