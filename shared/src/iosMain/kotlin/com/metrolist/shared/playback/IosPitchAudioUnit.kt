@@ -194,34 +194,41 @@ internal class IosPitchAudioUnit private constructor(
         buffers: CPointer<AudioBufferList>,
     ): Int {
         if (frames !in 1..maxFrames || buffers.pointed.mNumberBuffers.toInt() != channels) return -50
-        sourceCount.value = 0L
-        sourceFlagsOut.value = 0u
-        sourceBuffers.pointed.mNumberBuffers = bufferCount.toUInt()
-        repeat(bufferCount) { index ->
-            sourceBuffers.pointed.mBuffers[index].apply {
-                mNumberChannels = (if (planar) 1 else channels).toUInt()
-                mDataByteSize = (frames * bytesPerFrame).toUInt()
-                mData = null
+        var filled = 0
+        while (filled < frames && !sourceEnded) {
+            val requested = frames - filled
+            sourceCount.value = 0L
+            sourceFlagsOut.value = 0u
+            sourceBuffers.pointed.mNumberBuffers = bufferCount.toUInt()
+            repeat(bufferCount) { index ->
+                sourceBuffers.pointed.mBuffers[index].apply {
+                    mNumberChannels = (if (planar) 1 else channels).toUInt()
+                    mDataByteSize = (requested * bytesPerFrame).toUInt()
+                    mData = null
+                }
             }
-        }
-        if (!sourceEnded) {
-            val status = readSource(frames, sourceBuffers, sourceCount.ptr, sourceFlagsOut.ptr)
+            val status = readSource(requested, sourceBuffers, sourceCount.ptr, sourceFlagsOut.ptr)
             if (status != 0) return status
-            if (sourceCount.value < 0L || sourceCount.value > frames) return -50
+            if (sourceCount.value < 0L || sourceCount.value > requested) return -50
             inputFrames += sourceCount.value
             sourceFlags = sourceFlags or sourceFlagsOut.value
             sourceEnded = sourceFlagsOut.value and kMTAudioProcessingTapFlag_EndOfStream != 0u
-        }
-        val received = sourceCount.value.toInt()
-        repeat(channels) { channel ->
-            val source = sourceBuffers.pointed.mBuffers[if (planar) channel else 0]
-            if (source.mNumberChannels.toInt() != (if (planar) 1 else channels)) return -50
-            val data = source.mData?.reinterpret<FloatVar>()
-            if (received > 0 && (data == null || source.mDataByteSize.toLong() < received.toLong() * bytesPerFrame)) return -50
-            // Keep the audio unit planar and pad owned storage after a short source read.
-            repeat(frames) { frame ->
-                inputData[channel][frame] = if (frame < received) data!![if (planar) frame else frame * channels + channel] else 0f
+            val received = sourceCount.value.toInt()
+            if (received == 0) break
+            repeat(channels) { channel ->
+                val source = sourceBuffers.pointed.mBuffers[if (planar) channel else 0]
+                if (source.mNumberChannels.toInt() != (if (planar) 1 else channels)) return -50
+                val data = source.mData?.reinterpret<FloatVar>() ?: return -50
+                if (source.mDataByteSize.toLong() < received.toLong() * bytesPerFrame) return -50
+                repeat(received) { frame ->
+                    inputData[channel][filled + frame] = data[if (planar) frame else frame * channels + channel]
+                }
             }
+            // A short read need not mean EOF. Join the remaining source before inserting silence.
+            filled += received
+        }
+        repeat(channels) { channel ->
+            for (frame in filled until frames) inputData[channel][frame] = 0f
             buffers.pointed.mBuffers[channel].apply {
                 mData = inputData[channel]
                 mDataByteSize = (frames * Float.SIZE_BYTES).toUInt()

@@ -36,28 +36,74 @@ import kotlin.test.assertTrue
 
 class IosMusicPlayerLifecycleTest {
     @Test
-    fun pcmNormalizationBoostsQuietSamplesAndStillProtectsPeaks() {
-        Settings.shared.audioBoostDb = 0f
-        val gain = MutableStateFlow(playbackNormalizationGain(null, true, LoudnessLevel.BALANCED, -30.0))
-        val tap =
-            IosAudioTapState(gain, MutableStateFlow(1f), MutableStateFlow(false)).apply {
-                sampleRate = 48_000
-                channelCount = 2
-                equalizer = ParametricEqualizer(sampleRate, channelCount)
-                samples = floatArrayOf(0.1f, -0.1f)
+    fun pcmNormalizationBoostsQuietSamplesAndStillProtectsPeaks() =
+        runTest {
+            Settings.shared.audioBoostDb = 0f
+            val gain = MutableStateFlow(playbackNormalizationGain(null, true, LoudnessLevel.BALANCED, -30.0))
+            val tap =
+                IosAudioTapState(backgroundScope, gain, MutableStateFlow(1f), MutableStateFlow(false)).apply {
+                    sampleRate = 48_000
+                    channelCount = 2
+                    equalizer = ParametricEqualizer(sampleRate, channelCount)
+                    samples = floatArrayOf(0.1f, -0.1f)
+                }
+            try {
+                runCurrent()
+                tap.process(2)
+                assertTrue(tap.samples[0] > 0.14f)
+                assertEquals(-tap.samples[0], tap.samples[1])
+                tap.samples = floatArrayOf(0.9f, -0.9f)
+                tap.process(2)
+                assertTrue(tap.samples.all { abs(it) <= 0.98f })
+                gain.value = 1f
+                runCurrent()
+                tap.equalizer = ParametricEqualizer(48_000, 2)
+                tap.samples = floatArrayOf(0.1f, -0.1f)
+                tap.process(2)
+                assertEquals(0.1f, tap.samples[0])
+            } finally {
+                tap.close()
             }
-        tap.process(2)
-        assertTrue(tap.samples[0] > 0.14f)
-        assertEquals(-tap.samples[0], tap.samples[1])
-        tap.samples = floatArrayOf(0.9f, -0.9f)
-        tap.process(2)
-        assertTrue(tap.samples.all { abs(it) <= 0.98f })
-        gain.value = 1f
-        tap.equalizer = ParametricEqualizer(48_000, 2)
-        tap.samples = floatArrayOf(0.1f, -0.1f)
-        tap.process(2)
-        assertEquals(0.1f, tap.samples[0])
-    }
+        }
+
+    @Test
+    fun audioTapUsesPublishedEqualizerSettingsAndStopsObservingWhenClosed() =
+        runTest {
+            val gain = MutableStateFlow(1f)
+            val pitch = MutableStateFlow(1f)
+            val tap =
+                IosAudioTapState(backgroundScope, gain, pitch, MutableStateFlow(false)).apply {
+                    sampleRate = 48_000
+                    channelCount = 2
+                    equalizer = ParametricEqualizer(sampleRate, channelCount)
+                    samples = floatArrayOf(0.1f, -0.1f)
+                }
+            try {
+                runCurrent()
+                Settings.shared.equalizerEnabled = true
+                Settings.shared.audioBoostDb = 6f
+                Snapshot.sendApplyNotifications()
+                // Rendering keeps the published EQ snapshot until the control coroutine runs.
+                tap.process(2)
+                assertEquals(0.1f, tap.samples[0])
+
+                runCurrent()
+                tap.samples = floatArrayOf(0.1f, -0.1f)
+                tap.process(2)
+                assertTrue(tap.samples[0] in 0.19f..0.21f)
+                assertEquals(-tap.samples[0], tap.samples[1])
+
+                tap.close()
+                Settings.shared.equalizerEnabled = false
+                Snapshot.sendApplyNotifications()
+                runCurrent()
+                tap.samples = floatArrayOf(0.1f, -0.1f)
+                tap.process(2)
+                assertTrue(tap.samples[0] in 0.19f..0.21f)
+            } finally {
+                tap.close()
+            }
+        }
 
     @Test
     fun tempoAndPitchRestoreIndependentlyAndRejectNonFiniteUpdates() =

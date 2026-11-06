@@ -36,6 +36,96 @@ import kotlin.test.assertTrue
 
 class IosPitchAudioUnitTest {
     @Test
+    fun shortReadsPreserveEverySourceFrameAndOnlyPadAtEofOrNoProgress() {
+        for ((channels, planar) in listOf(1 to false, 2 to false, 2 to true)) {
+            memScoped {
+                val maxFrames = 1024
+                val totalFrames = maxFrames * 2 + 73
+                val bufferCount = if (planar) channels else 1
+                val format = alloc<AudioStreamBasicDescription>()
+                format.mSampleRate = 48_000.0
+                format.mFormatID = kAudioFormatLinearPCM
+                format.mFormatFlags =
+                    kAudioFormatFlagIsFloat or kAudioFormatFlagIsPacked or (if (planar) kAudioFormatFlagIsNonInterleaved else 0u)
+                format.mBytesPerPacket = (Float.SIZE_BYTES * if (planar) 1 else channels).toUInt()
+                format.mFramesPerPacket = 1u
+                format.mBytesPerFrame = format.mBytesPerPacket
+                format.mChannelsPerFrame = channels.toUInt()
+                format.mBitsPerChannel = 32u
+                format.mReserved = 0u
+                val sourceData = List(bufferCount) { allocArray<FloatVar>(maxFrames * if (planar) 1 else channels) }
+                var position = 0
+                var starved = false
+                var calls = 0
+                var failSecondRead = false
+                val unit =
+                    assertNotNull(
+                        IosPitchAudioUnit.create(format.ptr, maxFrames) { requested, buffers, count, flags ->
+                            calls++
+                            if (failSecondRead && calls == 2) return@create -50
+                            val available = if (starved) 0 else minOf(requested, 960, totalFrames - position)
+                            repeat(bufferCount) { index ->
+                                val buffer = buffers.pointed.mBuffers[index]
+                                buffer.mData = sourceData[index]
+                                repeat(available) { frame ->
+                                    repeat(buffer.mNumberChannels.toInt()) { channel ->
+                                        val absoluteChannel = if (planar) index else channel
+                                        sourceData[index][frame * buffer.mNumberChannels.toInt() + channel] =
+                                            (position + frame + 1 + absoluteChannel * totalFrames).toFloat()
+                                    }
+                                }
+                                buffer.mDataByteSize = available.toUInt() * buffer.mNumberChannels * Float.SIZE_BYTES.toUInt()
+                            }
+                            position += available
+                            count.pointed.value = available.toLong()
+                            flags.pointed.value = if (position == totalFrames) kMTAudioProcessingTapFlag_EndOfStream else 0u
+                            0
+                        },
+                    )
+                try {
+                    val buffers =
+                        allocArray<ByteVar>(
+                            sizeOf<AudioBufferList>() + sizeOf<AudioBuffer>() * (channels - 1),
+                        ).reinterpret<AudioBufferList>()
+                    buffers.pointed.mNumberBuffers = channels.toUInt()
+                    repeat(3) { block ->
+                        assertEquals(0, unit.read(maxFrames, buffers))
+                        assertEquals(minOf((block + 1) * maxFrames, totalFrames), position)
+                        repeat(channels) { channel ->
+                            val data = assertNotNull(buffers.pointed.mBuffers[channel].mData).reinterpret<FloatVar>()
+                            repeat(maxFrames) { frame ->
+                                val sourceFrame = block * maxFrames + frame
+                                val expected = if (sourceFrame < totalFrames) (sourceFrame + 1 + channel * totalFrames).toFloat() else 0f
+                                assertEquals(expected, data[frame], "block=$block frame=$frame channel=$channel")
+                            }
+                        }
+                    }
+                    assertEquals(5, calls)
+                    assertEquals(0, unit.reset())
+                    position = 0
+                    calls = 0
+                    starved = true
+                    assertEquals(0, unit.read(maxFrames, buffers))
+                    assertEquals(1, calls, "A zero-frame source read must not spin")
+                    repeat(channels) { channel ->
+                        val data = assertNotNull(buffers.pointed.mBuffers[channel].mData).reinterpret<FloatVar>()
+                        repeat(maxFrames) { assertEquals(0f, data[it]) }
+                    }
+                    assertEquals(0, unit.reset())
+                    calls = 0
+                    starved = false
+                    failSecondRead = true
+                    assertEquals(-50, unit.read(maxFrames, buffers))
+                    assertEquals(960, position)
+                    assertEquals(2, calls)
+                } finally {
+                    unit.close()
+                }
+            }
+        }
+    }
+
+    @Test
     fun pitchChangesPreserveDurationAndChannelsAndResetAfterEndOfStream() {
         for ((channels, planar) in listOf(1 to false, 2 to false, 2 to true)) {
             memScoped {

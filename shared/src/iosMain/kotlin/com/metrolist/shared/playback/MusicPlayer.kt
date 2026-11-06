@@ -61,10 +61,14 @@ import platform.AVFAudio.AVAudioSessionInterruptionOptionShouldResume
 import platform.AVFAudio.AVAudioSessionInterruptionTypeBegan
 import platform.AVFAudio.AVAudioSessionInterruptionTypeEnded
 import platform.AVFAudio.AVAudioSessionInterruptionTypeKey
+import platform.AVFAudio.AVAudioSessionPortDescription
 import platform.AVFAudio.AVAudioSessionRouteChangeNotification
 import platform.AVFAudio.AVAudioSessionRouteChangeReasonKey
 import platform.AVFAudio.AVAudioSessionRouteChangeReasonOldDeviceUnavailable
+import platform.AVFAudio.IOBufferDuration
+import platform.AVFAudio.currentRoute
 import platform.AVFAudio.outputVolume
+import platform.AVFAudio.sampleRate
 import platform.AVFAudio.setActive
 import platform.AVFoundation.AVAsset
 import platform.AVFoundation.AVAudioTimePitchAlgorithmSpectral
@@ -590,7 +594,40 @@ class MusicPlayer internal constructor(
                 session.setCategory(AVAudioSessionCategoryPlayback, error = null)
             }
             session.setActive(true, error = null)
+            logAudioSession("iOS audio session activated")
         }
+    }
+
+    private fun logAudioSession(
+        message: String,
+        reason: String? = null,
+    ) {
+        val session = AVAudioSession.sharedInstance()
+        PlaybackEventLog.info(
+            PlaybackEventKind.PLAYER,
+            message,
+            details =
+                buildMap {
+                    put("category", session.category.orEmpty())
+                    put("mode", session.mode.orEmpty())
+                    put("categoryOptions", session.categoryOptions.toString())
+                    put(
+                        "outputPorts",
+                        session.currentRoute.outputs
+                            .filterIsInstance<AVAudioSessionPortDescription>()
+                            .joinToString(",") { it.portType.orEmpty() },
+                    )
+                    put(
+                        "inputPorts",
+                        session.currentRoute.inputs
+                            .filterIsInstance<AVAudioSessionPortDescription>()
+                            .joinToString(",") { it.portType.orEmpty() },
+                    )
+                    put("sessionSampleRate", session.sampleRate.toString())
+                    put("ioBufferDuration", session.IOBufferDuration.toString())
+                    reason?.let { put("routeChangeReason", it) }
+                },
+        )
     }
 
     private fun observeAudioSessionNotifications() {
@@ -629,6 +666,7 @@ class MusicPlayer internal constructor(
             ) { notification ->
                 val userInfo = notification?.userInfo ?: return@addObserverForName
                 val reasonNumber = userInfo[AVAudioSessionRouteChangeReasonKey] as? NSNumber ?: return@addObserverForName
+                logAudioSession("iOS audio route changed", reasonNumber.unsignedLongValue.toString())
                 if (reasonNumber.unsignedLongValue == AVAudioSessionRouteChangeReasonOldDeviceUnavailable) {
                     if (wantsPlayback) {
                         pause()
@@ -769,7 +807,14 @@ class MusicPlayer internal constructor(
         activePitchAvailability.value = reusablePrepared?.pitchAvailability ?: MutableStateFlow(canUseIosAudioProcessingTap(resource, url))
         audioProcessingReady = reusablePrepared?.audioProcessingReady ?: !canUseIosAudioProcessingTap(resource, url)
         if (reusablePrepared == null && !audioProcessingReady) {
-            installIosAudioProcessingTap(asset, playerItem, audioTapGain, playbackPitch, activePitchAvailability.value) { installed ->
+            installIosAudioProcessingTap(
+                scope,
+                asset,
+                playerItem,
+                audioTapGain,
+                playbackPitch,
+                activePitchAvailability.value,
+            ) { installed ->
                 scope.launch(Dispatchers.Main.immediate) {
                     // currentItem may return a different Kotlin wrapper, so compare the native items.
                     if (player.currentItem != playerItem) return@launch
@@ -1111,7 +1156,14 @@ class MusicPlayer internal constructor(
             }
         sampleChanges.trySend(Unit)
         if (!prepared.audioProcessingReady) {
-            installIosAudioProcessingTap(asset, item, prepared.audioTapGain, playbackPitch, prepared.pitchAvailability) { installed ->
+            installIosAudioProcessingTap(
+                scope,
+                asset,
+                item,
+                prepared.audioTapGain,
+                playbackPitch,
+                prepared.pitchAvailability,
+            ) { installed ->
                 scope.launch(Dispatchers.Main.immediate) {
                     prepared.audioTapInstalled = installed
                     prepared.audioProcessingReady = true
