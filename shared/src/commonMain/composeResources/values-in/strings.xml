@@ -968,7 +968,7 @@
     <string name="import_error_file_read_failed">File playlist tidak dapat dibaca. Pilih lagi dan berikan akses file.</string>
     <string name="settings_lyrics_description">Pengambilan dan penerjemahan lirik</string>
     <string name="appearance_app_icon_credit">Ikon alternatif dari Kayé (@thy_k on Discord)</string>
-    <string name="lyrics_show_on_player_desc">Tampilkan baris lirik di bawah sampul album</string>
+    <string name="lyrics_show_on_player_desc">Tampilkan baris lirik ini di pemutar</string>
     <string name="discord_rich_presence">Rich presence</string>
     <string name="theme_palette_vibrant">Cerah (Vibrant)</string>
     <string name="progress_bar">Bilah kemajuan</string>
