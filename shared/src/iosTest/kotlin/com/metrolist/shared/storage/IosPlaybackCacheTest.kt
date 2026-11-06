@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
 
 class IosPlaybackCacheTest {
     @Test
-    fun experimentalOpusCaptureRemuxesWithCachingOffAndNeverPublishesRawWebm() =
+    fun opusCaptureRemuxesWithCachingOffAndNeverPublishesRawWebm() =
         runTest {
             Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
             Settings.replaceSharedForTest(Settings(MapSettings()).apply { songCacheEnabled = false })
@@ -50,8 +50,7 @@ class IosPlaybackCacheTest {
                         }
                     }
                 }
-            val cache = IosPlaybackCache(client, backgroundScope, opusEnabled = true)
-            val disabled = IosPlaybackCache(client, backgroundScope, opusEnabled = false)
+            val cache = IosPlaybackCache(client, backgroundScope)
             val resource =
                 PlaybackResource(
                     "opus",
@@ -66,7 +65,6 @@ class IosPlaybackCacheTest {
                     requireBoundedRange = true,
                 )
             try {
-                assertNull(disabled.acquire(resource))
                 assertNull(cache.acquire(resource.copy(contentLengthBytes = IOS_OPUS_MAX_INPUT_BYTES + 1)))
                 val capture = assertNotNull(cache.acquire(resource))
                 assertFalse(capture.mayPublish)
@@ -86,7 +84,51 @@ class IosPlaybackCacheTest {
                 )
             } finally {
                 cache.close()
-                disabled.close()
+                client.close()
+                Settings.replaceSharedForTest(null)
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun requiredAudioCapturesRemainAvailableWithoutOfflineCaching() =
+        runTest {
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val client = HttpClient(MockEngine { error("Asset creation must not transfer audio") })
+            val cache = IosPlaybackCache(client, backgroundScope)
+            val resource =
+                PlaybackResource(
+                    "aac",
+                    "https://rr1.googlevideo.com/videoplayback",
+                    emptyMap(),
+                    null,
+                    null,
+                    contentLengthBytes = 4096,
+                    mimeType = "audio/mp4",
+                    requireBoundedRange = true,
+                )
+            try {
+                for ((enabled, limit) in listOf(false to 1024, true to 0)) {
+                    Settings.shared.songCacheEnabled = enabled
+                    Settings.shared.maxSongCacheSize = limit
+                    for (audio in listOf(resource, resource.copy(mimeType = "audio/webm", codecs = "opus"))) {
+                        val capture = assertNotNull(cache.acquire(audio))
+                        assertFalse(capture.mayPublish)
+                        assertSame(capture, cache.acquire(audio))
+                        assertEquals(2, capture.users)
+                        cache.release(capture)
+                        cache.release(capture)
+                        assertTrue(
+                            NSFileManager.defaultManager
+                                .contentsOfDirectoryAtPath(cache.directory, null)
+                                .orEmpty()
+                                .isEmpty(),
+                        )
+                    }
+                }
+            } finally {
+                cache.close()
                 client.close()
                 Settings.replaceSharedForTest(null)
                 Dispatchers.resetMain()

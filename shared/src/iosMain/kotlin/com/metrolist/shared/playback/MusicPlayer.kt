@@ -838,7 +838,7 @@ class MusicPlayer internal constructor(
         song: SongItem,
         resource: PlaybackResource,
     ): Boolean {
-        require(!resource.isSabr && (!resource.requireBoundedRange || IOS_OPUS_PLAYBACK_ENABLED)) { "Unsupported iOS playback transport" }
+        require(!resource.isSabr) { "Unsupported iOS playback transport" }
         if (_currentSong.value?.id != song.id || playbackInstanceId == 0L) return false
         cancelActiveCrossfade()
         return play(song, resource.url, resource.headers, resource, preservePlaybackInstance = true)
@@ -850,7 +850,7 @@ class MusicPlayer internal constructor(
         startPlaying: Boolean = true,
         startPositionMs: Long = 0L,
     ) {
-        require(!resource.isSabr && (!resource.requireBoundedRange || IOS_OPUS_PLAYBACK_ENABLED)) { "Unsupported iOS playback transport" }
+        require(!resource.isSabr) { "Unsupported iOS playback transport" }
         play(song, resource.url, resource.headers, resource, startPlaying = startPlaying, startPositionMs = startPositionMs)
     }
 
@@ -1051,7 +1051,7 @@ class MusicPlayer internal constructor(
         queueIndex: Int,
     ) {
         if (isListenTogetherActive()) return
-        require(!resource.isSabr && (!resource.requireBoundedRange || IOS_OPUS_PLAYBACK_ENABLED)) { "Unsupported iOS playback transport" }
+        require(!resource.isSabr) { "Unsupported iOS playback transport" }
         if (queue.songs.value
                 .getOrNull(queueIndex)
                 ?.id != song.id || !isNextQueueIndex(queueIndex)

@@ -1,37 +1,130 @@
 package com.metrolist.shared.playback
 
 import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class IosAudioQualityTest {
     @Test
-    fun opusQualityIsAvailableOnlyWhenExplicitlyEnabled() =
+    fun opusQualityIsAvailableByDefaultAcrossClientsAndQualities() =
         runTest {
-            assertEquals(AudioQuality.MP4, iosPlaybackAudioQuality("HIGH"))
-            assertEquals(AudioQuality.MP4, iosPlaybackAudioQuality("AUTO"))
-            assertEquals(AudioQuality.HIGH, iosPlaybackAudioQuality("HIGH", opusEnabled = true))
-            assertEquals(AudioQuality.AUTO, iosPlaybackAudioQuality("AUTO", opusEnabled = true))
-            assertEquals(AudioQuality.MP4, iosPlaybackAudioQuality("MP4", opusEnabled = true))
-            val opus = resource("audio/webm").copy(itag = 251, codecs = "opus")
-            val requested = mutableListOf<AudioQuality>()
-            val resolved =
-                resolveIosAudioResource(AudioQuality.LOW, opusEnabled = true) { quality, _, _ ->
-                    requested += quality
-                    opus
+            for (quality in AudioQuality.entries) assertEquals(quality, iosPlaybackAudioQuality(quality.name))
+            assertEquals(AudioQuality.AUTO, iosPlaybackAudioQuality("invalid"))
+            for (client in listOf("VISIONOS", "WEB_REMIX")) {
+                for (quality in listOf(AudioQuality.AUTO, AudioQuality.HIGH, AudioQuality.LOW)) {
+                    for (refresh in listOf(false, true)) {
+                        val opus = resource("audio/webm").copy(itag = 251, codecs = "opus", clientName = client)
+                        val requests = mutableListOf<Triple<AudioQuality, Boolean, Boolean>>()
+                        val resolved =
+                            resolveIosAudioResource(quality, refresh) { requestedQuality, isRefresh, allowHls ->
+                                requests += Triple(requestedQuality, isRefresh, allowHls)
+                                opus
+                            }
+                        assertEquals(opus, resolved)
+                        assertEquals(listOf(Triple(quality, refresh, false)), requests)
+                    }
                 }
-            assertEquals(opus, resolved)
-            assertEquals(listOf(AudioQuality.LOW), requested)
-            requested.clear()
-            resolveIosAudioResource(AudioQuality.LOW, opusEnabled = false) { quality, _, _ ->
-                requested += quality
+                val hints = ContentHints(playbackClientOverrideId = client).withIosAudioCapabilities()
+                assertEquals(client, hints.playbackClientOverrideId)
+                assertTrue(hints.allowBoundedRange)
+                assertFalse(hints.allowSabr)
+                assertFalse(hints.allowHls)
+            }
+        }
+
+    @Test
+    fun aacRemainsPlayableAtEveryQualityAndDownloadsRequestAac() =
+        runTest {
+            for (quality in AudioQuality.entries) {
+                for (forDownload in listOf(false, true)) {
+                    val requests = mutableListOf<AudioQuality>()
+                    val aac = resource("audio/mp4")
+                    assertEquals(
+                        aac,
+                        resolveIosAudioResource(quality, forDownload = forDownload) { requestedQuality, _, allowHls ->
+                            assertFalse(allowHls)
+                            requests += requestedQuality
+                            aac
+                        },
+                    )
+                    val expected = if (forDownload && quality != AudioQuality.LOW) AudioQuality.MP4 else quality
+                    assertEquals(listOf(expected), requests)
+                }
+            }
+        }
+
+    @Test
+    fun clientsWithoutPlayableFormatsRetryAacBeforeAllowingHls() =
+        runTest {
+            for (quality in listOf(AudioQuality.LOW, AudioQuality.AUTO, AudioQuality.HIGH)) {
+                for (refresh in listOf(false, true)) {
+                    for (reason in listOf(
+                        StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+                        StreamResolveException.Reason.EXPLICIT_UNSUPPORTED,
+                    )) {
+                        val requests = mutableListOf<Triple<AudioQuality, Boolean, Boolean>>()
+                        val aac = resource("audio/mp4")
+                        val resolved =
+                            resolveIosAudioResource(quality, refresh) { requestedQuality, isRefresh, allowHls ->
+                                requests += Triple(requestedQuality, isRefresh, allowHls)
+                                if (requestedQuality != AudioQuality.MP4) throw StreamResolveException(reason, "No format")
+                                aac
+                            }
+                        assertEquals(aac, resolved)
+                        assertEquals(listOf(Triple(quality, refresh, false), Triple(AudioQuality.MP4, refresh, false)), requests)
+                    }
+                }
+            }
+        }
+
+    @Test
+    fun downloadsAndOversizedOpusInputsRetryAac() =
+        runTest {
+            for (forDownload in listOf(false, true)) {
+                for (refresh in listOf(false, true)) {
+                    val requests = mutableListOf<AudioQuality>()
+                    val aac = resource("audio/mp4")
+                    val opus = resource("audio/webm").copy(codecs = "opus", contentLengthBytes = IOS_OPUS_MAX_INPUT_BYTES + 1)
+                    val resolved =
+                        resolveIosAudioResource(AudioQuality.LOW, refresh, forDownload) { quality, isRefresh, allowHls ->
+                            assertEquals(refresh, isRefresh)
+                            assertFalse(allowHls)
+                            requests += quality
+                            if (quality == AudioQuality.LOW) opus else aac
+                        }
+                    assertEquals(aac, resolved)
+                    assertEquals(listOf(AudioQuality.LOW, AudioQuality.MP4), requests)
+                }
+            }
+            val opus = resource("audio/webm").copy(codecs = "opus")
+            val requests = mutableListOf<AudioQuality>()
+            resolveIosAudioResource(AudioQuality.LOW, forDownload = true) { quality, _, _ ->
+                requests += quality
                 if (quality == AudioQuality.LOW) opus else resource("audio/mp4")
             }
-            assertEquals(listOf(AudioQuality.LOW, AudioQuality.MP4), requested)
+            assertEquals(listOf(AudioQuality.LOW, AudioQuality.MP4), requests)
+        }
+
+    @Test
+    fun hlsRemainsTheLastPlaybackFallback() =
+        runTest {
+            val requests = mutableListOf<Pair<AudioQuality, Boolean>>()
+            val hls = resource("application/vnd.apple.mpegurl")
+            val resolved =
+                resolveIosAudioResource(AudioQuality.HIGH) { quality, _, allowHls ->
+                    requests += quality to allowHls
+                    if (!allowHls) throw StreamResolveException(StreamResolveException.Reason.NO_PLAYABLE_STREAM, "No format")
+                    hls
+                }
+            assertEquals(hls, resolved)
+            assertEquals(listOf(AudioQuality.HIGH to false, AudioQuality.MP4 to false, AudioQuality.HIGH to true), requests)
         }
 
     @Test
@@ -123,7 +216,7 @@ class IosAudioQualityTest {
             for (refresh in listOf(false, true)) {
                 val requests = mutableListOf<Triple<AudioQuality, Boolean, Boolean>>()
                 assertFailsWith<StreamResolveException> {
-                    resolveIosAudioResource(AudioQuality.MP4, refresh, allowHlsFallback = false) { quality, isRefresh, allowHls ->
+                    resolveIosAudioResource(AudioQuality.MP4, refresh, forDownload = true) { quality, isRefresh, allowHls ->
                         requests += Triple(quality, isRefresh, allowHls)
                         throw StreamResolveException(
                             reason = StreamResolveException.Reason.NO_PLAYABLE_STREAM,

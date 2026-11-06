@@ -1192,7 +1192,7 @@ class IosPlaybackControllerTest {
                     ): PlaybackResource {
                         assertFalse(hints.wantVideo)
                         assertFalse(hints.allowSabr)
-                        assertFalse(hints.allowBoundedRange)
+                        assertTrue(hints.allowBoundedRange)
                         requestedQualities += audioQuality
                         check(audioQuality != rejectedQuality) { "Test stream unavailable" }
                         return PlaybackResource(
@@ -1225,7 +1225,7 @@ class IosPlaybackControllerTest {
                 val song = song("quality").copy(musicVideoType = "MUSIC_VIDEO_TYPE_UGC")
                 controller.play(song)
                 runCurrent()
-                assertEquals(listOf(AudioQuality.MP4), requestedQualities)
+                assertEquals(listOf(AudioQuality.HIGH), requestedQualities)
                 val playbackInstanceId = assertNotNull(player.playbackInstance.value).first
                 val initialResource = assertNotNull(player.currentPlaybackResource.value)
                 player.seekTo(12_000L)
@@ -1234,7 +1234,7 @@ class IosPlaybackControllerTest {
 
                 Snapshot.withMutableSnapshot { Settings.shared.audioQuality = "LOW" }
                 runCurrent()
-                assertEquals(listOf(AudioQuality.MP4, AudioQuality.LOW, AudioQuality.MP4), requestedQualities)
+                assertEquals(listOf(AudioQuality.HIGH, AudioQuality.LOW, AudioQuality.MP4), requestedQualities)
                 assertEquals("audio/mp4", player.currentPlaybackResource.value?.mimeType)
                 assertEquals(42_000L, player.currentPosition.value)
                 assertTrue(player.isPlaying.value)
@@ -1253,7 +1253,7 @@ class IosPlaybackControllerTest {
                 assertEquals(playbackInstanceId, player.playbackInstance.value?.first)
                 val workingResource = assertNotNull(player.currentPlaybackResource.value)
 
-                rejectedQuality = AudioQuality.MP4
+                rejectedQuality = AudioQuality.HIGH
                 Snapshot.withMutableSnapshot { Settings.shared.audioQuality = "HIGH" }
                 runCurrent()
                 assertSame(workingResource, player.currentPlaybackResource.value)

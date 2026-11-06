@@ -110,6 +110,8 @@ iOS preserves catalog duration when saving audio and restores it when opening ca
 
 For direct streams that AVPlayer reads without a local file, iOS finishes at the song's metadata duration only when AVPlayer reports a native duration at least 1.5 times longer. It still uses the native end notification for streams with a normal timeline.
 
+For [iOS Opus playback](ios-opus.md), the resource loader remuxes a complete WebM input of at most 32 MiB to MP4. This temporary capture works even with song caching disabled or its limit set to zero. It never publishes raw WebM as offline audio. Manual downloads stay on AAC, and existing AAC downloads and cache entries retain playback priority.
+
 ## Verification
 
 Run shared backend tests and the affected platform's [checks](checks.md#platform-checks). On devices, test completed cold-cache playback, seeks, crossfades, cache clearing during capture, low disk space, migration failure and every configured download destination. On iOS, verify that a throttled transfer neither blocks unrelated playback nor republishes after cache clear.

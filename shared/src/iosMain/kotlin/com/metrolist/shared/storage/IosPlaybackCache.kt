@@ -3,7 +3,6 @@
 package com.metrolist.shared.storage
 
 import com.metrolist.shared.playback.IOS_OPUS_MAX_INPUT_BYTES
-import com.metrolist.shared.playback.IOS_OPUS_PLAYBACK_ENABLED
 import com.metrolist.shared.playback.canReuseCachedAudio
 import com.metrolist.shared.playback.isWebmOpus
 import com.metrolist.shared.playback.opus.OpusMp4Remuxer
@@ -61,7 +60,6 @@ internal class IosPlaybackCache(
         (NSFileManager.defaultManager.attributesOfFileSystemForPath(path, null)?.get(NSFileSystemFreeSize) as? NSNumber)
             ?.longLongValue ?: 0L
     },
-    private val opusEnabled: Boolean = IOS_OPUS_PLAYBACK_ENABLED,
 ) {
     private val captures = mutableListOf<IosPlaybackCapture>()
     private val files = NSFileManager.defaultManager
@@ -82,8 +80,8 @@ internal class IosPlaybackCache(
     suspend fun initialize() = withContext(Dispatchers.Default) { runCatching { initializedDirectory } }
 
     fun acquire(resource: PlaybackResource): IosPlaybackCapture? {
-        val remuxOpus = opusEnabled && resource.isWebmOpus()
-        val required = opusEnabled && (remuxOpus || resource.requireBoundedRange)
+        val remuxOpus = resource.isWebmOpus()
+        val required = remuxOpus || resource.requireBoundedRange
         val publish = Settings.shared.songCacheEnabled && Settings.shared.maxSongCacheSize != 0 && !remuxOpus
         if ((!publish && !required) ||
             !resource.isDirectFile || !isTrustedAudioDownloadUrl(resource.url) ||
@@ -236,7 +234,7 @@ internal class IosPlaybackCapture(
             onRequestFinished = onFilesChanged,
         )
 
-    // shortcut: buffer a bounded complete file, replace with progressive fragments before enabling by default.
+    // shortcut: buffer up to 32 MiB of input, use progressive fragments to support larger files or faster startup.
     private val remuxed =
         if (remuxOpus) {
             scope.async(Dispatchers.Default, start = CoroutineStart.LAZY) {
