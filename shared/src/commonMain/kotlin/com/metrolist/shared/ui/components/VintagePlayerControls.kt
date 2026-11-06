@@ -208,7 +208,7 @@ fun VintagePlayerControls(
                     Icon(
                         imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                         contentDescription = if (isPlaying) text.pause else text.play,
-                        modifier = Modifier.size(playIconSize),
+                        modifier = Modifier.size((playIconSize + 8.dp).coerceAtMost(playButtonSize)),
                         tint = sideButtonColor,
                     )
                 }

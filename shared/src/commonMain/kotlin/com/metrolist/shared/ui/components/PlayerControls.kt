@@ -14,17 +14,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -254,6 +257,7 @@ fun PlayerPrimaryControls(
                 )
             } else {
                 Row(
+                    modifier = Modifier.padding(horizontal = if (isCompact) 0.dp else 8.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -266,13 +270,32 @@ fun PlayerPrimaryControls(
                         } else {
                             playText
                         },
-                        modifier = Modifier.size(if (isCompact) 20.dp else 28.dp),
+                        modifier =
+                            Modifier.size(
+                                if (isCompact) {
+                                    20.dp
+                                } else if (showLabels) {
+                                    28.dp
+                                } else {
+                                    IconButtonDefaults.largeIconSize
+                                },
+                            ),
                     )
                     if (showLabels) {
                         Spacer(Modifier.width(if (isCompact) 6.dp else 10.dp))
                         Text(
                             if (isPlaying) pauseText else playText,
-                            style = if (isCompact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f, fill = false),
+                            style = if (isCompact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
+                            autoSize =
+                                if (isCompact) {
+                                    null
+                                } else {
+                                    TextAutoSize.StepBased(
+                                        minFontSize = MaterialTheme.typography.labelSmall.fontSize,
+                                        maxFontSize = MaterialTheme.typography.titleLarge.fontSize,
+                                    )
+                                },
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
