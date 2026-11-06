@@ -10,6 +10,7 @@ import com.metrolist.shared.listentogether.network.PingPayload
 import com.metrolist.shared.listentogether.network.PlaybackActionPayload
 import com.metrolist.shared.listentogether.network.PlaybackActions
 import com.metrolist.shared.listentogether.network.PongPayload
+import com.metrolist.shared.listentogether.network.PortableMessageCodec
 import com.metrolist.shared.listentogether.network.ProtocolFeatures
 import com.metrolist.shared.listentogether.network.ReconnectedPayload
 import com.metrolist.shared.listentogether.network.RoomState
@@ -24,6 +25,7 @@ import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.roomStateHash
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.settings.Settings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -52,6 +54,114 @@ import kotlin.time.Duration.Companion.milliseconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class ListenTogetherManagerSyncTest {
     private val dispatcher = UnconfinedTestDispatcher()
+
+    @Test
+    fun hostAndGuestQueuesConvergeAfterEveryMutationAndTrackChange() =
+        runTest(dispatcher) {
+            val current = song("current")
+            val first = song("first")
+            val second = song("second")
+            val hostPlayback =
+                FakePlayback().apply {
+                    currentSong.value = current
+                    queue.value = listOf(current, first)
+                }
+            val guestPlayback =
+                FakePlayback().apply {
+                    currentSong.value = current
+                    queue.value = listOf(current, first)
+                }
+            val host = newManager(hostPlayback)
+            val guest = newManager(guestPlayback, ListenTogetherTrackResolver { it.toSongItem() })
+            try {
+                host.manager.handleReconnected(hostReconnected(current, listOf(track(first))))
+                guest.manager.handleReconnected(ReconnectedPayload("ROOM1234", "guest", roomState(current, listOf(track(first))), false))
+                val codec = PortableMessageCodec()
+                var revision = 0L
+
+                suspend fun apply(
+                    action: String,
+                    upcoming: List<SongItem>,
+                    activeSong: SongItem = current,
+                ) {
+                    val payload =
+                        PlaybackActionPayload(
+                            action,
+                            activeSong.id,
+                            trackInfo = track(activeSong),
+                            queue = upcoming.map(::track),
+                            revision = ++revision,
+                            replaceQueue = true,
+                        )
+                    if (action == PlaybackActions.CHANGE_TRACK) {
+                        hostPlayback.queue.value = listOf(activeSong) + upcoming
+                        hostPlayback.currentSong.value = activeSong
+                    }
+                    val bytes = codec.encode(MessageTypes.SYNC_PLAYBACK, payload)
+                    host.manager.handleBinary(bytes)
+                    guest.manager.handleBinary(bytes)
+                    yield()
+                    assertEquals(listOf(activeSong.id) + upcoming.map { it.id }, guestPlayback.queue.value.map { it.id }, action)
+                    assertEquals(hostPlayback.queue.value.map { it.id }, guestPlayback.queue.value.map { it.id }, action)
+                }
+                apply(PlaybackActions.QUEUE_ADD, listOf(first, second))
+                apply(PlaybackActions.SYNC_QUEUE, listOf(second, first))
+                apply(PlaybackActions.QUEUE_REMOVE, listOf(first))
+                apply(PlaybackActions.QUEUE_ADD, listOf(second, first))
+                apply(PlaybackActions.CHANGE_TRACK, listOf(first), second)
+                apply(PlaybackActions.SYNC_QUEUE, listOf(first, first), second)
+                apply(PlaybackActions.QUEUE_CLEAR, emptyList(), second)
+            } finally {
+                host.close()
+                guest.close()
+            }
+        }
+
+    @Test
+    fun hostKeepsUnpublishedQueueEditsWhenAnApprovedSuggestionArrives() =
+        runTest(dispatcher) {
+            val current = song("current")
+            val first = song("first")
+            val added = song("added")
+            val suggested = song("suggested")
+            val playback =
+                FakePlayback().apply {
+                    currentSong.value = current
+                    queue.value = listOf(current, first)
+                }
+            val test = newManager(playback)
+            try {
+                test.manager.handleReconnected(hostReconnected(current, listOf(track(first))))
+                playback.queue.value = listOf(current, first, added)
+                test.manager.handleBinary(canonicalQueueSnapshot(PlaybackActions.QUEUE_ADD, listOf(track(suggested), track(first)), 1L))
+                assertEquals(listOf("current", "suggested", "first", "added"), playback.queue.value.map { it.id })
+                assertEquals(listOf(track(suggested), track(first)), managerField(test.manager, "lastQueueSnapshot"))
+            } finally {
+                test.close()
+            }
+        }
+
+    @Test
+    fun upcomingProjectionReadsThePlayerSnapshotBeforeMirroredQueueFlowsCatchUp() {
+        val current = song("same")
+        val next = song("next")
+        val playback =
+            FakePlayback().apply {
+                currentSong.value = current
+                queue.value = listOf(current, current, next)
+                liveQueueSnapshot = MusicQueueSnapshot(displayedItems = listOf(current, current, next), currentIndex = 1)
+            }
+        val test = newManager(playback)
+        try {
+            val projection = ListenTogetherManager::class.java.getDeclaredMethod("currentUpcomingTrackInfo").apply { isAccessible = true }
+            val first = projection.invoke(test.manager)
+            playback.liveQueueSnapshot = MusicQueueSnapshot(displayedItems = listOf(current, current), currentIndex = 1)
+            assertEquals(emptyList<TrackInfo>(), projection.invoke(test.manager))
+            assertEquals(listOf(next.id), (first as List<*>).map { (it as TrackInfo).id })
+        } finally {
+            test.close()
+        }
+    }
 
     @Test
     fun retryResetsExhaustedAttemptsWhileKeepingGuestPlaybackLocked() =
@@ -1288,6 +1398,7 @@ class ListenTogetherManagerSyncTest {
         var addToQueueCalls = 0
         var skipCalls = 0
         var staleQueueIndex: Int? = null
+        var liveQueueSnapshot: MusicQueueSnapshot? = null
         var lastRemotePosition: Long? = null
         val playingChanges = mutableListOf<Boolean>()
 
@@ -1296,6 +1407,8 @@ class ListenTogetherManagerSyncTest {
         var queueTitle: String? = null
 
         override fun currentQueueTitle(): String? = queueTitle
+
+        override fun currentQueueSnapshot(): MusicQueueSnapshot = liveQueueSnapshot ?: super.currentQueueSnapshot()
 
         override fun currentQueueIndex(): Int? =
             if (currentSong.value == null) {

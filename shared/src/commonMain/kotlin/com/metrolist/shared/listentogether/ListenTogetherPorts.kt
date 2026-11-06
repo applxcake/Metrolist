@@ -2,6 +2,7 @@ package com.metrolist.shared.listentogether
 
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueueSnapshot
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 
@@ -28,6 +29,13 @@ interface ListenTogetherPlayback {
     fun currentQueueTitle(): String?
 
     fun currentQueueIndex(): Int?
+
+    fun currentQueueSnapshot(): MusicQueueSnapshot =
+        MusicQueueSnapshot(
+            displayedItems = queue.value,
+            currentIndex =
+                currentQueueIndex() ?: -1,
+        )
 
     fun playbackSpeed(): Float
 

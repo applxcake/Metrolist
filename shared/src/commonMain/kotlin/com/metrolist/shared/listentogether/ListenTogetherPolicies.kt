@@ -6,6 +6,23 @@ import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.TrackInfo
 import kotlin.math.abs
 
+internal data class ListenTogetherControls(
+    val settingsEnabled: Boolean,
+    val playbackLocked: Boolean,
+    val canModerate: Boolean,
+)
+
+internal fun listenTogetherControls(
+    enabled: Boolean,
+    role: ListenTogetherRoomRole,
+    inRoom: Boolean,
+): ListenTogetherControls =
+    ListenTogetherControls(
+        settingsEnabled = enabled,
+        playbackLocked = inRoom && role == ListenTogetherRoomRole.GUEST,
+        canModerate = enabled && inRoom && role == ListenTogetherRoomRole.HOST,
+    )
+
 class PlaybackRevisionFilter(
     initialRevision: Long = 0L,
 ) {
@@ -141,6 +158,44 @@ object ListenTogetherModeration {
 }
 
 fun canonicalUpcomingQueue(queue: List<TrackInfo>): List<TrackInfo> = queue
+
+internal fun reconcileHostQueue(
+    published: List<TrackInfo>,
+    local: List<TrackInfo>,
+    canonical: List<TrackInfo>,
+): List<TrackInfo> {
+    fun keys(tracks: List<TrackInfo>): List<Pair<String, Int>> {
+        val counts = mutableMapOf<String, Int>()
+        return tracks.map { track ->
+            val occurrence = counts[track.id] ?: 0
+            counts[track.id] = occurrence + 1
+            track.id to occurrence
+        }
+    }
+
+    val publishedKeys = keys(published)
+    val localKeys = keys(local)
+    val publishedSet = publishedKeys.toSet()
+    val localSet = localKeys.toSet()
+    val canonicalEntries = keys(canonical).zip(canonical)
+    val canonicalByKey = canonicalEntries.toMap()
+    val retained = localKeys.zip(local).filter { (key, _) -> key !in publishedSet || key in canonicalByKey }.toMutableList()
+    val localOrder = localKeys.filter { it in publishedSet }
+    if (localOrder == publishedKeys.filter { it in localSet }) {
+        val remoteOrder = ArrayDeque(canonicalEntries.filter { it.first in localSet && it.first in publishedSet })
+        for (index in retained.indices) {
+            if (retained[index].first in publishedSet) retained[index] = remoteOrder.removeFirst()
+        }
+    }
+    val retainedKeys = retained.mapTo(mutableSetOf()) { it.first }
+    for ((index, entry) in canonicalEntries.withIndex()) {
+        if (entry.first in publishedSet) continue
+        val next = canonicalEntries.asSequence().drop(index + 1).firstOrNull { it.first in retainedKeys }
+        val insertion = next?.let { candidate -> retained.indexOfFirst { it.first == candidate.first } } ?: retained.size
+        retained.add(if (index == 0) 0 else insertion, entry)
+    }
+    return retained.map { (key, track) -> if (key in publishedSet) canonicalByKey[key] ?: track else track }
+}
 
 sealed interface DriftCorrection {
     data object None : DriftCorrection

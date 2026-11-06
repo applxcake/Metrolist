@@ -29,7 +29,19 @@ Pending joins can be cancelled and are resubmitted after a transport reconnect. 
 
 Auto-approved song suggestions notify the host only after server confirmation. Android keeps the confirmation notification separate from pending approval actions; all platforms also show an app-wide message. Rejections, manual decisions and leaving or losing the host role discard pending automatic-approval feedback.
 
+Guest suggestions made during reconnect wait for room authentication. With `suggestion_ack`, unacknowledged sends retry after reconnect, and repeated taps coalesce while the same song awaits a decision. A server `duplicate_suggestion` response confirms that a retry reached an existing pending suggestion. Leaving the room clears unsent suggestions.
+
+With `request_id`, host approval and rejection rows stay visible until the server acknowledges the decision. Failed decisions remain available for retry. Confirmed automatic approvals use that acknowledgement for host feedback.
+
 Leaving a room unlocks local playback. Reconnecting a host on the same track resumes publication without a new track barrier. Reconcile disconnected queue/volume edits against the server snapshot before publishing them again.
+
+Guest volume and mute controls change local volume. Turning off Sync host volume prevents host volume updates from overriding that choice; transport and queue controls remain locked.
+
+Listen Together settings need only the integration master switch to be on. Hosts and guests can edit preferences, manage servers and blocked users, read help and inspect logs, even with a blank username. Room creation and joining still require a username. Automatic approval preferences apply when that user hosts a room; guests cannot change the current host's approval rules or moderate participants. Changing servers or disabling the integration still leaves the current room.
+
+Queue publication reads the player's queue snapshot, including its current occurrence, rather than delayed UI flows. Server queue updates serialize with host publication and preserve unpublished host additions, removals and reordering. Guest queues follow the resulting canonical upcoming queue, including duplicate occurrences and empty replacements. Legacy host queue acknowledgements are consumed once.
+
+Removing the final host track pauses guests and clears the upcoming queue. The current server retains the last track's metadata because `change_track` requires a track. Clearing that metadata needs an upstream server action.
 
 Changing servers replaces an active or reconnecting connection immediately. It cancels pending room requests and clears the previous server's room and saved session; rooms are not transferred between servers. Selecting a server while disconnected only saves the selection.
 

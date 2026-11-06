@@ -18,6 +18,7 @@ import com.metrolist.shared.listentogether.ListenTogetherText
 import com.metrolist.shared.listentogether.PlaybackReadiness
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.network.HttpFailureLog
+import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import io.ktor.client.HttpClient
@@ -262,6 +263,8 @@ private class AndroidListenTogetherPlayback(
     override fun currentQueueTitle(): String? = currentPlayer?.queueTitle?.value
 
     override fun currentQueueIndex(): Int? = currentPlayer?.currentQueueIndex()
+
+    override fun currentQueueSnapshot(): MusicQueueSnapshot = currentPlayer?.currentQueueSnapshot() ?: super.currentQueueSnapshot()
 
     override fun playbackSpeed(): Float = currentPlayer?.playbackSpeed() ?: 1f
 
