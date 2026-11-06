@@ -2462,4 +2462,14 @@
     <string name="no_bio_hint">Acest artist nu are încă o biografie, dar poți să-l ajuți editându-i profilul său de Last.fm.</string>
     <string name="artist_photo_position">%1$d din %2$d</string>
     <string name="artist_photo_view_on_lastfm">Vezi pe Last.fm</string>
+    <string name="artist_photo_open_original">Deschide originalul</string>
+    <string name="artist_photo_content_description">Fotografie cu %1$s</string>
+    <string name="artist_photo_uploaded">S-a încărcat %1$s</string>
+    <string name="artist_photo_view_author">Vezi profilul de Last.fm al celui care a încărcat</string>
+    <string name="artist_photo_details_unavailable">Detaliile imaginii nu sunt disponibile</string>
+    <string name="android_auto_quick_add_playlist"></string>
+    <string name="artist_lastfm_listeners">Ascultători Last.fm</string>
+    <string name="artist_lastfm_scrobbles">Scrobble-uri Last.fm</string>
+    <string name="artist_lastfm_biography">Biografie Last.fm</string>
+    <string name="artist_lastfm_read_more">Citește mai mult pe Last.fm</string>
 </resources>
