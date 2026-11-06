@@ -794,7 +794,14 @@ private fun LazyItemScope.PlaylistSongItemRow(
         modifier = Modifier.fillMaxWidth(),
         container = { content ->
             trackContainer(song, reorderableState != null) {
-                GroupedListItem(index = index, count = count, modifier = modifier, isSelected = isSelected, content = content)
+                GroupedListItem(
+                    index = index,
+                    count = count,
+                    modifier = modifier,
+                    isSelected = isSelected,
+                    isCurrent = song.id == currentSongId,
+                    content = content,
+                )
             }
         },
         currentSongId = currentSongId,
@@ -830,7 +837,7 @@ private fun PlaylistSuggestionItemRow(
     trackContainer: @Composable (SongItem, Boolean, @Composable () -> Unit) -> Unit,
 ) {
     trackContainer(song, true) {
-        GroupedListItem(index = index, count = count, modifier = modifier) {
+        GroupedListItem(index = index, count = count, modifier = modifier, isCurrent = song.id == currentSongId) {
             SongListItem(
                 song = song,
                 index = null,

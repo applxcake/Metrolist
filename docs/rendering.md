@@ -8,6 +8,8 @@ The shared full player uses 12 dp artwork corners in portrait, landscape, overla
 
 Artwork in players, mini-players, library grids, mixed shelves, Speed Dial, search Top results, lists and menus uses square slots with centered cropping, including video thumbnails. Dedicated video carousels, episode detail previews and video playback surfaces retain their wide layouts. Search Top results use the normal result card even when every result is a video.
 
+Current song rows use a pill-shaped primary container and Material's Cookie9Sided artwork shape. Titles, metadata, metadata links on hover or keyboard focus, and overflow icons use the matching on-primary-container color. Album rows replace the current track's number with artwork in the same leading slot. Playback indicators retain their playing and paused states; queue indicators use white over the artwork scrim.
+
 Desktop **Crop album art** defaults to on and controls cropping inside the square player slots. A saved off value still fits the complete image in those slots. It does not change library or search artwork, dedicated video shelves, or video playback. Check both settings with landscape and portrait source images, and compare audio artwork with video mode on Android and desktop.
 
 ## Navigation and popup motion

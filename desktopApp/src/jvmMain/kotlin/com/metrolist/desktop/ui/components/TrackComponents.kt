@@ -100,6 +100,7 @@ import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.ListItemTitle
 import com.metrolist.shared.ui.components.NowPlayingBars
+import com.metrolist.shared.ui.components.currentSongArtworkShape
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
@@ -134,6 +135,7 @@ fun SongMetadataRow(
     song: SongItem,
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
+    contentColor: Color = colorScheme.onSurfaceVariant,
 ) {
     val effectiveSong = SongMetadataState.apply(song)
     Row(
@@ -167,7 +169,7 @@ fun SongMetadataRow(
                     }
                 },
             style = MaterialTheme.typography.bodySmall,
-            color = colorScheme.onSurfaceVariant,
+            color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.basicMarquee(),
@@ -253,7 +255,6 @@ fun YTListItem(
     onClick: () -> Unit,
 ) {
     val enabled = (item as? SongItem)?.isUnavailable != true
-    val shape = if (item is ArtistItem) artistArtworkShape(item.id) else RoundedCornerShape(ThumbnailCornerRadius)
     val contextMenu = rememberCursorContextMenuState()
     val hoverIS = remember { MutableInteractionSource() }
     val isHovered by hoverIS.collectIsHoveredAsState()
@@ -273,6 +274,14 @@ fun YTListItem(
     }
 
     val isCurrentTrack = item is SongItem && PlayerState.currentTrack?.id == item.id
+    val shape =
+        when {
+            isCurrentTrack -> currentSongArtworkShape()
+            item is ArtistItem -> artistArtworkShape(item.id)
+            else -> RoundedCornerShape(ThumbnailCornerRadius)
+        }
+    val contentColor = if (isCurrentTrack) colorScheme.onPrimaryContainer else colorScheme.onSurface
+    val subtitleColor = if (isCurrentTrack) contentColor else colorScheme.onSurfaceVariant
 
     val thumbnail =
         if (item is ArtistItem) {
@@ -286,6 +295,7 @@ fun YTListItem(
     val song = item as? SongItem
     val previewThumbnail = song?.previewThumbnailUrl ?: thumbnail
     val listThumbnailModifier = Modifier.songThumbSize(song, ListThumbnailSize)
+    val artworkInset = if (isCurrentTrack) ListThumbnailSize * ((song?.previewAspectRatio ?: 1f) - 1f).coerceAtLeast(0f) / 2 else 0.dp
 
     if (item is ArtistItem && ArtistState.artistIconSource != ArtistSource.YOUTUBE) {
         LaunchedEffect(item.id, ArtistState.artistIconSource) {
@@ -302,7 +312,8 @@ fun YTListItem(
                     .fillMaxWidth()
                     .heightIn(min = ListItemHeight)
                     .alpha(if (enabled) 1f else 0.38f)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(if (isCurrentTrack) CircleShape else RoundedCornerShape(8.dp))
+                    .background(if (isCurrentTrack) colorScheme.primaryContainer else Color.Transparent)
                     .hoverable(hoverIS)
                     .clickable(
                         interactionSource = hoverIS,
@@ -312,10 +323,16 @@ fun YTListItem(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
-                AsyncImage(url = previewThumbnail ?: "", modifier = listThumbnailModifier, shape = shape)
+                AsyncImage(url = previewThumbnail ?: "", modifier = listThumbnailModifier.padding(horizontal = artworkInset), shape = shape)
                 if (isCurrentTrack) {
                     Box(
-                        modifier = Modifier.matchParentSize().clip(shape).background(Color.Black.copy(alpha = 0.4f)),
+                        modifier =
+                            Modifier
+                                .matchParentSize()
+                                .padding(
+                                    horizontal = artworkInset,
+                                ).clip(shape)
+                                .background(Color.Black.copy(alpha = 0.4f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         NowPlayingBars(PlayerState.isPlaying, Color.White, Modifier.size(ListThumbnailSize.times(0.5f)))
@@ -360,12 +377,12 @@ fun YTListItem(
                     isExplicit = (item as? SongItem)?.isExplicit == true,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
-                    color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
+                    color = contentColor,
                     modifier = Modifier,
                 )
 
                 if (item is SongItem) {
-                    SongMetadataRow(item, colorScheme)
+                    SongMetadataRow(item, colorScheme, contentColor = subtitleColor)
                 } else {
                     val subtitle =
                         buildAnnotatedString {
@@ -439,7 +456,7 @@ fun YTListItem(
                 Icon(
                     MetrolistIcons.Default.MoreVert,
                     stringResource(Res.string.more_options_for, item.title),
-                    tint = colorScheme.onSurfaceVariant,
+                    tint = subtitleColor,
                 )
             }
         }

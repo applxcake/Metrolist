@@ -3,6 +3,7 @@ package com.metrolist.shared.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -16,6 +17,7 @@ fun GroupedListItem(
     count: Int,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
+    isCurrent: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val topRadius = if (index == 0) 16.dp else 4.dp
@@ -25,13 +27,17 @@ fun GroupedListItem(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape =
-                RoundedCornerShape(
-                    topStart = topRadius,
-                    topEnd = topRadius,
-                    bottomStart = bottomRadius,
-                    bottomEnd = bottomRadius,
-                ),
-            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                if (isCurrent) {
+                    CircleShape
+                } else {
+                    RoundedCornerShape(
+                        topStart = topRadius,
+                        topEnd = topRadius,
+                        bottomStart = bottomRadius,
+                        bottomEnd = bottomRadius,
+                    )
+                },
+            color = if (isSelected || isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
             content = content,
         )
     }

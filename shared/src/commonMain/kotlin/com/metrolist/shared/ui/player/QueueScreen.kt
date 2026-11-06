@@ -152,6 +152,7 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.ReorderMenu
+import com.metrolist.shared.ui.components.currentSongArtworkShape
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.haptics.HapticEvent
@@ -1258,6 +1259,8 @@ private fun TrackItem(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val shape = if (isActive) CircleShape else queueItemShape
+    val artworkShape = if (isActive) currentSongArtworkShape() else RoundedCornerShape(6.dp)
     val contextMenu = rememberCursorContextMenuState()
     LaunchedEffect(contextMenu.expanded) {
         if (contextMenu.expanded) {
@@ -1284,7 +1287,7 @@ private fun TrackItem(
             }
 
             isActive -> {
-                MaterialTheme.colorScheme.secondaryContainer
+                MaterialTheme.colorScheme.primaryContainer
             }
 
             else -> {
@@ -1292,19 +1295,26 @@ private fun TrackItem(
             }
         }
 
-    val contentColor = if (isSelected || isMoving) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-    val secondaryContentColor = if (isSelected) contentColor else MaterialTheme.colorScheme.secondary
+    val contentColor =
+        if (isActive || isSelected ||
+            isMoving
+        ) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
+    val secondaryContentColor = if (isActive || isSelected || isMoving) contentColor else MaterialTheme.colorScheme.secondary
     val durationText = remember(track.duration, isActive, currentDuration) { track.durationText(isActive, currentDuration) }
 
     Surface(
         color = if (isHovered || isPressed) contentColor.copy(alpha = 0.08f).compositeOver(backgroundColor) else backgroundColor,
         contentColor = contentColor,
-        shape = queueItemShape,
+        shape = shape,
         modifier =
             modifier
                 .fillMaxWidth()
                 .heightIn(min = 60.dp)
-                .tvFocusHighlight(queueItemShape)
+                .tvFocusHighlight(shape)
                 .cursorContextMenu(contextMenu)
                 .combinedClickable(
                     interactionSource = interactionSource,
@@ -1351,8 +1361,8 @@ private fun TrackItem(
             Box(
                 modifier =
                     Modifier
-                        .squareArtworkSlot(44.dp, track.thumbnailAspectRatio)
-                        .clip(RoundedCornerShape(6.dp))
+                        .squareArtworkSlot(44.dp, if (isActive) 1f else track.thumbnailAspectRatio)
+                        .clip(artworkShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1382,7 +1392,7 @@ private fun TrackItem(
                         if (isPlaying) {
                             NowPlayingBars(
                                 isPlaying = true,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = Color.White,
                                 modifier = Modifier.size(28.dp),
                                 playbackStateDescription = stringResource(Res.string.queue_current_playing),
                             )
@@ -1390,7 +1400,7 @@ private fun TrackItem(
                             Icon(
                                 imageVector = MetrolistIcons.Rounded.PlayArrow,
                                 contentDescription = stringResource(Res.string.queue_current_paused),
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = Color.White,
                                 modifier = Modifier.size(28.dp),
                             )
                         }
@@ -1470,7 +1480,7 @@ private fun TrackItem(
                     Icon(
                         imageVector = MetrolistIcons.Rounded.MoreVert,
                         contentDescription = stringResource(Res.string.more_options),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (isActive || isSelected || isMoving) contentColor else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
                     )
                 }

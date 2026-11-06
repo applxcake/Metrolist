@@ -296,6 +296,7 @@ fun AlbumContent(
                                                         index = index,
                                                         count = displayedSongs.size,
                                                         isSelected = isTrackSelected(song),
+                                                        isCurrent = song.id == currentSongId,
                                                     ) {
                                                         SongListItem(
                                                             song = song,
@@ -462,6 +463,7 @@ fun AlbumContent(
                                             index = index,
                                             count = displayedSongs.size,
                                             modifier = itemModifier.padding(horizontal = CollectionHeaderHorizontalPadding),
+                                            isCurrent = song.id == currentSongId,
                                         ) {
                                             SongListItem(
                                                 song = song,
