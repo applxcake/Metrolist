@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -98,6 +98,7 @@ import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.ui.components.ListItemTitle
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -155,9 +156,6 @@ fun SongMetadataRow(
                 tint = Color.Unspecified,
                 modifier = Modifier.size(10.dp),
             )
-        }
-        if (song.isExplicit) {
-            ExplicitBadge()
         }
         Text(
             text =
@@ -302,7 +300,7 @@ fun YTListItem(
             modifier =
                 modifier
                     .fillMaxWidth()
-                    .height(ListItemHeight)
+                    .heightIn(min = ListItemHeight)
                     .alpha(if (enabled) 1f else 0.38f)
                     .clip(RoundedCornerShape(8.dp))
                     .hoverable(hoverIS)
@@ -357,12 +355,11 @@ fun YTListItem(
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.displayTitle,
+                ListItemTitle(
+                    text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.displayTitle,
+                    isExplicit = (item as? SongItem)?.isExplicit == true,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
                     modifier = Modifier,
                 )

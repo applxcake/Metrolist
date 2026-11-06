@@ -62,12 +62,13 @@ fun ExplicitBadge(modifier: Modifier = Modifier) {
 fun ItemStatusBadges(
     item: YTItem,
     isDownloaded: Boolean = false,
+    showExplicit: Boolean = true,
 ) {
     val songId = (item as? SongItem)?.id
     val downloaded = isDownloaded || (songId != null && songId in LocalDownloadedSongIds.current)
     when (item) {
         is SongItem -> {
-            SongStatusBadges(item, downloaded)
+            SongStatusBadges(item, downloaded, showExplicit)
         }
 
         is AlbumItem -> {
@@ -163,9 +164,14 @@ fun NewBadge(modifier: Modifier = Modifier) {
 fun SongStatusBadges(
     song: SongItem,
     isDownloaded: Boolean = false,
+    showExplicit: Boolean = true,
 ) {
     val isLiked = SongLikeState.isLiked(song.id)
-    if (!isLiked && song.libraryRemoveToken == null && !isDownloaded && !song.isExplicit && !song.isNew && !song.isLive) return
+    if (!isLiked && song.libraryRemoveToken == null && !isDownloaded && !(showExplicit && song.isExplicit) && !song.isNew &&
+        !song.isLive
+    ) {
+        return
+    }
 
     Row(
         modifier = Modifier.padding(end = 3.dp),
@@ -198,7 +204,7 @@ fun SongStatusBadges(
                 modifier = Modifier.offset(y = 1.dp).size(11.dp),
             )
         }
-        if (song.isExplicit) {
+        if (showExplicit && song.isExplicit) {
             ExplicitBadge()
         }
     }

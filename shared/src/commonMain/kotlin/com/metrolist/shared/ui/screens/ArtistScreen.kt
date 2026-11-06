@@ -145,6 +145,7 @@ import com.metrolist.shared.ui.components.BlurredArtworkBackground
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ExplicitBadge
 import com.metrolist.shared.ui.components.FittingText
+import com.metrolist.shared.ui.components.ListItemTitle
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.components.RefreshIndicator
@@ -1384,11 +1385,11 @@ private fun ArtistSongListItem(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .heightIn(min = 56.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .clickable(onClick = onClick)
                 .onSecondaryClick(onMenuClick)
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -1403,23 +1404,22 @@ private fun ArtistSongListItem(
             )
         }
         Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            ListItemTitle(
                 text = song.title,
+                isExplicit = song.isExplicit,
+                modifier = Modifier.weight(1f, fill = false),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
-            if (song.isExplicit) ExplicitBadge(Modifier.padding(top = 2.dp))
-        }
-        if (song.id in LocalDownloadedSongIds.current) {
-            Icon(
-                imageVector = SongStatusIcons.Downloaded,
-                contentDescription = stringResource(Res.string.downloaded),
-                tint = Color.Unspecified,
-                modifier = Modifier.padding(horizontal = 8.dp).size(11.dp),
-            )
+            if (song.id in LocalDownloadedSongIds.current) {
+                Icon(
+                    imageVector = SongStatusIcons.Downloaded,
+                    contentDescription = stringResource(Res.string.downloaded),
+                    tint = Color.Unspecified,
+                    modifier = Modifier.padding(start = 8.dp).size(11.dp),
+                )
+            }
         }
         Text(
             text =

@@ -123,6 +123,7 @@ import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselCaption
 import com.metrolist.shared.utils.formatDuration
+import com.metrolist.shared.utils.isDesktop
 import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.utils.withoutPlaybackCountLabel
 import org.jetbrains.compose.resources.DrawableResource
@@ -323,17 +324,16 @@ fun SongListItem(
         }
 
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            ListItemTitle(
                 text = effectiveSong.title,
+                isExplicit = isDesktop && effectiveSong.isExplicit,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ItemStatusBadges(effectiveSong, isDownloaded)
+                ItemStatusBadges(effectiveSong, isDownloaded, showExplicit = !isDesktop)
 
                 ArtistSubtitle(
                     artists = effectiveSong.artists,
@@ -381,6 +381,33 @@ fun SongListItem(
                 )
             }
         }
+    }
+}
+
+@Composable
+fun ListItemTitle(
+    text: String,
+    isExplicit: Boolean,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyLarge,
+    fontWeight: FontWeight = FontWeight.Medium,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.weight(1f, fill = false),
+            style = style,
+            fontWeight = fontWeight,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (isExplicit) ExplicitBadge()
     }
 }
 
@@ -748,19 +775,18 @@ fun YTListItem(
         Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            ListItemTitle(
                 text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.displayTitle,
+                isExplicit = isDesktop && (item as? SongItem)?.isExplicit == true,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ItemStatusBadges((item as? SongItem)?.let(SongMetadataState::apply) ?: item)
+                ItemStatusBadges((item as? SongItem)?.let(SongMetadataState::apply) ?: item, showExplicit = !isDesktop)
 
                 if (item is SongItem || item is AlbumItem) {
                     val subtitleStyle = MaterialTheme.typography.labelSmall

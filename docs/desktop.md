@@ -58,6 +58,8 @@ Changing the default clears the saved library filter so the selected category op
 
 Desktop playlist and album song rows link artist names to their artist pages. The mini-player links artists in both layouts and the album in its standard layout, bringing the main window forward to show the destination. Links use only the label text as their click target; metadata without a destination ID remains plain text. Mobile playlist and album rows retain their existing playback interaction.
 
+Wide artist track rows keep title, artist/duration, plays and album in weighted columns. Download badges stay inside the title column so mixed download states cannot move the other columns. Desktop artist, album, playlist and search rows show the explicit badge immediately after the single-line title; long text ellipsizes and row height can grow with the font size.
+
 ## Horizontal scrolling
 
 Horizontal rows use the shared `carouselScroll` modifier. It reads horizontal scroll deltas before the row's native scroll handler, so consumed input cannot scroll twice. Shift+wheel also scrolls the row. Unmodified vertical wheel and two-finger vertical input remain available to the containing page, including when the pointer is over a carousel. Mouse dragging and keyboard navigation remain available.

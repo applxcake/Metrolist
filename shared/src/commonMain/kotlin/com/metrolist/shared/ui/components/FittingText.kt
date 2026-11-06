@@ -55,7 +55,7 @@ fun FittingText(
                     return layout(
                         placeable.width.coerceIn(constraints.minWidth, constraints.maxWidth),
                         placeable.height.coerceIn(constraints.minHeight, constraints.maxHeight),
-                    ) { placeable.place(0, 0) }
+                    ) { placeable.placeRelative(0, 0) }
                 }
 
                 override fun IntrinsicMeasureScope.minIntrinsicWidth(
