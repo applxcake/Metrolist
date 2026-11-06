@@ -126,6 +126,8 @@ Timed sleep timers wait until fade start or expiry when their countdown is not v
 
 ## Fullscreen player and window placement
 
+The expanded desktop player sizes artwork from the height left after measuring its title, seek bar and controls. Artwork stays centered without lyrics. Lyrics sit beside it when the player pane is at least 760 dp wide. Artwork width follows the available player pane, including when Up Next is open. Check small and large windows, inline lyrics, large fonts, all player styles, animated covers and video playback. Controls retain scrolling when they exceed the window height; the Standard seek bar keeps the stock Material 3 Slider.
+
 On Windows, empty space in the custom title bar uses native caption hit-testing for dragging, double-click maximize/restore and Aero Snap. The background focus handler starts below the caption inset so it cannot turn that space into client input. Search, account, refresh and other title-bar controls retain their input. Verify both desktop layouts, floating and maximized windows, dragging after restore and player fullscreen, double-click, Snap, display scaling and open overlays on a Windows host. Linux and macOS keep their existing title-bar handling.
 
 Desktop omits the mobile immersive-player setting because expanding the player does not hide system bars. Use the player's fullscreen button to enter fullscreen.

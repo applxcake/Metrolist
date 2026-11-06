@@ -78,7 +78,7 @@ import org.jetbrains.compose.resources.stringResource
 fun FullscreenContentLayout(
     currentTrack: SongItem?,
     isPlaying: Boolean,
-    artworkSize: Dp,
+    availableHeight: Dp,
     isWide: Boolean,
     toggleWindowFullscreen: () -> Unit,
     closeExpandedPlayer: () -> Unit,
@@ -106,7 +106,7 @@ fun FullscreenContentLayout(
                     PlayerContentColumn(
                         currentTrack = currentTrack,
                         isPlaying = isPlaying,
-                        artworkSize = artworkSize,
+                        availableHeight = availableHeight,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         toggleWindowFullscreen = toggleWindowFullscreen,
                     )
@@ -168,7 +168,8 @@ fun FullscreenContentLayout(
                     PlayerCoreContent(
                         currentTrack = currentTrack,
                         isPlaying = isPlaying,
-                        artworkSize = artworkSize,
+                        // Reserve the close row and the surrounding fixed spacing.
+                        availableHeight = (availableHeight - 144.dp).coerceAtLeast(0.dp),
                         toggleWindowFullscreen = toggleWindowFullscreen,
                     )
 
