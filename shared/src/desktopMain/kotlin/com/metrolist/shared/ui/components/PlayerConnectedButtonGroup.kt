@@ -21,11 +21,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -455,21 +457,29 @@ actual fun PlayerConnectedButtonGroup(
                             }
                         },
                         menuContent = { menu ->
-                            DropdownMenuItem(
-                                text = { Text(action.contentDescription) },
-                                leadingIcon = { Icon(action.icon, null) },
-                                trailingIcon = {
-                                    when {
-                                        action.trailingText != null -> Text(action.trailingText)
-                                        action.checked == true -> Icon(MetrolistIcons.Default.Check, null)
-                                    }
-                                },
-                                onClick = {
-                                    action.onClick()
-                                    menu.dismiss()
-                                },
-                                enabled = action.enabled,
-                            )
+                            DropdownMenuGroup(
+                                shapes = MenuDefaults.groupShape(0, 1),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                tonalElevation = 0.dp,
+                                shadowElevation = 0.dp,
+                            ) {
+                                DropdownMenuItem(
+                                    shape = MenuDefaults.itemShape(0, 1).shape,
+                                    text = { Text(action.contentDescription) },
+                                    leadingIcon = { Icon(action.icon, null) },
+                                    trailingIcon = {
+                                        when {
+                                            action.trailingText != null -> Text(action.trailingText)
+                                            action.checked == true -> Icon(MetrolistIcons.Default.Check, null)
+                                        }
+                                    },
+                                    onClick = {
+                                        action.onClick()
+                                        menu.dismiss()
+                                    },
+                                    enabled = action.enabled,
+                                )
+                            }
                         },
                     )
                 }

@@ -2,6 +2,8 @@
 
 Menu action definitions belong in `shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/`. Platform hosts supply playback, navigation, download, sharing and dialog callbacks. A missing callback hides an unavailable action. Keep those capability checks when adding a caller.
 
+Shared cursor and sheet headers place the explicit badge after the artist text. When the artist is missing, the badge follows the title. Desktop connected-player overflow actions use the same Expressive menu groups and item shapes as song menus, with a group per overflow action. The action model, checkmarks and dismissal behavior stay with the platform renderer.
+
 `MediaMenuModel.kt` defines song, album, artist, playlist and podcast menus. `SongMenuActions.kt` supplies the common radio, playlist, share, dislike, block, album navigation, host suggestion and audio-control actions for item and player menus. Radio is omitted for guests; download actions retain their disabled progress state. Primary actions retain radio, playlist, share order. The playlist callback owns dismissal because some pickers keep their parent menu alive. Share and alternate-share invoke their handler before dismissing.
 
 Android queue actions and group order live in `QueueMediaMenuModel.kt`. `QueueMenuSheetContent.kt` owns the header, like button, primary buttons and scrolling layout. The Android wrapper supplies its existing card renderer and sheet container, preserving card shapes, colors, haptics and TV focus behavior. iOS queue menus retain the song model and shared sheet renderer; desktop queue rows retain the song context menu.
@@ -57,6 +59,8 @@ Play, Play next, Add to playlist, Download and removal appear when the host supp
 `MediaMenuPlaybackActionsTest` covers ordered album/playlist playback, artist shuffle behavior, shuffled duplicate occurrences, queue insertion, empty loads, failures and cancellation. It exercises handlers without a UI harness.
 
 Build Android and desktop and run shared and Android backend tests using the repository's required build launcher. Compile and exercise iOS on macOS. Manually compare song, album, artist, playlist, queue and player menus with and without a playing track; check guest mode, missing album/artist IDs, like/dislike, download progress, alternate sharing and playlist picker dismissal. Check Android touch, mouse and TV focus, desktop cursor placement and Shift-sharing, and iOS sheet navigation.
+
+Check explicit-song headers with short, long and missing artist names, linked artists, large text and RTL. The badge must remain visible after the text. In desktop player overflow, check the grouped rows and active checkmarks for connected devices, Cast, video, mini-player and fullscreen, including narrow windows and fullscreen video.
 
 For desktop placement, open artist header overflow buttons, song and video row menus, and artwork-card right-click menus, including the latest-release card. Repeat after scrolling, with the navigation sidebar visible, and at different display scales. Check search results and playlist and podcast headers too; menus should start at the clicked position and stay inside the window.
 

@@ -465,37 +465,37 @@ private fun MediaContextMenuHeader(
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isExplicit) {
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    ) {
-                        Text(
-                            "E",
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                }
                 Text(
                     title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).basicMarquee(),
+                    modifier = Modifier.weight(1f, fill = false).basicMarquee(),
                 )
+                if (isExplicit && subtitle.isNullOrBlank()) {
+                    Spacer(Modifier.width(6.dp))
+                    MediaMenuExplicitBadge()
+                }
             }
             subtitle?.takeIf(String::isNotBlank)?.let {
-                Text(
-                    subtitleLinks ?: AnnotatedString(it),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = if (subtitleLinks == null) Modifier.basicMarquee() else Modifier,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        subtitleLinks ?: AnnotatedString(it),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier =
+                            Modifier.weight(1f, fill = false).then(
+                                if (subtitleLinks == null) Modifier.basicMarquee() else Modifier,
+                            ),
+                    )
+                    if (isExplicit) {
+                        Spacer(Modifier.width(6.dp))
+                        MediaMenuExplicitBadge()
+                    }
+                }
             }
         }
     }
