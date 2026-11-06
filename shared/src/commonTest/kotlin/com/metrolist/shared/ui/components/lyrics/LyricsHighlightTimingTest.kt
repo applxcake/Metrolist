@@ -20,31 +20,36 @@ class LyricsHighlightTimingTest {
     private val active = LineLook(1f, 0.5f, 0.35f, 1f, 1f)
 
     @Test
-    fun highlightReachesItsTargetBeforeTheFirstAnimationFrame() =
+    fun highlightFadesInOverAlphaDuration() =
         runTest {
             val clock = BroadcastFrameClock()
             val look = LineLookState(inactive)
-            val animation = launch(clock) { look.animateTo(active, isActive = true, scaleMs = 800) }
+            val animation = launch(clock) { look.animateTo(active, alphaMs = 750, scaleMs = 800) }
             runCurrent()
 
+            assertEquals(inactive.alpha, look.alpha)
+            assertEquals(inactive.translationAlpha, look.translationAlpha)
+            assertEquals(inactive.scale, look.scale)
+            clock.sendFrame(0L)
+            runCurrent()
+            clock.sendFrame(375_000_000L)
+            runCurrent()
+            assertTrue(look.alpha > inactive.alpha && look.alpha < active.alpha)
+            assertTrue(look.translationAlpha > inactive.translationAlpha && look.translationAlpha < active.translationAlpha)
+            clock.sendFrame(800_000_000L)
+            runCurrent()
             assertEquals(active.alpha, look.alpha)
             assertEquals(active.translationAlpha, look.translationAlpha)
-            assertEquals(inactive.scale, look.scale)
-            for (frameMs in 0L..800L step 16L) {
-                clock.sendFrame(frameMs * 1_000_000L)
-                runCurrent()
-                assertEquals(active.alpha, look.alpha)
-            }
             assertEquals(active.scale, look.scale)
             animation.join()
         }
 
     @Test
-    fun reactivationInterruptsTheOutgoingFadeWithoutDelayingHighlight() =
+    fun reactivationSmoothlyTransitionsAlpha() =
         runTest {
             val clock = BroadcastFrameClock()
             val look = LineLookState(active)
-            val fade = launch(clock) { look.animateTo(inactive, isActive = false, scaleMs = 800) }
+            val fade = launch(clock) { look.animateTo(inactive, alphaMs = 750, scaleMs = 800) }
             runCurrent()
             clock.sendFrame(0L)
             runCurrent()
@@ -53,20 +58,14 @@ class LyricsHighlightTimingTest {
             assertTrue(look.alpha > inactive.alpha && look.alpha < active.alpha)
 
             fade.cancel()
-            val activation = launch(clock) { look.animateTo(active, isActive = true, scaleMs = 800) }
+            val intermediateAlpha = look.alpha
+            val activation = launch(clock) { look.animateTo(active, alphaMs = 750, scaleMs = 800) }
+            runCurrent()
+            assertEquals(intermediateAlpha, look.alpha, 0.0001f)
+            clock.sendFrame(750_000_000L)
             runCurrent()
             assertEquals(active.alpha, look.alpha)
-            assertEquals(active.translationAlpha, look.translationAlpha)
             activation.cancel()
-
-            val release = launch(clock) { look.animateTo(inactive, isActive = false, scaleMs = 800) }
-            runCurrent()
-            clock.sendFrame(100_000_000L)
-            runCurrent()
-            clock.sendFrame(350_000_000L)
-            runCurrent()
-            assertEquals(inactive.alpha, look.alpha, 0.00001f)
-            release.cancel()
         }
 
     @Test
