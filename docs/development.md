@@ -6,7 +6,11 @@ Use Eclipse Temurin 25, including for the IDE's Gradle JVM. The build requires t
 
 `gradle.properties` caps the Gradle daemon at 4 GB of heap and 1 GB of metaspace, runs Kotlin in that daemon, limits builds to 4 parallel workers and stops idle daemons after 30 minutes. Android lint and Kotlin/Native compilation run inside the Gradle daemon, so a full Android, desktop and iOS check run with more workers or less heap can fail with `GC overhead limit exceeded` even when the machine has free memory. Override these values in `~/.gradle/gradle.properties` rather than editing the shared file for one machine.
 
-Kotlin and the Compose compiler share the catalog's `kotlin` version. The former `kotlin.internal.incremental.enableUnsafeOptimizationsForMultiplatform` property has no effect in Kotlin 2.5. Leave its replacement, `kotlin.jvm.enableIncrementalCompilationOfCommonSources`, at the compiler default: enabling it produced `EXPECT_ACTUAL_IR_MISMATCH` after source edits on both JVM targets. If combined checks exhaust the 4 GB heap, increase `org.gradle.jvmargs` for that invocation and use `--no-parallel`.
+Kotlin and the Compose compiler share the catalog's `kotlin` version. In Kotlin 2.5.0-Beta2, `kotlin.internal.incremental.enableUnsafeOptimizationsForMultiplatform` has no compilation effect and setting it produces a deprecation error. Its JVM replacement, `kotlin.jvm.enableIncrementalCompilationOfCommonSources`, defaults to `false`. Keep it unset. Enabling it passed a body edit but failed a common ABI edit with `EXPECT_ACTUAL_IR_MISMATCH` on desktop. If combined checks exhaust the 4 GB heap, increase `org.gradle.jvmargs` for that invocation and use `--no-parallel`.
+
+At `9b0b4bcc0`, the Kotlin 2.5 migration made builds after edits to common sources slower even when the configuration cache hit. A desktop body edit took 85.2 seconds versus 21.5 seconds before the upgrade; shared Kotlin recompiled 282,383 lines instead of 29. Clean builds at that boundary took 114.7 and 120.9 seconds. See [the local regression measurements](build-performance.md#local-edit-regression-in-kotlin-25) before changing compiler or heap settings. A no-op build does not measure performance after a source edit.
+
+For a report about slow builds, include the full Gradle command, RAM, whether it followed a clean or a source edit, and which file changed. Add `--profile --no-scan -Pkotlin.build.report.output=file` to collect task times and Kotlin rebuild reasons. Compare an unchanged second invocation with an edit to common sources.
 
 From the repository root:
 
