@@ -971,10 +971,34 @@ class MusicService :
             player.onEOFPlaybackInstance.collect(::handlePlaybackCompletion)
         }
         serviceScope.launch {
-            combine(player.currentSong, player.currentPlaybackResource, ::Pair).collect { (song, resource) ->
+            combine(player.currentSong, player.currentPlaybackResource) { _, _ ->
+                player.currentSong.value to player.currentPlaybackResource.value
+            }.distinctUntilChanged().collect { (song, resource) ->
                 when {
-                    song == null -> PlaybackErrorReporter.clearActivePlayback()
-                    resource?.videoId == song.id -> PlaybackErrorReporter.setActivePlayback(song, resource)
+                    song == null -> {
+                        PlaybackErrorReporter.clearActivePlayback()
+                    }
+
+                    resource?.videoId == song.id -> {
+                        PlaybackErrorReporter.setActivePlayback(song, resource)
+                    }
+
+                    resource != null -> {
+                        PlaybackEventLog.warn(
+                            PlaybackEventKind.PLAYER,
+                            "Android playback media and metadata IDs differ.",
+                            videoId = resource.videoId,
+                            details =
+                                mapOf(
+                                    "mediaId" to resource.videoId,
+                                    "metadataId" to song.id,
+                                    "queueRequestId" to player.latestQueuePlaybackRequestId.toString(),
+                                    "playbackInstanceId" to player.currentPlaybackInstanceId.toString(),
+                                    "isPlaying" to player.isPlaying.value.toString(),
+                                    "transitionPending" to player.playbackTransitionPending.value.toString(),
+                                ),
+                        )
+                    }
                 }
             }
         }

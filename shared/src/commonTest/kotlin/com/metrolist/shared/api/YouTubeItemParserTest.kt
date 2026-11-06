@@ -15,6 +15,36 @@ import kotlin.test.assertNull
 
 class YouTubeItemParserTest {
     @Test
+    fun ordinaryRowsAndQueueBylinesKeepAnArtistNamedTitel() {
+        val item =
+            renderer(
+                """{
+                  "title":{"runs":[{"text":"Track"}]},
+                  "navigationEndpoint":{"watchEndpoint":{"videoId":"track"}},
+                  "subtitle":{"runs":[{"text":"Titel • A record"}]}
+                }""",
+            )
+        val queueItem =
+            renderer(
+                """{"playlistPanelVideoRenderer":{
+                  "videoId":"track",
+                  "title":{"runs":[{"text":"Track"}]},
+                  "longBylineText":{"runs":[{"text":"Titel • A record"}]}
+                }}""",
+            )
+
+        assertEquals("Titel", assertIs<SongItem>(YouTubeItemParser.parseItem(item)).artists.single().name)
+        assertEquals(
+            "Titel",
+            YouTubeRadioParser
+                .parsePlaylistPanelItem(queueItem)
+                ?.artists
+                ?.single()
+                ?.name,
+        )
+    }
+
+    @Test
     fun explicitTitleRequiresAnExplicitBadge() {
         for (badge in listOf("", "MUSIC_EXPLICIT_BADGE")) {
             val song =
