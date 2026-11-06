@@ -77,6 +77,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
@@ -409,9 +410,21 @@ private fun ArtistScreenContent(
     val topTracksSection = remember(page) { page.topTracksSection }
     val videoSections = remember(page) { page.videoSections }
     val librarySection = remember(page) { page.librarySection }
-    BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         val isWide = maxWidth >= 960.dp
         val isMedium = maxWidth >= 600.dp && !isWide
+        val headerImageHeight =
+            minOf(
+                maxHeight / 2,
+                when {
+                    isWide -> 260.dp
+                    isMedium -> 360.dp
+                    else -> 220.dp
+                },
+            )
         val actionSize =
             when {
                 maxWidth >= 840.dp -> ArtistActionSize.Expanded
@@ -428,6 +441,7 @@ private fun ArtistScreenContent(
             item(key = "artist_header", contentType = "header") {
                 ArtistHeader(
                     artist = artist,
+                    imageHeight = headerImageHeight,
                     isWide = isWide,
                     isMedium = isMedium,
                     actionSize = actionSize,
@@ -638,6 +652,7 @@ private fun LazyListScope.renderArtistSections(
 @Composable
 private fun ArtistHeader(
     artist: ArtistItem,
+    imageHeight: Dp,
     isWide: Boolean,
     isMedium: Boolean,
     actionSize: ArtistActionSize,
@@ -654,49 +669,34 @@ private fun ArtistHeader(
     description: String?,
     headerVideoLayer: (@Composable (Modifier) -> Unit)?,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            ArtistHeaderImage(
-                imageUrl = artist.banner ?: artist.thumbnail,
-                headerVideoLayer = headerVideoLayer,
-                modifier = Modifier.matchParentSize(),
+    Column(
+        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ArtistHeaderImage(
+            imageUrl = artist.banner ?: artist.thumbnail,
+            headerVideoLayer = headerVideoLayer,
+            modifier = Modifier.fillMaxWidth().height(imageHeight).clipToBounds(),
+        )
+        Column(Modifier.widthIn(max = 1400.dp).fillMaxWidth()) {
+            ArtistHeaderDetails(
+                artist = artist,
+                isWide = isWide,
+                isMedium = isMedium,
+                actionSize = actionSize,
+                isSubscribed = isSubscribed,
+                subscribeSuccessCount = subscribeSuccessCount,
+                showSubscribe = showSubscribe,
+                onPlayAllClick = onPlayAllClick,
+                onShuffleClick = onShuffleClick,
+                onMixClick = onMixClick,
+                onSubscribeClick = onSubscribeClick,
+                onUnblockClick = onUnblockClick,
+                // The app bar carries the menu until the action row is wide enough.
+                onMenuClick = onMenuClick.takeUnless { actionSize == ArtistActionSize.Compact },
+                onTitleBottom = onTitleBottom,
+                modifier = Modifier.padding(horizontal = if (isWide) 32.dp else 20.dp, vertical = if (isWide) 24.dp else 16.dp),
             )
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Spacer(
-                    Modifier.height(
-                        when {
-                            isWide -> 260.dp
-                            isMedium -> 360.dp
-                            else -> 220.dp
-                        },
-                    ),
-                )
-                Column(Modifier.widthIn(max = 1400.dp).fillMaxWidth()) {
-                    ArtistHeaderDetails(
-                        artist = artist,
-                        isWide = isWide,
-                        isMedium = isMedium,
-                        actionSize = actionSize,
-                        isSubscribed = isSubscribed,
-                        subscribeSuccessCount = subscribeSuccessCount,
-                        showSubscribe = showSubscribe,
-                        onPlayAllClick = onPlayAllClick,
-                        onShuffleClick = onShuffleClick,
-                        onMixClick = onMixClick,
-                        onSubscribeClick = onSubscribeClick,
-                        onUnblockClick = onUnblockClick,
-                        // The app bar carries the menu until the action row is wide enough.
-                        onMenuClick = onMenuClick.takeUnless { actionSize == ArtistActionSize.Compact },
-                        onTitleBottom = onTitleBottom,
-                        modifier = Modifier.padding(horizontal = if (isWide) 32.dp else 20.dp, vertical = if (isWide) 24.dp else 16.dp),
-                    )
-                }
-            }
         }
         if (!description.isNullOrBlank()) {
             ArtistAbout(
