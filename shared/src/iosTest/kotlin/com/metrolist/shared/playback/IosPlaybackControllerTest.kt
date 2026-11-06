@@ -27,6 +27,7 @@ import com.metrolist.shared.listentogether.toSongItem
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.storage.IosPlaybackCache
 import com.metrolist.shared.ui.playback.PlaybackError
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
@@ -1573,10 +1574,11 @@ class IosPlaybackControllerTest {
         val resource =
             PlaybackResource(
                 videoId = songs[1].id,
-                url = "file://${NSTemporaryDirectory()}${NSUUID().UUIDString}.wav",
+                url = "file://${NSTemporaryDirectory()}${NSUUID().UUIDString}.m4a",
                 headers = emptyMap(),
                 loudnessDb = null,
                 expiresAt = null,
+                mimeType = "audio/mp4",
                 requireBoundedRange = false,
             )
 
@@ -1757,7 +1759,7 @@ class IosPlaybackControllerTest {
                         return resolve(videoId, hints, audioQuality, sourceSong)
                     }
                 }
-            val mediaPath = "${NSTemporaryDirectory()}${NSUUID().UUIDString}.wav"
+            val mediaPath = "${NSTemporaryDirectory()}${NSUUID().UUIDString}.m4a"
             try {
                 val savingJob =
                     backgroundScope.launch {
@@ -1822,6 +1824,7 @@ class IosPlaybackControllerTest {
                         headers = emptyMap(),
                         loudnessDb = null,
                         expiresAt = null,
+                        mimeType = "audio/mp4",
                         requireBoundedRange = false,
                     ),
                 )
@@ -1954,6 +1957,108 @@ class IosPlaybackControllerTest {
                 player.release()
                 runCurrent()
                 database.close()
+            }
+        }
+
+    @Test
+    fun captureFailuresRetryAacOnceAndPreservePlaybackState() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            Settings.shared.autoLoadMore = false
+            Settings.shared.audioQuality = "HIGH"
+            for (admitted in listOf(false, true)) {
+                for (playing in listOf(false, true)) {
+                    val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+                    val player = MusicPlayer()
+                    val client = HttpClient(MockEngine { error("Native loading is controlled by this test") })
+                    val controllerScope = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
+                    val cache = IosPlaybackCache(client, controllerScope)
+                    if (admitted) player.playbackCache = cache
+                    val requests = mutableListOf<AudioQuality>()
+                    var invalidations = 0
+                    val songs = listOf(song("capture"), song("next"))
+                    val aac = fileResolver.resolve(songs.first().id, ContentHints(), AudioQuality.MP4, songs.first())
+                    val opus =
+                        aac.copy(
+                            url = "https://rr1.googlevideo.com/videoplayback",
+                            mimeType = "audio/webm",
+                            codecs = "opus",
+                            itag = 251,
+                            contentLengthBytes = 4096L,
+                            requireBoundedRange = true,
+                        )
+                    val resolver =
+                        object : StreamResolver by fileResolver {
+                            override suspend fun resolve(
+                                videoId: String,
+                                hints: ContentHints,
+                                audioQuality: AudioQuality,
+                                sourceSong: SongItem?,
+                            ): PlaybackResource {
+                                requests += audioQuality
+                                return if (audioQuality == AudioQuality.MP4) aac else opus
+                            }
+
+                            override suspend fun reportPlaybackFailure(
+                                videoId: String,
+                                clientName: String?,
+                                responseCode: Int?,
+                                profileId: String?,
+                                hints: ContentHints,
+                                category: PlaybackFailureCategory,
+                            ) {
+                                invalidations++
+                            }
+                        }
+                    try {
+                        val controller =
+                            IosPlaybackController(player, resolver, database, controllerScope, persistenceDispatcher = dispatcher)
+                        val load =
+                            backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                controller.playQueueFromListenTogether(songs, 0, "Capture")
+                            }
+                        controller.seekTo(12_000L)
+                        controller.setPlayingFromListenTogether(playing)
+                        runCurrent()
+                        assertTrue(load.isCompleted)
+                        if (admitted) {
+                            assertEquals(listOf(AudioQuality.HIGH), requests)
+                            assertEquals(opus, player.currentPlaybackResource.value)
+                            player.handlePlaybackFailed()
+                            runCurrent()
+                        }
+                        assertEquals(listOf(AudioQuality.HIGH, AudioQuality.MP4), requests)
+                        assertEquals(0, invalidations)
+                        assertEquals(aac, player.currentPlaybackResource.value)
+                        assertEquals(songs, player.songQueue.value)
+                        assertEquals(0, player.currentMediaItemIndex.value)
+                        assertEquals(12_000L, player.currentPosition.value)
+                        assertEquals(playing, player.isPlaying.value)
+                        assertNull(player.loadError.value)
+                        assertNull(controller.state.value.error)
+                        assertEquals("HIGH", Settings.shared.audioQuality)
+
+                        // A second failure must stay visible instead of restarting automatic recovery.
+                        player.play(
+                            songs.first(),
+                            aac.copy(url = "https://rr1.googlevideo.com/videoplayback?aac=1", requireBoundedRange = true),
+                            startPlaying = playing,
+                            startPositionMs = 12_000L,
+                        )
+                        if (player.loadError.value == null) player.handlePlaybackFailed()
+                        runCurrent()
+                        assertEquals(listOf(AudioQuality.HIGH, AudioQuality.MP4), requests)
+                        assertNotNull(player.loadError.value)
+                        assertEquals(PlaybackError.STREAM_UNAVAILABLE, controller.state.value.error)
+                    } finally {
+                        controllerScope.cancel()
+                        player.release()
+                        cache.close()
+                        client.close()
+                        database.close()
+                    }
+                }
             }
         }
 
@@ -2937,10 +3042,11 @@ class IosPlaybackControllerTest {
                 sourceSong: SongItem?,
             ) = PlaybackResource(
                 videoId,
-                "file://${NSTemporaryDirectory()}$videoId.wav",
+                "file://${NSTemporaryDirectory()}$videoId.m4a",
                 emptyMap(),
                 null,
                 null,
+                mimeType = "audio/mp4",
                 requireBoundedRange = false,
             )
 

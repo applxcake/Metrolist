@@ -35,7 +35,9 @@ Progressive AAC and remuxed Opus use the existing `MTAudioProcessingTap` path fo
 
 `IosPlaybackCache` keeps the trusted-URL, redirect, range, length and free-space checks. Opus requires the complete input before playback starts, with a 32 MiB input limit. AVFoundation reads MP4 byte ranges from the remuxed buffer. The player refuses to send a capture-dependent representation directly to native HTTPS when capture admission fails. Capture leases cover preloads, crossfades and resource reloads; the final release removes temporary Opus files.
 
-Whole-file preparation adds startup latency and holds input, packet and output buffers during remuxing. The 32 MiB limit bounds input size, not total process memory. Progressive fragments, larger Opus files, offline Opus publication, SABR and automatic AAC recovery after a remux or capture failure remain unsupported. Unknown-size inputs that exceed the limit fail during capture.
+Whole-file preparation adds startup latency and holds input, packet and output buffers during remuxing. The 32 MiB limit bounds input size, not total process memory. Progressive fragments, larger Opus files, offline Opus publication and SABR remain unsupported.
+
+Capture admission, transfer and remux failures retry the song once as AAC/MP4 through the existing resolver, including unknown-size inputs that exceed 32 MiB during capture. The retry preserves the queue, position and paused or playing state without reporting a local capture failure against the playback client. Later resolutions for that song keep AAC, including stream renewal and quality changes, until another song is selected. A failed AAC retry shows the existing playback error and does not start another automatic retry. Client overrides and the existing HLS fallback still apply.
 
 ## Verification
 

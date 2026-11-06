@@ -85,6 +85,37 @@ class IosAudioQualityTest {
         }
 
     @Test
+    fun captureRecoveryRequestsOnlyAacRegardlessOfQualityDuringResolveAndRefresh() =
+        runTest {
+            for (quality in AudioQuality.entries) {
+                for (refresh in listOf(false, true)) {
+                    val aac = resource("audio/mp4")
+                    val requests = mutableListOf<Triple<AudioQuality, Boolean, Boolean>>()
+                    val resolved =
+                        resolveIosAudioResource(quality, refresh, forceAac = true) { requestedQuality, isRefresh, allowHls ->
+                            requests += Triple(requestedQuality, isRefresh, allowHls)
+                            aac
+                        }
+                    assertEquals(aac, resolved)
+                    assertEquals(listOf(Triple(AudioQuality.MP4, refresh, false)), requests)
+                }
+            }
+        }
+
+    @Test
+    fun captureRecoveryRejectsAnotherOpusResponseWithoutLooping() =
+        runTest {
+            val requests = mutableListOf<Pair<AudioQuality, Boolean>>()
+            assertFailsWith<StreamResolveException> {
+                resolveIosAudioResource(AudioQuality.HIGH, forceAac = true) { quality, _, allowHls ->
+                    requests += quality to allowHls
+                    resource("audio/webm").copy(codecs = "opus")
+                }
+            }
+            assertEquals(listOf(AudioQuality.MP4 to false, AudioQuality.MP4 to true), requests)
+        }
+
+    @Test
     fun downloadsAndOversizedOpusInputsRetryAac() =
         runTest {
             for (forDownload in listOf(false, true)) {

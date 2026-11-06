@@ -25,9 +25,10 @@ internal suspend fun resolveIosAudioResource(
     quality: AudioQuality,
     refresh: Boolean = false,
     forDownload: Boolean = false,
+    forceAac: Boolean = false,
     resolve: suspend (AudioQuality, Boolean, Boolean) -> PlaybackResource,
 ): PlaybackResource {
-    val requestedQuality = if (forDownload && quality != AudioQuality.LOW) AudioQuality.MP4 else quality
+    val requestedQuality = if (forceAac || (forDownload && quality != AudioQuality.LOW)) AudioQuality.MP4 else quality
 
     suspend fun resolveProgressiveOrHls(allowHls: Boolean): PlaybackResource {
         val resource =
@@ -41,11 +42,14 @@ internal suspend fun resolveIosAudioResource(
             (
                 !forDownload && (
                     !resource.isDirectFile ||
-                        (resource.isWebmOpus() && (resource.contentLengthBytes ?: 0L) <= IOS_OPUS_MAX_INPUT_BYTES)
+                        (!forceAac && resource.isWebmOpus() && (resource.contentLengthBytes ?: 0L) <= IOS_OPUS_MAX_INPUT_BYTES)
                 )
             )
         ) {
             return resource
+        }
+        if (forceAac) {
+            throw StreamResolveException(StreamResolveException.Reason.NO_PLAYABLE_STREAM, "No compatible iOS audio stream")
         }
         return resolve(AudioQuality.MP4, refresh, allowHls)
     }

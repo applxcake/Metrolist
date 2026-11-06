@@ -89,7 +89,7 @@ internal class IosPlaybackCache(
         ) {
             return null
         }
-        // Let the player retry a failed capture through native HTTPS.
+        // Optional captures retry through native HTTPS; required captures retry another format.
         if (captures.any { it.failedFor(resource) }) return null
         captures.lastOrNull { it.matches(resource) && (it.mayPublish || (required && !publish && it.users > 0)) }?.let {
             it.bind(resource)
@@ -285,7 +285,9 @@ internal class IosPlaybackCapture(
         failed = true
     }
 
-    fun failedFor(other: PlaybackResource): Boolean = failed && resource.videoId == other.videoId
+    fun failedFor(other: PlaybackResource): Boolean =
+        failed && resource.videoId == other.videoId && resource.itag == other.itag &&
+            resource.mimeType == other.mimeType && resource.codecs == other.codecs
 
     fun matches(other: PlaybackResource): Boolean =
         resource.videoId == other.videoId &&

@@ -27,6 +27,7 @@ import platform.Foundation.NSUUID
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -85,6 +86,52 @@ class IosPlaybackCacheTest {
             } finally {
                 cache.close()
                 client.close()
+                Settings.replaceSharedForTest(null)
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun failedOpusCaptureAllowsAacForTheSameSong() =
+        runTest {
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+            Settings.replaceSharedForTest(Settings(MapSettings()).apply { songCacheEnabled = false })
+            try {
+                for (oversized in listOf(false, true)) {
+                    val input = ByteArray(4096)
+                    val size = if (oversized) IOS_OPUS_MAX_INPUT_BYTES + 1 else input.size.toLong()
+                    val client = HttpClient(MockEngine { respond(input, headers = headersOf(HttpHeaders.ContentLength, size.toString())) })
+                    val cache = IosPlaybackCache(client, backgroundScope)
+                    val opus =
+                        PlaybackResource(
+                            "song",
+                            "https://rr1.googlevideo.com/videoplayback",
+                            emptyMap(),
+                            null,
+                            null,
+                            itag = 251,
+                            mimeType = "audio/webm",
+                            codecs = "opus",
+                        )
+                    try {
+                        val capture = assertNotNull(cache.acquire(opus))
+                        if (oversized) {
+                            assertFailsWith<IllegalStateException> { capture.playbackInformation() }
+                        } else {
+                            assertFailsWith<IllegalArgumentException> { capture.playbackInformation() }
+                        }
+                        capture.markFailed()
+                        assertNull(cache.acquire(opus.copy(url = "${opus.url}?refreshed=1")))
+                        val aac = opus.copy(itag = 140, mimeType = "audio/mp4", codecs = "mp4a.40.2", contentLengthBytes = 4096L)
+                        val recovered = assertNotNull(cache.acquire(aac))
+                        cache.release(capture)
+                        cache.release(recovered)
+                    } finally {
+                        cache.close()
+                        client.close()
+                    }
+                }
+            } finally {
                 Settings.replaceSharedForTest(null)
                 Dispatchers.resetMain()
             }

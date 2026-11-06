@@ -61,6 +61,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
@@ -324,6 +325,7 @@ internal class IosPlaybackController(
         }.stateIn(scope, SharingStarted.Eagerly, PlaybackUiState())
 
     private var resolveJob: Job? = null
+    private var aacRecoveryVideoId: String? = null
 
     override fun currentPositionMs(): Long = pendingPlayback.value?.startPositionMs ?: player.currentPositionMs()
 
@@ -435,6 +437,7 @@ internal class IosPlaybackController(
                         resolveIosAudioResource(
                             iosPlaybackAudioQuality(Settings.shared.audioQuality),
                             refresh = true,
+                            forceAac = song.id == aacRecoveryVideoId,
                         ) { quality, _, allowHls ->
                             resolver.resolveRemote(
                                 song.id,
@@ -788,7 +791,28 @@ internal class IosPlaybackController(
         }
         scope.launch {
             player.loadError.collect { error ->
-                if (error != null) playbackError.value = PlaybackError.STREAM_UNAVAILABLE
+                if (error == null) return@collect
+                // Finish the native failure callback before starting a replacement.
+                yield()
+                if (player.loadError.value == null) return@collect
+                val failure = player.audioCaptureFailure
+                val pending = pendingPlayback.value
+                if (pending?.isLoading == true) return@collect
+                val song = pending?.song ?: player.currentSong.value
+                if (failure != null && song != null && song.id == failure.resource.videoId &&
+                    player.currentPlaybackResource.value === failure.resource && aacRecoveryVideoId != song.id
+                ) {
+                    aacRecoveryVideoId = song.id
+                    requestPlayback(
+                        song,
+                        pending?.queue ?: player.songQueue.value,
+                        pending?.index ?: player.currentMediaItemIndex.value,
+                        pending?.startPositionMs ?: player.currentPositionMs(),
+                        startPlaying = pending?.startPlaying ?: failure.startPlaying,
+                    )
+                } else {
+                    playbackError.value = PlaybackError.STREAM_UNAVAILABLE
+                }
             }
         }
     }
@@ -1417,6 +1441,7 @@ internal class IosPlaybackController(
         startPlaying: Boolean = true,
         preserveShuffle: Boolean = true,
     ) {
+        if (aacRecoveryVideoId != song.id) aacRecoveryVideoId = null
         resolveJob?.cancel()
         audioQualityReloadJob?.cancel()
         preResolveJob?.cancel()
@@ -1426,6 +1451,7 @@ internal class IosPlaybackController(
         val podcastWrite = flushPodcastProgress()
         val previousSong = player.currentSong.value
         val failedResource = player.currentPlaybackResource.value.takeIf { player.loadError.value != null }
+        val failedCaptureResource = player.audioCaptureFailure?.resource
         player.suspendForQueueTransition()
         val pendingQueue =
             MusicQueue().apply {
@@ -1477,7 +1503,7 @@ internal class IosPlaybackController(
                             )
                         }
                     } else {
-                        failedResource?.let { failed ->
+                        failedResource?.takeUnless { it === failedCaptureResource }?.let { failed ->
                             resolver.reportPlaybackFailure(
                                 videoId = failed.videoId,
                                 clientName = failed.clientName,
@@ -1489,7 +1515,7 @@ internal class IosPlaybackController(
                             )
                         }
                     }
-                    val resource = resolveAudioResource(song, skipCachedAudio = failedCachedVideoId == song.id)
+                    var resource = resolveAudioResource(song, skipCachedAudio = failedCachedVideoId == song.id)
                     currentCoroutineContext().ensureActive()
                     if (generation != requestGeneration) return@launch
                     if (song.isPodcast && song.duration == null && pendingPlayback.value?.startPositionMs == resumePosition &&
@@ -1506,8 +1532,19 @@ internal class IosPlaybackController(
                         if (generation != requestGeneration) return@launch
                         pendingPlayback.value = pendingPlayback.value?.copy(startPositionMs = position)
                     }
-                    val pending = pendingPlayback.value?.takeIf { it.generation == generation } ?: return@launch
+                    var pending = pendingPlayback.value?.takeIf { it.generation == generation } ?: return@launch
                     player.play(song, resource, startPlaying = pending.startPlaying, startPositionMs = pending.startPositionMs)
+                    if (player.loadError.value != null && player.audioCaptureFailure?.resource === resource &&
+                        aacRecoveryVideoId != song.id
+                    ) {
+                        // Keep room loads waiting for admission recovery in the same resolution job.
+                        aacRecoveryVideoId = song.id
+                        resource = resolveAudioResource(song, skipCachedAudio = true)
+                        currentCoroutineContext().ensureActive()
+                        if (generation != requestGeneration) return@launch
+                        pending = pendingPlayback.value?.takeIf { it.generation == generation } ?: return@launch
+                        player.play(song, resource, startPlaying = pending.startPlaying, startPositionMs = pending.startPositionMs)
+                    }
                     check(player.loadError.value == null) { "iOS player rejected playback resource" }
                     player.editQueue { restore(pending.queueSnapshot) }
                     pendingPlayback.value = null
@@ -1571,7 +1608,7 @@ internal class IosPlaybackController(
             }
         }
         val quality = iosPlaybackAudioQuality(Settings.shared.audioQuality)
-        return resolveIosAudioResource(quality) { requestedQuality, _, allowHls ->
+        return resolveIosAudioResource(quality, forceAac = song.id == aacRecoveryVideoId) { requestedQuality, _, allowHls ->
             val hints =
                 song.toContentHints(wantVideo = false).withIosAudioCapabilities(allowHls)
             resolver.resolve(song.id, hints, requestedQuality, song)
