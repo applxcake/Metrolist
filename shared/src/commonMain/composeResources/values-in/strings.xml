@@ -366,7 +366,7 @@
     <string name="lyrics_hide_status_bar_fullscreen_desc">Sembunyikan kontrol media saat lirik dalam layar penuh</string>
     <string name="lyrics_change_on_tap">Ketuk lirik untuk melompat</string>
     <string name="lyrics_auto_scroll">Gulir otomatis lirik</string>
-    <string name="lyrics_show_on_player">Lirik di pemutar</string>
+    <string name="lyrics_show_on_player">Baris lirik aktif</string>
     <string name="lyrics_display">Tampilan</string>
     <string name="privacy_settings_title">Privasi</string>
     <string name="sentry_reporting">Laporan error dan performa</string>
@@ -2006,4 +2006,21 @@
     <string name="playlist_metadata_unavailable">Metadata playlist tidak tersedia</string>
     <string name="queued_song">Diantre %1$s</string>
     <string name="recognition_network_error">Tidak dapat terhubung ke layanan pengenalan. Periksa koneksi internet Anda dan coba lagi.</string>
+    <string name="ai_translation_trigger_manual_description">Gunakan saklar menu lirik per lagu</string>
+    <string name="stored_remove_all_message">Ini menghapus file audio yang tersimpan dari perangkat ini.</string>
+    <string name="stored_remove_selected_message">File audio tersimpan yang dipilih akan dihapus.</string>
+    <string name="stored_sort_last_used">Terakhir digunakan</string>
+    <string name="token_login">Masuk dengan Token</string>
+    <string name="grid_view">Grid</string>
+    <string name="playlist_direction_ascending">Urutkan: naik</string>
+    <string name="playlist_direction_descending">Urutkan: turun</string>
+    <plurals name="queued_downloads">
+        <item quantity="other">Antrean %1$d unduhan</item>
+    </plurals>
+    <plurals name="queued_songs">
+        <item quantity="other">Antrian %1$d/%2$d lagu</item>
+    </plurals>
+    <string name="cached_playlist">Tercache</string>
+    <string name="seek_duration">Durasi lompat</string>
+    <string name="seek_duration_description">Detik untuk lompat dengan tombol panah</string>
 </resources>
