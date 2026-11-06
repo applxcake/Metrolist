@@ -326,28 +326,67 @@ internal class LyricsSyncEngine(
         val predictiveTime = currentTimeMs + scrollLookAheadMs
         val searchIdx = getItemIndexAtTime(currentTimeMs, predictiveTime)
 
+        if (isReset) {
+            lastActiveItemIndex = if (searchIdx != -1) searchIdx else 0
+            lastActiveGroupEndItemIndex = lastActiveItemIndex
+            currentPrimaryItemIndex = lastActiveItemIndex
+        }
+
         rawActiveIndices.clear()
         val itemsLen = items.size
-        var scanStart = max(0, searchIdx)
+        var scanStart = max(0, (if (searchIdx != -1) searchIdx else lastActiveItemIndex) - 2)
         while (scanStart > 0 && latestEndThroughItem[scanStart - 1] > currentTimeMs) {
             scanStart--
         }
+        var maxActiveEndMs = Long.MIN_VALUE
         for (i in scanStart until itemsLen) {
             val item = items[i]
-            if (item.startTimeMs > currentTimeMs) break
-            if (item.isActiveAt(currentTimeMs)) rawActiveIndices.add(i)
+            if (item.startTimeMs > predictiveTime && !item.isGap) break
+
+            val nextItem = if (i + 1 < itemsLen) items[i + 1] else null
+            val overlapsNext =
+                nextItem != null &&
+                    !nextItem.isGap &&
+                    !item.isGap &&
+                    nextItem.startTimeMs < item.endTimeMs
+
+            val isOverlappingPrev = rawActiveIndices.isNotEmpty() && item.startTimeMs < maxActiveEndMs
+
+            val startCheckTime =
+                if (item.isGap || isOverlappingPrev) {
+                    currentTimeMs
+                } else {
+                    predictiveTime
+                }
+
+            val endCheckTime =
+                when {
+                    item.isGap || overlapsNext -> currentTimeMs
+                    nextItem != null && !nextItem.isGap && predictiveTime >= nextItem.startTimeMs -> predictiveTime
+                    else -> currentTimeMs
+                }
+
+            if (startCheckTime >= item.startTimeMs && endCheckTime < item.endTimeMs) {
+                rawActiveIndices.add(i)
+                if (!item.isGap && item.endTimeMs > maxActiveEndMs) {
+                    maxActiveEndMs = item.endTimeMs
+                }
+            }
         }
 
         // Retain only the newest row's animation tail, never expired members of an overlap.
         if (rawActiveIndices.isEmpty()) {
             val candidateIndex = if (!isReset) currentActiveIndices.lastOrNull() ?: searchIdx else searchIdx
-            val candidate = items.getOrNull(candidateIndex)
-            val holdWindowMs = if (candidateIndex == items.lastIndex) LAST_LINE_HOLD_MS else POST_LINE_HOLD_MS
-            if (candidate != null && !candidate.isGap &&
-                currentTimeMs >= candidate.startTimeMs &&
-                currentTimeMs - candidate.endTimeMs in 0L until holdWindowMs
-            ) {
-                rawActiveIndices.add(candidateIndex)
+            val nextApproaching = searchIdx in 0 until itemsLen && searchIdx > candidateIndex
+            if (!nextApproaching) {
+                val candidate = items.getOrNull(candidateIndex)
+                val holdWindowMs = if (candidateIndex == items.lastIndex) LAST_LINE_HOLD_MS else POST_LINE_HOLD_MS
+                if (candidate != null && !candidate.isGap &&
+                    currentTimeMs >= candidate.startTimeMs &&
+                    currentTimeMs - candidate.endTimeMs in 0L until holdWindowMs
+                ) {
+                    rawActiveIndices.add(candidateIndex)
+                }
             }
         }
 
@@ -406,7 +445,7 @@ internal class LyricsSyncEngine(
                 lastActiveItemIndex = 0
                 lastActiveGroupEndItemIndex = 0
                 primaryItemIndex = 0
-            } else if (isReset && searchIdx in 0 until itemsLen) {
+            } else if (searchIdx in 0 until itemsLen) {
                 lastActiveItemIndex = searchIdx
                 lastActiveGroupEndItemIndex = searchIdx
                 primaryItemIndex = searchIdx
