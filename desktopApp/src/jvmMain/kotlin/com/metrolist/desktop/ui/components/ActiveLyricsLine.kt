@@ -17,11 +17,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,12 +29,10 @@ import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
@@ -47,12 +42,7 @@ import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
 
 @Composable
-fun ActiveLyricsLine(
-    modifier: Modifier = Modifier,
-    textColor: Color = Color.White,
-    compact: Boolean = false,
-    hasBackground: Boolean = false,
-) {
+fun ActiveLyricsLine(modifier: Modifier = Modifier) {
     val showLyricsOnPlayer = Settings.shared.showLyricsOnPlayer || PlayerState.isSubtitleActive
     val lyricsDrawerOpen = UiState.showLyricsDrawer
     val currentTrack = PlayerState.currentTrack
@@ -127,7 +117,6 @@ fun ActiveLyricsLine(
                 animationSpec =
                     tween(
                         durationMillis = 400,
-                        delayMillis = if (compact) 0 else 250,
                         easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f),
                     ),
             ) +
@@ -135,7 +124,6 @@ fun ActiveLyricsLine(
                     animationSpec =
                         tween(
                             durationMillis = 350,
-                            delayMillis = if (compact) 0 else 280,
                             easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f),
                         ),
                 ),
@@ -157,7 +145,7 @@ fun ActiveLyricsLine(
         modifier = modifier,
     ) {
         Box(
-            modifier = if (compact && !hasBackground) Modifier.fillMaxWidth() else Modifier.padding(top = 8.dp).fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
             val style =
@@ -166,53 +154,33 @@ fun ActiveLyricsLine(
                     textAlign = TextAlign.Center,
                 )
             val reservedLineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
-            val lyricsContent = @Composable {
-                AnimatedContent(
-                    targetState = currentLine to lineEndTime,
-                    transitionSpec = {
-                        (fadeIn(animationSpec = tween(400)) togetherWith fadeOut(animationSpec = tween(400)))
-                            .using(SizeTransform(clip = false))
-                    },
-                    contentAlignment = Alignment.Center,
-                    label = "activeLyricLineSwitch",
-                    modifier = Modifier.sizeIn(minHeight = reservedLineHeight),
-                ) { (line, displayedLineEndTime) ->
-                    if (line != null) {
-                        val isActive by remember(line, displayedLineEndTime, lyricsPositionState) {
-                            derivedStateOf(structuralEqualityPolicy()) { lyricsPositionState.value in line.time..displayedLineEndTime }
-                        }
-                        ActiveLyricsLineContent(
-                            entry = line,
-                            isActive = isActive,
-                            positionProvider = { lyricsPositionState.value },
-                            lineEndTimeMs = displayedLineEndTime,
-                            isPlaying = isPlaying,
-                            textColor = textColor,
-                            lyricStyle = style,
-                            textMeasurer = rememberTextMeasurer(),
-                            maxLines = 2,
-                            alignment = TextAlign.Center,
-                            fillWidth = !hasBackground,
-                        )
+            AnimatedContent(
+                targetState = currentLine to lineEndTime,
+                transitionSpec = {
+                    (fadeIn(animationSpec = tween(400)) togetherWith fadeOut(animationSpec = tween(400)))
+                        .using(SizeTransform(clip = false))
+                },
+                contentAlignment = Alignment.Center,
+                label = "activeLyricLineSwitch",
+                modifier = Modifier.sizeIn(minHeight = reservedLineHeight),
+            ) { (line, displayedLineEndTime) ->
+                if (line != null) {
+                    val isActive by remember(line, displayedLineEndTime, lyricsPositionState) {
+                        derivedStateOf(structuralEqualityPolicy()) { lyricsPositionState.value in line.time..displayedLineEndTime }
                     }
+                    ActiveLyricsLineContent(
+                        entry = line,
+                        isActive = isActive,
+                        positionProvider = { lyricsPositionState.value },
+                        lineEndTimeMs = displayedLineEndTime,
+                        isPlaying = isPlaying,
+                        textColor = Color.White,
+                        lyricStyle = style,
+                        textMeasurer = rememberTextMeasurer(),
+                        maxLines = 2,
+                        alignment = TextAlign.Center,
+                    )
                 }
-            }
-
-            if (hasBackground) {
-                Surface(
-                    color = lerp(MaterialTheme.colorScheme.secondaryContainer, Color.Black, 0.25f).copy(alpha = 0.88f),
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        lyricsContent()
-                    }
-                }
-            } else {
-                lyricsContent()
             }
         }
     }

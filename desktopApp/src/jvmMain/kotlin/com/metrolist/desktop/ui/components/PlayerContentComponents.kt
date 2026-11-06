@@ -201,12 +201,7 @@ fun PlayerCoreContent(
                 }
             }
 
-            ActiveLyricsLine(
-                modifier = Modifier.fillMaxWidth(),
-                textColor = Color.White,
-                compact = true,
-                hasBackground = true,
-            )
+            ActiveLyricsLine(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
 
             Spacer(Modifier.height(14.dp))
 

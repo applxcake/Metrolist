@@ -1119,15 +1119,6 @@ fun StandardBottomPlayer(
                                     )
                                 }
                             }
-
-                            // Inline lyrics need extra room beside the metadata and its actions.
-                            if (!isCentered && width >= 1600.dp) {
-                                ActiveLyricsLine(
-                                    modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
-                                    textColor = colorScheme.onSurface,
-                                    compact = true,
-                                )
-                            }
                         }
                     }
 
