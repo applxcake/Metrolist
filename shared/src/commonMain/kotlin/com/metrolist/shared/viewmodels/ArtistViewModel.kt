@@ -11,6 +11,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.localizedPageLoadError
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
@@ -118,7 +119,8 @@ class ArtistViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                if (generation == loadGeneration) _uiState.update { it.copy(errorMessage = t.message, isLoading = false) }
+                val message = t.localizedPageLoadError()
+                if (generation == loadGeneration) _uiState.update { it.copy(errorMessage = message, isLoading = false) }
             } finally {
                 onComplete()
             }

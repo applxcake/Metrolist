@@ -3,7 +3,9 @@ package com.metrolist.shared.youtube.playback
 import com.metrolist.innertubex.sabr.SabrBootstrap
 import com.metrolist.innertubex.sabr.SabrFormatId
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PlaybackResourceTest {
@@ -24,6 +26,7 @@ class PlaybackResourceTest {
                 mimeType = "audio/webm",
             )
         val resource = PlaybackResource("video", "sabr://video", emptyMap(), null, null, sabrBootstrap = bootstrap)
+        assertEquals(bootstrap.serverAbrStreamingUrl, resource.networkUrl)
         val otherClient = resource.copy(sabrBootstrap = bootstrap.copy(clientName = 2, serverAbrStreamingUrl = "https://example.com/other"))
         assertTrue(resource.hasSameSabrAudio(otherClient))
         for (different in listOf(
@@ -42,5 +45,15 @@ class PlaybackResourceTest {
         val unversioned = resource.copy(sabrBootstrap = bootstrap.copy(audioFormat = SabrFormatId(251)))
         assertFalse(unversioned.hasSameSabrAudio(unversioned))
         assertFalse(resource.hasSameSabrAudio(resource.copy(sabrBootstrap = null)))
+    }
+
+    @Test
+    fun routeChecksUseOnlyHttpTransportUrls() {
+        val direct = PlaybackResource("video", "https://media.example.test/audio", emptyMap(), null, null)
+        assertEquals(direct.url, direct.networkUrl)
+        assertEquals("http://localhost/audio", direct.copy(url = "http://localhost/audio").networkUrl)
+        for (url in listOf("sabr://video", "file:///audio", "/cache/audio", "content://downloads/audio")) {
+            assertNull(direct.copy(url = url).networkUrl)
+        }
     }
 }

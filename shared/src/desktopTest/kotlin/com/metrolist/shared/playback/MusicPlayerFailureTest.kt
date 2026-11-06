@@ -123,6 +123,8 @@ class MusicPlayerFailureTest {
                 assertNull(withTimeoutOrNull(250L) { failures.receive() }, "A rejected candidate belongs to the active recovery")
 
                 player.invalidateActiveStreamForNetworkChange()
+                assertNull(withTimeoutOrNull(250L) { failures.receive() }, "A route change must not duplicate the preparation failure")
+                player.invalidateActiveStreamForNetworkChange(forceRecovery = true)
                 val networkFailure = withTimeout(5_000L) { failures.receive() }
                 assertEquals("network_change", networkFailure.stage)
                 assertEquals(PlaybackFailureCategory.NETWORK, networkFailure.category)

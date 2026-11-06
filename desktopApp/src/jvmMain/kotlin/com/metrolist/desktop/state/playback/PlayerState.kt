@@ -437,7 +437,7 @@ object PlayerState {
     private val playbackNetworkMonitor =
         JvmPlaybackNetworkMonitor(
             scope,
-            playbackUrl = { player.currentPlaybackResource.value?.url },
+            playbackUrl = { player.currentPlaybackResource.value?.networkUrl },
         ) { if (!networkRecoveryActive) player.invalidateActiveStreamForNetworkChange() }
 
     @Volatile private var networkRecoveryActive = false
@@ -3664,7 +3664,7 @@ object PlayerState {
             interruptedNetworkPlaybackInstanceId = null
             showPlayerError = false
             player.resume()
-            player.invalidateActiveStreamForNetworkChange()
+            player.invalidateActiveStreamForNetworkChange(forceRecovery = true)
             return
         }
         if (retryPendingTrack()) return

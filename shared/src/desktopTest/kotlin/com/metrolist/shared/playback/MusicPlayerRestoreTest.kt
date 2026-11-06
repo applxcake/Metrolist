@@ -156,6 +156,45 @@ class MusicPlayerRestoreTest {
         }
 
     @Test
+    fun networkChangesLeaveHealthyRemotePlaybackAndManualRetryAvailable() =
+        runBlocking {
+            val file = Files.createTempFile("metrolist-network-change", ".wav")
+            val output = TestPlaybackLine()
+            val player = MusicPlayer(rendererFactory = { rate, channels -> AudioRenderer(rate, channels, output.line) })
+            val failures = Channel<PlaybackFailure>(Channel.UNLIMITED)
+            val observer = launch(start = CoroutineStart.UNDISPATCHED) { player.streamFailure.collect(failures::send) }
+            try {
+                Files.write(file, silentWav(samples = 8_000 * 10))
+                val song = SongItem("remote-audio", "Remote audio", null, emptyList(), null)
+                assertTrue(player.playPaused(song, resource(song.id, file.toString()).copy(clientName = "WEB_REMIX")))
+                player.invalidateActiveStreamForNetworkChange()
+                assertNull(withTimeoutOrNull(250L) { failures.receive() })
+
+                player.resume()
+                output.awaitBuffered()
+                val instance = player.currentPlaybackInstanceId
+                val position = player.currentPlaybackPositionMs()
+                repeat(3) { player.invalidateActiveStreamForNetworkChange() }
+                assertNull(withTimeoutOrNull(250L) { failures.receive() })
+                assertTrue(player.playbackReady)
+                assertTrue(player.wantsPlayback)
+                assertEquals(instance, player.currentPlaybackInstanceId)
+                output.advanceUntil(800L)
+                assertTrue(player.currentPlaybackPositionMs() > position)
+
+                player.invalidateActiveStreamForNetworkChange(forceRecovery = true)
+                val failure = withTimeout(5_000L) { failures.receive() }
+                assertEquals("network_change", failure.stage)
+                assertEquals(instance, failure.playbackInstanceId)
+            } finally {
+                observer.cancel()
+                failures.close()
+                player.release()
+                Files.deleteIfExists(file)
+            }
+        }
+
+    @Test
     fun rejectedDirectLoadEmitsTypedFailureAndPreservesPlaybackIntent() =
         runBlocking {
             val client =
