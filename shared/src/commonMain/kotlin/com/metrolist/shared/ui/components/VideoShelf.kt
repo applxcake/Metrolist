@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.constants.CarouselItemCornerRadius
 import com.metrolist.shared.generated.resources.Res
@@ -48,7 +49,12 @@ fun VideoShelf(
         preferredItemWidth = if (isWide) 320.dp else 280.dp,
         itemSpacing = 12.dp,
         contentPadding = PaddingValues(0.dp),
-        modifier = modifier.fillMaxWidth().padding(contentPadding).carouselScroll(state),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(contentPadding)
+                .clip(RoundedCornerShape(CarouselItemCornerRadius))
+                .carouselScroll(state),
     ) { index ->
         if (index == items.size) {
             Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {

@@ -1165,7 +1165,12 @@ private fun ArtistSectionContent(
             preferredItemWidth = CarouselItemSize,
             itemSpacing = CarouselItemSpacing,
             contentPadding = PaddingValues(0.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding).carouselScroll(carouselState),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = horizontalPadding)
+                    .clip(RoundedCornerShape(CarouselItemCornerRadius))
+                    .carouselScroll(carouselState),
         ) { index ->
             if (index == items.size) {
                 Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
@@ -1251,7 +1256,12 @@ private fun ArtistSectionContent(
             preferredItemWidth = imageSize,
             itemSpacing = if (isVideo) 12.dp else CarouselItemSpacing,
             contentPadding = PaddingValues(0.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding).carouselScroll(carouselState),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = horizontalPadding)
+                    .clip(RoundedCornerShape(CarouselItemCornerRadius))
+                    .carouselScroll(carouselState),
         ) { index ->
             if (index == items.size) {
                 Box(Modifier.fillMaxWidth().height(imageSize), contentAlignment = Alignment.Center) {
