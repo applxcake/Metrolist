@@ -1,10 +1,14 @@
 package com.metrolist.shared.playback.opus
 
 import com.metrolist.shared.playback.ffmpeg.AudioDecoder
+import com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber
+import org.bytedeco.ffmpeg.global.avutil.AV_SAMPLE_FMT_FLT
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.FloatBuffer
 import kotlin.math.abs
 import kotlin.math.sqrt
 import kotlin.test.Test
@@ -13,6 +17,68 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class OpusMp4DecodeTest {
+    @Test
+    fun remuxPreservesFloatSamplesIncludingPeaksAboveFullScale() {
+        val peaks = checkNotNull(javaClass.getResourceAsStream("/ffmpeg/opus-peaks.webm")).use { it.readBytes() }
+        assertFloatPcmMatches(opusWebmFixture())
+        assertTrue(assertFloatPcmMatches(peaks) > 1f, "The fixture must exercise unclipped Opus output")
+        // An optional local capture exercises the same comparison without distributing downloaded music.
+        System.getenv("METROLIST_OPUS_WEBM")?.let { assertFloatPcmMatches(File(it).readBytes()) }
+    }
+
+    private fun assertFloatPcmMatches(webm: ByteArray): Float {
+        val audio = WebmOpusDemuxer.demux(webm)
+        FloatPcm(webm).use { expected ->
+            FloatPcm(OpusMp4Remuxer.remux(webm)).use { actual ->
+                var count = 0L
+                var peak = 0f
+                while (true) {
+                    val sample = expected.next() ?: break
+                    val remuxed = actual.next()
+                    if (!sample.isFinite()) error("Non-finite source PCM at sample $count")
+                    if (sample.toRawBits() != remuxed?.toRawBits()) {
+                        assertEquals(sample.toRawBits(), remuxed?.toRawBits(), "Remux changed PCM at sample $count")
+                    }
+                    peak = maxOf(peak, abs(sample))
+                    count++
+                }
+                assertEquals(audio.durationSamples * audio.channels, count)
+                var padding = 0
+                while (actual.next() != null) padding++
+                // Decoder packet padding is outside the declared presentation, not an interior gap.
+                assertTrue(padding in 0..audio.discardSamples * audio.channels)
+                println(
+                    "Opus PCM matched: frames=${count / audio.channels}, channels=${audio.channels}, " +
+                        "peak=$peak, paddingSamples=$padding",
+                )
+                return peak
+            }
+        }
+    }
+
+    private class FloatPcm(
+        bytes: ByteArray,
+    ) : AutoCloseable {
+        private val decoder =
+            FFmpegFrameGrabber(ByteArrayInputStream(bytes), bytes.size).apply {
+                sampleFormat = AV_SAMPLE_FMT_FLT
+                start()
+            }
+        private var buffer: FloatBuffer? = null
+
+        fun next(): Float? {
+            while (buffer?.hasRemaining() != true) {
+                val frame = decoder.grabSamples() ?: return null
+                buffer = frame.samples?.single() as? FloatBuffer
+            }
+            return buffer!!.get()
+        }
+
+        override fun close() {
+            decoder.close()
+        }
+    }
+
     @Test
     fun remuxedPacketsDecodeToTheSamePcmAndRemainSeekable() {
         val webm = opusWebmFixture()
