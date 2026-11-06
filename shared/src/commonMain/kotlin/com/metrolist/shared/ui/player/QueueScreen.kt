@@ -22,7 +22,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +40,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -164,7 +164,6 @@ import com.metrolist.shared.ui.selection.SelectionToolbarVisibility
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.queueVerticalBlur
-import com.metrolist.shared.ui.utils.segmentedGroupShape
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.formatQueueDuration
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -175,6 +174,10 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+
+private val queueHorizontalInset = 12.dp
+private val queueItemGap = 4.dp
+private val queueItemShape = RoundedCornerShape(12.dp)
 
 sealed class QueueEvent {
     data class PlayTrack(
@@ -386,6 +389,7 @@ fun QueueScreen(
         restoreFocusKey = focusedEntryKey
     }
     val canControlPlayback = state.canControlPlayback && !isListenTogetherGuest
+    val showReorderHandleSpace = !isTv && isUnlocked && canControlPlayback
     val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val allTracks = remember(state.tracks, state.suggestedTracks) { state.tracks + state.suggestedTracks }
     var hasScrolledToCurrent by remember { mutableStateOf(false) }
@@ -553,7 +557,7 @@ fun QueueScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(queueItemGap))
 
                 val reorderableState =
                     rememberReorderableLazyListState(lazyListState) { from, to ->
@@ -584,17 +588,10 @@ fun QueueScreen(
                 Box(
                     modifier =
                         Modifier
-                            .padding(horizontal = 11.dp)
+                            .padding(horizontal = queueHorizontalInset)
                             .weight(1f)
                             .fillMaxWidth()
-                            .clip(
-                                RoundedCornerShape(
-                                    topStart = 8.dp,
-                                    topEnd = 8.dp,
-                                    bottomStart = 20.dp,
-                                    bottomEnd = 20.dp,
-                                ),
-                            ),
+                            .clip(queueItemShape),
                 ) {
                     val baseListModifier =
                         if (nestedScrollConnection != null) {
@@ -625,10 +622,9 @@ fun QueueScreen(
                                         false
                                     }
                                 }.focusGroup(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(queueItemGap),
                         contentPadding =
                             PaddingValues(
-                                top = 4.dp,
                                 bottom = if (!isTv && hasSelection) 8.dp else (if (isTv) 8.dp else 90.dp) + navigationBarBottomPadding,
                             ),
                     ) {
@@ -658,7 +654,6 @@ fun QueueScreen(
                                 key = track.uniqueKey,
                                 // A no-op drop inside the selection leaves the drag library waiting for a move.
                                 enabled = track.isReorderTarget(draggingEntryKey, state.selectedEntryKeys),
-                                modifier = Modifier.padding(horizontal = 8.dp),
                             ) {
                                 // The handle stays composed while a committed move awaits the player;
                                 // only the gesture is disabled, so the row layout never shifts.
@@ -691,11 +686,10 @@ fun QueueScreen(
                                         isPlaying = isActive && state.isPlaying,
                                         currentDuration = state.currentDuration.takeIf { isActive },
                                         trackIndex = queueIndex,
-                                        isFirst = index == 0,
-                                        isLast = index == state.tracks.lastIndex,
                                         isSelected = isSelected,
                                         showSelectionCheckbox = if (isTv) tvSelecting else isUnlocked,
-                                        isReorderable = !isTv && isUnlocked && canControlPlayback && track.canRemove,
+                                        isReorderable = showReorderHandleSpace && track.canRemove,
+                                        showReorderHandleSpace = showReorderHandleSpace,
                                         isMoving = grabbed,
                                         movementMode = isTv && tvMovement.enabled,
                                         modifier =
@@ -801,12 +795,12 @@ fun QueueScreen(
                             item(key = "suggested-heading") {
                                 QueueSectionHeading(stringResource(Res.string.suggested_tracks))
                             }
-                            itemsIndexed(
+                            items(
                                 items = state.suggestedTracks,
-                                key = { _, item -> item.uniqueKey },
-                            ) { index, track ->
+                                key = { item -> item.uniqueKey },
+                            ) { track ->
                                 val isActive = track.entryKey == state.currentEntryKey
-                                Box(modifier = Modifier.padding(horizontal = 8.dp)) {
+                                Box {
                                     QueueTrackSwipeToDismissBox(
                                         trackKey = track.uniqueKey,
                                         enabled = isUnlocked && track.canRemove && !hasSelection && canControlPlayback,
@@ -822,10 +816,9 @@ fun QueueScreen(
                                             isPlaying = isActive && state.isPlaying,
                                             currentDuration = state.currentDuration.takeIf { isActive },
                                             trackIndex = track.queueIndex,
-                                            isFirst = index == 0,
-                                            isLast = index == state.suggestedTracks.lastIndex,
                                             isSelected = false,
                                             isReorderable = false,
+                                            showReorderHandleSpace = showReorderHandleSpace,
                                             onEvent = trackEvent,
                                             modifier = Modifier.onFocusChanged { if (it.isFocused) focusedEntryKey = track.entryKey },
                                             onClick = {
@@ -1023,10 +1016,10 @@ private fun PlaylistHeader(
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 8.dp, bottomEnd = 8.dp),
+        shape = queueItemShape,
         modifier =
             modifier
-                .padding(horizontal = 11.dp)
+                .padding(horizontal = queueHorizontalInset)
                 .fillMaxWidth()
                 .heightIn(min = 64.dp),
     ) {
@@ -1180,11 +1173,9 @@ private fun QueueTrackSwipeToDismissBox(
         label = "swipeIconScale",
     )
 
-    val shape = RoundedCornerShape(8.dp)
-
     SwipeToDismissBox(
         state = dismissState,
-        modifier = modifier.clip(shape),
+        modifier = modifier.clip(queueItemShape),
         backgroundContent = {
             val direction = dismissState.dismissDirection
             val alignment =
@@ -1233,10 +1224,9 @@ private fun TrackItem(
     isPlaying: Boolean,
     currentDuration: Long?,
     trackIndex: Int,
-    isFirst: Boolean,
-    isLast: Boolean,
     isSelected: Boolean,
     isReorderable: Boolean,
+    showReorderHandleSpace: Boolean,
     onEvent: (QueueEvent) -> Unit,
     onClick: () -> Unit,
     showSelectionCheckbox: Boolean = false,
@@ -1251,10 +1241,7 @@ private fun TrackItem(
 ) {
     val hapticManager = rememberMetrolistHaptics()
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
-    // Selected rows leave the connected group with fully rounded corners, like pressed ones.
-    val shape = segmentedGroupShape(isFirst, isLast, isPressed || isSelected)
     val contextMenu = rememberCursorContextMenuState()
     LaunchedEffect(contextMenu.expanded) {
         if (contextMenu.expanded) {
@@ -1296,12 +1283,12 @@ private fun TrackItem(
     Surface(
         color = if (isHovered) contentColor.copy(alpha = 0.08f).compositeOver(backgroundColor) else backgroundColor,
         contentColor = contentColor,
-        shape = shape,
+        shape = queueItemShape,
         modifier =
             modifier
                 .fillMaxWidth()
                 .heightIn(min = 60.dp)
-                .tvFocusHighlight(shape)
+                .tvFocusHighlight(queueItemShape)
                 .cursorContextMenu(contextMenu)
                 .combinedClickable(
                     interactionSource = interactionSource,
@@ -1319,7 +1306,7 @@ private fun TrackItem(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AnimatedVisibility(
-                visible = isReorderable,
+                visible = showReorderHandleSpace,
                 enter =
                     fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
                         expandHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()),
@@ -1329,14 +1316,18 @@ private fun TrackItem(
                     ) + shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    ReorderMenu(
-                        onMoveUp = onMoveUp,
-                        onMoveDown = onMoveDown,
-                        onMoveToTop = onMoveToTop,
-                        onMoveToBottom = onMoveToBottom,
-                        modifier = Modifier.size(36.dp),
-                        dragHandleModifier = if (LocalIsTv.current) Modifier else dragHandleModifier,
-                    )
+                    if (isReorderable) {
+                        ReorderMenu(
+                            onMoveUp = onMoveUp,
+                            onMoveDown = onMoveDown,
+                            onMoveToTop = onMoveToTop,
+                            onMoveToBottom = onMoveToBottom,
+                            modifier = Modifier.size(36.dp),
+                            dragHandleModifier = if (LocalIsTv.current) Modifier else dragHandleModifier,
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.size(36.dp))
+                    }
                     Spacer(modifier = Modifier.width(6.dp))
                 }
             }
