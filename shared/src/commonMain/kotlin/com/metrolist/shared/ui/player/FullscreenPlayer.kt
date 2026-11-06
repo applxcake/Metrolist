@@ -105,6 +105,7 @@ import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.playback.LocalPlayerSession
+import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsInPipMode
@@ -112,6 +113,7 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
@@ -242,6 +244,7 @@ fun FullscreenPlayerContent(
                         onToggleQueue = { viewModel.setQueueVisible(!uiState.isQueueVisible) },
                         onToggleShuffle = viewModel::toggleShuffle,
                         onToggleRepeat = viewModel::toggleRepeat,
+                        onShowSleepTimer = onShowSleepTimer,
                         onShowPlayerMenu = onShowPlayerMenu,
                         onToggleSubtitle = { viewModel.setSubtitleActive(!uiState.isSubtitleActive) },
                         onOpenCast = onOpenCast,
@@ -328,6 +331,7 @@ private fun FullscreenControlsOverlay(
     onToggleQueue: () -> Unit,
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
+    onShowSleepTimer: () -> Unit,
     onShowPlayerMenu: () -> Unit,
     onToggleSubtitle: () -> Unit,
     onOpenCast: () -> Unit,
@@ -337,6 +341,8 @@ private fun FullscreenControlsOverlay(
     onVisibilityChange: (Boolean) -> Unit,
     viewModel: PlayerViewModel,
 ) {
+    val sleepTimerState by LocalPlayerSession.current?.sleepTimerState?.collectWhilePlayerActive()
+        ?: remember { mutableStateOf(SleepTimerState()) }
     val isTv = LocalIsTv.current
     val videoFocusRequester = remember { FocusRequester() }
     val playPauseFocusRequester = remember { FocusRequester() }
@@ -555,8 +561,11 @@ private fun FullscreenControlsOverlay(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Left Actions: Like, Share, Queue, Cast, Lyrics
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
                             PlayerLikeShareButtons(
                                 isLiked = isLiked,
                                 onLikeClick = onToggleLike,
@@ -567,6 +576,7 @@ private fun FullscreenControlsOverlay(
                             )
 
                             PlayerConnectedButtonGroup(
+                                modifier = Modifier.weight(1f, fill = false),
                                 onQueueClick = onToggleQueue,
                                 onLyricsClick = onToggleLyrics,
                                 isLyricsActive = uiState.isLyricsVisible,
@@ -580,16 +590,19 @@ private fun FullscreenControlsOverlay(
                                         2 -> RepeatMode.ALL
                                         else -> RepeatMode.OFF
                                     },
+                                onSleepTimerClick = onShowSleepTimer.takeIf { canControlPlayback },
+                                isSleepTimerActive = sleepTimerState.isActive,
+                                sleepTimerDisplay =
+                                    sleepTimerState.remainingMs
+                                        ?.takeIf { sleepTimerState.isActive }
+                                        ?.let(::formatSleepTimerRemaining),
+                                sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
                                 onSubtitleClick = onToggleSubtitle,
                                 isSubtitleActive = uiState.isSubtitleActive,
                                 onCastClick = onOpenCast.takeIf { canControlPlayback },
                                 isCasting = isCasting,
                                 touchTarget = 40.dp,
                             )
-                        }
-
-                        // Middle: Empty (Placeholder removed)
-                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         }
 
                         // Right Actions: More menu

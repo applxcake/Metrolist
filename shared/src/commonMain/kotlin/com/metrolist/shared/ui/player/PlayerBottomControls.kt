@@ -65,12 +65,14 @@ import com.metrolist.shared.generated.resources.sleep_timer_end_current_song_des
 import com.metrolist.shared.generated.resources.sleep_timer_remaining
 import com.metrolist.shared.generated.resources.unmute
 import com.metrolist.shared.generated.resources.volume
+import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
+import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -95,6 +97,12 @@ internal fun Modifier.focusedPlayerBorder(
 @Composable
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 internal fun PlayerBottomControls(
+    sleepTimerState: SleepTimerState,
+    onShowSleepTimer: () -> Unit,
+    isShuffleOn: Boolean,
+    onToggleShuffle: (() -> Unit)?,
+    repeatMode: Int,
+    onToggleRepeat: () -> Unit,
     navigationBarBottomPadding: Dp,
     onOpenQueue: () -> Unit,
     onShowPlayerMenu: () -> Unit,
@@ -170,10 +178,50 @@ internal fun PlayerBottomControls(
                 },
                 isLyricsActive = isLyricsVisible,
                 isQueueActive = false,
-                modifier = Modifier,
+                modifier = Modifier.weight(1f, fill = false),
                 compact = false,
                 volume = volume,
                 onVolumeChange = { newVolume -> playerConnection?.setVolume(newVolume) },
+                onShuffleClick =
+                    onToggleShuffle?.takeUnless { isListenTogetherGuest }?.let { toggleShuffle ->
+                        {
+                            Logger.d("Haptics", "Trigger PlayerScreen shuffle button click")
+                            hapticManager.toggle(!isShuffleOn)
+                            toggleShuffle()
+                        }
+                    },
+                isShuffled = isShuffleOn,
+                onRepeatClick =
+                    if (!isListenTogetherGuest) {
+                        {
+                            Logger.d("Haptics", "Trigger PlayerScreen repeat button click")
+                            hapticManager.perform(HapticEvent.PRESS)
+                            onToggleRepeat()
+                        }
+                    } else {
+                        null
+                    },
+                repeatMode =
+                    when (repeatMode) {
+                        1 -> RepeatMode.ONE
+                        2 -> RepeatMode.ALL
+                        else -> RepeatMode.OFF
+                    },
+                onSleepTimerClick =
+                    if (!isListenTogetherGuest) {
+                        {
+                            hapticManager.perform(HapticEvent.PRESS)
+                            onShowSleepTimer()
+                        }
+                    } else {
+                        null
+                    },
+                isSleepTimerActive = sleepTimerState.isActive,
+                sleepTimerDisplay =
+                    sleepTimerState.remainingMs
+                        ?.takeIf { sleepTimerState.isActive }
+                        ?.let(::formatSleepTimerRemaining),
+                sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
                 onCastClick =
                     onOpenCast
                         .takeIf {
