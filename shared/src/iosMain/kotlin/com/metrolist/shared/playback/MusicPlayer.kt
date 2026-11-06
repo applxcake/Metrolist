@@ -154,6 +154,11 @@ internal sealed interface IosPlaybackOverlapEvent {
     ) : IosPlaybackOverlapEvent
 }
 
+internal data class IosAudioCaptureFailure(
+    val resource: PlaybackResource,
+    val startPlaying: Boolean,
+)
+
 @OptIn(ExperimentalForeignApi::class)
 class MusicPlayer internal constructor(
     initialPlayer: AVPlayer? = null,
@@ -166,6 +171,8 @@ class MusicPlayer internal constructor(
 
     private var player: AVPlayer = initialPlayer ?: newPlayer()
     internal var playbackCache: IosPlaybackCache? = null
+    internal var audioCaptureFailure: IosAudioCaptureFailure? = null
+        private set
     private var playbackCapture: IosPlaybackCapture? = null
         set(value) {
             if (field !== value) playbackCache?.release(field)
@@ -657,6 +664,7 @@ class MusicPlayer internal constructor(
                 return false
             }
         if (preservePlaybackInstance) _loadError.value = null
+        audioCaptureFailure = null
         val reusablePrepared =
             preparedPlayback?.takeIf {
                 !preservePlaybackInstance && it.song.id == song.id && it.resource.url == url &&
@@ -721,6 +729,11 @@ class MusicPlayer internal constructor(
         }
 
         val capture = if (reusablePrepared != null) reusablePrepared.capture else resource?.let { playbackCache?.acquire(it) }
+        if (resource != null && (resource.isWebmOpus() || resource.requireBoundedRange) && capture == null) {
+            audioCaptureFailure = IosAudioCaptureFailure(resource, if (preservePlaybackInstance) wasPlaying else startPlaying)
+            _loadError.value = "unsupported-audio-representation"
+            return false
+        }
         val asset =
             reusablePrepared?.asset ?: capture?.asset ?: AVURLAsset(
                 uRL = nsUrl,
@@ -834,7 +847,7 @@ class MusicPlayer internal constructor(
         song: SongItem,
         resource: PlaybackResource,
     ): Boolean {
-        require(!resource.isSabr && !resource.requireBoundedRange) { "Unsupported iOS playback transport" }
+        require(!resource.isSabr) { "Unsupported iOS playback transport" }
         if (_currentSong.value?.id != song.id || playbackInstanceId == 0L) return false
         cancelActiveCrossfade()
         return play(song, resource.url, resource.headers, resource, preservePlaybackInstance = true)
@@ -846,7 +859,7 @@ class MusicPlayer internal constructor(
         startPlaying: Boolean = true,
         startPositionMs: Long = 0L,
     ) {
-        require(!resource.isSabr && !resource.requireBoundedRange) { "Unsupported iOS playback transport" }
+        require(!resource.isSabr) { "Unsupported iOS playback transport" }
         play(song, resource.url, resource.headers, resource, startPlaying = startPlaying, startPositionMs = startPositionMs)
     }
 
@@ -1047,7 +1060,7 @@ class MusicPlayer internal constructor(
         queueIndex: Int,
     ) {
         if (isListenTogetherActive()) return
-        require(!resource.isSabr && !resource.requireBoundedRange) { "Unsupported iOS playback transport" }
+        require(!resource.isSabr) { "Unsupported iOS playback transport" }
         if (queue.songs.value
                 .getOrNull(queueIndex)
                 ?.id != song.id || !isNextQueueIndex(queueIndex)
@@ -1058,6 +1071,7 @@ class MusicPlayer internal constructor(
         cancelPreparedPlayback()
         val url = NSURL.URLWithString(resource.url) ?: return
         val capture = playbackCache?.acquire(resource)
+        if ((resource.isWebmOpus() || resource.requireBoundedRange) && capture == null) return
         val asset =
             capture?.asset ?: AVURLAsset(
                 uRL = url,
@@ -1752,7 +1766,9 @@ class MusicPlayer internal constructor(
                 capture.markFailed()
                 val song = _currentSong.value
                 val resource = _currentPlaybackResource.value
-                if (resourceReloadFallback == null && playbackInstanceId > 0L && song != null && resource != null) {
+                if (resource != null && (resource.isWebmOpus() || resource.requireBoundedRange)) {
+                    audioCaptureFailure = IosAudioCaptureFailure(resource, wantsPlayback)
+                } else if (resourceReloadFallback == null && playbackInstanceId > 0L && song != null && resource != null) {
                     // A disk/loader failure must not penalize the YouTube client or restart the listen.
                     if (play(song, resource.url, resource.headers, resource, preservePlaybackInstance = true)) {
                         resourceReloadFallback = null

@@ -85,6 +85,8 @@ internal class PageBoundPoTokenMinter private constructor(
                     directClient
                         .get("https://www.youtube.com/watch") {
                             parameter("v", videoId)
+                            // Keep mobile user agents on this origin while redirects remain disabled.
+                            parameter("app", "desktop")
                             header(HttpHeaders.UserAgent, userAgent)
                             header(HttpHeaders.Accept, "text/html")
                             header("X-Goog-Visitor-Id", visitorData)

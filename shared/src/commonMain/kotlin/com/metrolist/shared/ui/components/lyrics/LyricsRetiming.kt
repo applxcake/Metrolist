@@ -338,40 +338,11 @@ internal class LyricsSyncEngine(
         while (scanStart > 0 && latestEndThroughItem[scanStart - 1] > currentTimeMs) {
             scanStart--
         }
-        var maxActiveEndMs = Long.MIN_VALUE
+        // Lookahead controls scrolling; each vocal range keeps its own highlight timer.
         for (i in scanStart until itemsLen) {
             val item = items[i]
-            if (item.startTimeMs > predictiveTime && !item.isGap) break
-
-            val nextItem = if (i + 1 < itemsLen) items[i + 1] else null
-            val overlapsNext =
-                nextItem != null &&
-                    !nextItem.isGap &&
-                    !item.isGap &&
-                    nextItem.startTimeMs < item.endTimeMs
-
-            val isOverlappingPrev = rawActiveIndices.isNotEmpty() && item.startTimeMs < maxActiveEndMs
-
-            val startCheckTime =
-                if (item.isGap || isOverlappingPrev) {
-                    currentTimeMs
-                } else {
-                    predictiveTime
-                }
-
-            val endCheckTime =
-                when {
-                    item.isGap || overlapsNext -> currentTimeMs
-                    nextItem != null && !nextItem.isGap && predictiveTime >= nextItem.startTimeMs -> predictiveTime
-                    else -> currentTimeMs
-                }
-
-            if (startCheckTime >= item.startTimeMs && endCheckTime < item.endTimeMs) {
-                rawActiveIndices.add(i)
-                if (!item.isGap && item.endTimeMs > maxActiveEndMs) {
-                    maxActiveEndMs = item.endTimeMs
-                }
-            }
+            if (item.startTimeMs > currentTimeMs) break
+            if (item.isActiveAt(currentTimeMs)) rawActiveIndices.add(i)
         }
 
         // Retain only the newest row's animation tail, never expired members of an overlap.

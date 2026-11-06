@@ -5,47 +5,62 @@ import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.shared.youtube.playback.PlaybackResource
 
-// AVPlayer supports AAC in MP4, not YouTube's usual WebM/Opus preference.
+internal const val IOS_OPUS_MAX_INPUT_BYTES = 32L * 1024 * 1024
+
+internal fun PlaybackResource.isWebmOpus(): Boolean =
+    isDirectFile && mimeType?.substringBefore(';')?.equals("audio/webm", ignoreCase = true) == true &&
+        codecs?.trim()?.equals("opus", ignoreCase = true) == true
+
 internal fun iosPlaybackAudioQuality(setting: String): AudioQuality =
-    when (runCatching { AudioQuality.valueOf(setting) }.getOrDefault(AudioQuality.AUTO)) {
-        AudioQuality.LOW -> AudioQuality.LOW
-        AudioQuality.AUTO, AudioQuality.HIGH, AudioQuality.MP4 -> AudioQuality.MP4
-    }
+    runCatching { AudioQuality.valueOf(setting) }.getOrDefault(AudioQuality.AUTO)
 
 internal fun ContentHints.withIosAudioCapabilities(allowHls: Boolean = false) =
     withStreamCapabilities(
         allowHls = allowHls,
         allowSabr = false,
-        allowBoundedRange = false,
+        allowBoundedRange = true,
     )
 
 internal suspend fun resolveIosAudioResource(
     quality: AudioQuality,
     refresh: Boolean = false,
-    allowHlsFallback: Boolean = true,
+    forDownload: Boolean = false,
+    forceAac: Boolean = false,
     resolve: suspend (AudioQuality, Boolean, Boolean) -> PlaybackResource,
 ): PlaybackResource {
-    suspend fun resolveAtQuality(
-        requestedQuality: AudioQuality,
-        allowHls: Boolean,
-    ): PlaybackResource {
-        val resource = resolve(requestedQuality, refresh, allowHls)
-        if (requestedQuality != AudioQuality.LOW || resource.mimeType?.startsWith("audio/mp4", ignoreCase = true) == true) return resource
+    val requestedQuality = if (forceAac || (forDownload && quality != AudioQuality.LOW)) AudioQuality.MP4 else quality
+
+    suspend fun resolveProgressiveOrHls(allowHls: Boolean): PlaybackResource {
+        val resource =
+            try {
+                resolve(requestedQuality, refresh, allowHls)
+            } catch (error: StreamResolveException) {
+                if (requestedQuality == AudioQuality.MP4 || !error.hasNoPlayableStream()) throw error
+                return resolve(AudioQuality.MP4, refresh, allowHls)
+            }
+        if (resource.mimeType?.startsWith("audio/mp4", ignoreCase = true) == true ||
+            (
+                !forDownload && (
+                    !resource.isDirectFile ||
+                        (!forceAac && resource.isWebmOpus() && (resource.contentLengthBytes ?: 0L) <= IOS_OPUS_MAX_INPUT_BYTES)
+                )
+            )
+        ) {
+            return resource
+        }
+        if (forceAac) {
+            throw StreamResolveException(StreamResolveException.Reason.NO_PLAYABLE_STREAM, "No compatible iOS audio stream")
+        }
         return resolve(AudioQuality.MP4, refresh, allowHls)
     }
 
     return try {
-        resolveAtQuality(quality, allowHls = false)
+        resolveProgressiveOrHls(allowHls = false)
     } catch (error: StreamResolveException) {
-        if (!allowHlsFallback ||
-            error.reason !in
-            setOf(
-                StreamResolveException.Reason.NO_PLAYABLE_STREAM,
-                StreamResolveException.Reason.EXPLICIT_UNSUPPORTED,
-            )
-        ) {
-            throw error
-        }
-        resolveAtQuality(quality, allowHls = true)
+        if (forDownload || !error.hasNoPlayableStream()) throw error
+        resolveProgressiveOrHls(allowHls = true)
     }
 }
+
+private fun StreamResolveException.hasNoPlayableStream(): Boolean =
+    reason == StreamResolveException.Reason.NO_PLAYABLE_STREAM || reason == StreamResolveException.Reason.EXPLICIT_UNSUPPORTED

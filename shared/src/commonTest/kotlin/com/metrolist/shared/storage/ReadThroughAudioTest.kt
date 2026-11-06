@@ -1,5 +1,6 @@
 package com.metrolist.shared.storage
 
+import com.metrolist.shared.playback.IOS_OPUS_MAX_INPUT_BYTES
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -147,6 +148,30 @@ class ReadThroughAudioTest {
                 source.copyComplete { _, _ -> assertContentEquals(fixture.audio, fixture.disk) }
                 assertEquals(listOf(0L), fixture.starts)
             } finally {
+                fixture.client.close()
+            }
+        }
+
+    @Test
+    fun unknownLengthOverTheOpusLimitFailsBeforeWritingAudio() =
+        runTest {
+            val fixture = Fixture(this)
+            fixture.reportedSize = (IOS_OPUS_MAX_INPUT_BYTES + 1).toInt()
+            val resource = fixture.resource(knownLength = false).copy(mimeType = "audio/webm", codecs = "opus")
+            val source =
+                ReadThroughAudio(
+                    fixture.client,
+                    resource,
+                    IOS_OPUS_MAX_INPUT_BYTES,
+                    backgroundScope,
+                    write = { _, _, _ -> error("Oversized input must fail before capture") },
+                    read = { _, _ -> error("Oversized input must fail before playback") },
+                )
+            try {
+                assertFailsWith<IllegalStateException> { source.information() }
+                assertContentEquals(ByteArray(fixture.audio.size), fixture.disk)
+            } finally {
+                source.close {}
                 fixture.client.close()
             }
         }
