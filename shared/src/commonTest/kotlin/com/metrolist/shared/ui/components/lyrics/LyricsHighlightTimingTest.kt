@@ -59,13 +59,28 @@ class LyricsHighlightTimingTest {
 
             fade.cancel()
             val intermediateAlpha = look.alpha
+            val intermediateTranslationAlpha = look.translationAlpha
             val activation = launch(clock) { look.animateTo(active, alphaMs = 750, scaleMs = 800) }
             runCurrent()
             assertEquals(intermediateAlpha, look.alpha, 0.0001f)
-            clock.sendFrame(750_000_000L)
+            assertEquals(intermediateTranslationAlpha, look.translationAlpha, 0.0001f)
+            // The replacement animation takes its start time from its first frame.
+            clock.sendFrame(100_000_000L)
+            runCurrent()
+            assertEquals(intermediateAlpha, look.alpha, 0.0001f)
+            assertEquals(intermediateTranslationAlpha, look.translationAlpha, 0.0001f)
+            clock.sendFrame(475_000_000L)
+            runCurrent()
+            assertTrue(look.alpha > intermediateAlpha && look.alpha < active.alpha)
+            assertTrue(look.translationAlpha > intermediateTranslationAlpha && look.translationAlpha < active.translationAlpha)
+            clock.sendFrame(850_000_000L)
             runCurrent()
             assertEquals(active.alpha, look.alpha)
-            activation.cancel()
+            assertEquals(active.translationAlpha, look.translationAlpha)
+            clock.sendFrame(900_000_000L)
+            runCurrent()
+            assertEquals(active.scale, look.scale)
+            activation.join()
         }
 
     @Test
