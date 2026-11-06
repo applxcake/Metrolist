@@ -162,7 +162,7 @@ fun ArtistScreenHost() {
         onPlayItem = { if (it is AlbumItem) PlaylistAlbumState.playAlbum(it.id) },
         isSongLiked = PlayerState::isLiked,
         onLikeSong = PlayerState::toggleLike,
-        onBackClick = null,
+        onBackClick = { navigator.goBack() },
         onMenuClick = artistMenu::open,
         onPlayAllClick = ArtistState::playAllArtistSongs,
         onShuffleClick = ArtistState::shuffleArtistSongs,

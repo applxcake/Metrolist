@@ -46,6 +46,10 @@ The player overflow menu uses the shared artist action: one navigable artist ope
 
 ## Navigation defaults
 
+Collapsed and expanded sidebars show the same configured destinations, in the same order. Hidden items and the Listen Together master switch still control visibility. The destination list scrolls when the window is too short. The expanded sidebar uses Material's 220 dp minimum width. Its rows use a full-width Material pill for selection, hover and keyboard focus; long labels ellipsize inside it.
+
+Browse pages, including New releases, and artist pages place Back in their shared header. Search keeps its own back action. The desktop content host does not draw another button over page titles. Check French and longer labels, both sidebar states, short windows, RTL, keyboard focus, and header scrolling on New releases, other Browse pages, Artist and Search.
+
 Appearance → Navigation tabs → Default open tab selects Home, Search, or a library category, including Playlists. Home and library categories are offered only while their sidebar items are visible; Search remains available independently. Hiding the selected destination chooses the first available startup option. The sidebar edit button controls visibility and order.
 
 Changing the default clears the saved library filter so the selected category opens on the next launch. Subsequent library filter changes remain saved, matching mobile behavior.

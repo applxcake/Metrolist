@@ -104,7 +104,6 @@ import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.settings.desktopDefaultOpenTab
-import com.metrolist.shared.ui.components.DetailBackButton
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveLayout
@@ -217,20 +216,9 @@ private fun DesktopNavigationScaffold(
             )
         }
 
-    val displayedItems =
-        if (!isNavigationRail || isSidebarExpanded || LibraryState.isEditingSidebar) {
-            allItems
-        } else {
-            allItems.filter { item ->
-                item.key != NavigationId.LISTEN_TOGETHER &&
-                    item.key != NavigationId.STATISTICS &&
-                    item.key != NavigationId.HISTORY
-            }
-        }
-
     AdaptiveNavigationScaffold(
         layout = adaptiveLayout,
-        items = displayedItems,
+        items = allItems,
         selectedKey = selectedNavId,
         onSelect = { id ->
             val destination = screenForNavigationId(id) ?: return@AdaptiveNavigationScaffold
@@ -689,7 +677,6 @@ private fun StandardContentSurface(
         tonalElevation = 1.dp,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            val navigator = LocalNavigator.current
             AppContentHost(
                 route = route,
                 onSearchChange = layoutState.onSearchChange,
@@ -697,16 +684,6 @@ private fun StandardContentSurface(
                 libraryGridState = libraryGridState,
                 modifier = Modifier.fillMaxSize(),
             )
-            // Material 3: detail pages carry their own back action; top-level destinations do not.
-            if (route != navigator.state.topLevelRoute && route !is Screen.Podcast &&
-                route !is Screen.Playlist && route !is Screen.Album && route !is Screen.AutoPlaylist &&
-                route !is Screen.AboutArtist
-            ) {
-                DetailBackButton(
-                    onBackClick = { navigator.goBack() },
-                    modifier = Modifier.align(Alignment.TopStart),
-                )
-            }
             VideoMiniViewer(
                 colorScheme = colorScheme,
                 modifier =
