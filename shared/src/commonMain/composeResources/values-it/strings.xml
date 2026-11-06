@@ -418,8 +418,8 @@
     <string name="lyrics_change_on_tap_desc">Quando è attivato, puoi toccare la frase per scorrere il brano in quel punto. Se disattivato, toccare il testo non fa nulla.</string>
     <string name="lyrics_auto_scroll">Scorrimento automatico testo</string>
     <string name="lyrics_auto_scroll_desc">Fai scorrere i testi automaticamente durante la riproduzione</string>
-    <string name="lyrics_show_on_player">Testo nel lettore</string>
-    <string name="lyrics_show_on_player_desc">Mostra la linea di testo attuale sulla copertina dell\'album</string>
+    <string name="lyrics_show_on_player">Linea di testo in riproduzione</string>
+    <string name="lyrics_show_on_player_desc">Mostra la linea di testo attuale nel lettore</string>
     <string name="lyrics_display">Visualizzazione</string>
     <string name="privacy_settings_title">Privacy</string>
     <string name="sentry_reporting">Report di arresti anomali e prestazioni</string>
@@ -2411,4 +2411,11 @@
     <string name="device_connect_direct_title">Connettiti con indirizzo IP</string>
     <string name="device_connect_direct_address">Indirizzo IP e porta</string>
     <string name="device_connect_direct_hint">Questo dispositivo ascolta sulla porta %1$d. Immetti l\'IP della LAN o VPN dell\'altro dispositivo e la sua porta di ascolto come IPv4:porta o [IPv6]:porta. Confronta il codice di accoppiamento su entrambi i dispositivi.</string>
+    <string name="lyrics_translation_empty_response">Il modello non ha dato risultati. Provane un altro.</string>
+    <string name="lyrics_translation_invalid_response">Il modello ha dato una traduzione invalida. Provane un altro o reimposta il prompt.</string>
+    <string name="lyrics_translation_incomplete_response">Il modello si è fermato prima di finire la traduzione. Provane un altro.</string>
+    <string name="lyrics_translation_timeout">Traduzione scaduta. Prova di nuovo o scegli un altro modello.</string>
+    <string name="device_connect_direct_failed">Impossibile connettersi o completare l\'abbinamento. Controlla l\'indirizzo, porta di ascolto, accesso alla VPN e l\'approvazione dell\'abbinamento, quindi prova di nuovo.</string>
+    <string name="device_connect_default_device">Dispositivo di riproduzione predefinito</string>
+    <string name="device_connect_default_device_description">Inizia la riproduzione su questo dispositivo abbinato quando connesso. Scegli Nessuno per cancellare il predefinito.</string>
 </resources>
