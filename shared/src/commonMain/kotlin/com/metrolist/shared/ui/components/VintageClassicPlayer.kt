@@ -164,7 +164,7 @@ fun VintageClassicControls(
                     imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                     contentDescription = null,
                     tint = onButtonColor,
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(IconButtonDefaults.extraLargeIconSize.coerceAtMost(buttonSize)),
                 )
             }
         }

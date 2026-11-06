@@ -132,6 +132,8 @@ Android playlist and album **Shuffle** actions put the randomly selected song fi
 
 Landscape queues use the same sheet state and vertical motion as portrait, docked to the end side at up to 480 dp and half the window width. The player stays visible and interactive in the remaining space, using the existing scrolling column layout. Narrow panes show lyrics above the controls instead of beside them. Rotation preserves the queue anchor and session.
 
+Standard full-player play/pause labels use titleLarge and shrink to fit longer translations. Classic and Vintage use larger icon glyphs. Button dimensions, shapes and hit targets stay unchanged.
+
 The shared mobile Vintage player keeps previous, play/pause and next in its main control row. Full-player primary-control heights match across Standard, Classic and Vintage in each layout. Android's Vintage mini-player uses 8 dp artwork corners and playback-control spacing, with a filled secondary-container Next button. Loading, queue-end availability and Listen Together guest behavior are retained.
 
 Shared Speed Dial tiles resolve song titles through `SongMetadataState`, like other song cards. Both pinned and recommended songs reflect metadata edits while Home remains loaded, without waiting for a pin or recommendation refresh.
