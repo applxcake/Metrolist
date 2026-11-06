@@ -48,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
@@ -1971,10 +1972,9 @@ class IosPlaybackControllerTest {
                 for (playing in listOf(false, true)) {
                     val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
                     val player = MusicPlayer()
-                    val client = HttpClient(MockEngine { error("Native loading is controlled by this test") })
+                    val client = HttpClient(MockEngine { awaitCancellation() })
                     val controllerScope = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
                     val cache = IosPlaybackCache(client, controllerScope)
-                    if (admitted) player.playbackCache = cache
                     val requests = mutableListOf<AudioQuality>()
                     var invalidations = 0
                     val songs = listOf(song("capture"), song("next"))
@@ -2014,6 +2014,7 @@ class IosPlaybackControllerTest {
                     try {
                         val controller =
                             IosPlaybackController(player, resolver, database, controllerScope, persistenceDispatcher = dispatcher)
+                        if (admitted) player.playbackCache = cache
                         val load =
                             backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
                                 controller.playQueueFromListenTogether(songs, 0, "Capture")

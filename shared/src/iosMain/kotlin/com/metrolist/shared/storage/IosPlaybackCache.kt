@@ -238,31 +238,34 @@ internal class IosPlaybackCapture(
     private val remuxed =
         if (remuxOpus) {
             scope.async(Dispatchers.Default, start = CoroutineStart.LAZY) {
-                val size = source.information().second
-                require(size in MINIMUM_AUDIO_BYTES..IOS_OPUS_MAX_INPUT_BYTES) { "Opus input exceeds the remux buffer limit" }
-                source.copyComplete { _, _ -> }
-                val input = ByteArray(size.toInt())
-                var offset = 0
-                while (offset < input.size) {
-                    val bytes = source.readAt(offset.toLong(), minOf(64 * 1024, input.size - offset))
-                    check(bytes.isNotEmpty()) { "Incomplete Opus input" }
-                    bytes.copyInto(input, offset)
-                    offset += bytes.size
-                }
-                OpusMp4Remuxer.remux(input)
+                // Return failures to the loader without cancelling the cache's owner.
+                runCatching {
+                    val size = source.information().second
+                    require(size in MINIMUM_AUDIO_BYTES..IOS_OPUS_MAX_INPUT_BYTES) { "Opus input exceeds the remux buffer limit" }
+                    source.copyComplete { _, _ -> }
+                    val input = ByteArray(size.toInt())
+                    var offset = 0
+                    while (offset < input.size) {
+                        val bytes = source.readAt(offset.toLong(), minOf(64 * 1024, input.size - offset))
+                        check(bytes.isNotEmpty()) { "Incomplete Opus input" }
+                        bytes.copyInto(input, offset)
+                        offset += bytes.size
+                    }
+                    OpusMp4Remuxer.remux(input)
+                }.onFailure { if (it is CancellationException) throw it }
             }
         } else {
             null
         }
 
     internal suspend fun playbackInformation(): Pair<String?, Long> =
-        remuxed?.await()?.let { "audio/mp4" to it.size.toLong() } ?: source.information()
+        remuxed?.await()?.getOrThrow()?.let { "audio/mp4" to it.size.toLong() } ?: source.information()
 
     internal suspend fun playbackBytes(
         offset: Long,
         length: Int,
     ): ByteArray {
-        val bytes = remuxed?.await() ?: return source.readAt(offset, length)
+        val bytes = remuxed?.await()?.getOrThrow() ?: return source.readAt(offset, length)
         require(offset in 0..bytes.size.toLong() && length > 0) { "Invalid Opus byte range" }
         return bytes.copyOfRange(offset.toInt(), (offset + minOf(length.toLong(), bytes.size - offset)).toInt())
     }

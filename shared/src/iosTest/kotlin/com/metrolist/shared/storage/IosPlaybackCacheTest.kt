@@ -14,8 +14,12 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -100,8 +104,15 @@ class IosPlaybackCacheTest {
                 for (oversized in listOf(false, true)) {
                     val input = ByteArray(4096)
                     val size = if (oversized) IOS_OPUS_MAX_INPUT_BYTES + 1 else input.size.toLong()
-                    val client = HttpClient(MockEngine { respond(input, headers = headersOf(HttpHeaders.ContentLength, size.toString())) })
-                    val cache = IosPlaybackCache(client, backgroundScope)
+                    val client =
+                        HttpClient(
+                            MockEngine { request ->
+                                val responseSize = if (request.url.parameters["aac"] != null) input.size.toLong() else size
+                                respond(input, headers = headersOf(HttpHeaders.ContentLength, responseSize.toString()))
+                            },
+                        )
+                    val captureScope = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
+                    val cache = IosPlaybackCache(client, captureScope)
                     val opus =
                         PlaybackResource(
                             "song",
@@ -120,13 +131,24 @@ class IosPlaybackCacheTest {
                         } else {
                             assertFailsWith<IllegalArgumentException> { capture.playbackInformation() }
                         }
+                        assertTrue(captureScope.isActive, "A failed remux must not cancel the capture owner")
                         capture.markFailed()
                         assertNull(cache.acquire(opus.copy(url = "${opus.url}?refreshed=1")))
-                        val aac = opus.copy(itag = 140, mimeType = "audio/mp4", codecs = "mp4a.40.2", contentLengthBytes = 4096L)
+                        val aac =
+                            opus.copy(
+                                url = "${opus.url}?aac=1",
+                                itag = 140,
+                                mimeType = "audio/mp4",
+                                codecs = "mp4a.40.2",
+                                contentLengthBytes = input.size.toLong(),
+                            )
                         val recovered = assertNotNull(cache.acquire(aac))
+                        assertEquals("audio/mp4" to input.size.toLong(), recovered.playbackInformation())
+                        assertContentEquals(input, recovered.playbackBytes(0, input.size))
                         cache.release(capture)
                         cache.release(recovered)
                     } finally {
+                        captureScope.cancel()
                         cache.close()
                         client.close()
                     }
