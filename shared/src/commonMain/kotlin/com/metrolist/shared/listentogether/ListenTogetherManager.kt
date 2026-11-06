@@ -237,7 +237,7 @@ class ListenTogetherManager(
     val servers: StateFlow<List<ListenTogetherServer>> = _servers.asStateFlow()
 
     val isGuestPlaybackLocked: Boolean
-        get() = _role.value == ListenTogetherRoomRole.GUEST && _isInRoom.value
+        get() = listenTogetherControls(Settings.shared.listenTogetherEnabled, _role.value, _isInRoom.value).playbackLocked
 
     private val hasLoadedRoomTrack: Boolean
         get() {

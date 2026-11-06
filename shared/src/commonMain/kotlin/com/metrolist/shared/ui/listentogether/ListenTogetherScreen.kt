@@ -238,6 +238,7 @@ import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherServer
 import com.metrolist.shared.listentogether.ListenTogetherSuggestion
 import com.metrolist.shared.listentogether.ListenTogetherText
+import com.metrolist.shared.listentogether.listenTogetherControls
 import com.metrolist.shared.listentogether.network.RejectionReasons
 import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.TrackInfo
@@ -461,14 +462,16 @@ fun ListenTogetherSettingsScreen(
     val autoApproveJoinRequests by manager.autoApproveJoinRequests.collectAsState()
     val autoApproveSongSuggestions by manager.autoApproveSongSuggestions.collectAsState()
     val syncHostVolume by manager.syncHostVolume.collectAsState()
+    val role by manager.role.collectAsState()
+    val inRoom by manager.isInRoom.collectAsState()
     var showHelp by remember { mutableStateOf(false) }
     val enabled = Settings.shared.listenTogetherEnabled
-    val settingsEnabled = enabled && username.isNotBlank()
+    val settingsEnabled = listenTogetherControls(enabled, role, inRoom).settingsEnabled
     val builder = SettingsUiRegistryBuilder()
     builder.page(
         id = SettingsPageId.LISTEN_TOGETHER,
         title = stringResource(Res.string.listen_together),
-        subtitle = integrationStatus(enabled, username, requiresAccount = true),
+        subtitle = integrationStatus(enabled, username),
         icon = MetrolistIcons.Outlined.Headphones,
         tone = SettingsTone.BLUE,
     ) {
@@ -1421,7 +1424,7 @@ private fun ListenTogetherRoomScreen(
     onCopyText: (label: String, text: String) -> Unit,
     bottomInset: Dp,
 ) {
-    val isHost = role == ListenTogetherRoomRole.HOST
+    val isHost = listenTogetherControls(Settings.shared.listenTogetherEnabled, role, inRoom = true).canModerate
     val authenticated by manager.roomAuthenticated.collectAsState()
     val failedTrack by manager.failedRoomTrack.collectAsState()
     val submittedSuggestions by manager.submittedSuggestions.collectAsState()

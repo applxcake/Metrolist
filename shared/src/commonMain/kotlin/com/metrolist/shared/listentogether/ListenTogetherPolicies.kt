@@ -6,6 +6,23 @@ import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.TrackInfo
 import kotlin.math.abs
 
+internal data class ListenTogetherControls(
+    val settingsEnabled: Boolean,
+    val playbackLocked: Boolean,
+    val canModerate: Boolean,
+)
+
+internal fun listenTogetherControls(
+    enabled: Boolean,
+    role: ListenTogetherRoomRole,
+    inRoom: Boolean,
+): ListenTogetherControls =
+    ListenTogetherControls(
+        settingsEnabled = enabled,
+        playbackLocked = inRoom && role == ListenTogetherRoomRole.GUEST,
+        canModerate = enabled && inRoom && role == ListenTogetherRoomRole.HOST,
+    )
+
 class PlaybackRevisionFilter(
     initialRevision: Long = 0L,
 ) {

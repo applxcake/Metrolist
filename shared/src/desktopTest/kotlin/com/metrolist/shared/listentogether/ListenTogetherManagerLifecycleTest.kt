@@ -49,6 +49,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -406,6 +407,65 @@ class ListenTogetherManagerLifecycleTest {
     }
 
     @Test
+    fun localPreferencesPublishAndPersistForHostsAndGuestsWithABlankUsername() =
+        runBlocking {
+            val server = HandoffTestServer()
+            val client = loopbackClient(server.port())
+            val caller = CoroutineScope(coroutineContext + SupervisorJob())
+            val manager = handoffManager(caller, client, sessionPersistenceEnabled = false)
+            try {
+                manager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
+                assertTrue(manager.createRoom("Listener"))
+                withTimeout(5_000L.milliseconds) { manager.isInRoom.first { it } }
+                for (role in listOf(ListenTogetherRoomRole.HOST, ListenTogetherRoomRole.GUEST)) {
+                    if (role == ListenTogetherRoomRole.GUEST) manager.setGuestRoomStateForTesting()
+                    manager.setUsername("")
+                    assertEquals(role, manager.role.value)
+                    assertEquals("", manager.username.value)
+                    assertEquals("", Settings.shared.listenTogetherUsername)
+                    assertTrue(listenTogetherControls(Settings.shared.listenTogetherEnabled, role, inRoom = true).settingsEnabled)
+                    repeat(2) {
+                        val joins = !manager.autoApproveJoinRequests.value
+                        val suggestions = !manager.autoApproveSongSuggestions.value
+                        val volume = !manager.syncHostVolume.value
+                        val expected = Triple(joins, suggestions, volume)
+                        val observed =
+                            async(start = CoroutineStart.UNDISPATCHED) {
+                                combine(
+                                    manager.autoApproveJoinRequests,
+                                    manager.autoApproveSongSuggestions,
+                                    manager.syncHostVolume,
+                                    ::Triple,
+                                ).first { it == expected }
+                            }
+                        manager.setAutoApproveJoinRequests(joins)
+                        manager.setAutoApproveSongSuggestions(suggestions)
+                        manager.setSyncHostVolume(volume)
+                        assertEquals(expected, withTimeout(5_000L.milliseconds) { observed.await() })
+                        assertEquals(joins, Settings.shared.listenTogetherAutoApproveJoinRequests)
+                        assertEquals(suggestions, Settings.shared.listenTogetherAutoApproveSongSuggestions)
+                        assertEquals(volume, Settings.shared.listenTogetherSyncHostVolume)
+                    }
+                    manager.blockUser("Blocked listener")
+                    assertEquals(setOf("Blocked listener"), manager.blockedUsernames.value)
+                    assertTrue(Settings.shared.listenTogetherBlockedUsers.contains("Blocked listener"))
+                    manager.unblockUser("Blocked listener")
+                    assertTrue(manager.blockedUsernames.value.isEmpty())
+                    assertEquals("", Settings.shared.listenTogetherBlockedUsers)
+                    manager.setUsername(" Updated listener ")
+                    assertEquals("Updated listener", manager.username.value)
+                    assertEquals("Updated listener", Settings.shared.listenTogetherUsername)
+                    assertEquals(role == ListenTogetherRoomRole.GUEST, manager.isGuestPlaybackLocked)
+                }
+            } finally {
+                manager.close()
+                client.close()
+                caller.cancel()
+                server.stop()
+            }
+        }
+
+    @Test
     fun `master switch disconnects the room and blocks creation joining and restoration`() =
         runBlocking {
             val server = HandoffTestServer()
@@ -574,6 +634,14 @@ class ListenTogetherManagerLifecycleTest {
             manager.applyHostVolume(0.8f)
 
             assertEquals(0.8f, playback.lastRemoteVolume)
+
+            manager.setSyncHostVolume(false)
+            manager.applyHostVolume(0.1f)
+            assertEquals(0.8f, playback.lastRemoteVolume)
+
+            manager.setSyncHostVolume(true)
+            manager.applyHostVolume(0.2f)
+            assertEquals(0.2f, playback.lastRemoteVolume)
 
             manager.close()
             client.close()
