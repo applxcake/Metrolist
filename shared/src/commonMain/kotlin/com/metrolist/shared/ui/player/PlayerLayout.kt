@@ -114,7 +114,9 @@ import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.queue
+import com.metrolist.shared.generated.resources.repeat
 import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.small_album_art
 import com.metrolist.shared.generated.resources.song
 import com.metrolist.shared.generated.resources.unknown
@@ -123,7 +125,9 @@ import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.generated.resources.video
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.playback.LocalPlayerSession
+import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
@@ -140,6 +144,7 @@ import com.metrolist.shared.ui.components.VintageClassicControls
 import com.metrolist.shared.ui.components.VintageClassicControlsText
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
+import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.lyrics.LyricsView
@@ -181,6 +186,8 @@ internal fun TabletPlayerContent(
     sideButtonContentColor: Color,
     onNavigateToArtist: (String) -> Unit,
     onNavigateToAlbum: (String) -> Unit,
+    sleepTimerState: SleepTimerState,
+    onShowSleepTimer: () -> Unit,
     onShowLyricsMenu: () -> Unit,
     onOpenQueue: () -> Unit,
     onShowPlayerMenu: () -> Unit,
@@ -206,6 +213,8 @@ internal fun TabletPlayerContent(
     usesFullscreenThumbnail: Boolean = false,
     usesCanvasThumbnail: Boolean = false,
 ) {
+    val repeatMode = uiState.repeatMode
+    val isShuffleOn = uiState.isShuffleOn
     val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss = {})
     val isTv = LocalIsTv.current
     val hapticManager = rememberMetrolistHaptics()
@@ -566,6 +575,12 @@ internal fun TabletPlayerContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     PlayerBottomControls(
+                        sleepTimerState = sleepTimerState,
+                        onShowSleepTimer = onShowSleepTimer,
+                        isShuffleOn = isShuffleOn,
+                        onToggleShuffle = viewModel::toggleShuffle.takeUnless { playerType == PlayerType.CLASSIC },
+                        repeatMode = repeatMode,
+                        onToggleRepeat = viewModel::toggleRepeat,
                         showQueueHandle = false,
                         onOpenCast = onOpenCast,
                         isCasting = castState.isConnected,
@@ -772,6 +787,8 @@ internal fun LandscapePlayerContent(
     sideButtonContentColor: Color,
     onNavigateToArtist: (String) -> Unit,
     onNavigateToAlbum: (String) -> Unit,
+    sleepTimerState: SleepTimerState,
+    onShowSleepTimer: () -> Unit,
     onShowLyricsMenu: () -> Unit,
     onOpenQueue: () -> Unit,
     onShowPlayerMenu: () -> Unit,
@@ -797,6 +814,8 @@ internal fun LandscapePlayerContent(
     usesFullscreenThumbnail: Boolean = false,
     usesCanvasThumbnail: Boolean = false,
 ) {
+    val repeatMode = uiState.repeatMode
+    val isShuffleOn = uiState.isShuffleOn
     val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss = {})
     val isTv = LocalIsTv.current
     val hapticManager = rememberMetrolistHaptics()
@@ -1221,6 +1240,7 @@ internal fun LandscapePlayerContent(
                                                 playPauseFocusRequester = playPauseFocusRequester,
                                                 text =
                                                     VintageClassicControlsText(
+                                                        repeat = stringResource(Res.string.repeat),
                                                         previous = stringResource(Res.string.previous),
                                                         play = stringResource(Res.string.play),
                                                         pause = stringResource(Res.string.pause),
@@ -1231,7 +1251,12 @@ internal fun LandscapePlayerContent(
                                                 isPlaying = isPlaying,
                                                 isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
                                                 showLoadingIndicator = !(showVideoButton && isVideoModeResolving),
+                                                repeatMode = repeatMode,
                                                 isLiked = isLiked,
+                                                onToggleRepeat = {
+                                                    hapticManager.perform(HapticEvent.PRESS)
+                                                    viewModel.toggleRepeat()
+                                                },
                                                 onSkipPrevious = {
                                                     Logger.d("Haptics", "Trigger PlayerScreen previous click")
                                                     hapticManager.perform(HapticEvent.PRESS)
@@ -1336,6 +1361,22 @@ internal fun LandscapePlayerContent(
                     if (isClassic) {
                         VintageClassicBottomBar(
                             queueText = stringResource(Res.string.queue),
+                            sleepTimerText = stringResource(Res.string.sleep_timer),
+                            sleepTimerRemaining =
+                                sleepTimerState.remainingMs
+                                    ?.takeIf { sleepTimerState.isActive }
+                                    ?.let(::formatSleepTimerRemaining),
+                            isSleepTimerEnabled = sleepTimerState.isActive,
+                            sleepTimerDescription = sleepTimerContentDescription(sleepTimerState),
+                            onSleepTimerClick =
+                                if (!isListenTogetherGuest) {
+                                    {
+                                        hapticManager.perform(HapticEvent.PRESS)
+                                        onShowSleepTimer()
+                                    }
+                                } else {
+                                    null
+                                },
                             lyricsText = stringResource(Res.string.lyrics),
                             onQueueClick = {
                                 hapticManager.perform(HapticEvent.PRESS)
@@ -1376,6 +1417,42 @@ internal fun LandscapePlayerContent(
                                 compact = compactHeight,
                                 volume = volume,
                                 onVolumeChange = { newVolume -> playerConnection?.setVolume(newVolume) },
+                                onShuffleClick =
+                                    if (!isListenTogetherGuest) {
+                                        {
+                                            hapticManager.toggle(!isShuffleOn)
+                                            viewModel.toggleShuffle()
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                isShuffled = isShuffleOn,
+                                onRepeatClick =
+                                    {
+                                        hapticManager.perform(HapticEvent.PRESS)
+                                        viewModel.toggleRepeat()
+                                    }.takeUnless { isListenTogetherGuest },
+                                repeatMode =
+                                    when (repeatMode) {
+                                        1 -> RepeatMode.ONE
+                                        2 -> RepeatMode.ALL
+                                        else -> RepeatMode.OFF
+                                    },
+                                onSleepTimerClick =
+                                    if (!isListenTogetherGuest) {
+                                        {
+                                            hapticManager.perform(HapticEvent.PRESS)
+                                            onShowSleepTimer()
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                isSleepTimerActive = sleepTimerState.isActive,
+                                sleepTimerDisplay =
+                                    sleepTimerState.remainingMs
+                                        ?.takeIf { sleepTimerState.isActive }
+                                        ?.let(::formatSleepTimerRemaining),
+                                sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
                                 onCastClick =
                                     onOpenCast.takeIf {
                                         !isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible

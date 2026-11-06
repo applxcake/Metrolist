@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -69,6 +70,7 @@ import org.jetbrains.compose.resources.stringResource
 fun vintageOnButtonColor(buttonColor: Color): Color = if (buttonColor.luminance() > 0.5f) Color.Black else Color.White
 
 data class VintageClassicControlsText(
+    val repeat: String,
     val previous: String,
     val play: String,
     val pause: String,
@@ -78,7 +80,7 @@ data class VintageClassicControlsText(
 )
 
 /**
- * Classic Metrolist player controls: previous, a play/pause button that morphs between a
+ * Classic Metrolist player controls: repeat, previous, a play/pause button that morphs between a
  * circle (paused) and a rounded square (playing), next and like.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -87,7 +89,9 @@ fun VintageClassicControls(
     text: VintageClassicControlsText,
     isPlaying: Boolean,
     isLoading: Boolean,
+    repeatMode: Int,
     isLiked: Boolean,
+    onToggleRepeat: () -> Unit,
     onSkipPrevious: (() -> Unit)?,
     onTogglePlay: () -> Unit,
     onSkipNext: (() -> Unit)?,
@@ -116,7 +120,20 @@ fun VintageClassicControls(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Spacer(modifier = Modifier.weight(1f))
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            IconButton(
+                onClick = onToggleRepeat,
+                colors = iconColors,
+                modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape).alpha(if (repeatMode == 0) 0.5f else 1f),
+                shapes = IconButtonDefaults.shapes(),
+            ) {
+                Icon(
+                    imageVector = if (repeatMode == 1) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
+                    contentDescription = text.repeat,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
 
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
             IconButton(
@@ -311,7 +328,7 @@ private data class VintageBottomBarSpec(
 private val VintageBottomBarIconSize = 20.dp
 
 /**
- * The classic bottom row shows Queue, Cast when available, and Lyrics.
+ * The classic bottom row shows Queue, Sleep timer, Cast when available, and Lyrics.
  *
  * The labels are measured with the current font scale and language, then the bar picks the richest layout
  * that fits without overlap: icon + label, the same with tighter spacing, or icons only. Items wrap their
@@ -320,8 +337,13 @@ private val VintageBottomBarIconSize = 20.dp
 @Composable
 fun VintageClassicBottomBar(
     queueText: String,
+    sleepTimerText: String,
     lyricsText: String,
+    sleepTimerRemaining: String?,
+    isSleepTimerEnabled: Boolean,
     onQueueClick: () -> Unit,
+    onSleepTimerClick: (() -> Unit)?,
+    sleepTimerDescription: String,
     onLyricsClick: () -> Unit,
     contentColor: Color,
     modifier: Modifier = Modifier,
@@ -334,9 +356,12 @@ fun VintageClassicBottomBar(
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val castText = stringResource(Res.string.cast)
+    val sleepTimerActive = isSleepTimerEnabled && sleepTimerRemaining != null
+    val sleepLabel = if (sleepTimerActive) sleepTimerRemaining.orEmpty() else sleepTimerText
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val labels = listOfNotNull(queueText, castText.takeIf { onCastClick != null }, lyricsText)
+        val labels =
+            listOfNotNull(queueText, sleepLabel.takeIf { onSleepTimerClick != null }, castText.takeIf { onCastClick != null }, lyricsText)
         val textWidths =
             remember(labels, textStyle, density, textMeasurer) {
                 labels.map { label ->
@@ -383,6 +408,18 @@ fun VintageClassicBottomBar(
                 contentColor = contentColor,
                 onClick = onQueueClick,
             )
+            if (onSleepTimerClick != null) {
+                VintageBottomBarItem(
+                    icon = MetrolistIcons.Default.Bedtime,
+                    label = sleepLabel,
+                    // Keep the active countdown visible when other buttons hide their labels.
+                    showLabel = spec.showLabels || sleepTimerActive,
+                    spec = spec,
+                    contentColor = contentColor,
+                    onClick = onSleepTimerClick,
+                    modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = sleepTimerDescription },
+                )
+            }
             if (onCastClick != null) {
                 VintageBottomBarItem(
                     icon = if (isCasting) MetrolistIcons.Filled.Cast else MetrolistIcons.Outlined.Cast,
@@ -413,6 +450,7 @@ private fun VintageBottomBarItem(
     spec: VintageBottomBarSpec,
     contentColor: Color,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     if (showLabel) {
         TextButton(
@@ -427,7 +465,7 @@ private fun VintageBottomBarItem(
                     horizontal = if (spec.showLabels) spec.itemPadding else 6.dp,
                     vertical = 8.dp,
                 ),
-            modifier = Modifier.tvFocusHighlight(CircleShape),
+            modifier = modifier.tvFocusHighlight(CircleShape),
             shapes = ButtonDefaults.shapes(),
         ) {
             Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(VintageBottomBarIconSize))
@@ -448,7 +486,7 @@ private fun VintageBottomBarItem(
                     contentColor = contentColor,
                     disabledContentColor = contentColor.copy(alpha = 0.38f),
                 ),
-            modifier = Modifier.tvFocusHighlight(CircleShape),
+            modifier = modifier.tvFocusHighlight(CircleShape),
             shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(imageVector = icon, contentDescription = label, modifier = Modifier.size(24.dp))

@@ -158,9 +158,11 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playback_reconnecting
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.queue
+import com.metrolist.shared.generated.resources.repeat
 import com.metrolist.shared.generated.resources.seek_feedback_description
 import com.metrolist.shared.generated.resources.seek_feedback_seconds
 import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.small_album_art
 import com.metrolist.shared.generated.resources.song
 import com.metrolist.shared.generated.resources.unknown
@@ -196,6 +198,7 @@ import com.metrolist.shared.ui.components.VintageClassicControls
 import com.metrolist.shared.ui.components.VintageClassicControlsText
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.adjacentArtworkUrls
+import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.rememberBottomSheetState
@@ -476,6 +479,8 @@ fun PlayerScreen(
     val currentSong = trackPresentation.song
     val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss = {})
     val isPlaying = uiState.isPlaying
+    val repeatMode = uiState.repeatMode
+    val isShuffleOn = uiState.isShuffleOn
     val duration = uiState.duration
     val queueItems = uiState.queueItems
     val currentQueueIndex = uiState.currentQueueIndex
@@ -1121,6 +1126,8 @@ fun PlayerScreen(
                                     sideButtonContentColor = sideButtonContentColor,
                                     onNavigateToArtist = onNavigateToArtist,
                                     onNavigateToAlbum = onNavigateToAlbum,
+                                    sleepTimerState = sleepTimerState,
+                                    onShowSleepTimer = { showSleepTimerDialog = true },
                                     onShowLyricsMenu = { showLyricsMenu = true },
                                     onOpenQueue = { queueSheetState.expandSoft() },
                                     onShowPlayerMenu = { showPlayerMenu = true },
@@ -1166,6 +1173,8 @@ fun PlayerScreen(
                                     sideButtonContentColor = sideButtonContentColor,
                                     onNavigateToArtist = onNavigateToArtist,
                                     onNavigateToAlbum = onNavigateToAlbum,
+                                    sleepTimerState = sleepTimerState,
+                                    onShowSleepTimer = { showSleepTimerDialog = true },
                                     onShowLyricsMenu = { showLyricsMenu = true },
                                     onOpenQueue = { queueSheetState.expandSoft() },
                                     onShowPlayerMenu = { showPlayerMenu = true },
@@ -1906,6 +1915,7 @@ fun PlayerScreen(
                                                         playPauseFocusRequester = playPauseFocusRequester,
                                                         text =
                                                             VintageClassicControlsText(
+                                                                repeat = stringResource(Res.string.repeat),
                                                                 previous = stringResource(Res.string.previous),
                                                                 play = stringResource(Res.string.play),
                                                                 pause = stringResource(Res.string.pause),
@@ -1916,7 +1926,12 @@ fun PlayerScreen(
                                                         isPlaying = isPlaying,
                                                         isLoading = isPlaybackLoading && contentActive,
                                                         showLoadingIndicator = !hasVisibleVideoTransitionIndicator,
+                                                        repeatMode = repeatMode,
                                                         isLiked = isLiked,
+                                                        onToggleRepeat = {
+                                                            hapticManager.perform(HapticEvent.PRESS)
+                                                            viewModel.toggleRepeat()
+                                                        },
                                                         onSkipPrevious = {
                                                             Logger.d("Haptics", "Trigger PlayerScreen previous click")
                                                             hapticManager.perform(HapticEvent.PRESS)
@@ -2080,6 +2095,22 @@ fun PlayerScreen(
                                     if (playerType == PlayerType.CLASSIC) {
                                         VintageClassicBottomBar(
                                             queueText = stringResource(Res.string.queue),
+                                            sleepTimerText = stringResource(Res.string.sleep_timer),
+                                            sleepTimerRemaining =
+                                                sleepTimerState.remainingMs
+                                                    ?.takeIf { sleepTimerState.isActive }
+                                                    ?.let(::formatSleepTimerRemaining),
+                                            isSleepTimerEnabled = sleepTimerState.isActive,
+                                            sleepTimerDescription = sleepTimerContentDescription(sleepTimerState),
+                                            onSleepTimerClick =
+                                                if (!isListenTogetherGuest) {
+                                                    {
+                                                        hapticManager.perform(HapticEvent.PRESS)
+                                                        showSleepTimerDialog = true
+                                                    }
+                                                } else {
+                                                    null
+                                                },
                                             lyricsText = stringResource(Res.string.lyrics),
                                             onQueueClick = {
                                                 hapticManager.perform(HapticEvent.PRESS)
@@ -2100,6 +2131,12 @@ fun PlayerScreen(
                                         )
                                     } else {
                                         PlayerBottomControls(
+                                            sleepTimerState = sleepTimerState,
+                                            onShowSleepTimer = { showSleepTimerDialog = true },
+                                            isShuffleOn = isShuffleOn,
+                                            onToggleShuffle = viewModel::toggleShuffle,
+                                            repeatMode = repeatMode,
+                                            onToggleRepeat = viewModel::toggleRepeat,
                                             onOpenCast = openCastDialog,
                                             isCasting = castState.isConnected,
                                             navigationBarBottomPadding = navigationBarBottomPadding,
