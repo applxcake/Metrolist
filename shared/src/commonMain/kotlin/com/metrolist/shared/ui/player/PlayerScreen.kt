@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -137,14 +138,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_art
-import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.generated.resources.lyrics
@@ -183,7 +182,6 @@ import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.BottomSheetState
 import com.metrolist.shared.ui.components.COLLAPSED_ANCHOR
 import com.metrolist.shared.ui.components.CrossfadeArtwork
-import com.metrolist.shared.ui.components.Dialog
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -817,7 +815,6 @@ fun PlayerScreen(
                 }
             }
 
-            var showQueue by rememberSaveable { mutableStateOf(false) }
             val queueSession = rememberQueueSession(viewModel)
             val queueOpen by remember(queueSheetState, useLandscapeLayout) {
                 derivedStateOf { !useLandscapeLayout && queueSheetState.progress > 0f }
@@ -825,6 +822,8 @@ fun PlayerScreen(
             val queueHandlesBack by remember(queueSheetState, useLandscapeLayout) {
                 derivedStateOf { !useLandscapeLayout && queueSheetState.progress > 0.2f }
             }
+            val landscapeQueueVisible = useLandscapeLayout && !queueSheetState.isCollapsed
+            val queuePanelWidth = minOf(480.dp, screenWidth / 2)
             val queueCoversPlayer = !useLandscapeLayout && queueSheetState.isSettledExpanded
             val contentActive = playerContentState.isActive && !queueCoversPlayer
             val hasVisibleVideoTransitionIndicator =
@@ -852,16 +851,6 @@ fun PlayerScreen(
                 shrinkVertically(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
                     fadeOut(animationSpec = tween(canvasFadeDuration))
             val lyricsFullscreenTransition = updateTransition(uiState.isLyricsExpanded, label = "lyricsFullscreen")
-
-            LaunchedEffect(useLandscapeLayout) {
-                if (useLandscapeLayout && queueSheetState.progress > 0f) {
-                    showQueue = true
-                    queueSheetState.collapse(snap())
-                } else if (showQueue && !useLandscapeLayout) {
-                    showQueue = false
-                    queueSheetState.expandSoft()
-                }
-            }
 
             var playerRootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
             var playerRootHeightPx by remember { mutableFloatStateOf(0f) }
@@ -1052,7 +1041,19 @@ fun PlayerScreen(
                     }
 
                     // Main player content
-                    SharedTransitionLayout(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (queueCoversPlayer) 0f else 1f }) {
+                    SharedTransitionLayout(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .padding(end = if (landscapeQueueVisible) queuePanelWidth else 0.dp)
+                                .then(
+                                    if (landscapeQueueVisible) {
+                                        Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
+                                    } else {
+                                        Modifier
+                                    },
+                                ).graphicsLayer { alpha = if (queueCoversPlayer) 0f else 1f },
+                    ) {
                         val sharedTransitionScope = this
                         if (isFullscreen) {
                             FullscreenPlayerContent(
@@ -1076,7 +1077,7 @@ fun PlayerScreen(
                                 isCasting = castState.isConnected,
                             )
                         } else if (useLandscapeLayout) {
-                            if (useTabletLayout) {
+                            if (useTabletLayout || landscapeQueueVisible) {
                                 TabletPlayerContent(
                                     viewModel = viewModel,
                                     artworkOverlay = artworkOverlay,
@@ -1097,7 +1098,7 @@ fun PlayerScreen(
                                     onNavigateToArtist = onNavigateToArtist,
                                     onNavigateToAlbum = onNavigateToAlbum,
                                     onShowLyricsMenu = { showLyricsMenu = true },
-                                    onOpenQueue = { showQueue = true },
+                                    onOpenQueue = { queueSheetState.expandSoft() },
                                     onShowPlayerMenu = { showPlayerMenu = true },
                                     onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
                                     onShareSong = { viewModel.shareSong() },
@@ -1142,7 +1143,7 @@ fun PlayerScreen(
                                     onNavigateToArtist = onNavigateToArtist,
                                     onNavigateToAlbum = onNavigateToAlbum,
                                     onShowLyricsMenu = { showLyricsMenu = true },
-                                    onOpenQueue = { showQueue = true },
+                                    onOpenQueue = { queueSheetState.expandSoft() },
                                     onShowPlayerMenu = { showPlayerMenu = true },
                                     onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
                                     onShareSong = { viewModel.shareSong() },
@@ -2181,43 +2182,51 @@ fun PlayerScreen(
                         )
                     }
 
-                    PopupVisibility(visible = useLandscapeLayout && showQueue) {
-                        val closeDescription = stringResource(Res.string.close)
-                        Dialog(
-                            onDismissRequest = { showQueue = false },
-                            properties = DialogProperties(usePlatformDefaultWidth = false),
+                    if (useLandscapeLayout) {
+                        Box(
+                            Modifier
+                                .align(Alignment.CenterEnd)
+                                .width(queuePanelWidth)
+                                .fillMaxHeight()
+                                .windowInsetsPadding(
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End),
+                                ),
                         ) {
-                            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                                Box(
-                                    Modifier.matchParentSize().semantics { contentDescription = closeDescription }.clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                    ) { showQueue = false },
-                                )
+                            BottomSheet(
+                                state = queueSheetState,
+                                backHandlerEnabled = isPlayerBackHandlerEnabled,
+                                isDraggableWhenCollapsed = false,
+                                contentAlpha = { 1f },
+                                collapsedContent = {},
+                            ) {
                                 Surface(
-                                    modifier = Modifier.align(Alignment.CenterEnd).width(minOf(480.dp, screenWidth / 2)).fillMaxHeight(),
+                                    modifier = Modifier.fillMaxSize().blockInput(!queueSheetState.acceptsInput),
                                     shape = MaterialTheme.shapes.extraLarge,
                                 ) {
-                                    QueueScreen(
-                                        session = queueSession,
-                                        viewModel = viewModel,
-                                        onClose = { showQueue = false },
-                                        onShowSleepTimer = { showSleepTimerDialog = true },
-                                        onNavigateToAlbum = { albumId ->
-                                            showQueue = false
-                                            onNavigateToAlbum(albumId)
-                                        },
-                                        onNavigateToArtist = { artistId ->
-                                            showQueue = false
-                                            onNavigateToArtist(artistId)
-                                        },
-                                        onNavigateToListenTogether = {
-                                            showQueue = false
-                                            onNavigateToListenTogether()
-                                        },
-                                        modifier = Modifier.fillMaxSize(),
-                                        backHandlerEnabled = true,
-                                    )
+                                    Column(Modifier.fillMaxSize()) {
+                                        QueueSheetDragHandle(Modifier.align(Alignment.CenterHorizontally))
+                                        QueueScreen(
+                                            session = queueSession,
+                                            viewModel = viewModel,
+                                            onClose = { queueSheetState.collapseSoft() },
+                                            onShowSleepTimer = { showSleepTimerDialog = true },
+                                            onNavigateToAlbum = { albumId ->
+                                                queueSheetState.collapseSoft()
+                                                onNavigateToAlbum(albumId)
+                                            },
+                                            onNavigateToArtist = { artistId ->
+                                                queueSheetState.collapseSoft()
+                                                onNavigateToArtist(artistId)
+                                            },
+                                            onNavigateToListenTogether = {
+                                                queueSheetState.collapseSoft()
+                                                onNavigateToListenTogether()
+                                            },
+                                            modifier = Modifier.fillMaxWidth().weight(1f),
+                                            nestedScrollConnection = queueSheetState.preUpPostDownNestedScrollConnection,
+                                            backHandlerEnabled = isPlayerBackHandlerEnabled,
+                                        )
+                                    }
                                 }
                             }
                         }

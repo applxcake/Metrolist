@@ -221,14 +221,27 @@ internal fun TabletPlayerContent(
                 .landscapePlayerInsets(),
     ) {
         val compactHeight = maxHeight < 720.dp
+        val compactWidth = maxWidth < 600.dp
         val primaryControlSize = if (compactHeight) 64.dp else 104.dp
-        val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
+        val horizontalPadding =
+            if (compactWidth) {
+                8.dp
+            } else if (compactHeight) {
+                16.dp
+            } else {
+                LandscapePlayerHorizontalPadding
+            }
         val verticalPadding = if (compactHeight) 8.dp else LandscapePlayerVerticalPadding
         val sectionGap = if (compactHeight) 12.dp else 28.dp
-        val artworkSize = minOf(LandscapePlayerArtworkSize, (maxHeight - 460.dp).coerceAtLeast(160.dp))
+        val artworkSize =
+            minOf(
+                LandscapePlayerArtworkSize,
+                (maxHeight - 460.dp).coerceAtLeast(160.dp),
+                (maxWidth - horizontalPadding * 2).coerceAtLeast(0.dp),
+            )
         val topButtonSize = 48.dp
         val lyricsFraction by animateFloatAsState(
-            targetValue = if (uiState.isLyricsVisible) 1f else 0f,
+            targetValue = if (uiState.isLyricsVisible && !compactWidth) 1f else 0f,
             animationSpec =
                 tween(
                     durationMillis = 300,
@@ -239,8 +252,8 @@ internal fun TabletPlayerContent(
 
         val drawerWidth = (maxWidth - horizontalPadding * 2f) / 2f
         val drawerWidthPx = with(LocalDensity.current) { drawerWidth.toPx() }
-        val contentHorizontalPadding = 32.dp
-        val contentMaxWidth = if (uiState.isLyricsVisible) drawerWidth else 760.dp
+        val contentHorizontalPadding = if (compactWidth) 0.dp else 32.dp
+        val contentMaxWidth = if (uiState.isLyricsVisible && !compactWidth) drawerWidth else 760.dp
 
         Box(
             modifier =
@@ -320,7 +333,29 @@ internal fun TabletPlayerContent(
                                 }
                             }
 
-                            if (currentSong?.displayThumbnail != null || showVideoSurface) {
+                            if (compactWidth && uiState.isLyricsVisible) {
+                                LyricsViewWithPosition(
+                                    viewModel = viewModel,
+                                    lyrics = uiState.lyrics,
+                                    songwriters = uiState.lyricsSongwriters,
+                                    agents = uiState.lyricsAgents,
+                                    provider = uiState.lyricsProvider,
+                                    timingOffsetMs = uiState.lyricsOffsetMs,
+                                    onSeek = viewModel::seekToPosition,
+                                    isLoading = uiState.isLyricsLoading,
+                                    textColor = textBackgroundColor,
+                                    isCasting = castState.isConnected,
+                                    modifier = Modifier.fillMaxWidth().height(artworkSize),
+                                )
+                                if (showLyricsOffsetEditor) {
+                                    LyricsOffsetEditor(
+                                        offsetMs = uiState.lyricsOffsetMs,
+                                        onOffsetChange = onLyricsOffsetChange,
+                                        onDone = onDoneLyricsOffset,
+                                        contentColor = textBackgroundColor,
+                                    )
+                                }
+                            } else if (currentSong?.displayThumbnail != null || showVideoSurface) {
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier =
@@ -464,11 +499,11 @@ internal fun TabletPlayerContent(
                                         VintagePlayerControls(
                                             playPauseFocusRequester = playPauseFocusRequester,
                                             text = vintagePlayerControlsText(),
-                                            buttonSize = if (compactHeight) 56.dp else 88.dp,
-                                            iconSize = if (compactHeight) 42.dp else 68.dp,
+                                            buttonSize = if (compactHeight || compactWidth) 56.dp else 88.dp,
+                                            iconSize = if (compactHeight || compactWidth) 42.dp else 68.dp,
                                             playButtonSize = primaryControlSize,
                                             playIconSize = if (compactHeight) 48.dp else 84.dp,
-                                            spacing = 40.dp,
+                                            spacing = if (compactWidth) 8.dp else 40.dp,
                                             isPlaying = isPlaying,
                                             isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
                                             showLoadingIndicator = !(showVideoButton && isVideoModeResolving),
@@ -565,7 +600,7 @@ internal fun TabletPlayerContent(
                             .fillMaxSize()
                             .padding(top = 72.dp, bottom = 24.dp, end = 32.dp, start = 8.dp),
                 ) {
-                    if (uiState.isLyricsVisible || lyricsFraction > 0f) {
+                    if ((!compactWidth && uiState.isLyricsVisible) || lyricsFraction > 0f) {
                         LyricsViewWithPosition(
                             viewModel = viewModel,
                             lyrics = uiState.lyrics,
