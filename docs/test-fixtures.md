@@ -8,6 +8,8 @@ Checked-in media is synthesized with FFmpeg, not downloaded music, footage or ar
 
 `generateOpusTestFixture` embeds `opus-251.webm` in generated common test code for JVM and iOS parser/remux tests. The source fixture and its CC0 provenance stay here.
 
+`shared/src/iosTest/kotlin/com/metrolist/shared/storage/FragmentedAacFixture.kt` embeds a four-second 440 Hz stereo AAC-LC tone as Base64. FFmpeg n9.0.2 produced 18,237 bytes at 44.1 kHz with `ftyp`, `moov`, `sidx`, four `moof`/`mdat` pairs and `mfra`. FFprobe reports 4.023220 seconds. The iOS capture tests serve this fixture and the remuxed Opus control through the production SABR capture and resource loader, with no YouTube requests. `IosFragmentedAacDecodeTest` decodes it with AVAssetReader.
+
 `opus-peaks.webm` contains 2.013 seconds of distinct stereo tones with 5 ms Opus packets. Its floating-point decode exceeds full scale. The remux regression compares every float sample before integer conversion, including these peaks, pre-skip and final padding. Set `METROLIST_OPUS_WEBM` to a local mono/stereo WebM path to include a real capture in that JVM comparison. Captures stay outside git and require no network during the test.
 
 Regenerate with FFmpeg n9.0.2, from the repository root:
@@ -17,8 +19,11 @@ cd shared/src/desktopTest/resources/ffmpeg
 ffmpeg -f lavfi -i 'sine=frequency=440:sample_rate=48000:duration=2' -ac 2 -c:a libopus -b:a 128k opus-251.webm
 ffmpeg -f lavfi -i 'aevalsrc=1.1*sin(2*PI*997*t)+0.2*sin(2*PI*13001*t)|0.8*sin(2*PI*2203*t):s=48000:d=2.013' -c:a libopus -b:a 128k -frame_duration 5 -map_metadata -1 opus-peaks.webm
 ffmpeg -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=2' -ac 2 -c:a aac -b:a 128k -movflags +faststart aac-140.m4a
+ffmpeg -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=4' -ac 2 -c:a aac -b:a 32k -map_metadata -1 -movflags +dash+global_sidx -frag_duration 1000000 fragmented-aac.mp4
 ffmpeg -i aac-140.m4a -c:a copy -f hls -hls_time 1 -hls_playlist_type vod -hls_segment_filename 'hls-%d.ts' hls.m3u8
 ```
+
+Base64-encode `fragmented-aac.mp4` to regenerate the Kotlin constant, then remove the intermediate file. Keep only the Kotlin fixture in git.
 
 ## Canvas clips
 

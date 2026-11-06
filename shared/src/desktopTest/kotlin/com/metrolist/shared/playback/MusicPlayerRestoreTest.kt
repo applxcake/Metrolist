@@ -749,6 +749,117 @@ class MusicPlayerRestoreTest {
     }
 
     @Test
+    fun cancelledWarmReplacementNeverPausesTheSource() {
+        val file = Files.createTempFile("metrolist-player-warm-cancel", ".wav")
+        val output = TestPlaybackLine()
+        var created = 0
+        val player =
+            MusicPlayer(rendererFactory = { rate, channels ->
+                if (++created == 1) AudioRenderer(rate, channels, output.line) else testAudioRenderer(rate, channels)
+            })
+        try {
+            Files.write(file, silentWav(samples = 8_000 * 10))
+            val song = SongItem("id", "Title", null, emptyList(), null)
+            val original = resource(song.id, file.toString())
+            player.play(song, original)
+            assertEquals(original, player.currentPlaybackResource.value)
+            output.awaitBuffered()
+            val instance = player.currentPlaybackInstanceId
+            var current = true
+            assertFalse(
+                player.playRecovered(
+                    song,
+                    original.copy(profileId = "TVHTML5_SAMSUNG__nopo"),
+                    positionMs = 0L,
+                    resumePlayback = true,
+                    handoffPosition = {
+                        assertTrue(output.line.isRunning)
+                        current = false
+                        it
+                    },
+                    shouldCommit = { current },
+                    recoveryPlaybackInstanceId = instance,
+                    warmReplacement = true,
+                ),
+            )
+            assertSame(original, player.currentPlaybackResource.value)
+            assertEquals(instance, player.currentPlaybackInstanceId)
+            assertTrue(output.line.isRunning)
+            assertTrue(player.wantsPlayback)
+        } finally {
+            player.release()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
+    fun warmReplacementHandsOffFromAStalledSource() {
+        val file = Files.createTempFile("metrolist-player-warm-stalled", ".wav")
+        val output = TestPlaybackLine()
+        var created = 0
+        val player =
+            MusicPlayer(rendererFactory = { rate, channels ->
+                if (++created == 1) AudioRenderer(rate, channels, output.line) else testAudioRenderer(rate, channels)
+            })
+        try {
+            Files.write(file, silentWav(samples = 8_000 * 10))
+            val song = SongItem("id", "Title", null, emptyList(), null)
+            val original = resource(song.id, file.toString())
+            player.play(song, original)
+            output.awaitBuffered()
+            val fresh = original.copy(profileId = "TVHTML5_SAMSUNG__nopo")
+            assertTrue(
+                player.playRecovered(
+                    song,
+                    fresh,
+                    positionMs = 0L,
+                    resumePlayback = true,
+                    handoffPosition = { it },
+                    recoveryPlaybackInstanceId = player.currentPlaybackInstanceId,
+                    warmReplacement = true,
+                ),
+            )
+            assertEquals(fresh.profileId, player.currentPlaybackResource.value?.profileId)
+            assertTrue(player.wantsPlayback)
+        } finally {
+            player.release()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
+    fun warmReplacementPreservesThePausedSourcePosition() {
+        val file = Files.createTempFile("metrolist-player-warm-paused", ".wav")
+        lateinit var renderer: AudioRenderer
+        val player = MusicPlayer(rendererFactory = { rate, channels -> testAudioRenderer(rate, channels).also { renderer = it } })
+        try {
+            Files.write(file, silentWav())
+            val song = SongItem("id", "Title", null, emptyList(), null)
+            val original = resource(song.id, file.toString())
+            assertTrue(player.playPaused(song, original))
+            renderer.resetPosition(250L)
+            val fresh = original.copy(profileId = "TVHTML5_SAMSUNG__nopo")
+            assertTrue(
+                player.playRecovered(
+                    song,
+                    fresh,
+                    positionMs = 0L,
+                    resumePlayback = true,
+                    handoffPosition = { it },
+                    recoveryPlaybackInstanceId = player.currentPlaybackInstanceId,
+                    warmReplacement = true,
+                ),
+            )
+            assertEquals(fresh.profileId, player.currentPlaybackResource.value?.profileId)
+            assertEquals(250L, player.currentPosition.value)
+            assertFalse(player.wantsPlayback)
+        } finally {
+            player.release()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
     fun promotionPublishesQueueSongAndProgressTogetherAfterSeekAndPause() {
         val currentFile = Files.createTempFile("metrolist-player-gapless-current", ".wav")
         val nextFile = Files.createTempFile("metrolist-player-gapless-next", ".wav")

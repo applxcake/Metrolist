@@ -31,10 +31,11 @@ class IosAudioQualityTest {
                         assertEquals(listOf(Triple(quality, refresh, false)), requests)
                     }
                 }
-                val hints = ContentHints(playbackClientOverrideId = client).withIosAudioCapabilities()
+                val hints = ContentHints(playbackClientOverrideId = client, sabrFirst = true).withIosAudioCapabilities()
                 assertEquals(client, hints.playbackClientOverrideId)
                 assertTrue(hints.allowBoundedRange)
-                assertFalse(hints.allowSabr)
+                assertTrue(hints.allowSabr)
+                assertFalse(hints.sabrFirst)
                 assertFalse(hints.allowHls)
             }
         }
@@ -256,6 +257,37 @@ class IosAudioQualityTest {
                     }
                 }
                 assertEquals(listOf(Triple(AudioQuality.MP4, refresh, false)), requests)
+            }
+        }
+
+    @Test
+    fun sabrFormatsAreCapturedAndRenewalsKeepDirectClientsFirst() =
+        runTest {
+            for (quality in AudioQuality.entries) {
+                for (itag in listOf(251, 140)) {
+                    val sabr = sabrAudioResource(itag = itag)
+                    assertTrue(sabr.requiresIosAudioCapture)
+                    assertTrue(canUseIosAudioProcessingTap(sabr, sabr.url))
+                    assertEquals(
+                        sabr,
+                        resolveIosAudioResource(quality, refresh = true) { _, refresh, _ ->
+                            assertTrue(refresh)
+                            sabr
+                        },
+                    )
+                }
+            }
+            val aac = sabrAudioResource(itag = 140)
+            assertEquals(
+                aac,
+                resolveIosAudioResource(AudioQuality.HIGH, forceAac = true) { quality, _, _ ->
+                    assertEquals(AudioQuality.MP4, quality)
+                    aac
+                },
+            )
+            assertFalse(ContentHints(sabrFirst = true).withIosAudioCapabilities(allowHls = true).sabrFirst)
+            assertFailsWith<StreamResolveException> {
+                resolveIosAudioResource(AudioQuality.AUTO, forceAac = true) { _, _, _ -> sabrAudioResource() }
             }
         }
 

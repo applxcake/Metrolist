@@ -63,7 +63,9 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 @OptIn(ExperimentalSabrApi::class)
 class MusicPlayer(
@@ -605,6 +607,7 @@ class MusicPlayer(
         onPrepareFailure: (Throwable?) -> Unit = {},
         recoveryPlaybackInstanceId: Long? = null,
         replaceCurrentQueueItem: Boolean = false,
+        warmReplacement: Boolean = false,
     ): Boolean {
         val preparedResource =
             synchronized(playerLock) {
@@ -656,12 +659,13 @@ class MusicPlayer(
         var interruptedSource: AudioPlayer? = null
 
         fun resumeInterruptedSource() {
+            if (warmReplacement) return
             val source = interruptedSource ?: return
             synchronized(playerLock) {
                 if (audioPlayer === source && source.wantsPlayback) source.resume()
             }
         }
-        val targetPositionMs =
+        var targetPositionMs =
             if (handoffPosition == null) {
                 positionMs
             } else {
@@ -676,7 +680,7 @@ class MusicPlayer(
                         } else {
                             audioPlayer.let { source ->
                                 interruptedSource = source
-                                if (source.wantsPlayback) source.pauseForHandoff()
+                                if (!warmReplacement && source.wantsPlayback) source.pauseForHandoff()
                                 handoffPosition(source.getCurrentPosition())
                             }
                         }
@@ -687,13 +691,53 @@ class MusicPlayer(
                 }
                 position
             }.coerceAtLeast(0L)
-        if (targetPositionMs > 0L && !candidate.seekToAwait(targetPositionMs, RECOVERY_SEEK_TIMEOUT_MS)) {
+        val warmingReplacement = warmReplacement && interruptedSource != null
+        if (warmingReplacement) {
+            val source = interruptedSource!!
+            val ready =
+                runBlocking {
+                    withTimeoutOrNull(5_000L) {
+                        // A stalled source never reaches a target ahead of it, so hand off where it stopped.
+                        var stalled = false
+
+                        fun advancing() = source.wantsPlayback && !stalled
+                        while (shouldCommit()) {
+                            val playing = advancing()
+                            targetPositionMs = source.getCurrentPosition() + if (playing) 1_000L else 0L
+                            if (!candidate.seekToAwait(targetPositionMs, RECOVERY_SEEK_TIMEOUT_MS) || !candidate.prebuffer()) {
+                                return@withTimeoutOrNull false
+                            }
+                            var lastPositionMs = source.getCurrentPosition()
+                            var lastProgress = TimeSource.Monotonic.markNow()
+                            while (shouldCommit() && playing == advancing() && lastPositionMs < targetPositionMs - 20L) {
+                                delay(10L)
+                                val positionMs = source.getCurrentPosition()
+                                if (positionMs != lastPositionMs) {
+                                    lastPositionMs = positionMs
+                                    lastProgress = TimeSource.Monotonic.markNow()
+                                } else if (lastProgress.elapsedNow() >= WARM_REPLACEMENT_STALL) {
+                                    stalled = true
+                                }
+                            }
+                            if (!shouldCommit()) return@withTimeoutOrNull false
+                            if (playing == advancing() && abs(source.getCurrentPosition() - targetPositionMs) <= 100L) {
+                                return@withTimeoutOrNull true
+                            }
+                        }
+                        false
+                    } == true
+                }
+            if (!ready) {
+                candidate.close()
+                return false
+            }
+        } else if (targetPositionMs > 0L && !candidate.seekToAwait(targetPositionMs, RECOVERY_SEEK_TIMEOUT_MS)) {
             onPrepareFailure(candidate.prepareFailure ?: IllegalStateException("Audio seek did not become ready"))
             candidate.close()
             resumeInterruptedSource()
             return false
         }
-        if (!candidate.prebuffer()) {
+        if (!warmingReplacement && !candidate.prebuffer()) {
             onPrepareFailure(candidate.prepareFailure ?: IllegalStateException("Audio prebuffer did not become ready"))
             candidate.close()
             resumeInterruptedSource()
@@ -723,6 +767,7 @@ class MusicPlayer(
                 }
                 val old = audioPlayer
                 if (interruptedSource === old) resumeCommittedPlayback = old.wantsPlayback
+                if (warmingReplacement) old.pauseForHandoff()
                 if (recoveryPlaybackInstanceId == null) {
                     stoppedPlayback = currentPlaybackInstanceId.takeIf { it > 0L }?.let { it to old.getCurrentPosition() }
                 }
@@ -1813,6 +1858,7 @@ class MusicPlayer(
                 sabrAudioPlaybackChunks(
                     httpClient = GlobalYouTube.client,
                     bootstrap = bootstrap,
+                    tokenSupplier = sabrTokenSupplier,
                     playbackPositionMs = playbackPositionMs,
                     initialPlayerTimeMs = initialPlayerTimeMs,
                     logger = MetrolistInnerTubeLogger,

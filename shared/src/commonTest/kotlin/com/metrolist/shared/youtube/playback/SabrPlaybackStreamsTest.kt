@@ -6,13 +6,17 @@ import com.metrolist.innertubex.sabr.SabrBootstrap
 import com.metrolist.innertubex.sabr.SabrFormatId
 import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.innertubex.sabr.SabrVideoStream
+import com.metrolist.shared.playback.sabrAudioResource
+import com.metrolist.shared.playback.sabrAudioResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -21,7 +25,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalSabrApi::class)
 class SabrPlaybackStreamsTest {
     @Test
-    fun playbackFailsOnFirstResponseWithoutMediaProgress() =
+    fun playbackFailsAfterTwoResponsesWithoutMediaProgress() =
         runBlocking {
             var requests = 0
             val client =
@@ -43,9 +47,48 @@ class SabrPlaybackStreamsTest {
                     ).toList()
                 }
 
-            assertEquals(1, requests)
-            assertTrue(error.message.orEmpty().contains("no audio progress for 1 requests"))
+            assertEquals(2, requests)
+            assertTrue(error.message.orEmpty().contains("no audio progress for 2 requests"))
             client.close()
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun playbackWaitsForInitialServerBackoffBeforeAudio() =
+        runTest {
+            val audio = ByteArray(4096) { it.toByte() }
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        val response =
+                            if (++requests == 1) {
+                                // NEXT_REQUEST_POLICY with a 4800 ms backoff, as returned by WEB and MWEB.
+                                byteArrayOf(35, 3, 32, 0xc0.toByte(), 0x25)
+                            } else {
+                                sabrAudioResponse(audio)
+                            }
+                        respond(response, headers = headersOf(HttpHeaders.ContentType, "application/vnd.yt-ump"))
+                    },
+                )
+            try {
+                val responses = mutableListOf<Long>()
+                val chunks =
+                    sabrAudioPlaybackChunks(
+                        httpClient = client,
+                        bootstrap = checkNotNull(sabrAudioResource(audio.size.toLong()).sabrBootstrap),
+                        playbackPositionMs = { 0L },
+                        initialPlayerTimeMs = 0L,
+                        onResponse = { responses += it.backoffTimeMs },
+                    ).toList()
+
+                assertEquals(2, requests)
+                assertEquals(4800L, responses.first())
+                assertEquals(audio.size, chunks.sumOf { it.data.size })
+                assertTrue(testScheduler.currentTime >= 4800L)
+            } finally {
+                client.close()
+            }
         }
 
     @Test

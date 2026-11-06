@@ -325,7 +325,7 @@ internal class IosPlaybackController(
         }.stateIn(scope, SharingStarted.Eagerly, PlaybackUiState())
 
     private var resolveJob: Job? = null
-    private var aacRecoveryVideoId: String? = null
+    private val audioRecovery = IosAudioRecovery()
 
     override fun currentPositionMs(): Long = pendingPlayback.value?.startPositionMs ?: player.currentPositionMs()
 
@@ -426,18 +426,19 @@ internal class IosPlaybackController(
                 val song = player.currentSong.value ?: return@observe false
                 val instance = player.playbackInstance.value?.first
                 val generation = requestGeneration
+                val isCurrent = {
+                    requestGeneration == generation && player.playbackInstance.value?.first == instance &&
+                        player.currentPlaybackResource.value === resource && !player.isCrossfadeReportingActive.value
+                }
                 TokenlessStreamRenewal.renew(
                     resource,
                     player::currentPositionMs,
-                    isCurrent = {
-                        requestGeneration == generation && player.playbackInstance.value?.first == instance &&
-                            player.currentPlaybackResource.value === resource
-                    },
+                    isCurrent = isCurrent,
                     resolve = { override, excluded ->
                         resolveIosAudioResource(
                             iosPlaybackAudioQuality(Settings.shared.audioQuality),
                             refresh = true,
-                            forceAac = song.id == aacRecoveryVideoId,
+                            forceAac = audioRecovery.forceAac(song.id),
                         ) { quality, _, allowHls ->
                             resolver.resolveRemote(
                                 song.id,
@@ -448,11 +449,11 @@ internal class IosPlaybackController(
                                 quality,
                                 song,
                                 refresh = true,
-                                excludedProfiles = excluded,
+                                excludedProfiles = excluded + audioRecovery.excludedProfiles(song.id),
                             )
                         }
                     },
-                    replace = { fresh -> player.replacePlaybackResource(song, fresh) },
+                    replace = { fresh -> player.replacePlaybackResourceInBackground(song, fresh, isCurrent) },
                 )
             }
         }
@@ -632,7 +633,15 @@ internal class IosPlaybackController(
             }
         }
         scope.launch {
-            combine(player.currentPosition, player.duration, suggestedTracks) { pos, dur, _ -> pos to dur }.collect { (pos, dur) ->
+            var preResolveInstance: Long? = null
+            combine(player.playbackInstance, player.currentPosition, player.duration, suggestedTracks) { instance, pos, dur, _ ->
+                Triple(instance?.first, pos, dur)
+            }.collect { (instance, pos, dur) ->
+                if (preResolveInstance != instance) {
+                    preResolveJob?.cancel()
+                    preResolveKey = null
+                    preResolveInstance = instance
+                }
                 if (!inListenTogether && !sleepTimerController.isStopAfterCurrentSong && dur > 0L &&
                     (pos >= 15_000L || pos >= dur - 30_000L)
                 ) {
@@ -645,7 +654,7 @@ internal class IosPlaybackController(
                             repeatMode.value != RepeatMode.ONE && (!isFiniteQueue || canAutoLoadMore)
                         }
                     val nextQueueIndex = if (nextIndex <= queue.lastIndex) nextIndex else 0
-                    val playbackInstanceId = player.playbackInstance.value?.first ?: return@collect
+                    val playbackInstanceId = instance ?: return@collect
                     val nextSongKey = nextSong?.let { "$playbackInstanceId:$nextQueueIndex:${it.id}" }
                     if (nextSong != null && (nextQueuedSong == null || nextQueueIndex != state.value.currentQueueIndex) &&
                         nextSongKey != preResolveKey
@@ -658,7 +667,7 @@ internal class IosPlaybackController(
                                 val expectedIndex = player.currentMediaItemIndex.value
                                 val preparedQueueIndex = if (nextIndex <= state.value.queue.lastIndex) nextIndex else 0
                                 try {
-                                    val resource = resolveAudioResource(nextSong)
+                                    val resource = resolveAudioResource(nextSong, forPreload = true)
                                     currentCoroutineContext().ensureActive()
                                     if (nextQueuedSong == null) return@launch
                                     // Resumed episodes use requestPlayback instead of preload promotion.
@@ -790,6 +799,33 @@ internal class IosPlaybackController(
             }
         }
         scope.launch {
+            player.sabrPreparationFailures.collect { failure ->
+                reportSabrPreparationFailure(failure)
+                val song = player.currentSong.value ?: return@collect
+                if (song.id != failure.resource.videoId || pendingPlayback.value != null) return@collect
+                // Preload promotion changes the song without passing through requestPlayback.
+                audioRecovery.select(song.id)
+                if (!audioRecovery.retry(failure)) return@collect
+                val instance = player.playbackInstance.value?.first
+                val current = player.currentPlaybackResource.value
+                audioQualityReloadJob?.cancel()
+                audioQualityReloadJob =
+                    scope.launch {
+                        try {
+                            val fresh = resolveAudioResource(song, skipCachedAudio = true)
+                            player.replacePlaybackResourceInBackground(song, fresh) {
+                                player.playbackInstance.value?.first == instance && player.currentPlaybackResource.value === current &&
+                                    pendingPlayback.value == null
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            Logger.w("IosPlaybackController", "SABR preparation recovery failed")
+                        }
+                    }
+            }
+        }
+        scope.launch {
             player.loadError.collect { error ->
                 if (error == null) return@collect
                 // Finish the native failure callback before starting a replacement.
@@ -800,9 +836,8 @@ internal class IosPlaybackController(
                 if (pending?.isLoading == true) return@collect
                 val song = pending?.song ?: player.currentSong.value
                 if (failure != null && song != null && song.id == failure.resource.videoId &&
-                    player.currentPlaybackResource.value === failure.resource && aacRecoveryVideoId != song.id
+                    player.currentPlaybackResource.value === failure.resource && audioRecovery.also { it.select(song.id) }.retry(failure)
                 ) {
-                    aacRecoveryVideoId = song.id
                     requestPlayback(
                         song,
                         pending?.queue ?: player.songQueue.value,
@@ -1441,7 +1476,7 @@ internal class IosPlaybackController(
         startPlaying: Boolean = true,
         preserveShuffle: Boolean = true,
     ) {
-        if (aacRecoveryVideoId != song.id) aacRecoveryVideoId = null
+        audioRecovery.select(song.id)
         resolveJob?.cancel()
         audioQualityReloadJob?.cancel()
         preResolveJob?.cancel()
@@ -1452,7 +1487,7 @@ internal class IosPlaybackController(
         val previousSong = player.currentSong.value
         val failedResource = player.currentPlaybackResource.value.takeIf { player.loadError.value != null }
         val failedCaptureResource = player.audioCaptureFailure?.resource
-        player.suspendForQueueTransition()
+        player.suspendForQueueTransition(song.id)
         val pendingQueue =
             MusicQueue().apply {
                 restore(pendingPlayback.value?.queueSnapshot ?: player.queueSnapshot())
@@ -1503,15 +1538,22 @@ internal class IosPlaybackController(
                             )
                         }
                     } else {
-                        failedResource?.takeUnless { it === failedCaptureResource }?.let { failed ->
+                        failedResource?.takeUnless { it === failedCaptureResource && !it.isSabr }?.let { failed ->
                             resolver.reportPlaybackFailure(
                                 videoId = failed.videoId,
                                 clientName = failed.clientName,
-                                responseCode = null,
+                                responseCode =
+                                    player.audioCaptureFailure
+                                        ?.takeIf { it.resource === failed }
+                                        ?.cause
+                                        ?.findPlaybackHttpStatusCode(),
                                 profileId = failed.profileId,
                                 hints =
                                     (previousSong?.toContentHints(wantVideo = false) ?: ContentHints())
-                                        .withIosAudioCapabilities(allowHls = !failed.isDirectFile),
+                                        .withIosAudioCapabilities(allowHls = !failed.isDirectFile && !failed.isSabr),
+                                category =
+                                    player.audioCaptureFailure?.takeIf { it.resource === failed }?.category
+                                        ?: PlaybackFailureCategory.UNKNOWN,
                             )
                         }
                     }
@@ -1534,11 +1576,10 @@ internal class IosPlaybackController(
                     }
                     var pending = pendingPlayback.value?.takeIf { it.generation == generation } ?: return@launch
                     player.play(song, resource, startPlaying = pending.startPlaying, startPositionMs = pending.startPositionMs)
-                    if (player.loadError.value != null && player.audioCaptureFailure?.resource === resource &&
-                        aacRecoveryVideoId != song.id
-                    ) {
-                        // Keep room loads waiting for admission recovery in the same resolution job.
-                        aacRecoveryVideoId = song.id
+                    while (player.loadError.value != null) {
+                        val failure = player.audioCaptureFailure?.takeIf { it.resource === resource } ?: break
+                        if (!audioRecovery.retry(failure)) break
+                        if (resource.isSabr) reportSabrPreparationFailure(failure)
                         resource = resolveAudioResource(song, skipCachedAudio = true)
                         currentCoroutineContext().ensureActive()
                         if (generation != requestGeneration) return@launch
@@ -1593,11 +1634,26 @@ internal class IosPlaybackController(
         }
     }
 
+    private suspend fun reportSabrPreparationFailure(failure: IosAudioCaptureFailure) {
+        val resource = failure.resource
+        val song = player.songQueue.value.firstOrNull { it.id == resource.videoId }
+        resolver.reportPlaybackFailure(
+            resource.videoId,
+            resource.clientName,
+            failure.cause?.findPlaybackHttpStatusCode(),
+            resource.profileId,
+            hints = (song?.toContentHints(wantVideo = false) ?: ContentHints()).withIosAudioCapabilities(),
+            category = failure.category,
+        )
+    }
+
     private suspend fun resolveAudioResource(
         song: SongItem,
         skipCachedAudio: Boolean = false,
+        forPreload: Boolean = false,
     ): PlaybackResource {
-        if (!skipCachedAudio) {
+        val excludedProfiles = audioRecovery.excludedProfiles(song.id)
+        if (!skipCachedAudio && excludedProfiles.isEmpty()) {
             try {
                 audioStorage?.getCachedPlaybackResource(song)?.let { return it }
             } catch (error: CancellationException) {
@@ -1608,10 +1664,35 @@ internal class IosPlaybackController(
             }
         }
         val quality = iosPlaybackAudioQuality(Settings.shared.audioQuality)
-        return resolveIosAudioResource(quality, forceAac = song.id == aacRecoveryVideoId) { requestedQuality, _, allowHls ->
+        return resolveIosAudioResource(quality, forceAac = audioRecovery.forceAac(song.id)) { requestedQuality, _, allowHls ->
             val hints =
                 song.toContentHints(wantVideo = false).withIosAudioCapabilities(allowHls)
-            resolver.resolve(song.id, hints, requestedQuality, song)
+            val resource =
+                if (excludedProfiles.isEmpty()) {
+                    resolver.resolve(song.id, hints, requestedQuality, song)
+                } else {
+                    resolver.resolveRemote(
+                        song.id,
+                        hints.copy(playbackClientOverrideId = null),
+                        requestedQuality,
+                        song,
+                        refresh = true,
+                        excludedProfiles = excludedProfiles,
+                    )
+                }
+            if (forPreload && hints.playbackClientOverrideId == null) {
+                TokenlessStreamRenewal.resolveForPreload(resource) { override, excluded ->
+                    resolver.resolveRemote(
+                        song.id,
+                        hints.copy(playbackClientOverrideId = override),
+                        requestedQuality,
+                        song,
+                        excludedProfiles = excluded + excludedProfiles,
+                    )
+                }
+            } else {
+                resource
+            }
         }
     }
 

@@ -40,6 +40,7 @@ data class PlaybackResource(
     val counterpartSource: String? = null,
     val musicVideoId: String? = null,
     val allowPlaybackTrackingFallback: Boolean = false,
+    val sabrTokenSupplier: (suspend () -> ByteArray?)? = null,
 ) {
     /** The transport URL used for route checks, excluding local paths and SABR resource identifiers. */
     val networkUrl: String?

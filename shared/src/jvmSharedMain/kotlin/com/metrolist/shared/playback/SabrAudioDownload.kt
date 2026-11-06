@@ -11,8 +11,6 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -37,6 +35,7 @@ suspend fun downloadSabrAudio(
                     GlobalYouTube.client,
                     checkNotNull(current.sabrBootstrap),
                     initialPlayerTimeMs = positionMs,
+                    tokenSupplier = current.sabrTokenSupplier,
                     logger = MetrolistInnerTubeLogger,
                 ).chunks()
             },
@@ -69,27 +68,13 @@ internal suspend fun writeSabrAudio(
 ) {
     try {
         withContext(Dispatchers.IO) {
-            var written = 0L
-            if (contentLength != null && contentLength !in 1..maxBytes) throw IOException("Invalid SABR audio size")
             destination.outputStream().buffered().use { output ->
-                chunks.collect { chunk ->
-                    currentCoroutineContext().ensureActive()
-                    awaitReady()
-                    if (chunk.startRange != written || chunk.endRangeExclusive > minOf(contentLength ?: maxBytes, maxBytes)) {
-                        throw IOException("SABR audio has an invalid byte range")
-                    }
-                    if (destination.absoluteFile.parentFile!!.usableSpace <= chunk.data.size + 16L * 1024 * 1024) {
+                collectSabrAudio(chunks, contentLength, maxBytes, awaitReady = awaitReady, onProgress = onProgress) { _, bytes, length ->
+                    if (destination.absoluteFile.parentFile!!.usableSpace <= length + 16L * 1024 * 1024) {
                         throw IOException("Insufficient space for audio download")
                     }
-                    output.write(chunk.data)
-                    written += chunk.data.size
-                    onProgress(written, contentLength)
+                    output.write(bytes, 0, length)
                 }
-            }
-            currentCoroutineContext().ensureActive()
-            awaitReady()
-            if (written < 1024L || (contentLength != null && written != contentLength)) {
-                throw IncompleteAudioDownloadException("SABR audio ended before the complete file was downloaded")
             }
         }
     } catch (error: Throwable) {

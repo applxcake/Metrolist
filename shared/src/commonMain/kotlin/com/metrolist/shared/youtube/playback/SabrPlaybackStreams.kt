@@ -19,6 +19,7 @@ fun sabrAudioPlaybackChunks(
     onResponse: ((SabrResponseDiagnostics) -> Unit)? = null,
     requestRetryDelay: suspend (Long) -> Unit = { delay(it) },
     logger: InnerTubeLogger = InnerTubeLogger.NONE,
+    tokenSupplier: (suspend () -> ByteArray?)? = null,
 ): Flow<SabrChunk> =
     SabrAudioStream(
         httpClient = httpClient,
@@ -29,6 +30,8 @@ fun sabrAudioPlaybackChunks(
         requestRetryDelay = requestRetryDelay,
         initialPlayerTimeMs = initialPlayerTimeMs,
         logger = logger,
+        tokenSupplier = tokenSupplier,
     ).chunks()
 
-private const val MAX_NO_PROGRESS_REQUESTS = 1
+// The first response can request a backoff before it supplies audio.
+private const val MAX_NO_PROGRESS_REQUESTS = 2

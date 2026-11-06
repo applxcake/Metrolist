@@ -1,5 +1,6 @@
 package com.metrolist.shared.storage
 
+import com.metrolist.shared.playback.fetchSabrAudio
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.client.HttpClient
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -39,11 +40,11 @@ internal class ReadThroughAudio(
     private val chunkSize = resource.rangeChunkSizeBytes.coerceIn(1L, AUDIO_RANGE_BYTES)
     private var total = resource.contentLengthBytes?.takeIf { it > 0L }
     private var mimeType = resource.mimeType
-    private var wholeResponse = false
+    private var wholeResponse = resource.isSabr
     private var closed = false
     private var acceptingRequests = true
 
-    val reservation: Long get() = synchronized(lock) { total ?: maxBytes }
+    val reservation: Long get() = synchronized(lock) { if (closed) 0L else total ?: maxBytes }
 
     val pendingBytes: Long
         get() =
@@ -107,7 +108,7 @@ internal class ReadThroughAudio(
         while (offset < size) {
             check(mayContinue()) { "Playback cache publication was invalidated" }
             request(offset).result.await()
-            offset += minOf(chunkSize, size - offset)
+            offset += if (wholeResponse) size - offset else minOf(chunkSize, size - offset)
         }
         val type =
             synchronized(lock) {
@@ -159,36 +160,44 @@ internal class ReadThroughAudio(
                         slots.withPermit {
                             val expected = synchronized(lock) { total }
                             val currentResource = resourceForRequest().copy(rangeChunkSizeBytes = chunkSize)
+                            val writeBytes: suspend (Long, ByteArray, Int) -> Unit = { position, bytes, length ->
+                                val context = currentCoroutineContext()
+                                synchronized(lock) {
+                                    context.ensureActive()
+                                    check(!closed)
+                                    write(position, bytes, length)
+                                    writtenEnds[start] = maxOf(writtenEnds[start] ?: start, position + length)
+                                    request.availableEnd = position + length
+                                    changes.value++
+                                }
+                            }
                             val result =
-                                fetchAudioRange(
-                                    client,
-                                    currentResource,
-                                    start,
-                                    expected,
-                                    maxBytes,
-                                    onResponse = { mime, size, partial ->
-                                        // AVFoundation needs a length before decoding; leave unbounded streams to native HTTPS.
-                                        checkNotNull(size) { "Playback capture requires an audio length" }
-                                        val context = currentCoroutineContext()
-                                        synchronized(lock) {
-                                            context.ensureActive()
-                                            check(!closed)
-                                            if (start == 0L) wholeResponse = !partial
-                                            mimeType = mime ?: mimeType
-                                            total = size
-                                            request.metadata.complete(mimeType to size)
-                                        }
-                                    },
-                                ) { position, bytes, length ->
-                                    val context = currentCoroutineContext()
-                                    synchronized(lock) {
-                                        context.ensureActive()
-                                        check(!closed)
-                                        write(position, bytes, length)
-                                        writtenEnds[start] = maxOf(writtenEnds[start] ?: start, position + length)
-                                        request.availableEnd = position + length
-                                        changes.value++
-                                    }
+                                if (currentResource.isSabr) {
+                                    // shortcut: prepare the whole SABR file, use progressive fragments when startup latency requires it.
+                                    val size = fetchSabrAudio(client, currentResource, maxBytes, write = writeBytes)
+                                    AudioRangeResult(currentResource.mimeType, size, size, partial = false)
+                                } else {
+                                    fetchAudioRange(
+                                        client,
+                                        currentResource,
+                                        start,
+                                        expected,
+                                        maxBytes,
+                                        onResponse = { mime, size, partial ->
+                                            // AVFoundation needs a length before decoding; leave unbounded streams to native HTTPS.
+                                            checkNotNull(size) { "Playback capture requires an audio length" }
+                                            val context = currentCoroutineContext()
+                                            synchronized(lock) {
+                                                context.ensureActive()
+                                                check(!closed)
+                                                if (start == 0L) wholeResponse = !partial
+                                                mimeType = mime ?: mimeType
+                                                total = size
+                                                request.metadata.complete(mimeType to size)
+                                            }
+                                        },
+                                        write = writeBytes,
+                                    )
                                 }
                             synchronized(lock) {
                                 check(isCompleteAudioDownload(result.total, total)) { "Captured audio length does not match" }
