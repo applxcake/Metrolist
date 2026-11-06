@@ -28,7 +28,8 @@ def main():
     assert callers, "No iOS workflow callers checked"
 
     verify = (repository / ".github/workflows/build-ios.yml").read_text()
-    assert "      upload-artifact: ${{ github.event_name == 'workflow_dispatch' }}" in verify
+    assert "      upload-artifact: ${{ github.event_name == 'workflow_dispatch' && !inputs.pixeldrain }}" in verify
+    assert "      upload-pixeldrain: ${{ github.event_name == 'workflow_dispatch' && inputs.pixeldrain }}" in verify
     assert verify.count("      - '.github/workflows/tester-release.yml'") == 2
     # PRs compile iOS Kotlin on Linux; the macOS simulator job runs on PRs only for iOS-specific changes.
     compile_job = verify.split("  compile:\n", 1)[1].split("\n  build:\n", 1)[0]
@@ -73,12 +74,12 @@ def main():
     reusable_purged = "\n".join(line for line in reusable.splitlines() if not line.lstrip().startswith("#"))
     assert 'if: inputs.staging-release-tag != \'\'' in reusable_purged
     assert 'gh release upload "$STAGING_RELEASE_TAG" dist/Metrolist.ipa' in reusable_purged
-    assert "if: inputs.build-ipa || inputs.upload-artifact || inputs.staging-release-tag != ''" in reusable_purged
+    assert "if: inputs.build-ipa || inputs.upload-artifact || inputs.upload-pixeldrain || inputs.staging-release-tag != ''" in reusable_purged
     assert "Build iOS Simulator" not in reusable_purged
     test_job = reusable_purged.split("  build-ios:\n", 1)[1].split("  package-ios:\n", 1)[0]
     package_job = reusable_purged.split("  package-ios:\n", 1)[1]
     assert "    needs:" not in package_job, "Packaging must run alongside backend tests"
-    assert "    if: inputs.build-ipa || inputs.upload-artifact || inputs.staging-release-tag != ''" in package_job
+    assert "    if: inputs.build-ipa || inputs.upload-artifact || inputs.upload-pixeldrain || inputs.staging-release-tag != ''" in package_job
     assert "      - name: Validate Compose resources" in test_job
     assert "      - name: Validate build script" in test_job
     assert "      - name: Validate Swift Syntax" in test_job
