@@ -39,11 +39,13 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.explicit
 import com.metrolist.shared.generated.resources.show_less
 import com.metrolist.shared.generated.resources.show_more
+import com.metrolist.shared.ui.components.AutoPlaylistThumbnail
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.isAutoPlaylistIcon
 import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -120,7 +122,9 @@ fun ExpressiveMediaMenuHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (thumbnail != null) {
+        if (thumbnail.isAutoPlaylistIcon()) {
+            AutoPlaylistThumbnail(thumbnail, Modifier.size(64.dp), RoundedCornerShape(8.dp))
+        } else if (thumbnail != null) {
             AsyncImage(
                 url = thumbnail,
                 contentDescription = null,

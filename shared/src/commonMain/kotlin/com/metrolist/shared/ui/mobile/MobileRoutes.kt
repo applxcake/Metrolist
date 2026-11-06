@@ -3,6 +3,7 @@ package com.metrolist.shared.ui.mobile
 import com.metrolist.shared.listentogether.parseListenTogetherInvitation
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.YTItem
@@ -107,7 +108,10 @@ internal fun routeForMobileItem(item: YTItem): MobileRoute? =
         }
 
         is PlaylistItem -> {
+            val builtin = BuiltinPlaylist.fromId(item.id)
             when {
+                builtin == BuiltinPlaylist.HISTORY -> MobileRoute.History
+                builtin?.collectionType != null -> MobileRoute.SongCollection(builtin.collectionType, item.title)
                 item.id.startsWith("MPSP") -> MobileRoute.Podcast(item.id, item.title)
                 item.isLocal -> MobileRoute.SongCollection("local", item.title, item.id)
                 item.id.isLikedMusicPlaylistId() -> MobileRoute.SongCollection("liked", item.title)

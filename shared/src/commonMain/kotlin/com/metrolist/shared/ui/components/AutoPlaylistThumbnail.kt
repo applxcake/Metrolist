@@ -60,6 +60,14 @@ private fun autoPlaylistIconStyle(iconIdentifier: String?): Triple<ImageVector, 
             )
         }
 
+        "auto_playlist_icon_history" -> {
+            Triple(MetrolistIcons.Outlined.History, colorScheme.onSurfaceVariant, colorScheme.surfaceVariant)
+        }
+
+        "auto_playlist_icon_podcasts" -> {
+            Triple(MetrolistIcons.Outlined.Podcasts, colorScheme.onTertiaryContainer, colorScheme.tertiaryContainer)
+        }
+
         AUTO_PLAYLIST_ICON_DOWNLOADED -> {
             Triple(
                 MetrolistIcons.Outlined.Download,

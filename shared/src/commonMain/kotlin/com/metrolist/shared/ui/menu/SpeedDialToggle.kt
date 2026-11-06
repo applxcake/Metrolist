@@ -8,6 +8,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.speedDialItemId
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 
 class SpeedDialToggle(
@@ -23,10 +25,11 @@ fun rememberSpeedDialToggle(
     val dao = remember(database) { database.speedDialDao() }
     val pinnedItems by remember(dao) { dao.getAll() }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
-    val isPinned = pinnedItems.any { it.id == item.id }
+    val isPinned = pinnedItems.any { speedDialItemId(it.id) == speedDialItemId(item.id) }
     return remember(item, isPinned, dao, scope) {
         SpeedDialToggle(isPinned) {
-            scope.launch {
+            // Finish the pin write when dismissing the menu cancels its scope.
+            scope.launch(NonCancellable) {
                 if (isPinned) dao.unpin(item.id) else dao.pin(SpeedDialItem.fromYTItem(item))
             }
         }

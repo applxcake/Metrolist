@@ -6,6 +6,8 @@ import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.history_playlist_monthly
 import com.metrolist.shared.generated.resources.history_playlist_weekly
+import com.metrolist.shared.model.BuiltinPlaylist
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.settings.Settings
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -38,6 +40,11 @@ internal enum class HistoryPlaylistPeriod(
 }
 
 fun isHistoryPlaylistId(id: String): Boolean = HistoryPlaylistPeriod.entries.any { it.playlistId == id }
+
+suspend fun emptyHistoryPlaylist(id: String): PlaylistItem? {
+    val builtin = BuiltinPlaylist.fromId(id)?.takeIf { it.collectionType == null } ?: return null
+    return builtin.playlist(getString(builtin.title)).copy(thumbnail = null, songCount = "0")
+}
 
 internal suspend fun MusicDatabase.refreshHistoryPlaylists(nowMs: Long = Clock.System.now().toEpochMilliseconds()) {
     if (!Settings.shared.historyPlaylistsEnabled) {

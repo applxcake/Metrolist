@@ -22,6 +22,7 @@ import com.metrolist.shared.db.updateHistorySong
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.delete_failed
 import com.metrolist.shared.generated.resources.error
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SongItem
@@ -30,6 +31,7 @@ import com.metrolist.shared.model.defaultDirection
 import com.metrolist.shared.model.filterAndSortHistory
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.menu.BuiltinPlaylistMenuButton
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.screens.HistoryContent
 import kotlinx.coroutines.CancellationException
@@ -176,6 +178,7 @@ internal fun MobileHistoryScreen(
     }
 
     HistoryContent(
+        headerActions = { BuiltinPlaylistMenuButton(BuiltinPlaylist.HISTORY, database) },
         entries = entries,
         displayedEntries = displayedEntries,
         query = query,

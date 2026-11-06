@@ -93,9 +93,11 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.ui.components.AutoPlaylistThumbnail
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionIcon
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.isAutoPlaylistIcon
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -447,7 +449,9 @@ private fun MediaContextMenuHeader(
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
-                if (thumbnail != null) {
+                if (thumbnail.isAutoPlaylistIcon()) {
+                    AutoPlaylistThumbnail(thumbnail, Modifier.fillMaxSize())
+                } else if (thumbnail != null) {
                     AsyncImage(
                         url = thumbnail,
                         contentDescription = null,

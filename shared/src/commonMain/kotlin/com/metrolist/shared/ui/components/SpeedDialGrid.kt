@@ -386,6 +386,7 @@ fun SpeedDialGridItem(
     enabled: Boolean = true,
     rollHighlight: Float = 0f,
 ) {
+    val displayItem = if (item is PlaylistItem) localizedBuiltinPlaylist(item) else item
     val shape = RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp))
     val artworkShape =
         when (item) {
@@ -425,9 +426,11 @@ fun SpeedDialGridItem(
                     onLongClick = onShowMenu,
                 ).onSecondaryClick(onShowSecondaryMenu ?: onShowMenu),
     ) {
-        if (item.thumbnail != null) {
+        if (displayItem.thumbnail.isAutoPlaylistIcon()) {
+            AutoPlaylistThumbnail(displayItem.thumbnail, Modifier.fillMaxSize(), artworkShape)
+        } else if (displayItem.thumbnail != null) {
             AsyncImage(
-                url = item.displayThumbnailUrl,
+                url = displayItem.displayThumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().clip(artworkShape),
@@ -473,7 +476,7 @@ fun SpeedDialGridItem(
                 ExplicitBadge()
             }
             Text(
-                text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.title,
+                text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: displayItem.title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
                 color = Color.White,

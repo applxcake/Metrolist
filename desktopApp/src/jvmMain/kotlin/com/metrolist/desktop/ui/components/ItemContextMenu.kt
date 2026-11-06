@@ -143,6 +143,7 @@ import com.metrolist.shared.generated.resources.view_podcast
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
@@ -150,6 +151,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.editSongMetadata
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.model.speedDialItemId
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -161,6 +163,7 @@ import com.metrolist.shared.ui.components.Material3MenuItemData
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.localizedBuiltinPlaylist
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.CursorContextMenuState
 import com.metrolist.shared.ui.menu.CursorDropdownMenu
@@ -417,6 +420,7 @@ fun PlaylistContextMenu(
     fallbackIcon: ImageVector? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
 ) {
+    val playlist = localizedBuiltinPlaylist(playlist)
     var showExportDialog by remember(playlist.id) { mutableStateOf(false) }
     val removal = remember(playlist.id) { DownloadRemovalState() }
     val isDownloadedCollection = playlist.id == "auto:downloaded"
@@ -424,7 +428,18 @@ fun PlaylistContextMenu(
         if (isDownloadedCollection && songs.isEmpty()) LibraryState.downloadedFiles.map { it.toSongItem() } else songs
     MediaContextMenu(expanded = expanded, offset = offset, onDismiss = onDismiss) {
         val playback = LocalPlaybackController.current
-        val isPinned = playlist.id in HomeState.uiState.speedDialPinnedIds
+        val isPinned = HomeState.uiState.speedDialPinnedIds.any { speedDialItemId(it) == speedDialItemId(playlist.id) }
+        val builtin = BuiltinPlaylist.fromId(playlist.id)
+        if (builtin in setOf(BuiltinPlaylist.HISTORY, BuiltinPlaylist.NEW_EPISODES, BuiltinPlaylist.SAVED_EPISODES)) {
+            return@MediaContextMenu playlistMediaMenuModel(
+                playlist = playlist,
+                onDismiss = onDismiss,
+                isPinned = isPinned,
+                onTogglePin = {
+                    if (isPinned) HomeState.unpinSpeedDialItem(playlist.id) else HomeState.pinSpeedDialItem(playlist)
+                },
+            )
+        }
         val isAuto = playlist.id.startsWith("auto:")
         val isLocal = playlist.isLocal || isAuto
         val loadedSongs = actionSongs.takeIf { it.isNotEmpty() }
@@ -470,7 +485,6 @@ fun PlaylistContextMenu(
             onDismiss = onDismiss,
             isPinned = isPinned,
             fallbackIcon = fallbackIcon,
-            showPinAction = !isAuto,
             downloadState = downloadState,
             downloadProgress = downloadProgress,
             onPlay = playbackActions::play,

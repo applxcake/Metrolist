@@ -11,6 +11,7 @@ import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.Transaction
 import com.metrolist.shared.db.entities.SpeedDialItem
+import com.metrolist.shared.model.speedDialItemId
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -48,15 +49,15 @@ interface SpeedDialDao {
     @Transaction
     suspend fun pin(item: SpeedDialItem) {
         val current = getAllOnce()
-        val existing = current.firstOrNull { it.id == item.id }
+        val existing = current.firstOrNull { speedDialItemId(it.id) == speedDialItemId(item.id) }
         if (existing == null && current.size >= MAX_PINNED_ITEMS) return
         val updated =
             if (existing == null) {
                 current + item
             } else {
                 current.map { stored ->
-                    if (stored.id == item.id) {
-                        item.copy(index = stored.index, createDate = stored.createDate)
+                    if (stored.id == existing.id) {
+                        item.copy(id = stored.id, index = stored.index, createDate = stored.createDate)
                     } else {
                         stored
                     }
@@ -67,8 +68,10 @@ interface SpeedDialDao {
 
     @Transaction
     suspend fun unpin(id: String) {
-        val updated = getAllOnce().filterNot { it.id == id }
-        delete(id)
+        val current = getAllOnce()
+        val removed = current.filter { speedDialItemId(it.id) == speedDialItemId(id) }
+        val updated = current - removed.toSet()
+        removed.forEach { delete(it.id) }
         writeOrder(updated)
     }
 
@@ -87,7 +90,7 @@ interface SpeedDialDao {
         offset: Int,
     ) {
         val current = getAllOnce()
-        val fromIndex = current.indexOfFirst { it.id == id }
+        val fromIndex = current.indexOfFirst { speedDialItemId(it.id) == speedDialItemId(id) }
         if (fromIndex == -1) return
         val toIndex = (fromIndex + offset).coerceIn(current.indices)
         if (fromIndex == toIndex) return

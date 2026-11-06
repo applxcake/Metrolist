@@ -116,6 +116,7 @@ import com.metrolist.shared.generated.resources.unpin_from_speed_dial
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
@@ -133,6 +134,7 @@ import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.BuiltinPlaylistMenu
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.navigation.Screen
@@ -580,23 +582,27 @@ fun HomeScreen(
             }
 
             is PlaylistItem -> {
-                PlaylistMenu(
-                    playlist = item,
-                    onDismiss = { selectedMenuItem = null },
-                    onPlay = { playerConnection?.playPlaylist(item.id, item.title) },
-                    onShuffle = {
-                        playerConnection?.playPlaylist(item.id, item.title, shuffle = true)
-                    },
-                    onShare = {
-                        share(
-                            "https://music.youtube.com/playlist?list=${item.id.removePrefix("VL")}",
-                            sharePlaylistText,
-                        )
-                    },
-                    onPlayNext = { queueCollection(item, playNext = true) },
-                    onAddToQueue = { queueCollection(item, playNext = false) },
-                    onExport = { exportItem = item },
-                )
+                if (item.id.startsWith("auto:") && BuiltinPlaylist.fromId(item.id) != null) {
+                    BuiltinPlaylistMenu(item, database) { selectedMenuItem = null }
+                } else {
+                    PlaylistMenu(
+                        playlist = item,
+                        onDismiss = { selectedMenuItem = null },
+                        onPlay = { playerConnection?.playPlaylist(item.id, item.title) },
+                        onShuffle = {
+                            playerConnection?.playPlaylist(item.id, item.title, shuffle = true)
+                        },
+                        onShare = {
+                            share(
+                                "https://music.youtube.com/playlist?list=${item.id.removePrefix("VL")}",
+                                sharePlaylistText,
+                            )
+                        },
+                        onPlayNext = { queueCollection(item, playNext = true) },
+                        onAddToQueue = { queueCollection(item, playNext = false) },
+                        onExport = { exportItem = item },
+                    )
+                }
             }
 
             is AlbumItem -> {

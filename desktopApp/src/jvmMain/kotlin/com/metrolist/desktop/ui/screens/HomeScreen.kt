@@ -24,9 +24,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.BrowseState
 import com.metrolist.desktop.state.content.HomeState
+import com.metrolist.desktop.state.content.LibraryState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.content.PodcastState
 import com.metrolist.desktop.state.playback.PlayerState
@@ -47,6 +49,7 @@ import com.metrolist.shared.generated.resources.unpin_from_speed_dial
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
@@ -60,6 +63,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.homeContentText
 import com.metrolist.shared.ui.theme.MdSpacing
@@ -267,12 +271,40 @@ fun HomeScreen() {
 
 private fun openHomeItem(item: YTItem) {
     when (item) {
-        is SongItem -> PlayerState.playTrack(item)
-        is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
-        is ArtistItem -> ArtistState.fetchArtistData(item.id)
-        is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
-        is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)
-        is PodcastItem -> PodcastState.fetch(item.id)
-        is EpisodeItem -> PlayerState.playTrack(item.toSongItem())
+        is SongItem -> {
+            PlayerState.playTrack(item)
+        }
+
+        is AlbumItem -> {
+            PlaylistAlbumState.fetchAlbumData(item.id)
+        }
+
+        is ArtistItem -> {
+            ArtistState.fetchArtistData(item.id)
+        }
+
+        is PlaylistItem -> {
+            val builtin = BuiltinPlaylist.fromId(item.id)
+            val collectionType = builtin?.collectionType
+            when {
+                builtin == BuiltinPlaylist.HISTORY -> DesktopNavigation.navigate(Screen.History)
+                builtin == BuiltinPlaylist.NEW_EPISODES -> BrowseState.fetchBrowseData("VLRDPN", title = item.title)
+                builtin == BuiltinPlaylist.SAVED_EPISODES -> BrowseState.fetchBrowseData("VLSE", title = item.title)
+                collectionType != null -> LibraryState.navigateToAutoPlaylist(collectionType)
+                else -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
+            }
+        }
+
+        is BrowseItem -> {
+            BrowseState.fetchBrowseData(item.id, item.params, item.title)
+        }
+
+        is PodcastItem -> {
+            PodcastState.fetch(item.id)
+        }
+
+        is EpisodeItem -> {
+            PlayerState.playTrack(item.toSongItem())
+        }
     }
 }

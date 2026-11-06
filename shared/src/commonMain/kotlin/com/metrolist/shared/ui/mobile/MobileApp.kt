@@ -464,7 +464,7 @@ fun MobileApp(
     val isOffline = !playbackNetworkState.connected
     val isHomeItemEnabled: (YTItem) -> Boolean = { item ->
         (!isOffline || item.isAvailableOffline(cachedSongIds)) &&
-            (item is SongItem || item is EpisodeItem || item.mobileBrowseDestination() != null)
+            (item is SongItem || item is EpisodeItem || routeForMobileItem(item) != null)
     }
 
     val shouldOfferContinuePlayback =
@@ -1184,6 +1184,7 @@ fun MobileApp(
 
                             MobileRoute.Library -> {
                                 MobileLibrary(
+                                    database = database,
                                     viewModel = libraryViewModel,
                                     playbackController = playbackController,
                                     onItemClick = ::openItem,

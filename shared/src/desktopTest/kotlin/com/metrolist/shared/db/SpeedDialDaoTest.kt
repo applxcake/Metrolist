@@ -1,14 +1,81 @@
 package com.metrolist.shared.db
 
 import com.metrolist.shared.db.entities.SpeedDialItem
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.canonicalHomeItemId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 class SpeedDialDaoTest {
+    @Test
+    fun builtinPinsSurviveReopenAndResolveWithoutCollectionRows() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-builtin-pins", ".db")
+            Files.deleteIfExists(path)
+            var database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                BuiltinPlaylist.entries.forEach { builtin ->
+                    database.speedDialDao().pin(SpeedDialItem.fromYTItem(builtin.playlist("Stored title")))
+                }
+                val before = database.speedDialDao().getAllOnce()
+                assertEquals(BuiltinPlaylist.entries.map { it.id }, before.map { it.id })
+                database.close()
+                database = getDesktopDatabaseBuilder(path.toFile()).build()
+
+                assertEquals(before, database.speedDialDao().getAllOnce())
+                database.speedDialDao().getAllOnce().forEach { pin ->
+                    val builtin = BuiltinPlaylist.fromId(pin.id)!!
+                    val localizedTitle = getString(builtin.title)
+                    val item = builtin.resolve(pin.toYTItem() as PlaylistItem, localizedTitle)
+                    assertEquals(builtin.id, item.id)
+                    assertEquals(localizedTitle, item.title)
+                    assertNotEquals(pin.title, item.title)
+                    assertEquals(builtin.icon, item.thumbnail)
+                    assertEquals(builtin.collectionType == null, item.isLocal)
+                    if (builtin.collectionType == null) {
+                        assertEquals(builtin.playlist(localizedTitle).copy(thumbnail = null, songCount = "0"), emptyHistoryPlaylist(pin.id))
+                    }
+                }
+                val requested = mutableListOf<String>()
+                database.refreshSpeedDialArtwork { id ->
+                    requested += id
+                    null
+                }
+                assertEquals(emptyList(), requested)
+
+                before.forEach { database.speedDialDao().unpin(it.id) }
+                assertEquals(emptyList(), database.speedDialDao().getAllOnce())
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun builtinAliasesReuseAndUnpinExistingPins() =
+        withDatabase { database ->
+            val dao = database.speedDialDao()
+            val old = SpeedDialItem.fromYTItem(PlaylistItem("VLLM", "Account title", "old.jpg"))
+            dao.pin(old)
+            dao.pin(SpeedDialItem.fromYTItem(BuiltinPlaylist.LIKED.playlist("Current title")))
+
+            val pins = dao.getAllOnce()
+            assertEquals(1, pins.size)
+            assertEquals(old.id, pins.single().id)
+            assertEquals(old.createDate, pins.single().createDate)
+            assertEquals("Current title", pins.single().title)
+            assertEquals(BuiltinPlaylist.LIKED.id, canonicalHomeItemId(pins.single().toYTItem()))
+
+            dao.unpin(BuiltinPlaylist.LIKED.id)
+            assertEquals(emptyList(), dao.getAllOnce())
+        }
+
     @Test
     fun refreshRepairsMissingAndExpiredArtworkWithoutChangingPins() =
         withDatabase { database ->

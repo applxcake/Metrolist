@@ -27,6 +27,8 @@ Song, queue and player menus share the confirmed Delete upload action for signed
 
 The Swift iOS host does not define separate media context menus. It mounts `MobileApp`, whose item and player menus already live in common code. TV queue controls also remain in common code with their remote-control interaction model. Lyrics editors, artwork-card overflow entry points and account menus are separate from this consolidation.
 
+Built-in collections use the existing Speed Dial pin action and playlist rows. They include Liked songs, Downloaded, My top 100, Cached, Uploaded, New episodes, Episodes for later, History, and the weekly and monthly history playlists. Shortcut IDs resolve to their Library destinations. Tiles resolve their titles from resources and use collection covers or existing icons, including when a collection is empty or the user is signed out. Account playlist aliases share pin state with the corresponding shortcut. Desktop Home keeps these pins in Speed Dial while continuing to exclude library and local sections elsewhere.
+
 Desktop menu hosts capture presses with the shared `contextMenuAnchor` modifier, which converts local pointer positions to window coordinates before child click handlers run. Every menu state opened by a host must use that capture, including separate header and item states. Artist shelves share one item state for songs, videos, albums, playlists, related artists, podcasts and episodes.
 
 On Android and desktop, About Artist photos open a full-screen viewer with Share and Download actions and a link to the photo's Last.fm page when available. These actions belong to the viewer. The shared iOS host retains gallery-only behavior.
