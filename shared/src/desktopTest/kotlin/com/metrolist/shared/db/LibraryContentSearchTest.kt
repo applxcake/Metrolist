@@ -45,6 +45,7 @@ class LibraryContentSearchTest {
                     dao.upsert(SongEntity("episode", "Podcast episode", isEpisode = true, inLibrary = now))
                 }
                 val viewModel = LibraryViewModel(CoroutineScope(coroutineContext + job), database)
+                viewModel.setActive(true)
                 val initial =
                     viewModel.uiState
                         .first { state ->
@@ -89,6 +90,7 @@ class LibraryContentSearchTest {
                     }
                 }
                 val viewModel = LibraryViewModel(CoroutineScope(coroutineContext + job), database)
+                viewModel.setActive(true)
                 viewModel.setSearchQuery("Matching")
                 viewModel.contentMatchedSongs.first { it.size == 200 }
                 delay(400)

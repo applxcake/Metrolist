@@ -9,9 +9,12 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
-suspend fun MusicDatabase.refreshUploadedSongs(repository: YouTubeRepository): List<SongItem> {
+suspend fun MusicDatabase.refreshUploadedSongs(
+    repository: YouTubeRepository,
+    force: Boolean = false,
+): List<SongItem> {
     check(repository.canManagePlaylists()) { "Upload refresh requires a signed-in account" }
-    val songs = repository.getLibraryUploadSongsResult(limit = null).getOrThrow()
+    val songs = repository.getLibraryUploadSongsResult(limit = null, force = force).getOrThrow()
     synchronizeUploadedSongs(songs)
     return dao().uploadedSongsByNameAsc().first().map { it.toSongItem() }
 }

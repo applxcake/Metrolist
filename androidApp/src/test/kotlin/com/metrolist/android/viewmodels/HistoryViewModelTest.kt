@@ -1,14 +1,20 @@
 package com.metrolist.android.viewmodels
 
+import androidx.lifecycle.ViewModelStore
 import com.metrolist.android.data.HistoryEntry
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.toggleDisplayedHistorySelection
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -21,6 +27,56 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModelTest {
+    @Test
+    fun deletionFinishesAfterClearingTheHistoryViewModel() = checkMutationAfterClearing(updateEntry = false)
+
+    @Test
+    fun metadataEditFinishesAfterClearingTheHistoryViewModel() = checkMutationAfterClearing(updateEntry = true)
+
+    private fun checkMutationAfterClearing(updateEntry: Boolean) =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val store = ViewModelStore()
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val finished = CompletableDeferred<Unit>()
+            var entries = listOf(entry(1))
+            try {
+                val model =
+                    HistoryViewModel(
+                        { _, _, _, _, _ -> entries },
+                        { setOf(1L) },
+                        { _, _ ->
+                            started.complete(Unit)
+                            release.await()
+                            entries = emptyList()
+                            finished.complete(Unit)
+                        },
+                        { _, title, _, _ ->
+                            started.complete(Unit)
+                            release.await()
+                            entries = listOf(entry(1).copy(title = title))
+                            finished.complete(Unit)
+                        },
+                        { false },
+                        { true },
+                        applicationScope = applicationScope(),
+                    )
+                store.put("history", model)
+                model.uiState.first { !it.isLoading }
+                if (updateEntry) model.updateEntry(1, "Edited", "", null) else model.deleteEntry(1, deleteRemote = false)
+                started.await()
+                store.clear()
+                release.complete(Unit)
+                finished.await()
+                assertEquals(if (updateEntry) listOf("Edited") else emptyList<String>(), entries.map { it.title })
+            } finally {
+                release.complete(Unit)
+                store.clear()
+                Dispatchers.resetMain()
+            }
+        }
+
     @Test
     fun singleAndSelectedDeletionReloadOlderPlaysWithoutSyncing() =
         runTest {
@@ -45,6 +101,7 @@ class HistoryViewModelTest {
                             false
                         },
                         { true },
+                        applicationScope = applicationScope(),
                     )
                 advanceUntilIdle()
                 model.uiState.first { !it.isLoading && !it.isDeleting }
@@ -115,6 +172,7 @@ class HistoryViewModelTest {
                         { _, _, _, _ -> },
                         { false },
                         { false },
+                        applicationScope = applicationScope(),
                     )
                 advanceUntilIdle()
                 model.uiState.first { !it.isLoading && !it.isDeleting }
@@ -163,6 +221,7 @@ class HistoryViewModelTest {
                         { _, _, _, _ -> },
                         { false },
                         { true },
+                        applicationScope = applicationScope(),
                     )
                 advanceUntilIdle()
                 model.uiState.first { !it.isLoading && !it.isDeleting }
@@ -205,6 +264,7 @@ class HistoryViewModelTest {
                         { _, _, _, _ -> },
                         { false },
                         { true },
+                        applicationScope = applicationScope(),
                     )
                 advanceUntilIdle()
                 model.uiState.first { !it.isLoading && !it.isDeleting }
@@ -243,6 +303,7 @@ class HistoryViewModelTest {
                         { _, _, _, _ -> },
                         { false },
                         { true },
+                        applicationScope = applicationScope(),
                     )
                 advanceUntilIdle()
                 model.uiState.first { !it.isLoading && !it.isDeleting }
@@ -293,6 +354,7 @@ class HistoryViewModelTest {
                         { _, _, _, _ -> },
                         { false },
                         { true },
+                        applicationScope = applicationScope(),
                     )
                 advanceUntilIdle()
                 model.uiState.first { !it.isLoading }
@@ -334,6 +396,7 @@ class HistoryViewModelTest {
                         { _, _, _, _ -> },
                         { false },
                         { true },
+                        applicationScope = applicationScope(),
                     )
                 advanceUntilIdle()
                 model.uiState.first { !it.isLoading }
@@ -368,6 +431,9 @@ class HistoryViewModelTest {
                 Dispatchers.resetMain()
             }
         }
+
+    private fun TestScope.applicationScope() =
+        CoroutineScope(backgroundScope.coroutineContext + SupervisorJob(backgroundScope.coroutineContext[Job]))
 
     private fun entry(id: Long) = HistoryEntry(id, "song-$id", "Song", "", null, null, null, null, id, "LOCAL", "token")
 }

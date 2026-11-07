@@ -41,67 +41,79 @@ class PlaylistReorderTest {
     }
 
     @Test
-    fun overlappingCommitsKeepBothRemoteMovesAndLocalOrder() =
-        runTest {
-            Settings.replaceSharedForTest(Settings(MapSettings()))
-            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-            val db =
-                Room
-                    .inMemoryDatabaseBuilder(
-                        RuntimeEnvironment.getApplication(),
-                        MusicDatabase::class.java,
-                    ).setDriver(AndroidSQLiteDriver())
-                    .build()
-            val store = ViewModelStore()
-            try {
-                val playlist = PlaylistEntity(id = "LPtest", name = "Test", isLocal = true)
-                db.dao().insert(playlist)
-                listOf("a", "b", "c", "d").forEachIndexed { index, id ->
-                    db.dao().insert(SongEntity(id = id, title = id))
-                    db.dao().insert(
-                        PlaylistSongMap(id = index + 1, playlistId = playlist.id, songId = id, position = index, setVideoId = "set-$id"),
-                    )
-                }
-                val lookupStarted = CompletableDeferred<Unit>()
-                val releaseLookup = CompletableDeferred<Unit>()
-                val calls = mutableListOf<Pair<String, String?>>()
-                val model =
-                    PlaylistViewModel(
-                        playlistId = playlist.id,
-                        database = db,
-                        findLocalPlaylist = { id ->
-                            lookupStarted.complete(Unit)
-                            releaseLookup.await()
-                            db.dao().playlist(id).first()
-                        },
-                        moveRemoteSong = { id, song, successor ->
-                            assertEquals("remote", id)
-                            calls += song to successor
-                            Result.success(Unit)
-                        },
-                    )
-                store.put("playlist", model)
-                awaitPlaylistState { model.songs.value.size == 4 }
-                db.dao().update(playlist.copy(browseId = "remote"))
+    fun overlappingCommitsKeepBothRemoteMovesAndLocalOrder() = checkOverlappingCommits()
 
-                model.moveSong(0, 2)
-                model.commitPendingReorder()
-                lookupStarted.await()
-                model.moveSong(3, 0)
-                model.commitPendingReorder()
-                assertEquals(listOf("d", "b", "c", "a"), model.songs.value.map { it.id })
-                releaseLookup.complete(Unit)
+    @Test
+    fun clearingViewModelFinishesBothRunningAndQueuedReorders() = checkOverlappingCommits(clearViewModel = true)
 
-                val final = db.dao().playlistSongs(playlist.id).first { songs -> songs.map { it.song.id } == listOf("d", "b", "c", "a") }
-                assertEquals(listOf("set-a" to "set-d", "set-d" to "set-b"), calls)
-                assertEquals(listOf(0, 1, 2, 3), final.map { it.map.position })
-            } finally {
-                store.clear()
-                db.close()
-                Dispatchers.resetMain()
-                Settings.replaceSharedForTest(null)
+    @Test
+    fun clearingViewModelAlsoCommitsTheLastDragPreview() = checkOverlappingCommits(clearViewModel = true, commitSecondMove = false)
+
+    private fun checkOverlappingCommits(
+        clearViewModel: Boolean = false,
+        commitSecondMove: Boolean = true,
+    ) = runTest {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val db =
+            Room
+                .inMemoryDatabaseBuilder(
+                    RuntimeEnvironment.getApplication(),
+                    MusicDatabase::class.java,
+                ).setDriver(AndroidSQLiteDriver())
+                .build()
+        val store = ViewModelStore()
+        try {
+            val playlist = PlaylistEntity(id = "LPtest", name = "Test", isLocal = true)
+            db.dao().insert(playlist)
+            listOf("a", "b", "c", "d").forEachIndexed { index, id ->
+                db.dao().insert(SongEntity(id = id, title = id))
+                db.dao().insert(
+                    PlaylistSongMap(id = index + 1, playlistId = playlist.id, songId = id, position = index, setVideoId = "set-$id"),
+                )
             }
+            val lookupStarted = CompletableDeferred<Unit>()
+            val releaseLookup = CompletableDeferred<Unit>()
+            val calls = mutableListOf<Pair<String, String?>>()
+            val model =
+                PlaylistViewModel(
+                    playlistId = playlist.id,
+                    database = db,
+                    applicationScope = backgroundScope,
+                    findLocalPlaylist = { id ->
+                        lookupStarted.complete(Unit)
+                        releaseLookup.await()
+                        db.dao().playlist(id).first()
+                    },
+                    moveRemoteSong = { id, song, successor ->
+                        assertEquals("remote", id)
+                        calls += song to successor
+                        Result.success(Unit)
+                    },
+                )
+            store.put("playlist", model)
+            awaitPlaylistState { model.songs.value.size == 4 }
+            db.dao().update(playlist.copy(browseId = "remote"))
+
+            model.moveSong(0, 2)
+            model.commitPendingReorder()
+            lookupStarted.await()
+            model.moveSong(3, 0)
+            if (commitSecondMove) model.commitPendingReorder()
+            assertEquals(listOf("d", "b", "c", "a"), model.songs.value.map { it.id })
+            if (clearViewModel) store.clear()
+            releaseLookup.complete(Unit)
+
+            val final = db.dao().playlistSongs(playlist.id).first { songs -> songs.map { it.song.id } == listOf("d", "b", "c", "a") }
+            assertEquals(listOf("set-a" to "set-d", "set-d" to "set-b"), calls)
+            assertEquals(listOf(0, 1, 2, 3), final.map { it.map.position })
+        } finally {
+            store.clear()
+            db.close()
+            Dispatchers.resetMain()
+            Settings.replaceSharedForTest(null)
         }
+    }
 
     @Test
     fun rejectedRemoteMoveDoesNotChangeCachedMembershipPositions() =
@@ -130,6 +142,7 @@ class PlaylistReorderTest {
                     PlaylistViewModel(
                         playlistId = playlist.id,
                         database = db,
+                        applicationScope = backgroundScope,
                         findLocalPlaylist = { id ->
                             db
                                 .dao()
@@ -199,6 +212,7 @@ class PlaylistReorderTest {
                         PlaylistViewModel(
                             playlistId = playlist.id,
                             database = db,
+                            applicationScope = backgroundScope,
                             findLocalPlaylist = { id -> db.dao().playlist(id).first() },
                             moveRemoteSong = { _, song, successor ->
                                 calls += song to successor

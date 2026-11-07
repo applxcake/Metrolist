@@ -35,8 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.BrowseState
 import com.metrolist.desktop.state.content.LibraryContentState
@@ -59,6 +61,7 @@ import com.metrolist.desktop.ui.screens.PlaylistScreen
 import com.metrolist.desktop.ui.screens.PodcastScreen
 import com.metrolist.desktop.ui.screens.SearchResultsList
 import com.metrolist.desktop.ui.screens.StatsScreen
+import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.deviceconnect.DeviceConnectPairingHost
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
@@ -89,6 +92,13 @@ fun AppContentHost(
     modifier: Modifier = Modifier,
     onSearchChange: (String) -> Unit = {},
 ) {
+    val libraryNeeded = route == Screen.Library || (route is Screen.Playlist && isHistoryPlaylistId(route.id))
+    if (libraryNeeded && !PlayerState.isExpanded && !UiState.videoFullscreenObscuresPlayer) {
+        LifecycleStartEffect(Unit) {
+            LibraryContentState.setActive(true)
+            onStopOrDispose { LibraryContentState.setActive(false) }
+        }
+    }
     val navigator = LocalNavigator.current
     ListenTogetherGlobalEvents(ListenTogetherState.listenTogetherManager) { AppState.snackbarHostState.showSnackbar(it) }
     val deviceConnectState by DesktopDeviceConnect.manager.state.collectAsState()

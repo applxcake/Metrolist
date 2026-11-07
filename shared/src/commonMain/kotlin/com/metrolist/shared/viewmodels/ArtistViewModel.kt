@@ -18,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,6 +56,7 @@ class ArtistViewModel(
     private val artistId: String?,
     private val scope: CoroutineScope,
     private val animatedArtworkService: AnimatedArtworkService,
+    private val mutationScope: CoroutineScope = scope,
 ) {
     val subscription = ArtistSubscriptionState()
     private val _uiState = MutableStateFlow(ArtistUiState())
@@ -133,7 +135,12 @@ class ArtistViewModel(
 
     fun toggleSubscription(onError: suspend () -> Unit) {
         val channelId = _uiState.value.artistInfo?.id ?: return
-        subscription.toggle(scope, { GlobalYouTubeRepository.instance.subscribeChannel(channelId, it) }, onError)
+        val requested = subscription.beginToggle() ?: return
+        val result =
+            mutationScope.async(Dispatchers.Main.immediate) {
+                subscription.requestToggle(requested) { GlobalYouTubeRepository.instance.subscribeChannel(channelId, it) }
+            }
+        scope.launch { if (!result.await()) onError() }
     }
 
     fun refresh(onComplete: () -> Unit) = loadArtist(onComplete)

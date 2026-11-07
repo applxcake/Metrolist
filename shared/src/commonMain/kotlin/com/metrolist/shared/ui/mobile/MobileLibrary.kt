@@ -59,6 +59,7 @@ import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.mostPlayedHistorySongs
+import com.metrolist.shared.db.refreshHistoryPlaylist
 import com.metrolist.shared.db.refreshUploadedSongs
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
@@ -145,10 +146,13 @@ import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.viewmodels.LibraryViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -480,10 +484,31 @@ internal fun MobileSongCollectionScreen(
     LaunchedEffect(type, localPlaylistId, database, retryGeneration, topPeriod.takeIf { isTopCollection }) {
         isLoading = true
         loadError = false
+        if (type == "uploaded" && localPlaylistId == null) {
+            launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        database.refreshUploadedSongs(GlobalYouTubeRepository.instance, force = retryGeneration > 0)
+                    }
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    loadError = true
+                } finally {
+                    isLoading = false
+                }
+            }
+            database.dao().uploadedSongsByNameAsc().collect { stored ->
+                loadedSongs = stored.map { it.toSongItem() }
+                if (stored.isNotEmpty()) isLoading = false
+            }
+            return@LaunchedEffect
+        }
         loadedSongs =
             try {
                 val loaded =
                     if (localPlaylistId != null) {
+                        database.refreshHistoryPlaylist(localPlaylistId)
                         database
                             .dao()
                             .playlistSongs(localPlaylistId)
@@ -561,10 +586,6 @@ internal fun MobileSongCollectionScreen(
                                 return@LaunchedEffect
                             }
 
-                            "uploaded" -> {
-                                database.refreshUploadedSongs(GlobalYouTubeRepository.instance)
-                            }
-
                             "podcasts" -> {
                                 val remoteEpisodes =
                                     runCatching {
@@ -610,9 +631,6 @@ internal fun MobileSongCollectionScreen(
                 emptyList()
             }
         isLoading = false
-        if (type == "uploaded" && localPlaylistId == null) {
-            database.dao().uploadedSongsByNameAsc().collect { stored -> loadedSongs = stored.map { it.toSongItem() } }
-        }
     }
 
     val likedSongRecency = SongLikeState.likedSongRecency
@@ -666,7 +684,7 @@ internal fun MobileSongCollectionScreen(
             LoadingScreen(modifier.fillMaxSize())
         }
 
-        loadError -> {
+        loadError && loadedSongs.isEmpty() -> {
             Column(
                 modifier = modifier.fillMaxSize().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

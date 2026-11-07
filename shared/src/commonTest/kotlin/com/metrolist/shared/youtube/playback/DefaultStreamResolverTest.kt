@@ -21,12 +21,15 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailureCategory
+import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respondOk
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -52,6 +55,18 @@ import kotlin.time.Duration.Companion.milliseconds
 class DefaultStreamResolverTest {
     private val cutoffProfiles = setOf("VISIONOS_0_1__nopo", "VISIONOS_SABR__nopo")
     private val previousNetwork = PlaybackNetworkStateStore.current
+    private val hlsMasterUrl = "https://manifest.googlevideo.com/api/manifest/hls_playlist/test/playlist/index.m3u8"
+    private val hlsMasterPlaylist =
+        """
+        #EXTM3U
+        #EXT-X-VERSION:3
+        #EXT-X-STREAM-INF:BANDWIDTH=269034,CODECS="mp4a.40.5,avc1.42000b",RESOLUTION=256x144,FRAME-RATE=15.000
+        https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/91/playlist/index.m3u8
+        #EXT-X-STREAM-INF:BANDWIDTH=962461,CODECS="mp4a.40.2,avc1.4d401e",RESOLUTION=640x360,FRAME-RATE=30.000
+        https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/93/playlist/index.m3u8
+        #EXT-X-STREAM-INF:BANDWIDTH=4561186,CODECS="mp4a.40.2,avc1.640028",RESOLUTION=1920x1080,FRAME-RATE=30.000
+        https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/96/playlist/index.m3u8
+        """.trimIndent()
 
     @Test
     fun refreshNeverJoinsOldNormalWorkAndOldResultCannotReplaceRefreshCache() =
@@ -1038,21 +1053,85 @@ class DefaultStreamResolverTest {
         }
 
     @Test
-    fun parseHlsMasterPlaylistParsesVariantsCorrectly() {
-        val master = "https://manifest.googlevideo.com/api/manifest/hls_playlist/test/playlist/index.m3u8"
-        val playlist =
-            """
-            #EXTM3U
-            #EXT-X-VERSION:3
-            #EXT-X-STREAM-INF:BANDWIDTH=269034,CODECS="mp4a.40.5,avc1.42000b",RESOLUTION=256x144,FRAME-RATE=15.000
-            https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/91/playlist/index.m3u8
-            #EXT-X-STREAM-INF:BANDWIDTH=962461,CODECS="mp4a.40.2,avc1.4d401e",RESOLUTION=640x360,FRAME-RATE=30.000
-            https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/93/playlist/index.m3u8
-            #EXT-X-STREAM-INF:BANDWIDTH=4561186,CODECS="mp4a.40.2,avc1.640028",RESOLUTION=1920x1080,FRAME-RATE=30.000
-            https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/96/playlist/index.m3u8
-            """.trimIndent()
+    fun liveHlsAutoUsesResolvedHeightInEveryResolutionPath() =
+        runBlocking {
+            assertLiveHlsSelection(maxVideoHeight = 720, expectedHeight = 360, expectedItag = 93)
+            assertLiveHlsSelection(maxVideoHeight = 144, expectedHeight = 144, expectedItag = 91)
+            assertLiveHlsSelection(maxVideoHeight = 1080, expectedHeight = 1080, expectedItag = 96)
+        }
 
-        val variants = parseHlsMasterPlaylist(master, playlist)
+    @Test
+    fun liveHlsExplicitQualityKeepsItsTargetHeight() =
+        runBlocking {
+            assertLiveHlsSelection(maxVideoHeight = 720, expectedHeight = 1080, expectedItag = 96, quality = MusicVideoQuality.P1080)
+            assertLiveHlsSelection(maxVideoHeight = 1080, expectedHeight = 360, expectedItag = 93, quality = MusicVideoQuality.P480)
+        }
+
+    @Test
+    fun liveHlsKeepsPlayableFallbackWhenNoRenditionFits() =
+        runBlocking {
+            assertLiveHlsSelection(maxVideoHeight = 100, expectedHeight = 144, expectedItag = 91)
+            assertLiveHlsSelection(maxVideoHeight = null, expectedHeight = 1080, expectedItag = 96)
+        }
+
+    private suspend fun assertLiveHlsSelection(
+        maxVideoHeight: Int?,
+        expectedHeight: Int,
+        expectedItag: Int,
+        quality: MusicVideoQuality = MusicVideoQuality.AUTO,
+    ) {
+        Settings.shared.musicVideoQuality = quality
+        for ((isLive, hasExtractedStream) in listOf(true to false, false to false, false to true)) {
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respondOk("""{"playabilityStatus":{"status":"OK"},"streamingData":{"hlsManifestUrl":"$hlsMasterUrl"}}""")
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            val innerTube = InnerTube(client).apply { visitorData = "known-visitor" }
+            val resolver =
+                DefaultStreamResolver(
+                    extractor =
+                        RecordingStreamExtractor(
+                            profiles = if (hasExtractedStream) listOf("client" to "profile") else emptyList(),
+                            audioUrl = hlsMasterUrl,
+                        ),
+                    innerTube = innerTube,
+                    networkStateFlow = null,
+                    liveHttpClientFactory = {
+                        HttpClient(
+                            MockEngine { request ->
+                                assertEquals(hlsMasterUrl, request.url.toString())
+                                respondOk(hlsMasterPlaylist)
+                            },
+                        )
+                    },
+                )
+            try {
+                val resource =
+                    resolver.resolve(
+                        "live-video",
+                        ContentHints(isLive = isLive, wantVideo = true, maxVideoHeight = maxVideoHeight),
+                    )
+
+                assertEquals("ANDROID_LIVE", resource.profileId)
+                assertEquals(expectedHeight, resource.videoHeight)
+                assertEquals(
+                    "https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/$expectedItag/playlist/index.m3u8",
+                    resource.videoUrl,
+                )
+                assertEquals("https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/93/playlist/index.m3u8", resource.url)
+            } finally {
+                resolver.close()
+                innerTube.close()
+                client.close()
+            }
+        }
+    }
+
+    @Test
+    fun parseHlsMasterPlaylistParsesVariantsCorrectly() {
+        val variants = parseHlsMasterPlaylist(hlsMasterUrl, hlsMasterPlaylist)
         assertEquals(3, variants.size)
 
         assertEquals("https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/91/playlist/index.m3u8", variants[0].url)
@@ -1104,6 +1183,7 @@ class DefaultStreamResolverTest {
     private class RecordingStreamExtractor(
         private val profiles: List<Pair<String, String>> = listOf("client" to "profile"),
         private val includeVideo: Boolean = false,
+        private val audioUrl: String? = null,
     ) : StreamExtractor {
         var lastExcludedClients: Set<String>? = null
         var lastVideoId: String? = null
@@ -1125,7 +1205,7 @@ class DefaultStreamResolverTest {
                 profiles.firstOrNull { (client, profile) -> client !in excludedClients && profile !in excludedClients } ?: return null
             return ExtractedStream(
                 videoId = videoId,
-                audioUrl = "https://example.test/$videoId/${audioQuality.name}/$profileId",
+                audioUrl = audioUrl ?: "https://example.test/$videoId/${audioQuality.name}/$profileId",
                 videoUrl = "https://example.test/$videoId/video".takeIf { includeVideo && hints.wantVideo },
                 headers = emptyMap(),
                 loudnessDb = null,

@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.refreshHistoryPlaylist
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.dismiss
 import com.metrolist.shared.generated.resources.error_occurred
@@ -77,6 +78,7 @@ private suspend fun loadPlaylistMenuSongs(
         if (item.id == "auto:liked") {
             SongLikeState.awaitCompleteLikes().orEmpty()
         } else if (item.isLocal) {
+            database.refreshHistoryPlaylist(item.id)
             database
                 .dao()
                 .playlistSongs(item.id)

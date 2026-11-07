@@ -63,6 +63,7 @@ object SongMetadataState {
                     database
                         .dao()
                         .knownSongDurations()
+                        .distinctUntilChanged()
                         .map { rows -> rows.associate { it.id to it.duration } }
                         .distinctUntilChanged(),
                 ) { metadata, durations -> metadata to durations }

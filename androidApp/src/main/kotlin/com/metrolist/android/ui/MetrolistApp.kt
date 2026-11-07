@@ -242,6 +242,7 @@ import com.metrolist.shared.constants.ModernMiniPlayerHeight
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.deviceconnect.DeviceConnectPairingHost
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_login
@@ -1030,6 +1031,13 @@ fun MetrolistApp(
                     val contentObscured by remember(playerBottomSheetState) {
                         derivedStateOf { playerBackgroundOpaque && playerBottomSheetState.isSettledExpanded }
                     }
+                    val libraryNeeded =
+                        currentRoute == Screen.Library || (currentRoute is Screen.Playlist && isHistoryPlaylistId(currentRoute.id))
+                    val libraryActive = libraryNeeded && !contentObscured && !isInPipMode
+                    LifecycleStartEffect(libraryViewModel, libraryActive) {
+                        libraryViewModel.setActive(libraryActive)
+                        onStopOrDispose { libraryViewModel.setActive(false) }
+                    }
                     val listenTogetherVisible = currentRoute == Screen.ListenTogether && !isPlayerExpandedOrExpanding && !isInPipMode
                     LifecycleResumeEffect(listenTogetherVisible) {
                         AndroidListenTogetherManager.setScreenVisible(listenTogetherVisible)
@@ -1565,7 +1573,10 @@ fun MetrolistApp(
                                                             }
                                                             val sceneState =
                                                                 rememberSceneState(
-                                                                    entries = navigationState.toEntries(navEntryProvider),
+                                                                    entries =
+                                                                        navigationState.toEntries(navEntryProvider) {
+                                                                            listOf(rememberDetailViewModelNavEntryDecorator())
+                                                                        },
                                                                     sceneStrategies = remember { listOf(DialogSceneStrategy()) },
                                                                     onBack = onBack,
                                                                 )
@@ -2329,7 +2340,7 @@ fun getEntryProvider(
             )
         }
 
-        entry<Screen.Browse>(metadata = navTabMetadata) { browse ->
+        entry<Screen.Browse>(metadata = navTabMetadata + detailViewModelMetadata) { browse ->
             BrowseScreen(
                 browseId = browse.browseId,
                 params = browse.params,
@@ -2410,7 +2421,7 @@ fun getEntryProvider(
             )
         }
 
-        entry<Screen.Album>(metadata = navTabMetadata) { album ->
+        entry<Screen.Album>(metadata = navTabMetadata + detailViewModelMetadata) { album ->
             CompositionLocalProvider(
                 LocalNavVisibilityScope provides LocalNavAnimatedContentScope.current,
                 LocalAlbumArtworkSource provides album.artworkSource,
@@ -2425,7 +2436,7 @@ fun getEntryProvider(
             }
         }
 
-        entry<Screen.Artist>(metadata = navTabMetadata) { artist ->
+        entry<Screen.Artist>(metadata = navTabMetadata + detailViewModelMetadata) { artist ->
             CompositionLocalProvider(LocalNavVisibilityScope provides LocalNavAnimatedContentScope.current) {
                 ArtistScreenHost(
                     artistId = artist.id,
@@ -2458,7 +2469,7 @@ fun getEntryProvider(
             }
         }
 
-        entry<Screen.AboutArtist>(metadata = navTabMetadata) { aboutArtist ->
+        entry<Screen.AboutArtist>(metadata = navTabMetadata + detailViewModelMetadata) { aboutArtist ->
             CompositionLocalProvider(LocalNavVisibilityScope provides LocalNavAnimatedContentScope.current) {
                 AboutArtistScreen(
                     artistId = aboutArtist.id,
@@ -2484,7 +2495,7 @@ fun getEntryProvider(
             )
         }
 
-        entry<Screen.Playlist>(metadata = navTabMetadata) { playlist ->
+        entry<Screen.Playlist>(metadata = navTabMetadata + detailViewModelMetadata) { playlist ->
             val builtin = BuiltinPlaylist.fromId(playlist.id)
             val collectionType = builtin?.collectionType
             when {

@@ -56,6 +56,7 @@ suspend fun MusicDatabase.loadOfflinePlaylist(
     playlistId: String,
     availableSongIds: Set<String>? = null,
 ): Map<String, List<YTItem>>? {
+    refreshHistoryPlaylist(playlistId)
     val dao = dao()
     val playlist = dao.findPlaylistEntity(playlistId) ?: dao.findPlaylistEntity(playlistId.removePrefix("VL")) ?: return null
     val songs =

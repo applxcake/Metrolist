@@ -142,7 +142,7 @@ class PlaylistAutoDownloadTest {
                     database.dao().insert(SongEntity(id = id, title = id))
                     database.dao().insert(PlaylistSongMap(playlistId = "LPtest", songId = id, position = position))
                 }
-                val model = PlaylistViewModel(playlistId = "LPtest", database = database)
+                val model = PlaylistViewModel(playlistId = "LPtest", database = database, applicationScope = backgroundScope)
                 store.put("playlist", model)
                 awaitPlaylistState { model.songs.value.size == 3 }
                 test(model, database)

@@ -25,6 +25,7 @@ import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.loadAndCachePlaylistPage
+import com.metrolist.shared.db.refreshHistoryPlaylist
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.added_song
 import com.metrolist.shared.generated.resources.could_not_finish_adding_song
@@ -63,8 +64,10 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -80,6 +83,7 @@ import java.util.IdentityHashMap
 class PlaylistViewModel(
     playlistId: String? = null,
     private val database: MusicDatabase,
+    private val applicationScope: CoroutineScope,
     private val findLocalPlaylist: suspend (String) -> Playlist? = { id ->
         database.dao().findPlaylistEntity(id)?.let { database.dao().playlist(it.id).first() }
     },
@@ -265,6 +269,7 @@ class PlaylistViewModel(
                             return@launch
                         }
 
+                        database.refreshHistoryPlaylist(id)
                         val localEntity = database.dao().findPlaylistEntity(id)
                         if (localEntity == null) {
                             emptyHistoryPlaylist(id)?.let { header ->
@@ -479,7 +484,7 @@ class PlaylistViewModel(
         val playlistId = _playlistId.value ?: return
         if (songs.isEmpty() || _operationState.value.inProgressSongIds.isNotEmpty()) return
         _operationState.value = PlaylistOperationState(inProgressSongIds = songs.mapTo(mutableSetOf()) { it.id })
-        viewModelScope.launch {
+        applicationScope.launch(Dispatchers.Main.immediate) {
             mutationMutex.withLock {
                 try {
                     // A queued action may refer to an occurrence removed before the refresh finished.
@@ -569,7 +574,7 @@ class PlaylistViewModel(
     ) {
         val playlistId = _playlistId.value ?: return
         if (_operationState.value.inProgressSongIds.isNotEmpty()) return
-        viewModelScope.launch {
+        applicationScope.launch(Dispatchers.Main.immediate) {
             _operationState.value = PlaylistOperationState(inProgressSongIds = setOf(song.id))
             mutationMutex.withLock {
                 try {
@@ -640,7 +645,7 @@ class PlaylistViewModel(
         val bookmarked = !_isFavorite.value
         val songCount = _playlistTrackCount.intValue.takeUnless { _page.value?.hasMore == true }
         bookmarkJob =
-            viewModelScope.launch {
+            applicationScope.launch(Dispatchers.Main.immediate) {
                 val result =
                     withContext(Dispatchers.IO) {
                         setStoredPlaylistBookmarked(database, repositoryProvider(), id, playlist, bookmarked, songCount)
@@ -817,7 +822,11 @@ class PlaylistViewModel(
         pendingReorder = null
         reorderOriginalSongs = null
         reorderMovingIndices = emptySet()
-        viewModelScope.launch { reorder() }
+        applicationScope.launch(Dispatchers.Main.immediate) { reorder() }
+    }
+
+    override fun onCleared() {
+        commitPendingReorder()
     }
 
     fun renamePlaylist(
@@ -825,14 +834,13 @@ class PlaylistViewModel(
         onResult: (Result<Unit>) -> Unit,
     ) {
         val id = _playlistId.value
-        viewModelScope.launch {
+        launchMutation(onResult) {
             if (id == null) {
-                onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
-                return@launch
+                return@launchMutation Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable)))
             }
             val result = renameStoredPlaylist(database, repositoryProvider(), id, name)
             result.onSuccess { _playlistInfo.value = _playlistInfo.value?.copy(title = name.trim()) }
-            onResult(result)
+            result
         }
     }
 
@@ -843,20 +851,17 @@ class PlaylistViewModel(
     ) {
         val id = _playlistId.value
         val current = _playlistInfo.value
-        viewModelScope.launch {
+        launchMutation(onResult) {
             if (id == null) {
-                onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
-                return@launch
+                return@launchMutation Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable)))
             }
             if (current == null) {
-                onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_metadata_unavailable))))
-                return@launch
+                return@launchMutation Result.failure(IllegalStateException(getString(Res.string.playlist_metadata_unavailable)))
             }
             val normalizedName = name.trim()
             val normalizedDescription = description.trim()
             if (normalizedName.isEmpty()) {
-                onResult(Result.failure(IllegalArgumentException(getString(Res.string.error_playlist_name_empty))))
-                return@launch
+                return@launchMutation Result.failure(IllegalArgumentException(getString(Res.string.error_playlist_name_empty)))
             }
             val result =
                 updateStoredPlaylist(
@@ -879,16 +884,15 @@ class PlaylistViewModel(
                         description = normalizedDescription.ifEmpty { null },
                     )
             }
-            onResult(result)
+            result
         }
     }
 
     fun deletePlaylist(onResult: (Result<Unit>) -> Unit) {
         val id = _playlistId.value
-        viewModelScope.launch {
+        launchMutation(onResult) {
             if (id == null) {
-                onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
-                return@launch
+                return@launchMutation Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable)))
             }
             val result = deleteStoredPlaylist(database, repositoryProvider(), id)
             result.onSuccess {
@@ -897,7 +901,7 @@ class PlaylistViewModel(
                 _durationSongs.value = emptyList()
                 _suggestions.value = emptyList()
             }
-            onResult(result)
+            result
         }
     }
 
@@ -906,10 +910,9 @@ class PlaylistViewModel(
         onResult: (Result<Unit>) -> Unit,
     ) {
         val id = _playlistId.value
-        viewModelScope.launch {
+        launchMutation(onResult) {
             if (id == null) {
-                onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
-                return@launch
+                return@launchMutation Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable)))
             }
             val result =
                 if (id == "liked") {
@@ -920,7 +923,7 @@ class PlaylistViewModel(
             result.onSuccess {
                 _playlistInfo.value = _playlistInfo.value?.copy(thumbnail = coverUrl.trim(), customThumbnail = coverUrl.trim())
             }
-            onResult(result)
+            result
         }
     }
 
@@ -929,10 +932,9 @@ class PlaylistViewModel(
         onResult: (Result<String?>) -> Unit,
     ) {
         val id = _playlistId.value
-        viewModelScope.launch {
+        launchMutation(onResult) {
             if (id == null) {
-                onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
-                return@launch
+                return@launchMutation Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable)))
             }
             val result = uploadStoredPlaylistCover(database, repositoryProvider(), id, image, _playlistInfo.value)
             result.onSuccess { remoteThumbnail ->
@@ -942,16 +944,15 @@ class PlaylistViewModel(
                     _playlistInfo.value = current.copy(thumbnail = effective, customThumbnail = effective)
                 }
             }
-            onResult(result)
+            result
         }
     }
 
     fun removePlaylistCover(onResult: (Result<String?>) -> Unit) {
         val id = _playlistId.value
-        viewModelScope.launch {
+        launchMutation(onResult) {
             if (id == null) {
-                onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
-                return@launch
+                return@launchMutation Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable)))
             }
             val result =
                 if (id == "liked") {
@@ -969,8 +970,16 @@ class PlaylistViewModel(
                 }
                 loadPlaylist(id)
             }
-            onResult(result)
+            result
         }
+    }
+
+    private fun <T> launchMutation(
+        onResult: (Result<T>) -> Unit,
+        mutation: suspend () -> Result<T>,
+    ) {
+        val result = applicationScope.async(Dispatchers.Main.immediate) { mutation() }
+        viewModelScope.launch { onResult(result.await()) }
     }
 
     private fun loadDownloadedSongIds() {

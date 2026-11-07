@@ -95,6 +95,7 @@ class PlaylistRemovalTest {
                     PlaylistViewModel(
                         playlistId = "PLremote",
                         database = database,
+                        applicationScope = backgroundScope,
                         repositoryProvider = { YouTubeRepository(InnerTube(client)) },
                     )
                 store.put("playlist", model)
@@ -175,7 +176,13 @@ class PlaylistRemovalTest {
                         useLoginForBrowse = true
                     },
                 )
-            val model = PlaylistViewModel(playlistId = "PLremote", database = database, repositoryProvider = { repository })
+            val model =
+                PlaylistViewModel(
+                    playlistId = "PLremote",
+                    database = database,
+                    applicationScope = backgroundScope,
+                    repositoryProvider = { repository },
+                )
             store.put("playlist", model)
             awaitPlaylistState { model.songs.value.size == 2 }
             assertTrue(model.page.value?.hasMore == true)

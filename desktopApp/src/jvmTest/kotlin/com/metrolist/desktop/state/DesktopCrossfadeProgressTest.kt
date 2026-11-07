@@ -52,7 +52,7 @@ class DesktopCrossfadeProgressTest {
                     this,
                     player,
                     queue,
-                    status = { DesktopVideoPlaybackStatus(outgoing, 0, { false }, false, 1f, true) },
+                    status = { DesktopVideoPlaybackStatus(outgoing, 0, { false }, false, 1f, true, videoVisible = true) },
                     onUnavailable = {},
                     fetchSource = { _, _ -> null },
                 )
@@ -140,7 +140,7 @@ class DesktopCrossfadeProgressTest {
                     this,
                     player,
                     queue,
-                    status = { DesktopVideoPlaybackStatus(outgoing, 0, { true }, false, 1f, true) },
+                    status = { DesktopVideoPlaybackStatus(outgoing, 0, { true }, false, 1f, true, videoVisible = true) },
                     onUnavailable = {},
                     fetchSource = { _, _ -> null },
                 )

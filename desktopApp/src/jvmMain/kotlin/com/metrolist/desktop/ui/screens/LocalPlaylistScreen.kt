@@ -135,7 +135,7 @@ private fun LikedPlaylistScreen() {
 
     LaunchedEffect(Unit) {
         if (runCatching { GlobalYouTubeRepository.instance.canManagePlaylists() }.getOrDefault(false)) {
-            SongLikeState.refreshLikesFromRemote()
+            SongLikeState.refreshLikesFromRemote(force = false)
         }
     }
 
@@ -271,11 +271,11 @@ private fun UploadedPlaylistScreen() {
     var isUploading by remember { mutableStateOf(false) }
     var loadFailed by remember { mutableStateOf(false) }
 
-    suspend fun refresh() {
-        isLoading = true
+    suspend fun refresh(force: Boolean = true) {
+        isLoading = songs.isEmpty()
         loadFailed = false
         try {
-            songs = withContext(Dispatchers.IO) { database.refreshUploadedSongs(GlobalYouTubeRepository.instance) }
+            withContext(Dispatchers.IO) { database.refreshUploadedSongs(GlobalYouTubeRepository.instance, force = force) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -286,8 +286,11 @@ private fun UploadedPlaylistScreen() {
     }
 
     LaunchedEffect(Unit) {
-        refresh()
-        database.dao().uploadedSongsByNameAsc().collect { stored -> songs = stored.map { it.toSongItem() } }
+        launch { refresh(force = false) }
+        database.dao().uploadedSongsByNameAsc().collect { stored ->
+            songs = stored.map { it.toSongItem() }
+            if (stored.isNotEmpty()) isLoading = false
+        }
     }
     if (isLoading) {
         val loadingNavigator = LocalNavigator.current

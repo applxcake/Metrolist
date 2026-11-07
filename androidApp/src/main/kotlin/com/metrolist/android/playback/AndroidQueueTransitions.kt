@@ -195,6 +195,7 @@ internal class AndroidQueueTransitions(
                 .distinctUntilChanged()
                 .collect { cacheSize ->
                     withContext(Dispatchers.IO) { DirectPlaybackCache.clear() }
+                    audioCacheManager.sabrPlaybackCache.clear()
                     if (cacheSize == 0) {
                         preCacheJob?.cancel()
                         preCacheJob = null
@@ -516,6 +517,7 @@ internal class AndroidQueueTransitions(
                 isCached = { id ->
                     audioCacheManager.isCached(id).also { cached ->
                         if (cached) {
+                            audioCacheManager.sabrPlaybackCache.discard(id)
                             deferredSabrCacheSongs.remove(id)
                             pendingAutomaticCacheSongs.remove(id)
                             cacheRetryPolicy.succeeded(id)
@@ -529,9 +531,22 @@ internal class AndroidQueueTransitions(
                             deferred = deferredSabrCacheSongs,
                             activeIds = ::activeSabrCacheIds,
                             resolve = {
-                                player.currentPlaybackResource.value?.takeIf { it.videoId == song.id && !it.isSabr }
-                                    ?: nextTrackPreloadResource?.takeIf { it.videoId == song.id && !it.isSabr }
-                                    ?: fetchPlaybackResource(song, false).also { if (it == null) cacheRetryPolicy.failed(song.id) }
+                                val direct =
+                                    player.currentPlaybackResource.value?.takeIf { it.videoId == song.id && !it.isSabr }
+                                        ?: nextTrackPreloadResource?.takeIf { it.videoId == song.id && !it.isSabr }
+                                val sabr = audioCacheManager.sabrPlaybackCache.candidate(song.id)
+                                if (direct != null) {
+                                    direct
+                                } else if (sabr?.capture != null) {
+                                    sabr.resource
+                                } else if ((sabr != null || deferredSabrCacheSongs.containsKey(song.id)) &&
+                                    sabr?.canDownload(Settings.shared.historyDuration) != true
+                                ) {
+                                    deferredSabrCacheSongs.remove(song.id)
+                                    null
+                                } else {
+                                    fetchPlaybackResource(song, false).also { if (it == null) cacheRetryPolicy.failed(song.id) }
+                                }
                             },
                             store = { resource ->
                                 audioCacheManager.cacheSong(

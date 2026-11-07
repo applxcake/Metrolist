@@ -25,7 +25,11 @@ import com.metrolist.shared.db.entities.SongAlbumMap
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.extensions.reversed
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDateTime
 import kotlin.time.Clock
@@ -99,9 +103,18 @@ interface SongDao {
     fun downloadedWidgetSong(): Flow<List<WidgetSong>>
 
     @Query(
-        "SELECT s.id, s.thumbnailUrl FROM (SELECT songId, SUM(CASE WHEN playTimeKnown THEN playTime ELSE 0 END) AS total FROM event WHERE timestamp > 0 GROUP BY songId ORDER BY total DESC LIMIT 1) p JOIN song s ON s.id = p.songId",
+        "SELECT songId FROM event WHERE timestamp > 0 GROUP BY songId ORDER BY SUM(CASE WHEN playTimeKnown THEN playTime ELSE 0 END) DESC LIMIT 1",
     )
-    fun topWidgetSong(): Flow<List<WidgetSong>>
+    fun topWidgetSongId(): Flow<String?>
+
+    @Query("SELECT id, thumbnailUrl FROM song WHERE id = :songId")
+    fun widgetSong(songId: String): Flow<List<WidgetSong>>
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun topWidgetSong(): Flow<List<WidgetSong>> =
+        topWidgetSongId().distinctUntilChanged().flatMapLatest { songId ->
+            if (songId == null) flowOf(emptyList()) else widgetSong(songId)
+        }
 
     @Transaction
     @Query("SELECT * FROM song WHERE liked ORDER BY likedDate")

@@ -108,7 +108,7 @@ object DownloadedPlaylists {
         enqueue: suspend (String, List<SongItem>) -> Unit,
     ): Boolean =
         try {
-            val refreshed = trackedDownloadPlaylistId(id) != "LM" || SongLikeState.refreshLikesFromRemote()
+            val refreshed = trackedDownloadPlaylistId(id) != "LM" || SongLikeState.refreshLikesFromRemote(force = true)
             val songs = songs(id, database)
             if (contains(id)) enqueue(id, songs)
             refreshed

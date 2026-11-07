@@ -31,11 +31,15 @@ import com.metrolist.shared.db.MusicDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -76,17 +80,23 @@ class PlaylistWidgetManager(
     private val updateMutex = Mutex()
 
     private var observation: Job? = null
+    private val quickPickCapacity = MutableStateFlow(0)
 
     @Volatile private var quickPickSnapshot: QuickPickSnapshot? = null
 
     @Synchronized
     fun updateObservation() {
-        val installed =
-            AppWidgetManager
-                .getInstance(context)
-                .getAppWidgetIds(ComponentName(context, PlaylistWidgetReceiver::class.java))
-                .isNotEmpty()
-        if (!installed) {
+        val manager = AppWidgetManager.getInstance(context)
+        val widgetIds = manager.getAppWidgetIds(ComponentName(context, PlaylistWidgetReceiver::class.java))
+        quickPickCapacity.value =
+            widgetIds.maxOfOrNull { id ->
+                val options = manager.getAppWidgetOptions(id)
+                playlistWidgetQuickPickCapacity(
+                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
+                )
+            } ?: 0
+        if (widgetIds.isEmpty()) {
             stopObservation()
         } else if (observation?.isActive != true) {
             observation = observeQuickPickChanges()
@@ -127,7 +137,7 @@ class PlaylistWidgetManager(
         refreshWidgetsFromLastState()
     }
 
-    @OptIn(FlowPreview::class)
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     private fun observeQuickPickChanges(): Job {
         val dao = database.dao()
         return combine(
@@ -145,10 +155,18 @@ class PlaylistWidgetManager(
             },
             dao.likedWidgetSong().map { songs -> songs.map { SongSnapshot(it.id, it.thumbnailUrl) } },
             dao.downloadedWidgetSong().map { songs -> songs.map { SongSnapshot(it.id, it.thumbnailUrl) } },
-            dao.topWidgetSong().map { songs -> songs.map { SongSnapshot(it.id, it.thumbnailUrl) } },
-        ) { speedDial, playlists, likedSongs, downloadedSongs, topSongs ->
-            QuickPickSnapshot(speedDial, playlists, likedSongs, downloadedSongs, topSongs)
+            quickPickCapacity,
+        ) { speedDial, playlists, likedSongs, downloadedSongs, capacity ->
+            QuickPickSnapshot(speedDial, playlists, likedSongs, downloadedSongs, emptyList()) to capacity
         }.distinctUntilChanged()
+            .flatMapLatest { (snapshot, capacity) ->
+                val precedingPicks = buildQuickPicks(snapshot).size
+                if (needsTopWidgetSong(precedingPicks, capacity)) {
+                    dao.topWidgetSong().map { songs -> snapshot.copy(topSongs = songs.map { SongSnapshot(it.id, it.thumbnailUrl) }) }
+                } else {
+                    flowOf(snapshot)
+                }
+            }.distinctUntilChanged()
             .debounce(500L.milliseconds)
             .onEach { snapshot ->
                 synchronized(this) { quickPickSnapshot = snapshot }
@@ -198,7 +216,7 @@ class PlaylistWidgetManager(
         currentPosition: Long,
         quickPicks: List<QuickPick>,
     ): RemoteViews {
-        if (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) < COMPACT_MAX_WIDTH_DP) {
+        if (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) < PLAYLIST_WIDGET_COMPACT_MAX_WIDTH_DP) {
             return createCompactRemoteViews(title, artist, albumArt, isPlaying, quickPicks.firstOrNull())
         }
 
@@ -282,7 +300,14 @@ class PlaylistWidgetManager(
         options: Bundle,
         quickPicks: List<QuickPick>,
     ) {
-        val displayCount = balancedDisplayCount(quickPicks.size, maxQuickPicksForSize(options))
+        val displayCount =
+            playlistWidgetDisplayCount(
+                quickPicks.size,
+                playlistWidgetQuickPickCapacity(
+                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
+                ),
+            )
         val visiblePicks = quickPicks.take(displayCount)
         val visibleSlots = (0 until displayCount).toSet()
         val reservedEmptySlots = reservedEmptySlotsFor(displayCount)
@@ -316,29 +341,6 @@ class PlaylistWidgetManager(
         }
     }
 
-    private fun maxQuickPicksForSize(options: Bundle): Int {
-        val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-        val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-        return when {
-            minWidth < 210 -> 0
-            minHeight < 330 -> 4
-            minWidth >= 360 -> 8
-            else -> 4
-        }
-    }
-
-    private fun balancedDisplayCount(
-        available: Int,
-        maxItems: Int,
-    ): Int {
-        val capped = minOf(available, maxItems, 8)
-        return when {
-            capped >= 8 -> 8
-            capped >= 4 -> 4
-            else -> capped
-        }
-    }
-
     private fun reservedEmptySlotsFor(displayCount: Int): Set<Int> =
         when (displayCount) {
             1 -> setOf(1, 2, 3)
@@ -347,9 +349,9 @@ class PlaylistWidgetManager(
             else -> emptySet()
         }
 
-    private suspend fun buildQuickPicks(): List<QuickPick> =
+    private suspend fun buildQuickPicks(snapshot: QuickPickSnapshot? = quickPickSnapshot): List<QuickPick> =
         withContext(Dispatchers.IO) {
-            val snapshot = quickPickSnapshot ?: return@withContext emptyList()
+            snapshot ?: return@withContext emptyList()
             val savedPlaylists = snapshot.playlists
             val result = mutableListOf<QuickPick>()
             val seen = mutableSetOf<String>()
@@ -688,8 +690,4 @@ class PlaylistWidgetManager(
                 R.id.widget_playlist_card_8_title,
             ),
         )
-
-    private companion object {
-        const val COMPACT_MAX_WIDTH_DP = 340
-    }
 }

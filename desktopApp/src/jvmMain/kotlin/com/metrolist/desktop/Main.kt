@@ -185,6 +185,7 @@ import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
+import com.metrolist.shared.ui.components.LocalVisualWorkActive
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.navigation.LocalNavVisibilityScope
 import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
@@ -1317,6 +1318,14 @@ private fun runDesktopApp(args: Array<String>) {
             val areWeInDarkMode = remember { mutableStateOf(false) }
 
             WindowVisibility(window) {
+                val mainWindowVisibility = LocalVisualWorkActive.current
+                LaunchedEffect(mainWindowVisibility) {
+                    try {
+                        mainWindowVisibility.collect(PlayerState::setVideoWindowVisible)
+                    } finally {
+                        PlayerState.setVideoWindowVisible(false)
+                    }
+                }
                 WindowFrame(
                     onCloseRequest = { onClose() },
                     lastNormalPlacement = lastNormalPlacement.value,

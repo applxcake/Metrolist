@@ -1212,9 +1212,11 @@ class AutomotiveBrowseTest {
                 val started = CompletableDeferred<Unit>()
                 val response = CompletableDeferred<List<SongItem>>()
                 val remote = SongItem("remote-like", "Remote like", null, emptyList(), null)
+                var scans = 0
                 val library =
                     AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { true }, refreshLikes = {
-                        SongLikeState.refreshLikesFromRemote {
+                        SongLikeState.refreshLikesFromRemote(force = false) {
+                            scans++
                             started.complete(Unit)
                             response.await()
                         }
@@ -1228,6 +1230,8 @@ class AutomotiveBrowseTest {
                     assertTrue(library.children(AutomotiveMediaIds.LIKED, 0, 20).isEmpty())
                     response.complete(listOf(remote))
                     refresh.await()
+                    library.refreshLikedSongs()
+                    assertEquals(1, scans)
                     assertEquals(2, notifications.receive())
                     val selection = library.children(AutomotiveMediaIds.LIKED, 0, 20).drop(1).single()
                     assertEquals(remote.id, AutomotiveMediaIds.songId(selection.mediaId))

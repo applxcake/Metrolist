@@ -61,7 +61,7 @@ internal fun RetainedRootNavDisplay(
                 if (route in roots) NavEntry(navEntry = entry) { Box(Modifier.fillMaxSize()) } else entry
             }
         }
-    val entries = navigationState.toEntries(sceneEntryProvider)
+    val entries = navigationState.toEntries(sceneEntryProvider) { listOf(rememberDetailViewModelNavEntryDecorator()) }
     val sceneState = rememberSceneState(entries, remember { listOf(DialogSceneStrategy()) }, onBack = onBack)
     val navigationEvents = rememberNavigationEventState(sceneState)
     NavigationBackHandler(sceneState, navigationEvents, onBackCompleted = onBack)

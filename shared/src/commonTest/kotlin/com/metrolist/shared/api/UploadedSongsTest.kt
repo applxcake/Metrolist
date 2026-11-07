@@ -6,6 +6,7 @@ import com.metrolist.shared.model.canSwitchToAudioTrack
 import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -17,7 +18,13 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -286,7 +293,8 @@ class UploadedSongsTest {
                     ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
                 try {
                     val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" })
-                    assertTrue(repository.getLibraryUploadSongsResult(limit = null).isFailure, failure)
+                    assertTrue(repository.getLibraryUploadSongsResult(limit = null, force = false).isFailure, failure)
+                    assertTrue(repository.getLibraryUploadSongsResult(limit = null, force = false).isFailure, failure)
                     assertFalse(repository.getCompleteLibraryItemsResult().complete, failure)
                 } finally {
                     client.close()
@@ -348,6 +356,287 @@ class UploadedSongsTest {
                 assertEquals(listOf("first", "second"), updates.last())
                 assertEquals(listOf("first", "second"), result?.map { it.id })
                 assertEquals(12, requests)
+            } finally {
+                tube.close()
+                client.close()
+            }
+        }
+
+    @Test
+    fun automaticUploadScansSharePagesAndReuseOnlyFreshCompleteResults() =
+        runTest {
+            var now = 1_000L
+            var requests = 0
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val body = (request.body as TextContent).text
+                        when {
+                            "privately_owned_tracks" in body -> {
+                                requests++
+                                if (requests == 1) {
+                                    started.complete(Unit)
+                                    release.await()
+                                }
+                                respond(
+                                    """{"contents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"contents":[${row(
+                                        "first",
+                                    )}],"continuations":[{"nextContinuationData":{"continuation":"next"}}]}}]}}}""",
+                                    headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                                )
+                            }
+
+                            "next" in body -> {
+                                requests++
+                                respond(
+                                    """{"continuationContents":{"musicShelfContinuation":{"contents":[${row("second")}]}}}""",
+                                    headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                                )
+                            }
+
+                            else -> {
+                                respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                            }
+                        }
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+            val repository = YouTubeRepository(tube, nowMs = { now })
+            try {
+                val first = async { repository.getLibraryUploadSongsResult(limit = null, force = false).getOrThrow() }
+                started.await()
+                val joined =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        repository.getLibraryUploadSongsResult(limit = null, force = true).getOrThrow()
+                    }
+                assertFalse(joined.isCompleted)
+                release.complete(Unit)
+                assertEquals(listOf("first", "second"), first.await().map { it.id })
+                assertEquals(first.await(), joined.await())
+                assertEquals(2, requests)
+                assertEquals(first.await(), repository.getCompleteLibraryItemsResult(force = false).uploadedSongs)
+                assertEquals(first.await(), repository.getLibraryUploadSongsResult(limit = null, force = false).getOrThrow())
+                assertEquals(2, requests)
+
+                repository.getLibraryUploadSongsResult(limit = null, force = true).getOrThrow()
+                assertEquals(4, requests)
+                now += LIBRARY_REFRESH_TTL_MILLIS - 1
+                repository.getLibraryUploadSongsResult(limit = null, force = false).getOrThrow()
+                assertEquals(4, requests)
+                now++
+                repository.getLibraryUploadSongsResult(limit = null, force = false).getOrThrow()
+                assertEquals(6, requests)
+                tube.authUser = "1"
+                repository.getLibraryUploadSongsResult(limit = null, force = false).getOrThrow()
+                assertEquals(8, requests)
+                tube.authUser = "0"
+                repository.getLibraryUploadSongsResult(limit = null, force = false).getOrThrow()
+                assertEquals(10, requests)
+            } finally {
+                tube.close()
+                client.close()
+            }
+        }
+
+    @Test
+    fun limitedAndFailedUploadScansDoNotMakeAutomaticScansFresh() =
+        runTest {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond(
+                            if (requests == 2) "{}" else """{"contents":{"sectionListRenderer":{"contents":[]}}}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+            val repository = YouTubeRepository(tube)
+            try {
+                assertTrue(repository.getLibraryUploadSongsResult(limit = 1).isSuccess)
+                assertTrue(repository.getLibraryUploadSongsResult(limit = null, force = false).isFailure)
+                assertTrue(repository.getLibraryUploadSongsResult(limit = null, force = false).isSuccess)
+                assertTrue(repository.getLibraryUploadSongsResult(limit = null, force = false).isSuccess)
+                assertEquals(3, requests)
+            } finally {
+                tube.close()
+                client.close()
+            }
+        }
+
+    @Test
+    fun uploadMutationsInvalidateCompletedAndActiveScans() =
+        runTest {
+            var scans = 0
+            var holdScan = false
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        when {
+                            request.url.encodedPath.endsWith("/browse") -> {
+                                scans++
+                                if (holdScan) {
+                                    started.complete(Unit)
+                                    release.await()
+                                }
+                                respond(
+                                    """{"contents":{"sectionListRenderer":{"contents":[]}}}""",
+                                    headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                                )
+                            }
+
+                            request.headers["X-Goog-Upload-Command"] == "start" -> {
+                                respond("", headers = headersOf("X-Goog-Upload-URL", "https://upload.youtube.com/?upload_id=session"))
+                            }
+
+                            else -> {
+                                respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                            }
+                        }
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+            val repository = YouTubeRepository(tube)
+            try {
+                repository.getLibraryUploadSongsResult(limit = null, force = false).getOrThrow()
+                assertFalse(repository.uploadSong("song.wav", 1) { error("Unsupported upload") }.success)
+                repository.getLibraryUploadSongsResult(limit = null, force = false).getOrThrow()
+                assertEquals(1, scans)
+                assertTrue(repository.uploadSong("song.mp3", 1) { ByteReadChannel(byteArrayOf(1)) }.success)
+                repository.getLibraryUploadSongsResult(limit = null, force = false).getOrThrow()
+                assertEquals(2, scans)
+                assertTrue(repository.deleteUploadedSong("entity"))
+                holdScan = true
+                val old = async { repository.getLibraryUploadSongsResult(limit = null, force = false) }
+                started.await()
+                assertTrue(repository.deleteUploadedSong("entity"))
+                holdScan = false
+                release.complete(Unit)
+                assertFailsWith<CancellationException> { old.await() }
+                repository.getLibraryUploadSongsResult(limit = null, force = false).getOrThrow()
+                assertEquals(4, scans)
+            } finally {
+                tube.close()
+                client.close()
+            }
+        }
+
+    @Test
+    fun activeUploadWaiterRetriesWhenOwnerIsCancelled() =
+        runTest {
+            var requests = 0
+            val started = CompletableDeferred<Unit>()
+            val retryStarted = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        if (requests == 1) {
+                            started.complete(Unit)
+                            awaitCancellation()
+                        }
+                        retryStarted.complete(Unit)
+                        release.await()
+                        respond(
+                            """{"contents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"contents":[${row(
+                                "upload",
+                            )}]}}]}}}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+            val repository = YouTubeRepository(tube)
+            try {
+                val owner = async { repository.getLibraryUploadSongsResult(limit = null, force = false) }
+                started.await()
+                val cancelledWaiter =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        repository.getLibraryUploadSongsResult(limit = null, force = false)
+                    }
+                cancelledWaiter.cancelAndJoin()
+                assertFailsWith<CancellationException> { cancelledWaiter.await() }
+                assertTrue(owner.isActive)
+                assertEquals(1, requests)
+                val waiter =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        repository.getLibraryUploadSongsResult(limit = null, force = false).getOrThrow()
+                    }
+                owner.cancelAndJoin()
+                assertFailsWith<CancellationException> { owner.await() }
+                retryStarted.await()
+                assertFalse(waiter.isCompleted)
+                assertEquals(2, requests)
+                release.complete(Unit)
+                assertEquals(listOf("upload"), waiter.await().map { it.id })
+                assertEquals(waiter.await(), repository.getLibraryUploadSongsResult(limit = null, force = false).getOrThrow())
+                assertEquals(2, requests)
+            } finally {
+                tube.close()
+                client.close()
+            }
+        }
+
+    @Test
+    fun cancelledUploadOwnerDoesNotRetryWaiterAfterSessionChanges() =
+        runTest {
+            var requests = 0
+            val started = CompletableDeferred<Unit>()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        started.complete(Unit)
+                        awaitCancellation()
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+            val repository = YouTubeRepository(tube)
+            try {
+                val owner = async { repository.getLibraryUploadSongsResult(limit = null, force = false) }
+                started.await()
+                val waiter =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        repository.getLibraryUploadSongsResult(limit = null, force = false)
+                    }
+                tube.authUser = "1"
+                owner.cancelAndJoin()
+                assertFailsWith<CancellationException> { waiter.await() }
+                assertEquals(1, requests)
+            } finally {
+                tube.close()
+                client.close()
+            }
+        }
+
+    @Test
+    fun cancelledUploadScanCanBeRetriedAutomatically() =
+        runTest {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        if (requests == 1) throw CancellationException("Screen closed")
+                        respond(
+                            """{"contents":{"sectionListRenderer":{"contents":[]}}}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+            val repository = YouTubeRepository(tube)
+            try {
+                assertFailsWith<CancellationException> { repository.getLibraryUploadSongsResult(limit = null, force = false) }
+                assertTrue(repository.getLibraryUploadSongsResult(limit = null, force = false).isSuccess)
+                assertEquals(2, requests)
             } finally {
                 tube.close()
                 client.close()

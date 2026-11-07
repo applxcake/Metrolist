@@ -147,7 +147,9 @@ class LibraryViewModel(
     private var downloadedKeys: Set<String> = emptySet()
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
     val presentation = LibraryPresentation()
+    private val localActive = MutableStateFlow(false)
     private val localReloads = Channel<Unit>(Channel.CONFLATED)
+    private var reconcileLocalItems = false
 
     private data class SearchRequest(
         val query: String = "",
@@ -170,6 +172,11 @@ class LibraryViewModel(
     private var playlistDeletionVersion = 0L
     private var cachedRemoteItems: List<YTItem> = emptyList()
 
+    fun setActive(active: Boolean) {
+        localActive.value = active
+        if (!active) searchPageJob?.cancel()
+    }
+
     fun setSearchQuery(query: String) {
         updateSearchRequest(searchRequest.value.copy(query = query))
     }
@@ -189,7 +196,7 @@ class LibraryViewModel(
 
     fun loadMoreContentMatches() {
         val request = loadedSearchRequest ?: return
-        if (!_contentSearchHasMore.value || searchPageJob?.isActive == true) return
+        if (!localActive.value || !_contentSearchHasMore.value || searchPageJob?.isActive == true) return
         searchPageJob =
             scope.launch {
                 val page =
@@ -240,15 +247,15 @@ class LibraryViewModel(
 
     init {
         scope.launch {
-            localReloads.receiveAsFlow().debounce(100.milliseconds).collect { loadLocal() }
+            localActive.collectLatest { active ->
+                if (active) observeLocal()
+            }
         }
         scope.launch {
             val accountKey = currentLibraryAccountKey()
             val cachedAccount = Settings.shared.lastLibraryRefreshAccount
             val accountChanged = cachedAccount.isNotBlank() && cachedAccount != accountKey
-            if (!accountChanged) {
-                localReloads.trySend(Unit)
-            } else {
+            if (accountChanged) {
                 LibraryDeletionTracker.clear()
                 cachedRemoteItems = emptyList()
                 Settings.shared.lastLibraryRefreshEpoch = 0L
@@ -257,55 +264,63 @@ class LibraryViewModel(
             if (cachedAccount.isBlank()) Settings.shared.lastLibraryRefreshAccount = accountKey
             refresh(force = accountChanged)
         }
-        scope.launch {
-            PodcastLibrary.libraryChanges.collect {
-                localReloads.trySend(Unit)
+    }
+
+    private suspend fun observeLocal() =
+        coroutineScope {
+            launch {
+                localReloads.receiveAsFlow().debounce(100.milliseconds).collect { loadLocal() }
             }
-        }
-        scope.launch {
-            database?.dao()?.songsByCreateDateAsc()?.distinctUntilChanged()?.collect {
-                localReloads.trySend(Unit)
-            }
-        }
-        scope.launch {
-            database?.dao()?.allPlaylists()?.distinctUntilChanged()?.collect {
-                localReloads.trySend(Unit)
-            }
-        }
-        scope.launch {
-            database?.dao()?.albumsLikedByCreateDateAsc()?.distinctUntilChanged()?.collect {
-                localReloads.trySend(Unit)
-            }
-        }
-        scope.launch {
-            val dao = database?.dao() ?: return@launch
-            if (downloadedSongIds == null) {
-                dao.downloadedCollectionKeys().distinctUntilChanged().collect { localReloads.trySend(Unit) }
-            } else {
-                downloadedSongIds.collectLatest { ids ->
-                    dao.downloadedCollectionKeys(ids.toList()).distinctUntilChanged().collect { localReloads.trySend(Unit) }
+            launch {
+                PodcastLibrary.libraryChanges.collect {
+                    localReloads.trySend(Unit)
                 }
             }
-        }
-        scope.launch {
-            snapshotFlow { Settings.shared.historyPlaylistsEnabled }
-                .drop(1)
-                .collect { localReloads.trySend(Unit) }
-        }
-        scope.launch {
-            searchRequest
-                .debounce(LIBRARY_SEARCH_DEBOUNCE_MILLIS.milliseconds)
-                .distinctUntilChanged()
-                .collectLatest { request ->
-                    val page = database?.let { contentMatchedSongs(it, request.query, descending = request.descending) }.orEmpty()
-                    if (searchRequest.value == request) {
-                        loadedSearchRequest = request
-                        _contentMatchedSongs.value = page
-                        _contentSearchHasMore.value = page.size == LIBRARY_SEARCH_PAGE_SIZE
+            launch {
+                database?.dao()?.songsByCreateDateAsc()?.distinctUntilChanged()?.collect {
+                    localReloads.trySend(Unit)
+                }
+            }
+            launch {
+                database?.dao()?.allPlaylists()?.distinctUntilChanged()?.collect {
+                    localReloads.trySend(Unit)
+                }
+            }
+            launch {
+                database?.dao()?.albumsLikedByCreateDateAsc()?.distinctUntilChanged()?.collect {
+                    localReloads.trySend(Unit)
+                }
+            }
+            launch {
+                val dao = database?.dao() ?: return@launch
+                if (downloadedSongIds == null) {
+                    dao.downloadedCollectionKeys().distinctUntilChanged().collect { localReloads.trySend(Unit) }
+                } else {
+                    downloadedSongIds.collectLatest { ids ->
+                        dao.downloadedCollectionKeys(ids.toList()).distinctUntilChanged().collect { localReloads.trySend(Unit) }
                     }
                 }
+            }
+            launch {
+                snapshotFlow { Settings.shared.historyPlaylistsEnabled }
+                    .drop(1)
+                    .collect { localReloads.trySend(Unit) }
+            }
+            launch {
+                searchRequest
+                    .debounce(LIBRARY_SEARCH_DEBOUNCE_MILLIS.milliseconds)
+                    .distinctUntilChanged()
+                    .collectLatest { request ->
+                        val page = database?.let { contentMatchedSongs(it, request.query, descending = request.descending) }.orEmpty()
+                        if (searchRequest.value == request) {
+                            loadedSearchRequest = request
+                            _contentMatchedSongs.value = page
+                            _contentSearchHasMore.value = page.size == LIBRARY_SEARCH_PAGE_SIZE
+                        }
+                    }
+            }
+            localReloads.trySend(Unit)
         }
-    }
 
     fun refresh(force: Boolean = true) {
         val accountKey = currentLibraryAccountKey()
@@ -334,7 +349,7 @@ class LibraryViewModel(
             try {
                 val repository = GlobalYouTubeRepository.instance
                 val canReconcile = repository.canManagePlaylists()
-                val musicResult = repository.getCompleteLibraryItemsResult()
+                val musicResult = repository.getCompleteLibraryItemsResult(force = force)
                 val (podcastsResult, episodesResult) = loadPodcastLibrary(repository, canReconcile)
                 if (musicResult.items.isEmpty() && musicResult.uploadedSongs == null && podcastsResult.isFailure &&
                     episodesResult.isFailure
@@ -381,21 +396,18 @@ class LibraryViewModel(
                     return@launch
                 }
                 val hydratedRemote = database?.let { hydrateSongLibraryTimestamps(it, remote) } ?: remote
-                val loadedLocal = database?.let { loadLocalItemsWithHistory(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
-                val currentRemote = hydratedRemote.let(LibraryDeletionTracker::filterDeleted)
-                val local =
-                    if ((canReconcile && completeRefresh) || accountChanged) {
-                        filterReconciledLocalItems(loadedLocal, currentRemote)
-                    } else {
-                        loadedLocal
-                    }
-                if (!publishRefreshedItems(mergeLibraryItems(local, currentRemote, downloadedKeys), deletionVersion)) {
+                if (deletionVersion != playlistDeletionVersion || generation != refreshGeneration ||
+                    currentLibraryAccountKey() != accountKey
+                ) {
                     pendingRefresh = true
                     return@launch
                 }
-                cachedRemoteItems = currentRemote
+                cachedRemoteItems = hydratedRemote.let(LibraryDeletionTracker::filterDeleted)
+                reconcileLocalItems = (canReconcile && completeRefresh) || accountChanged
+                _uiState.update { it.copy(isRefreshing = false) }
                 Settings.shared.lastLibraryRefreshEpoch = Clock.System.now().toEpochMilliseconds()
                 Settings.shared.lastLibraryRefreshAccount = accountKey
+                localReloads.trySend(Unit)
                 countResolutionJob =
                     scope.launch {
                         try {
@@ -477,25 +489,26 @@ class LibraryViewModel(
         deletionVersion: Long,
     ): Boolean {
         if (deletionVersion != playlistDeletionVersion) return false
-        _uiState.value = LibraryUiState(items = LibraryDeletionTracker.filterDeleted(items))
+        _uiState.update { it.copy(items = LibraryDeletionTracker.filterDeleted(items), isLoading = false) }
         return true
     }
 
     private suspend fun loadLocal() {
         val deletionVersion = playlistDeletionVersion
-        val local = database?.let { loadLocalItemsWithHistory(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
-        if (deletionVersion != playlistDeletionVersion) return
+        val accountKey = currentLibraryAccountKey()
+        val loadedLocal = database?.let { loadLocalItemsWithHistory(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
+        if (deletionVersion != playlistDeletionVersion || currentLibraryAccountKey() != accountKey) return
+        val local = if (reconcileLocalItems) filterReconciledLocalItems(loadedLocal, cachedRemoteItems) else loadedLocal
+        reconcileLocalItems = false
         val localKeys = local.mapTo(mutableSetOf(), ::libraryItemKey)
         val remote = cachedRemoteItems.filterNot { database != null && it is SongItem && it.isUploaded && libraryItemKey(it) !in localKeys }
-        _uiState.update { current ->
-            val items =
-                if (cachedRemoteItems.isNotEmpty()) {
-                    mergeLibraryItems(local, remote.let(LibraryDeletionTracker::filterDeleted), downloadedKeys)
-                } else {
-                    local
-                }
-            current.copy(items = items, isLoading = false)
-        }
+        val items =
+            if (cachedRemoteItems.isNotEmpty()) {
+                mergeLibraryItems(local, remote.let(LibraryDeletionTracker::filterDeleted), downloadedKeys)
+            } else {
+                local
+            }
+        publishRefreshedItems(items, deletionVersion)
     }
 
     private suspend fun loadLocalItemsWithHistory(database: MusicDatabase): List<YTItem> =

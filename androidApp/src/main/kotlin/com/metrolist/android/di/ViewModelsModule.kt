@@ -42,6 +42,7 @@ val viewModelsModule =
                 params.getOrNull(),
                 get(),
                 get(),
+                get<CoroutineScope>(),
             )
         }
 
@@ -52,7 +53,7 @@ val viewModelsModule =
         }
 
         viewModel { params ->
-            ArtistViewModel(params.getOrNull(), get())
+            ArtistViewModel(params.getOrNull(), get(), get<CoroutineScope>())
         }
 
         viewModel { (id: String, name: String) -> AboutArtistViewModel(id, name) }
@@ -66,7 +67,7 @@ val viewModelsModule =
         }
 
         viewModelOf(::AccountViewModel)
-        viewModel { HistoryViewModel(get<PlayHistoryRepository>()) }
+        viewModel { HistoryViewModel(get<PlayHistoryRepository>(), get<CoroutineScope>()) }
         viewModelOf(::LibraryViewModel)
         viewModel {
             HomeViewModel(
@@ -81,6 +82,7 @@ val viewModelsModule =
             PlaylistViewModel(
                 params.getOrNull(),
                 get(),
+                get<CoroutineScope>(),
             )
         }
 

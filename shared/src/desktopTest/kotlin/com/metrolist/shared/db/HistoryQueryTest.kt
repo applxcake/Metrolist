@@ -1,9 +1,11 @@
 package com.metrolist.shared.db
 
 import com.metrolist.shared.api.YouTubeHistoryEntry
+import com.metrolist.shared.db.daos.WidgetSong
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.HistorySnapshot
 import com.metrolist.shared.db.entities.SongAlbumMap
+import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.AlbumTiny
@@ -16,10 +18,15 @@ import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import java.nio.file.Files
@@ -422,6 +429,45 @@ class HistoryQueryTest {
                     .single()
                     .id,
             )
+        }
+
+    @Test
+    fun widgetWinnerTracksArtworkEventCorrectionsAndDeletions() =
+        databaseTest { db ->
+            withTimeout(5_000) {
+                val dao = db.dao()
+                val a = SongEntity("a", "A", thumbnailUrl = "a-cover")
+                val b = a.copy(id = "b", thumbnailUrl = "b-cover")
+                dao.insert(a)
+                dao.insert(b)
+                val dated = LocalDateTime(2026, 1, 1, 0, 0)
+                val undated = LocalDateTime(1970, 1, 1, 0, 0)
+                val first = Event(songId = "a", timestamp = dated, playTime = 100)
+                val firstId = dao.insert(first)
+                dao.insert(Event(songId = "b", timestamp = dated, playTime = 20))
+                dao.insert(Event(songId = "b", timestamp = dated, playTime = 10_000, playTimeKnown = false))
+                dao.insert(Event(songId = "b", timestamp = undated, playTime = 10_000))
+                val results = Channel<List<WidgetSong>>(Channel.UNLIMITED)
+                val observer = launch { dao.topWidgetSong().distinctUntilChanged().collect { results.send(it) } }
+                try {
+                    assertEquals("a-cover", results.receive().single().thumbnailUrl)
+                    dao.updatePlaybackPosition("a", 30_000)
+                    dao.update(a.copy(playbackPosition = 30_000, thumbnailUrl = "new-cover"))
+                    assertEquals("new-cover", results.receive().single().thumbnailUrl)
+
+                    dao.updateCopiedHistoryEvent(firstId, undated, "LOCAL", false)
+                    assertEquals("b", results.receive().single().id)
+                    val later = first.copy(playTime = 200)
+                    val laterId = dao.insert(later)
+                    assertEquals("a", results.receive().single().id)
+                    dao.delete(later.copy(id = laterId))
+                    assertEquals("b", results.receive().single().id)
+                    dao.delete(b)
+                    assertTrue(results.receive().isEmpty())
+                } finally {
+                    observer.cancelAndJoin()
+                }
+            }
         }
 
     @Test
