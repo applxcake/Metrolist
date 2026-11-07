@@ -1,6 +1,7 @@
 package com.metrolist.desktop.window
 
 import androidx.compose.ui.geometry.Rect
+import com.metrolist.desktop.ui.components.DesktopTitleBarHeight
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCAPTION
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLIENT
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLOSE
@@ -10,6 +11,28 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class WindowsCaptionHitTesterTest {
+    @Test
+    fun fullTitleBarRemainsNativeBelowTheWindowButtons() {
+        for (scale in listOf(1f, 1.25f, 1.5f, 2f)) {
+            val frame = frame()
+            val top = 8f * scale
+            val bottom = top + DesktopTitleBarHeight.value * scale
+            frame.captionBar = Rect(0f, top, 1000f * scale, bottom)
+            val search = Rect(300f * scale, top + 6f * scale, 700f * scale, bottom - 6f * scale)
+            for (y in listOf(32f, 40f, 47f)) {
+                assertEquals(
+                    HTCAPTION,
+                    frame.hitTest(800f * scale, top + y * scale, false) { x, hitY -> search.contains(x, hitY) },
+                )
+            }
+            assertEquals(
+                HTCLIENT,
+                frame.hitTest(500f * scale, top + 40f * scale, false) { x, y -> search.contains(x, y) },
+            )
+            assertEquals(HTCLIENT, frame.hitTest(800f * scale, bottom, false) { _, _ -> true })
+        }
+    }
+
     @Test
     fun blankCaptionRemainsNativeAfterRestoreAndScaling() {
         val frame = WindowsCaptionHitTester()

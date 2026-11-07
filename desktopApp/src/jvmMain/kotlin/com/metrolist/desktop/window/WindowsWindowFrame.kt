@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.text.BasicText
@@ -65,6 +66,7 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.zIndex
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.ui.components.DesktopTitleBarHeight
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.window.jna.ComposeWindowProcedure
 import com.metrolist.desktop.window.jna.User32Extend
@@ -393,6 +395,7 @@ fun FrameWindowScope.WindowsWindowFrame(
     val captionHitTest = remember { WindowsCaptionHitTester() }
     val layoutHitTestOwner = rememberLayoutHitTestOwner()
     val contentPaddingInset = remember { MutableWindowInsets() }
+    val captionHeight = if (PlayerState.isExpanded) captionBarHeight else DesktopTitleBarHeight
 
     val procedure =
         remember(window) {
@@ -589,8 +592,8 @@ fun FrameWindowScope.WindowsWindowFrame(
     ) {
         val hoveringFullscreen = remember { mutableStateOf(false) }
         content(
-            WindowInsets(top = captionBarHeight),
-            contentPaddingInset,
+            WindowInsets(top = captionHeight),
+            contentPaddingInset.union(WindowInsets(top = captionHeight)),
             {},
             ::windowsToggleFullscreen,
         )
@@ -625,7 +628,7 @@ fun FrameWindowScope.WindowsWindowFrame(
             )
         }
         val offsetCondition = remember { mutableStateOf(false) }
-        val offset = animateDpAsState(if (offsetCondition.value) -captionBarHeight else 0.dp)
+        val offset = animateDpAsState(if (offsetCondition.value) -captionHeight else 0.dp)
         LaunchedEffect(PlayerState.isFullscreen && !hoveringFullscreen.value) {
             if (PlayerState.isFullscreen && !hoveringFullscreen.value) {
                 delay(1000.milliseconds)
@@ -639,7 +642,7 @@ fun FrameWindowScope.WindowsWindowFrame(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
                 Modifier
-                    .height(captionBarHeight)
+                    .height(captionHeight)
                     .offset(x = 0.dp, y = offset.value)
                     .zIndex(99999f)
                     .onGloballyPositioned { captionHitTest.captionBar = it.boundsInWindow() },
