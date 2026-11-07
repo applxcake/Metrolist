@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -89,15 +89,16 @@ fun FullscreenContentLayout(
         label = "lyricsFraction",
     )
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
+        val playerWidth = if (isWide) maxWidth / (1f + lyricsFraction) else maxWidth
+        val scale = fullscreenPlayerScale(playerWidth, availableHeight)
         Box(
             modifier =
                 Modifier
-                    .widthIn(max = 1800.dp)
-                    .fillMaxHeight(),
+                    .fillMaxSize(),
         ) {
             if (isWide) {
                 Row(
@@ -107,7 +108,8 @@ fun FullscreenContentLayout(
                         currentTrack = currentTrack,
                         isPlaying = isPlaying,
                         availableHeight = availableHeight,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        scale = scale,
+                        modifier = Modifier.weight(1f).fillMaxHeight().padding(end = 40.dp * scale * lyricsFraction),
                         toggleWindowFullscreen = toggleWindowFullscreen,
                     )
 
@@ -122,16 +124,16 @@ fun FullscreenContentLayout(
                                         alpha = (lyricsFraction * 1.5f).coerceIn(0f, 1f)
                                         translationX = (1f - lyricsFraction) * 120.dp.toPx()
                                     },
-                            contentAlignment = Alignment.Center,
+                            contentAlignment = Alignment.CenterStart,
                         ) {
                             Box(
                                 modifier =
                                     Modifier
-                                        .width(640.dp)
                                         .fillMaxHeight()
-                                        .padding(top = 80.dp, bottom = 48.dp, end = 32.dp, start = 16.dp),
+                                        .padding(top = 78.dp * scale, bottom = 62.dp * scale, start = 50.dp * scale, end = 50.dp * scale)
+                                        .width(700.dp * scale),
                             ) {
-                                LyricsSection()
+                                LyricsSection(textSizeMultiplier = 1.45f * scale.coerceAtLeast(0.8f))
                             }
                         }
                     }
@@ -170,6 +172,7 @@ fun FullscreenContentLayout(
                         isPlaying = isPlaying,
                         // Reserve the close row and the surrounding fixed spacing.
                         availableHeight = (availableHeight - 144.dp).coerceAtLeast(0.dp),
+                        scale = scale,
                         toggleWindowFullscreen = toggleWindowFullscreen,
                     )
 
@@ -205,7 +208,7 @@ fun FullscreenContentLayout(
 }
 
 @Composable
-private fun LyricsSection() {
+private fun LyricsSection(textSizeMultiplier: Float = 1.2f) {
     val colorScheme = MaterialTheme.colorScheme
     val isSolid = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.SOLID
     val lyricsTextColor by animateColorAsState(
@@ -216,7 +219,7 @@ private fun LyricsSection() {
         Box(modifier = Modifier.weight(1f)) {
             DesktopLyricsContent(
                 textColor = lyricsTextColor,
-                textSizeMultiplier = 1.2f,
+                textSizeMultiplier = textSizeMultiplier,
                 isVisible = UiState.showLyricsDrawer && !UiState.videoFullscreenObscuresPlayer,
             )
         }
