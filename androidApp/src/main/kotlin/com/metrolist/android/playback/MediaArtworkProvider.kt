@@ -16,11 +16,15 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
+import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.utils.artworkCacheCandidates
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.jetbrains.compose.resources.ExperimentalResourceApi
+import org.jetbrains.compose.resources.getDrawableResourceBytes
+import org.jetbrains.compose.resources.getSystemResourceEnvironment
 import java.io.File
 import java.io.FileNotFoundException
 import java.util.concurrent.ConcurrentHashMap
@@ -82,6 +86,7 @@ class MediaArtworkProvider : ContentProvider() {
 
     override fun onCreate(): Boolean = true
 
+    @OptIn(ExperimentalResourceApi::class)
     override fun openFile(
         uri: Uri,
         mode: String,
@@ -101,6 +106,15 @@ class MediaArtworkProvider : ContentProvider() {
         return try {
             runBlocking(Dispatchers.IO) {
                 withTimeout(30_000) {
+                    libraryCover(url)?.let { cover ->
+                        val file = File.createTempFile("collection-artwork-", ".webp", appContext.cacheDir)
+                        try {
+                            file.writeBytes(getDrawableResourceBytes(getSystemResourceEnvironment(), cover))
+                            return@withTimeout ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+                        } finally {
+                            file.delete()
+                        }
+                    }
                     val retained = DownloadedArtwork(appContext).file(url)
                     if (retained.length() > 0) {
                         try {

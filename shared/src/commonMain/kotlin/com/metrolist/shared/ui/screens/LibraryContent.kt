@@ -114,6 +114,7 @@ import com.metrolist.shared.ui.components.ListCard
 import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.albumPlayOverlay
+import com.metrolist.shared.ui.components.libraryArtwork
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.components.menuAnchorSemantics
 import com.metrolist.shared.ui.haptics.HapticEvent
@@ -880,9 +881,11 @@ private fun LibraryItem(
     if (isGridView) {
         Box {
             GridCard(
+                cover = (item as? PlaylistItem)?.let(::libraryCover),
                 title = item.displayTitle,
                 subtitle = subtitle,
-                thumbnail = (item as? PlaylistItem)?.customThumbnail ?: item.displayThumbnailUrl,
+                thumbnail =
+                    (item as? PlaylistItem)?.let { libraryArtwork(it.id, it.thumbnail, it.customThumbnail) } ?: item.displayThumbnailUrl,
                 localArtwork = localArtwork,
                 isPlaylistArtwork = item is PlaylistItem,
                 icon = null,
@@ -897,9 +900,17 @@ private fun LibraryItem(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 ListCard(
+                    cover = (item as? PlaylistItem)?.let(::libraryCover),
                     title = item.displayTitle,
                     subtitle = subtitle,
-                    thumbnail = (item as? PlaylistItem)?.customThumbnail ?: item.displayThumbnailUrl,
+                    thumbnail =
+                        (item as? PlaylistItem)?.let {
+                            libraryArtwork(
+                                it.id,
+                                it.thumbnail,
+                                it.customThumbnail,
+                            )
+                        } ?: item.displayThumbnailUrl,
                     localArtwork = localArtwork,
                     isPlaylistArtwork = item is PlaylistItem,
                     icon = null,

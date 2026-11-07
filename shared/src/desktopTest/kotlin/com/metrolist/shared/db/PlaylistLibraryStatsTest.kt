@@ -33,6 +33,37 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class PlaylistLibraryStatsTest {
+    @Test
+    fun widgetPlaylistsRetainCustomCoversForBuiltinCollections() =
+        runBlocking {
+            val path = Files.createTempFile("widget-covers", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                database.dao().upsert(
+                    PlaylistEntity(
+                        id = PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID,
+                        name = "Weekly",
+                        isLocal = true,
+                        bookmarkedAt = LocalDateTime(2026, 1, 1, 0, 0),
+                        thumbnailUrl = "song.jpg",
+                        customThumbnailUrl = "custom.jpg",
+                    ),
+                )
+                val playlist =
+                    database
+                        .dao()
+                        .widgetPlaylists()
+                        .first()
+                        .single()
+                assertEquals("song.jpg", playlist.thumbnailUrl)
+                assertEquals("custom.jpg", playlist.customThumbnailUrl)
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @BeforeTest
     fun isolateSettings() {
         Settings.replaceSharedForTest(Settings(MapSettings()))

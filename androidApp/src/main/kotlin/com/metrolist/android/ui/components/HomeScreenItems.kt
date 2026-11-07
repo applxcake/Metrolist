@@ -326,19 +326,19 @@ fun YtGridItem(
             contentAlignment = Alignment.Center,
         ) {
             Box {
-                if (item.thumbnail.isAutoPlaylistIcon()) {
+                if (item is PlaylistItem) {
+                    val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(artworkSize)
+                    val imageModifier = if (useInternalClip) base.clipToBounds().clip(shape) else base.clipToBounds()
+                    PlaylistCoverImage(
+                        playlist = item,
+                        modifier = imageModifier.shadow(8.dp, shape, clip = false),
+                    )
+                } else if (item.thumbnail.isAutoPlaylistIcon()) {
                     val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(artworkSize)
                     AutoPlaylistThumbnail(
                         iconIdentifier = item.thumbnail,
                         modifier = base.shadow(8.dp, shape),
                         shape = shape,
-                    )
-                } else if (item is PlaylistItem) {
-                    val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(artworkSize)
-                    val imageModifier = if (useInternalClip) base.clipToBounds().clip(shape) else base.clipToBounds()
-                    PlaylistCoverImage(
-                        url = item.customThumbnail ?: item.thumbnail,
-                        modifier = imageModifier.shadow(8.dp, shape, clip = false),
                     )
                 } else if (item.thumbnail != null) {
                     val aspectRatio = item.thumbnailAspectRatio

@@ -63,6 +63,7 @@ import com.metrolist.shared.model.sortedForPlaylistPicker
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.PlaylistCoverImage
 import com.metrolist.shared.ui.components.PlaylistPickerOrderControls
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -219,15 +220,12 @@ fun AddToPlaylistDialog() {
                                                 } else {
                                                     playlist.author?.let { author -> { Text(author) } }
                                                 },
-                                            leadingContent =
-                                                playlist.thumbnail?.let { thumbnail ->
-                                                    {
-                                                        AsyncImage(
-                                                            url = thumbnail,
-                                                            modifier = Modifier.size(40.dp),
-                                                        )
-                                                    }
-                                                },
+                                            leadingContent = {
+                                                PlaylistCoverImage(
+                                                    playlist = playlist,
+                                                    modifier = Modifier.size(40.dp),
+                                                )
+                                            },
                                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                         ) { Text(playlist.title) }
                                     }

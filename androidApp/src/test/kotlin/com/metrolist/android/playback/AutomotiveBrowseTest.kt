@@ -2,6 +2,7 @@ package com.metrolist.android.playback
 
 import android.content.ContextWrapper
 import android.content.res.Resources
+import android.net.Uri
 import android.util.LruCache
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.media3.common.C
@@ -157,6 +158,29 @@ class AutomotiveBrowseTest {
     }
 
     private fun library() = AutomotiveMediaLibrary(context, database, repository)
+
+    @Test
+    fun builtinFoldersPublishTheirCollectionArtwork() {
+        val roots = library().rootChildren(childLimit = Int.MAX_VALUE).associateBy { it.mediaId }
+        mapOf(
+            AutomotiveMediaIds.LIKED to "auto_playlist_icon_liked",
+            AutomotiveMediaIds.DOWNLOADS to "auto_playlist_icon_downloaded",
+            AutomotiveMediaIds.TOP to "auto_playlist_icon_top100",
+            AutomotiveMediaIds.CACHED to "auto_playlist_icon_cached",
+            AutomotiveMediaIds.UPLOADED to "auto_playlist_icon_uploaded",
+            AutomotiveMediaIds.PODCASTS to "auto_playlist_icon_podcasts",
+        ).forEach { (id, icon) ->
+            assertEquals(mediaArtworkUri(context, icon), roots.getValue(id).mediaMetadata.artworkUri)
+        }
+        Settings.shared.setCollectionCover("liked", "content://covers/liked")
+        assertEquals(
+            Uri.parse("content://covers/liked"),
+            library()
+                .rootChildren(childLimit = Int.MAX_VALUE)
+                .first { it.mediaId == AutomotiveMediaIds.LIKED }
+                .mediaMetadata.artworkUri,
+        )
+    }
 
     @Test
     fun collectionShuffleIsFirstPlayableRowAndResolvesAfterServiceRestart() =
