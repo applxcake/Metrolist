@@ -27,6 +27,7 @@ class ModalSheetStateTest {
             sheet.updateBounds(fullHeight = 1000f, sheetHeight = 800f)
             assertEquals(1000f, sheet.offset)
             val offsets = mutableListOf<Float>()
+            val visibleOffsets = mutableListOf<Pair<Float, Boolean>>()
             val clock =
                 object : MonotonicFrameClock {
                     private var timeNanos = 0L
@@ -34,7 +35,10 @@ class ModalSheetStateTest {
                     override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
                         delay(16)
                         timeNanos += 16_000_000
-                        return onFrame(timeNanos).also { offsets += sheet.offset }
+                        return onFrame(timeNanos).also {
+                            offsets += sheet.offset
+                            visibleOffsets += sheet.offset to sheet.isVisible
+                        }
                     }
                 }
             withContext(clock) {
@@ -50,9 +54,11 @@ class ModalSheetStateTest {
                 assertTrue(offsets.any { it > 200f && it < 500f })
 
                 offsets.clear()
+                visibleOffsets.clear()
                 assertTrue(sheet.hide())
                 assertEquals(1000f, sheet.offset)
                 assertTrue(offsets.any { it > 200f && it < 1000f })
+                assertTrue(visibleOffsets.filter { it.first < 1000f }.all { it.second })
                 assertFalse(sheet.isVisible)
                 assertFalse(sheet.isAnimationRunning)
             }

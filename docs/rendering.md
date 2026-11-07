@@ -22,7 +22,7 @@ Android, desktop and the shared mobile host use one `NavSharedTransitionLayout` 
 | Album artwork outside Library, including Home, Artist, Search and other album versions | Expressive shared artwork while the source card is visible. The page keeps pattern A. |
 | B. Artist About card to the same artist's About page | The same Expressive page motion and shared photo helper. |
 | Mini player to full player | Android's existing sheet container and clipping; shared bounds on desktop and shared mobile. |
-| Bottom sheets, including queue and song menus opened from buttons | Material sheet slide from the bottom, without a source morph, scale or content fade. |
+| Bottom sheets, including queue and song menus opened from buttons | Material sheet slide from the bottom, without a source morph or content fade. Android modal sheets scale during predictive Back. |
 | Dialogs, account menu and FAB overlays opened from a tapped control | Container transform from the measured control. Backend-opened overlays retain their fallback motion. |
 | Standard dropdown menus | Stock Material motion. |
 
@@ -34,7 +34,11 @@ Transitioning pages and popup content consume pointer and keyboard input and hid
 
 `PopupVisibility` and `PopupContent` retain dialog windows and nullable payloads while the exit animation runs. Dropdown menus retain the dependency's stock motion. Desktop retains destination saveable state when returning to Library. Library cards, rows and collection pages use only the lean page transition, without shared artwork or page transforms toward a source. Library item menus do not offer container sources. The New playlist FAB retains its popup flow. Library album taps still record previews because album headers use cached thumbnails while full artwork loads, independently of shared artwork motion. Android artist callbacks still reject navigation from a popped entry.
 
-`ModalBottomSheet` uses its anchored vertical offset and the theme's default spatial spec. Only the scrim fades. A sheet consumes a pending button source without hiding the button, even inside `PopupVisibility` or `PopupContent`. The persistent mobile queue keeps its existing slide and drag state; the desktop queue drawer keeps its width and fade animation. Neither queue uses a container transform. `ModalSheetStateTest` checks show, expand and hide offsets without rendering UI.
+`ModalBottomSheet` uses its anchored vertical offset and the theme's default spatial spec. Only the scrim fades. `PopupVisibility` and `PopupContent` retain a closing sheet until its slide finishes, including when a menu action dismisses it. Android disables the dialog window's separate animation.
+
+Android 14 and later use the dialog's navigation-event dispatcher for Material predictive-back scaling. The scale persists through dismissal and restores on cancellation. The sheet and its content scale separately to preserve the content's aspect ratio, following [Material's sheet implementation](https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/BottomSheet.kt). Other back sources retain the normal slide.
+
+A sheet consumes a pending button source without hiding the button. The persistent mobile queue keeps its existing slide and drag state; the desktop queue drawer keeps its width and fade animation. Neither queue uses a container transform. `ModalSheetStateTest` checks show, expand and hide offsets and visibility through dismissal without rendering UI.
 
 Subtitle layouts measure both suffix variants during lookahead and the final pass. Sentry `METROLIST-KMP-FE` reports an unmeasured lookahead delegate on this placement path; removing page bounds transforms does not establish that the crash is fixed.
 
