@@ -10,6 +10,10 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
@@ -30,6 +34,56 @@ class ArtworkSizingInterceptorTest {
             .makeFromBitmap(Bitmap().apply { allocN32Pixels(8, 8) })
             .encodeToData(EncodedImageFormat.PNG)!!
             .bytes
+
+    @Test
+    fun `player and notification requests retain valid square crop URLs`() {
+        val base = "https://yt3.googleusercontent.com/cover"
+        val url = "$base=w544-h544-s-l90-rj"
+        val fetched = mutableListOf<String>()
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    val request = chain.request()
+                    fetched += request.url.toString()
+                    val valid = request.url.encodedPath in listOf("/cover=w1200-h1200-s-l90-rj", "/cover=w544-h544-s-l90-rj")
+                    Response
+                        .Builder()
+                        .request(request)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(if (valid) 200 else 400)
+                        .message(if (valid) "OK" else "Bad Request")
+                        .body((if (valid) png else ByteArray(0)).toResponseBody())
+                        .build()
+                }.build()
+        var loader: ImageLoader? = null
+        try {
+            loader =
+                ImageLoader
+                    .Builder(PlatformContext.INSTANCE)
+                    .components {
+                        add(ArtworkSizingInterceptor(isNetworkConnected = { true }) { requireNotNull(loader) })
+                        add(OkHttpNetworkFetcherFactory(callFactory = { client }))
+                    }.diskCache(null)
+                    .memoryCache(null)
+                    .build()
+            for (size in listOf(1080, 512)) {
+                val request =
+                    ImageRequest
+                        .Builder(PlatformContext.INSTANCE)
+                        .data(url)
+                        .size(size, size)
+                        .apply { if (size == 512) diskCacheKey(canonicalArtworkUrl(url)) }
+                        .build()
+                assertIs<SuccessResult>(runBlocking { requireNotNull(loader).execute(request) })
+            }
+            assertEquals(listOf("$base=w1200-h1200-s-l90-rj", "$base=w544-h544-s-l90-rj"), fetched)
+        } finally {
+            loader?.shutdown()
+            client.dispatcher.executorService.shutdown()
+            client.connectionPool.evictAll()
+        }
+    }
 
     @Test
     fun `an unreadable response is dropped from the disk cache and fetched again`() {

@@ -147,7 +147,12 @@ private fun sizedArtworkUrlUncached(
 
     val sizePx = (requestedSizePx ?: DEFAULT_ARTWORK_SIZE_PX).coerceIn(1, MAX_ARTWORK_SIZE_PX)
     if (GoogleArtworkSizeSuffix.containsMatchIn(url)) {
-        return url.replace(GoogleArtworkSizeSuffix) { match -> "=s$sizePx${match.groupValues[3]}" }
+        return url.replace(GoogleArtworkSizeSuffix) { match ->
+            val suffix = match.groupValues[3]
+            // Google's standalone square-crop flag returns HTTP 400 beside an sNNN size.
+            val size = if ("s" in suffix.split('-')) "w$sizePx-h$sizePx" else "s$sizePx"
+            "=$size$suffix"
+        }
     }
 
     if (!isGoogleArtworkHost) return url

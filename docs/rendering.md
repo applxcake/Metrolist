@@ -72,6 +72,8 @@ The viewer requests details only for Last.fm image-page URLs. It displays availa
 
 Android and iOS share `ArtworkSizingInterceptor`. It chooses source-image resolution from the requested display size so a small thumbnail does not limit fullscreen artwork. Both use Coil's `Scale.FILL` for cropped images. Keep library artwork and container corner radii consistent through `ThumbnailCornerRadius`.
 
+Google artwork URLs with the standalone `-s` crop flag retain `wN-hN` dimensions when resized. Combining that flag with an `sN` size returns HTTP 400 for affected YouTube Music covers. The shared URL helper applies this rule to player images, prefetch, cache variants and Android media-session artwork.
+
 The shared expanded player prepares compact static covers as squares bounded by the window's shorter physical pixel dimension. This upper bound stays stable through sheet and lyrics animations. Fullscreen and Canvas thumbnail styles and fullscreen playback retain window-sized requests. The player shares the decoded image with its artwork surfaces and uses the same size and fill scale for neighbor prefetch. A size change retains the matching cover while its replacement loads, including if that request fails, without delaying current metadata.
 
 Other fullscreen artwork requests use the crop area's physical pixel dimensions: the sharp region above the mirrored fade in portrait and the full backdrop in landscape. Resizing updates the decode request. Source selection still uses the existing resolution buckets, up to 2400 pixels, and falls back to smaller cached artwork when a larger source cannot be fetched.
