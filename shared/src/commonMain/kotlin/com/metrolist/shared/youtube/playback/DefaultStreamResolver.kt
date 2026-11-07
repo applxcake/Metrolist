@@ -31,6 +31,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.targetHeight
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
+import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.http.Url
@@ -67,6 +68,7 @@ class DefaultStreamResolver(
     networkStateFlow: StateFlow<PlaybackNetworkState>? = PlaybackNetworkStateStore.state,
     private val localAudioSource: LocalAudioSource? = null,
     private val elapsedMs: () -> Long = ::playbackElapsedMs,
+    private val liveHttpClientFactory: () -> HttpClient = ::createHttpClient,
 ) : StreamResolver {
     private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -650,7 +652,7 @@ class DefaultStreamResolver(
 
         val isLive = hints.isLive == true || sourceSong?.isLive == true
         if (isLive) {
-            val liveResource = resolveLiveStream(videoId, extractVideoId, extractWantVideo, counterpartSource)
+            val liveResource = resolveLiveStream(videoId, extractVideoId, extractWantVideo, counterpartSource, hints.maxVideoHeight)
             if (liveResource != null) {
                 val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
                 YtLogger.d(TAG, "resolve live stream success client=${liveResource.clientName} elapsed=${elapsed}ms")
@@ -729,7 +731,7 @@ class DefaultStreamResolver(
                 }
             )
                 ?: run {
-                    val liveResource = resolveLiveStream(videoId, extractVideoId, extractWantVideo, counterpartSource)
+                    val liveResource = resolveLiveStream(videoId, extractVideoId, extractWantVideo, counterpartSource, hints.maxVideoHeight)
                     if (liveResource != null) {
                         val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
                         YtLogger.d(
@@ -762,7 +764,7 @@ class DefaultStreamResolver(
                     )
                 }
         if (isLiveStreamUrl(stream.audioUrl)) {
-            val liveResource = resolveLiveStream(videoId, extractVideoId, extractWantVideo, counterpartSource)
+            val liveResource = resolveLiveStream(videoId, extractVideoId, extractWantVideo, counterpartSource, hints.maxVideoHeight)
             if (liveResource != null) {
                 val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
                 YtLogger.d(TAG, "resolve live stream fallback success client=${liveResource.clientName} elapsed=${elapsed}ms")
@@ -868,6 +870,7 @@ class DefaultStreamResolver(
         extractVideoId: String,
         extractWantVideo: Boolean,
         counterpartSource: String?,
+        maxVideoHeight: Int?,
     ): PlaybackResource? =
         try {
             val response =
@@ -885,7 +888,7 @@ class DefaultStreamResolver(
                 try {
                     val manifestText =
                         withTimeoutOrNull(4000.milliseconds) {
-                            val client = createHttpClient()
+                            val client = liveHttpClientFactory()
                             try {
                                 client
                                     .get(hlsUrl) {
@@ -903,7 +906,7 @@ class DefaultStreamResolver(
                                     compareByDescending<HlsStreamVariant> { it.height }
                                         .thenByDescending { it.bandwidth },
                                 )
-                            val targetHeight = Settings.shared.musicVideoQuality.targetHeight
+                            val targetHeight = Settings.shared.musicVideoQuality.targetHeight ?: maxVideoHeight
                             val chosenVideo =
                                 if (targetHeight != null) {
                                     sorted.firstOrNull { it.height <= targetHeight } ?: sorted.last()
