@@ -8,6 +8,8 @@ import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
@@ -28,6 +30,45 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BottomSheetInputTest {
+    @Test
+    fun containerMorphPreservesMiniPlayerBoundsAndBottomSpacing() {
+        val window = Size(420f, 900f)
+        val miniPlayer = Rect(24f, 0f, 396f, 66f)
+        val collapsedBound = 150f
+        for (step in 0..100) {
+            val progress = step / 100f
+            val bounds = playerSheetBounds(miniPlayer, window, progress)
+            val translationY = (window.height - collapsedBound) * (1f - progress)
+            assertEquals(24f * (1f - progress), bounds.left, 0.0001f)
+            assertEquals(window.width - bounds.left, bounds.right, 0.0001f)
+            assertEquals(window.height - 84f * (1f - progress), bounds.bottom + translationY, 0.0001f)
+            assertTrue(bounds.width >= miniPlayer.width && bounds.height >= miniPlayer.height)
+        }
+        assertEquals(miniPlayer, playerSheetBounds(miniPlayer, window, -1f))
+        assertEquals(Rect(Offset.Zero, window), playerSheetBounds(miniPlayer, window, 2f))
+    }
+
+    @Test
+    fun materialFadeThroughUsesTheSameProgressInBothDirections() {
+        for (scheme in listOf(MotionScheme.standard(), MotionScheme.expressive())) {
+            val motion = PlayerSheetMotion(scheme)
+            assertEquals(0f, motion.expandedAlpha(0f))
+            assertEquals(1f, motion.collapsedAlpha(0f))
+            assertEquals(1f, motion.expandedAlpha(1f))
+            assertEquals(0f, motion.collapsedAlpha(1f))
+            assertEquals(0f, motion.expandedAlpha(0.5f))
+            assertEquals(0f, motion.collapsedAlpha(0.5f))
+            assertTrue(motion.expandedAlpha(0.75f) in 0f..1f)
+            assertTrue(motion.expandedAlpha(0.75f) > 0f)
+            assertTrue(motion.collapsedAlpha(0.25f) > 0f)
+            for (step in 0..100) {
+                val progress = step / 100f
+                assertEquals(motion.expandedAlpha(progress), motion.collapsedAlpha(1f - progress), 0.0001f)
+                assertTrue(motion.expandedAlpha(progress) == 0f || motion.collapsedAlpha(progress) == 0f)
+            }
+        }
+    }
+
     @Test
     fun handleDragsRemainInteractiveWhileOpeningAndClosingAnimationsBlockActions() =
         runTest {

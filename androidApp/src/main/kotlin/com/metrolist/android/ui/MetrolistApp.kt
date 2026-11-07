@@ -1731,6 +1731,7 @@ fun MetrolistApp(
                             isExpandable = true,
                             isDraggableWhenCollapsed = true,
                             preserveContentWhenCollapsed = true,
+                            morphCollapsedContainer = true,
                             collapsedContent = {
                                 if (shouldRenderMiniPlayer) {
                                     MiniPlayer(

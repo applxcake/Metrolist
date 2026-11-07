@@ -34,8 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -184,7 +182,7 @@ fun MiniPlayer(
     val swipeThreshold = with(LocalDensity.current) { 80.dp.toPx() } * sensitivityFactor
     val progress = { if (durationMs > 0L) (positionMs().toFloat() / durationMs).coerceIn(0f, 1f) else 0f }
 
-    Card(
+    PlayerSheetSurface(
         modifier =
             modifier
                 .fillMaxWidth()
@@ -233,11 +231,10 @@ fun MiniPlayer(
                         },
                     )
                 },
-        // Card's own onClick keeps the ripple inside the rounded shape without clipping the elevation shadow.
         onClick = onExpand,
-        shape = RoundedCornerShape(cornerRadius),
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = backgroundColor),
+        cornerRadius = cornerRadius,
+        elevation = 8.dp,
+        color = backgroundColor,
         border =
             BorderStroke(
                 width = 1.dp,
