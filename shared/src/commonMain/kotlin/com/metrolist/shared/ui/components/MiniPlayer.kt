@@ -130,12 +130,12 @@ fun MiniPlayer(
     canSkipNext: Boolean = true,
     canSkipPrevious: Boolean = true,
     error: String? = null,
-    isVisible: Boolean = true,
+    isActive: Boolean = true,
     playbackEnabled: Boolean = true,
 ) {
     val haptics = rememberMetrolistHaptics()
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val active = isVisible && lifecycleState == Lifecycle.State.RESUMED
+    val active = isActive && lifecycleState == Lifecycle.State.RESUMED
     val marqueeModifier = rememberTrackMarquee(song.id, active, 3_000L)
     if (Settings.shared.miniPlayerType == MiniPlayerType.EXPRESSIVE) {
         val pixelSensitivity = (173f - Settings.shared.swipeSensitivity.coerceIn(0f, 100f)) / 100f
@@ -152,7 +152,7 @@ fun MiniPlayer(
             canSkipPrevious = canSkipPrevious,
             playbackEnabled = playbackEnabled,
             swipeThresholdPx = with(LocalDensity.current) { 80.dp.toPx() } * pixelSensitivity,
-            isVisible = isVisible,
+            isVisible = true,
             modifier = modifier.padding(horizontal = 12.dp),
         )
         return
@@ -192,7 +192,6 @@ fun MiniPlayer(
                 .padding(horizontal = if (isModern) ModernMiniPlayerHorizontalPadding else 0.dp)
                 .graphicsLayer {
                     translationX = dragOffsetX
-                    alpha = if (isVisible) 1f else 0f
                 }.pointerInput(canSkipNext, canSkipPrevious, layoutDirection, swipeThreshold) {
                     detectHorizontalDragGestures(
                         onDragStart = {

@@ -249,7 +249,9 @@ fun BottomSheet(
                         .layout { measurable, constraints ->
                             val placeable = measurable.measure(constraints)
                             layout(placeable.width, placeable.height) {
-                                if (!state.isCollapsed && !state.isDismissed) placeable.placeRelative(0, 0)
+                                if (!state.isCollapsed && !state.isDismissed && contentAlpha(state.progress) > 0f) {
+                                    placeable.placeRelative(0, 0)
+                                }
                             }
                         }.fillMaxSize()
                         .focusProperties {
@@ -272,7 +274,10 @@ fun BottomSheet(
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
                         layout(placeable.width, placeable.height) {
-                            if (!state.isExpanded) placeable.placeRelative(0, 0)
+                            // An invisible mini player must not intercept the full player's controls.
+                            if (!state.isExpanded && collapsedContentAlpha(state.progress) > 0f) {
+                                placeable.placeRelative(0, 0)
+                            }
                         }
                     }.graphicsLayer {
                         compositingStrategy = fadeStrategy
