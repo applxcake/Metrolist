@@ -80,6 +80,8 @@ The shared expanded player prepares compact static covers as squares bounded by 
 
 Other fullscreen artwork requests use the crop area's physical pixel dimensions: the sharp region above the mirrored fade in portrait and the full backdrop in landscape. Resizing updates the decode request. Source selection still uses the existing resolution buckets, up to 2400 pixels, and falls back to smaller cached artwork when a larger source cannot be fetched.
 
+Portrait titles on Android and the shared iOS player crossfade with the theme's default effects spec in Standard, Classic and Vintage. Each displayed title retains its song's album action through the fade. Metadata publication does not wait for artwork decoding.
+
 The shared mobile player's fullscreen artwork crop and fade use title and artist positions relative to the player. Moving the bottom sheet must not change these bounds. Check tapping the mini-player, dragging open and closed, and reversing a drag with fullscreen thumbnail style, including immersive mode and display scaling. The artwork must retain its crop through the final expansion frame.
 
 Playlist covers preserve provider artwork, including 2×2 mosaics, without classifying image pixels or URLs. Local playlists without a custom cover use the first four distinct available track thumbnails, including music videos, in library cards and all header layouts. Custom and imported covers take precedence; missing or failed covers use the same Metrolist logo fallback. Library refreshes retain current account artwork ahead of older stored thumbnails.
