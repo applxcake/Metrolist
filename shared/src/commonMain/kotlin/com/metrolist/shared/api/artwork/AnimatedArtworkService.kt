@@ -127,7 +127,7 @@ class AnimatedArtworkService internal constructor(
         private const val TAG = "AnimatedArtwork"
         private const val UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"
 
-        private const val CACHE_KEY_VERSION = "v8"
+        private const val CACHE_KEY_VERSION = "v9"
         private const val CACHE_MAX_AGE_SECONDS = 30L * 24 * 60 * 60
         private const val CACHE_MISS_MAX_AGE_SECONDS = 60L
         private const val MAX_COVER_CACHE_ENTRIES = 1_000
@@ -192,7 +192,7 @@ class AnimatedArtworkService internal constructor(
                     droppedUntrusted++
                     continue
                 }
-                cache[key] = entry
+                cache[key] = entry.copy(tallUrl = entry.tallUrl?.takeIf { isTrustedArtworkUrl(it) })
             }
             while (cache.size > MAX_COVER_CACHE_ENTRIES) {
                 cache.minByOrNull { it.value.cachedAt }?.key?.let(cache::remove)
@@ -250,7 +250,8 @@ class AnimatedArtworkService internal constructor(
             }
         val cachedAt = (obj["cachedAt"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
         if (cachedAt <= 0L) return null
-        return CacheEntry(url = url, cachedAt = cachedAt)
+        val tallUrl = (obj["tallUrl"] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content?.ifBlank { null }
+        return CacheEntry(url = url, cachedAt = cachedAt, tallUrl = tallUrl)
     }
 
     private suspend fun saveCacheToDisk() {
@@ -261,6 +262,7 @@ class AnimatedArtworkService internal constructor(
                     JsonObject(
                         mapOf(
                             "url" to (entry.url?.let { JsonPrimitive(it) } ?: JsonNull),
+                            "tallUrl" to (entry.tallUrl?.let { JsonPrimitive(it) } ?: JsonNull),
                             "cachedAt" to JsonPrimitive(entry.cachedAt),
                         ),
                     )
@@ -391,7 +393,7 @@ class AnimatedArtworkService internal constructor(
                         val url = entry.url
                         if (url != null && isTrustedArtworkUrl(url)) {
                             YtLogger.d(TAG, "Animated artwork cache hit")
-                            return AnimatedCoverResult(url = url)
+                            return AnimatedCoverResult(url = url, tallUrl = entry.tallUrl)
                         }
                         if (url != null) {
                             YtLogger.w(TAG, "Refusing to serve untrusted cached animated artwork URL")
@@ -402,7 +404,10 @@ class AnimatedArtworkService internal constructor(
                 cacheGeneration
             }
 
-        suspend fun cacheResult(value: String?) = cacheAndSave(cacheKey, value, generation)
+        suspend fun cacheResult(
+            value: String?,
+            tallValue: String? = null,
+        ) = cacheAndSave(cacheKey, value, tallValue, generation)
 
         try {
             YtLogger.d(TAG, "Fetching animated artwork")
@@ -426,7 +431,7 @@ class AnimatedArtworkService internal constructor(
                 val motionVideo = fetchMotionVideo(collectionId, token, country) ?: continue
                 val mp4Url =
                     try {
-                        resolveBestVariant(motionVideo, Settings.shared.animatedCoverResolution)
+                        resolveBestVariant(motionVideo.url, Settings.shared.animatedCoverResolution)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -436,8 +441,13 @@ class AnimatedArtworkService internal constructor(
                     }
                 if (mp4Url != null && isTrustedArtworkUrl(mp4Url)) {
                     YtLogger.d(TAG, "[OK] Resolved animated artwork")
-                    cacheResult(mp4Url)
-                    return AnimatedCoverResult(url = mp4Url)
+                    // An album with only a 3:4 clip serves it as the square one too; resolve that playlist once.
+                    val tall =
+                        if (motionVideo.tallUrl == motionVideo.url) Result.success(mp4Url) else resolveTallVariant(motionVideo.tallUrl)
+                    val tallUrl = tall.getOrNull()
+                    // A failed tall lookup is transient, so it must not be cached as "no 3:4 clip".
+                    if (tall.isSuccess) cacheResult(mp4Url, tallUrl)
+                    return AnimatedCoverResult(url = mp4Url, tallUrl = tallUrl)
                 }
             }
 
@@ -457,6 +467,7 @@ class AnimatedArtworkService internal constructor(
     private suspend fun cacheAndSave(
         key: String,
         value: String?,
+        tallValue: String?,
         generation: Long,
     ) {
         if (value != null && !isTrustedArtworkUrl(value)) {
@@ -466,7 +477,7 @@ class AnimatedArtworkService internal constructor(
         val saved =
             cacheMutex.withLock {
                 if (cacheGeneration != generation) return@withLock false
-                cache[key] = CacheEntry(value, currentTimeSeconds())
+                cache[key] = CacheEntry(value, currentTimeSeconds(), tallValue?.takeIf { isTrustedArtworkUrl(it) })
                 while (cache.size > MAX_COVER_CACHE_ENTRIES) {
                     cache.minByOrNull { it.value.cachedAt }?.key?.let(cache::remove)
                 }
@@ -1058,14 +1069,14 @@ class AnimatedArtworkService internal constructor(
                 .replace("{h}", height.toString())
                 .replace("{c}", "bb")
                 .replace("{f}", "webp")
-        return url.takeIf(::isTrustedArtworkUrl)
+        return url.takeIf { isTrustedArtworkUrl(it) }
     }
 
     private suspend fun fetchMotionVideo(
         collectionId: Long,
         token: String,
         country: String,
-    ): String? {
+    ): MotionVideos? {
         try {
             val response =
                 withTimeout(15_000.milliseconds) {
@@ -1142,28 +1153,22 @@ class AnimatedArtworkService internal constructor(
 
             YtLogger.d(TAG, "editorialVideo keys: ${ev.keys}")
 
-            val preferredKeys =
-                listOf("motionSquareVideo1x1", "motionTallVideo3x4", "motionDetailSquare", "motionDetailTall")
-            for (key in preferredKeys) {
-                val videoUrl =
-                    ev[key]
-                        ?.jsonObject
-                        ?.get("video")
-                        ?.jsonPrimitive
-                        ?.content
-                if (!videoUrl.isNullOrBlank()) {
-                    YtLogger.d(TAG, "Found motion video variant: $key")
-                    return videoUrl
-                }
-            }
+            fun videoUrl(key: String): String? =
+                (ev[key] as? JsonObject)
+                    ?.get("video")
+                    ?.jsonPrimitive
+                    ?.content
+                    ?.takeIf { it.isNotBlank() }
 
-            for ((key, value) in ev) {
-                if (key in preferredKeys) continue
-                val videoUrl = value.jsonObject["video"]?.jsonPrimitive?.content
-                if (!videoUrl.isNullOrBlank()) {
-                    YtLogger.d(TAG, "Found motion video variant: $key (fallback)")
-                    return videoUrl
-                }
+            // The 3:4 clip fits a portrait full-screen player without cropping; the square clip fits the artwork square.
+            val tall = listOf("motionTallVideo3x4", "motionDetailTall").firstNotNullOfOrNull { videoUrl(it) }
+            val square =
+                listOf("motionSquareVideo1x1", "motionDetailSquare").firstNotNullOfOrNull { videoUrl(it) }
+                    ?: tall
+                    ?: ev.keys.firstNotNullOfOrNull { videoUrl(it) }
+            if (square != null) {
+                YtLogger.d(TAG, "Found motion video (tall variant: ${tall != null})")
+                return MotionVideos(square, tall)
             }
 
             YtLogger.d(TAG, "No video URLs in editorialVideo")
@@ -1176,6 +1181,23 @@ class AnimatedArtworkService internal constructor(
         } catch (e: Exception) {
             YtLogger.w(TAG, "AMP API error (${e::class.simpleName})")
             return null
+        }
+    }
+
+    // The tall clip is optional, so a failure here must not discard the square clip.
+    // A failure result means the lookup should be retried later; a null value means the album has no such clip.
+    private suspend fun resolveTallVariant(masterUrl: String?): Result<String?> {
+        masterUrl ?: return Result.success(null)
+        return try {
+            Result.success(resolveBestVariant(masterUrl, Settings.shared.animatedCoverResolution)?.takeIf { isTrustedArtworkUrl(it) })
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Result.failure(e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            Result.failure(e)
         }
     }
 
@@ -1289,8 +1311,15 @@ class AnimatedArtworkService internal constructor(
     private fun currentTimeSeconds(): Long = (Clock.System.now().toEpochMilliseconds() / 1000)
 }
 
+/** [url] is the square clip; [tallUrl] is the 3:4 clip when Apple Music provides one. */
 data class AnimatedCoverResult(
     val url: String,
+    val tallUrl: String? = null,
+)
+
+private class MotionVideos(
+    val url: String,
+    val tallUrl: String?,
 )
 
 data class ArtistArtworkResult(
@@ -1332,6 +1361,7 @@ private data class ArtistCacheEntry(
 private data class CacheEntry(
     val url: String? = null,
     val cachedAt: Long = 0L,
+    val tallUrl: String? = null,
 )
 
 @Serializable

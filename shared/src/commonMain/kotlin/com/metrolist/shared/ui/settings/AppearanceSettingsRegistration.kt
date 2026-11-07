@@ -699,7 +699,18 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             icon = MetrolistIcons.Outlined.Palette,
             tone = SettingsTone.ROSE,
         ) {
+            // Desktop has no Canvas backdrop; its Spotify clips play as animated artwork.
+            val isAndroid = host.platform == SettingsPlatform.ANDROID
+            val canvasEnabled = settings.isCanvasEnabled
             group("animatedCovers", stringResource(Res.string.settings_playback)) {
+                if (isAndroid) {
+                    switch(
+                        id = "playerCanvasEnabled",
+                        title = stringResource(Res.string.canvas),
+                        description = stringResource(Res.string.player_canvas_desc),
+                        checked = settings.playerCanvasEnabled,
+                    ) { settings.playerCanvasEnabled = it }
+                }
                 switch(
                     id = "animatedCovers",
                     title = stringResource(Res.string.enable_animated_covers),
@@ -728,12 +739,14 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 "sources",
                 stringResource(Res.string.artwork_sources),
                 stringResource(Res.string.canvas_content_order_desc),
-                enabled = settings.enableAnimatedCovers,
+                enabled = canvasEnabled || settings.enableAnimatedCovers,
             ) {
                 custom(
                     id = "canvasContentOrder",
                     title = stringResource(Res.string.canvas_content_order),
-                ) { CanvasContentOrderSetting(host.platform, settings.enableAnimatedCovers, host.onSpotifySignIn) }
+                ) {
+                    CanvasContentOrderSetting(host.platform, canvasEnabled, settings.enableAnimatedCovers, host.onSpotifySignIn)
+                }
             }
             if (host.platform != SettingsPlatform.IOS) {
                 group("artistArtwork", stringResource(Res.string.settings_artist_sources), enabled = settings.enableAnimatedCovers) {
@@ -763,7 +776,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 group(
                     "youtubeCanvas",
                     stringResource(Res.string.youtube_video_canvas),
-                    enabled = settings.enableAnimatedCovers && settings.musicVideoPlaybackEnabled,
+                    enabled = settings.isCanvasEnabled && settings.musicVideoPlaybackEnabled,
                 ) {
                     val canvasQualityChoices =
                         MusicVideoQuality.entries.map { quality ->

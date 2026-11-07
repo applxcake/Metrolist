@@ -344,8 +344,17 @@ class Settings(
     var floatingSearch by preference(false)
     var voiceSearchEnabled by preference(VoiceSearchEnabledKey, true)
 
-    val isPlayerCanvasEnabled: Boolean
-        get() = enableAnimatedCovers
+    // Full-screen Spotify/YouTube canvas; independent from the animated artwork toggle.
+    var playerCanvasEnabled by preference(false)
+
+    // Only Android has its own Canvas switch; elsewhere Spotify and YouTube clips follow Animated covers.
+    var hasCanvasToggle = false
+
+    val isCanvasEnabled: Boolean
+        get() = if (hasCanvasToggle) playerCanvasEnabled else enableAnimatedCovers
+
+    val isAnimatedArtworkOrCanvasEnabled: Boolean
+        get() = isCanvasEnabled || enableAnimatedCovers
 
     // --- Playback ---
     var audioQuality by preference("AUTO")
@@ -1022,16 +1031,6 @@ class Settings(
         if (backup.entries.any { it.key == "pureBlack" && it.value == "true" }) {
             entries["themeMode"] = PortableSetting("themeMode", SettingType.INT, ThemeMode.PURE_BLACK.ordinal.toString())
         }
-        val canvas = backup.entries.firstOrNull { it.key == "playerCanvasEnabled" }
-        if (canvas != null) {
-            val covers =
-                backup.entries
-                    .firstOrNull { it.key == "enableAnimatedCovers" }
-                    ?.value
-                    ?.toBooleanStrict() ?: false
-            entries["enableAnimatedCovers"] =
-                PortableSetting("enableAnimatedCovers", SettingType.BOOLEAN, (canvas.value.toBooleanStrict() && covers).toString())
-        }
         settings.applyBatch(entries.values.toList(), removedKeys)
         flush()
         preferenceRefreshers.values.forEach { it() }
@@ -1080,10 +1079,6 @@ class Settings(
                         val coverLimit = legacy.remove(AnimatedCoverCacheSizeKey)?.toString()?.toIntOrNull()
                         if (AnimatedArtworkCacheSizeKey !in legacy && (canvasLimit != null || coverLimit != null)) {
                             legacy[AnimatedArtworkCacheSizeKey] = combinedAnimatedArtworkCacheLimit(canvasLimit, coverLimit)
-                        }
-                        legacy.remove("playerCanvasEnabled")?.let { canvas ->
-                            legacy["enableAnimatedCovers"] =
-                                (legacyBoolean(canvas) == true) && (legacy["enableAnimatedCovers"]?.let(::legacyBoolean) == true)
                         }
                         if (legacy.remove("pureBlack")?.let(::legacyBoolean) == true) {
                             legacy["themeMode"] = ThemeMode.PURE_BLACK.name
@@ -1318,7 +1313,6 @@ internal val retiredPortableSettingTypes =
         "discordRpcButton1Url" to SettingType.STRING,
         "discordRpcButton2Text" to SettingType.STRING,
         "discordRpcButton2Url" to SettingType.STRING,
-        "playerCanvasEnabled" to SettingType.BOOLEAN,
         "highQualityJapaneseRomanization" to SettingType.BOOLEAN,
         "japaneseDictionaryStatus" to SettingType.STRING,
         "lastLibraryItemsJson" to SettingType.STRING,

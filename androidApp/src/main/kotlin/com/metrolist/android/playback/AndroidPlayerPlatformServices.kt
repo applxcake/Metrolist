@@ -20,6 +20,7 @@ import com.metrolist.android.utils.artworkUiVisible
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.DirectCanvasProvider
+import com.metrolist.shared.api.artwork.animatedCoverCacheQuality
 import com.metrolist.shared.api.artwork.youtubeCanvasSeekPrerollMs
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.SeekableMediaSource
@@ -106,13 +107,20 @@ class AndroidPlayerPlatformServices(
         songId: String,
         source: CanvasContentSource,
         resolution: AnimatedCoverResolution,
-    ): String? = CanvasCache.get(context).find(animatedCanvasKey(songId, source, resolution))?.url
+        tall: Boolean,
+    ): String? = CanvasCache.get(context).find(animatedCanvasKey(songId, source, resolution, tall))?.url
 
     private fun animatedCanvasKey(
         songId: String,
         source: CanvasContentSource,
         resolution: AnimatedCoverResolution,
-    ): String = CanvasCache.key(songId, source.name, if (source == CanvasContentSource.APPLE_MUSIC) resolution.toString() else "")
+        tall: Boolean,
+    ): String =
+        CanvasCache.key(
+            songId,
+            source.name,
+            if (source == CanvasContentSource.APPLE_MUSIC) animatedCoverCacheQuality(resolution, tall) else "",
+        )
 
     override suspend fun cachedMusicVideoCanvas(
         songId: String,
@@ -212,9 +220,10 @@ class AndroidPlayerPlatformServices(
         songId: String,
         source: CanvasContentSource,
         url: String,
+        tall: Boolean,
     ): String {
         if (CanvasCache.isCachedUrl(url)) return url
-        val key = animatedCanvasKey(songId, source, Settings.shared.animatedCoverResolution)
+        val key = animatedCanvasKey(songId, source, Settings.shared.animatedCoverResolution, tall)
         return try {
             CanvasCache.get(context).preload(key, DefaultHttpDataSource.Factory(), url)?.url ?: url
         } catch (error: CancellationException) {

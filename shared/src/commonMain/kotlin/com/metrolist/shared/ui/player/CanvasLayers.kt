@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -15,6 +16,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.animatedArtworkSource
+import com.metrolist.shared.api.artwork.animatedCoverCacheQuality
 import com.metrolist.shared.api.artwork.selectAnimatedCoverUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.viewmodels.PlayerViewModel.MusicVideoCanvas
@@ -29,8 +31,10 @@ internal data class CanvasLayer(
     val cacheKey: String?,
     val video: MusicVideoCanvas?,
     val source: CanvasContentSource,
+    val tall: Boolean = false,
 ) {
-    val key get() = songId to url
+    // Apple Music clips belong to the album, so the layer survives song changes within it.
+    val key get() = (if (source == CanvasContentSource.APPLE_MUSIC) source.name else songId) to url
 }
 
 internal class CanvasLayers {
@@ -52,9 +56,14 @@ internal class CanvasLayers {
     ): Boolean = contentState.isSettled || (contentState.isVisible && hasPresented(current))
 
     fun updateCurrent(current: CanvasLayer?) {
-        if (active?.key != current?.key && (current == null || current.key in ready)) {
-            outgoing = active?.takeIf { it.key in ready }
-            active = current
+        if (active?.key != current?.key) {
+            if (current == null || current.key in ready) {
+                outgoing = active?.takeIf { it.key in ready }
+                active = current
+            } else if (active?.key?.first != current.key.first) {
+                // A clip of another song must not keep playing while the new song's clip loads.
+                active = null
+            }
         }
     }
 
@@ -62,18 +71,24 @@ internal class CanvasLayers {
         song: SongUiModel?,
         platform: PlayerPlatform,
         failedUrls: Set<String> = emptySet(),
+        preferTall: Boolean = false,
     ): CanvasLayer? {
         song ?: return null
+        val owners = setOf(song.id, CanvasContentSource.APPLE_MUSIC.name)
+        val allFailedUrls = failedUrls + failed.filter { it.first in owners }.map { it.second }
+        // The 3:4 clip fills a portrait full-screen player; the square clip is the fallback.
+        val appleUrl =
+            song.appleMusicTallAnimatedCoverUrl?.takeIf { preferTall && it !in allFailedUrls } ?: song.appleMusicAnimatedCoverUrl
         val url =
             selectAnimatedCoverUrl(
                 canvasUrl = song.spotifyAnimatedCoverUrl,
                 musicVideoUrl = song.musicVideoCanvas?.url,
-                animatedCoverUrl = song.appleMusicAnimatedCoverUrl,
+                animatedCoverUrl = appleUrl,
                 canvasState = song.canvasState,
                 pendingSources = song.pendingCanvasSources,
-                canvasEnabled = Settings.shared.isPlayerCanvasEnabled,
+                canvasEnabled = Settings.shared.isCanvasEnabled,
                 animatedCoversEnabled = Settings.shared.enableAnimatedCovers,
-                failedUrls = failedUrls + failed.filter { it.first == song.id }.map { it.second },
+                failedUrls = allFailedUrls,
                 contentOrder = CanvasContentSource.parseOrder(Settings.shared.canvasContentOrder),
                 enabledSources =
                     CanvasContentSource.parseEnabled(Settings.shared.canvasEnabledSources).let {
@@ -92,15 +107,16 @@ internal class CanvasLayers {
                 }
 
                 else -> {
+                    // Same album-or-song identity the preloader and cache lookup use, so one clip is cached once.
                     platform.canvasCacheKey(
-                        song.id,
+                        song.albumId ?: song.id,
                         CanvasContentSource.APPLE_MUSIC,
-                        Settings.shared.animatedCoverResolution.toString(),
+                        animatedCoverCacheQuality(Settings.shared.animatedCoverResolution, url == song.appleMusicTallAnimatedCoverUrl),
                     )
                 }
             }
         val source = animatedArtworkSource(url, song.spotifyAnimatedCoverUrl, song.musicVideoCanvas?.url)
-        return CanvasLayer(song.id, url, cacheKey, video, source)
+        return CanvasLayer(song.id, url, cacheKey, video, source, tall = url == song.appleMusicTallAnimatedCoverUrl)
     }
 
     @Composable
@@ -125,6 +141,8 @@ internal class CanvasLayers {
                 fading,
             ).distinctBy { it.key }.forEach { layer ->
                 key(layer.key) {
+                    // A layer that leaves composition loses its player, so it is no longer ready when it returns.
+                    DisposableEffect(Unit) { onDispose { ready = ready - layer.key } }
                     val fade by animateFloatAsState(
                         if (layer.key in ready && (layer.key == current?.key || layer.key == retained?.key)) 1f else 0f,
                         tween(CANVAS_CROSSFADE_DURATION_MS),
