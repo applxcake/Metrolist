@@ -58,7 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -328,7 +327,7 @@ private data class VintageBottomBarSpec(
 private val VintageBottomBarIconSize = 20.dp
 
 /**
- * The classic bottom row shows Queue, Sleep timer, Cast when available, and Lyrics.
+ * The classic bottom row shows Queue, Sleep timer and Lyrics.
  *
  * The labels are measured with the current font scale and language, then the bar picks the richest layout
  * that fits without overlap: icon + label, the same with tighter spacing, or icons only. Items wrap their
@@ -349,19 +348,15 @@ fun VintageClassicBottomBar(
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 30.dp,
     verticalPadding: Dp = 12.dp,
-    onCastClick: (() -> Unit)? = null,
-    isCasting: Boolean = false,
 ) {
     val textStyle = MaterialTheme.typography.labelLarge
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val castText = stringResource(Res.string.cast)
     val sleepTimerActive = isSleepTimerEnabled && sleepTimerRemaining != null
     val sleepLabel = if (sleepTimerActive) sleepTimerRemaining.orEmpty() else sleepTimerText
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val labels =
-            listOfNotNull(queueText, sleepLabel.takeIf { onSleepTimerClick != null }, castText.takeIf { onCastClick != null }, lyricsText)
+        val labels = listOfNotNull(queueText, sleepLabel.takeIf { onSleepTimerClick != null }, lyricsText)
         val textWidths =
             remember(labels, textStyle, density, textMeasurer) {
                 labels.map { label ->
@@ -418,16 +413,6 @@ fun VintageClassicBottomBar(
                     contentColor = contentColor,
                     onClick = onSleepTimerClick,
                     modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = sleepTimerDescription },
-                )
-            }
-            if (onCastClick != null) {
-                VintageBottomBarItem(
-                    icon = if (isCasting) MetrolistIcons.Filled.Cast else MetrolistIcons.Outlined.Cast,
-                    label = castText,
-                    showLabel = spec.showLabels,
-                    spec = spec,
-                    contentColor = if (isCasting) MaterialTheme.colorScheme.primary else contentColor,
-                    onClick = onCastClick,
                 )
             }
             VintageBottomBarItem(

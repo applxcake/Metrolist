@@ -144,6 +144,7 @@ import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_art
+import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.generated.resources.lyrics
@@ -1249,7 +1250,6 @@ fun PlayerScreen(
                                             modifier = Modifier.fillMaxSize(),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                         ) {
-                                            // Center the song/video toggle beside the collapse button.
                                             AnimatedVisibility(
                                                 visible = !canvasMinimalUi,
                                                 enter = canvasControlsEnter,
@@ -1530,6 +1530,51 @@ fun PlayerScreen(
                                                             contentDescription = stringResource(Res.string.collapse),
                                                             modifier = Modifier.size(24.dp),
                                                         )
+                                                    }
+
+                                                    Row(
+                                                        modifier = Modifier.align(Alignment.CenterEnd),
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        if (!isListenTogetherGuest && platform.supportsCasting &&
+                                                            Settings.shared.isPlayerCastButtonVisible
+                                                        ) {
+                                                            FilledIconButton(
+                                                                onClick = {
+                                                                    hapticManager.perform(HapticEvent.PRESS)
+                                                                    openCastDialog()
+                                                                },
+                                                                shapes = IconButtonDefaults.shapes(shape = CircleShape),
+                                                                colors =
+                                                                    IconButtonDefaults.filledIconButtonColors(
+                                                                        containerColor =
+                                                                            if (castState.isConnected) {
+                                                                                MaterialTheme.colorScheme.primary
+                                                                            } else {
+                                                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                                                            },
+                                                                        contentColor =
+                                                                            if (castState.isConnected) {
+                                                                                MaterialTheme.colorScheme.onPrimary
+                                                                            } else {
+                                                                                textBackgroundColor
+                                                                            },
+                                                                    ),
+                                                                modifier = Modifier.size(36.dp),
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector =
+                                                                        if (castState.isConnected) {
+                                                                            MetrolistIcons.Filled.Cast
+                                                                        } else {
+                                                                            MetrolistIcons.Outlined.Cast
+                                                                        },
+                                                                    contentDescription = stringResource(Res.string.cast),
+                                                                    modifier = Modifier.size(20.dp),
+                                                                )
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -2126,12 +2171,6 @@ fun PlayerScreen(
                                                 hapticManager.perform(HapticEvent.PRESS)
                                                 queueSheetState.expandSoft()
                                             },
-                                            onCastClick =
-                                                openCastDialog.takeIf {
-                                                    !isListenTogetherGuest && platform.supportsCasting &&
-                                                        Settings.shared.isPlayerCastButtonVisible
-                                                },
-                                            isCasting = castState.isConnected,
                                             onLyricsClick = {
                                                 hapticManager.toggle(!uiState.isLyricsVisible)
                                                 viewModel.setLyricsVisible(!uiState.isLyricsVisible)
@@ -2147,8 +2186,6 @@ fun PlayerScreen(
                                             onToggleShuffle = viewModel::toggleShuffle,
                                             repeatMode = repeatMode,
                                             onToggleRepeat = viewModel::toggleRepeat,
-                                            onOpenCast = openCastDialog,
-                                            isCasting = castState.isConnected,
                                             navigationBarBottomPadding = navigationBarBottomPadding,
                                             onOpenQueue = { queueSheetState.expandSoft() },
                                             onShowPlayerMenu = { showPlayerMenu = true },

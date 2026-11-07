@@ -98,6 +98,7 @@ import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_art
+import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.expand
@@ -339,6 +340,17 @@ internal fun TabletPlayerContent(
                                             },
                                         )
                                     }
+                                }
+                                if (!isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible) {
+                                    LandscapePlayerCastButton(
+                                        isCasting = castState.isConnected,
+                                        textColor = textBackgroundColor,
+                                        buttonSize = topButtonSize,
+                                        onClick = {
+                                            hapticManager.perform(HapticEvent.PRESS)
+                                            onOpenCast()
+                                        },
+                                    )
                                 }
                             }
 
@@ -582,8 +594,6 @@ internal fun TabletPlayerContent(
                         repeatMode = repeatMode,
                         onToggleRepeat = viewModel::toggleRepeat,
                         showQueueHandle = false,
-                        onOpenCast = onOpenCast,
-                        isCasting = castState.isConnected,
                         navigationBarBottomPadding = 0.dp,
                         onOpenQueue = onOpenQueue,
                         onShowPlayerMenu = onShowPlayerMenu,
@@ -759,6 +769,46 @@ private fun LandscapePlayerCollapseButton(
             imageVector = MetrolistIcons.Default.Close,
             contentDescription = stringResource(Res.string.close),
             modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+@Composable
+private fun LandscapePlayerCastButton(
+    isCasting: Boolean,
+    textColor: Color,
+    buttonSize: Dp,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FilledIconButton(
+        onClick = onClick,
+        shapes = IconButtonDefaults.shapes(shape = CircleShape),
+        colors =
+            IconButtonDefaults.filledIconButtonColors(
+                containerColor =
+                    if (isCasting) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    },
+                contentColor =
+                    if (isCasting) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        textColor.copy(alpha = 0.7f)
+                    },
+            ),
+        modifier =
+            modifier.size(buttonSize).tvFocusHighlight(
+                CircleShape,
+                color = if (isCasting) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+            ),
+    ) {
+        Icon(
+            imageVector = if (isCasting) MetrolistIcons.Filled.Cast else MetrolistIcons.Outlined.Cast,
+            contentDescription = stringResource(Res.string.cast),
+            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -944,6 +994,24 @@ internal fun LandscapePlayerContent(
                     )
                 }
             }
+        }
+
+        if (!isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible) {
+            LandscapePlayerCastButton(
+                isCasting = castState.isConnected,
+                textColor = textBackgroundColor,
+                buttonSize = topButtonSize,
+                onClick = {
+                    hapticManager.perform(HapticEvent.PRESS)
+                    onOpenCast()
+                },
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = verticalPadding, end = LandscapeRightPaneEndGap)
+                        .zIndex(1f)
+                        .focusProperties { if (isTv && playPauseFocusRequester != null) down = playPauseFocusRequester },
+            )
         }
 
         Row(
@@ -1382,11 +1450,6 @@ internal fun LandscapePlayerContent(
                                 hapticManager.perform(HapticEvent.PRESS)
                                 onOpenQueue()
                             },
-                            onCastClick =
-                                onOpenCast.takeIf {
-                                    !isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible
-                                },
-                            isCasting = castState.isConnected,
                             onLyricsClick = {
                                 hapticManager.perform(HapticEvent.PRESS)
                                 onIsLyricsVisibleChange(!uiState.isLyricsVisible)
@@ -1453,11 +1516,6 @@ internal fun LandscapePlayerContent(
                                         ?.takeIf { sleepTimerState.isActive }
                                         ?.let(::formatSleepTimerRemaining),
                                 sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
-                                onCastClick =
-                                    onOpenCast.takeIf {
-                                        !isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible
-                                    },
-                                isCasting = castState.isConnected,
                                 touchTarget = if (compactHeight) 36.dp else 40.dp,
                             )
 
