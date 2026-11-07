@@ -9,9 +9,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -372,6 +375,65 @@ class SabrInputStream(
         return CoroutineScope(Dispatchers.IO).launch { if (dispose) backing.release() }
     }
 
+    fun retainCompleteCapture(): CompleteCapture? =
+        synchronized(stateLock) {
+            val size = mediaSize ?: return null
+            if (closed || failure != null || size <= 0L || cachedRanges.singleOrNull() != 0L until size) return null
+            backing.retain()
+            CompleteCapture(backing, size)
+        }
+
+    class CompleteCapture internal constructor(
+        private val backing: CacheBacking,
+        val size: Long,
+    ) : AutoCloseable {
+        private var closed = false
+
+        suspend fun copyTo(destination: File): Boolean =
+            withContext(Dispatchers.IO) {
+                synchronized(this@CompleteCapture) {
+                    if (closed) return@withContext false
+                    backing.retain()
+                }
+                try {
+                    synchronized(backing) {
+                        if (backing.data.length() != size) return@withContext false
+                    }
+                    destination.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var position = 0L
+                        while (position < size) {
+                            currentCoroutineContext().ensureActive()
+                            if (Thread.currentThread().isInterrupted) throw InterruptedIOException("SABR copy interrupted")
+                            val count = minOf(buffer.size.toLong(), size - position).toInt()
+                            // RandomAccessFile reads preserve shared backing when a loader is interrupted.
+                            synchronized(backing) {
+                                backing.data.seek(position)
+                                backing.data.readFully(buffer, 0, count)
+                            }
+                            output.write(buffer, 0, count)
+                            position += count
+                        }
+                    }
+                    true
+                } catch (error: Throwable) {
+                    destination.delete()
+                    throw error
+                } finally {
+                    backing.release()
+                }
+            }
+
+        @Synchronized
+        override fun close() {
+            if (closed) return
+            closed = true
+            backing.release()
+        }
+
+        fun closeAsync(): Job = CoroutineScope(Dispatchers.IO).launch { close() }
+    }
+
     internal fun cacheFileForTest(): File = synchronized(cacheLock) { backing.file }
 
     internal fun cacheChannelForTest(): FileChannel = synchronized(cacheLock) { cacheFile.channel }
@@ -383,7 +445,7 @@ class SabrInputStream(
         val completed: Boolean,
     )
 
-    private class CacheBacking(
+    internal class CacheBacking(
         private val directory: File,
         private val size: Long?,
     ) {

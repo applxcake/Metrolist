@@ -30,6 +30,54 @@ import kotlin.test.assertTrue
 
 class SabrInputStreamTest {
     @Test
+    fun retainedCompleteCaptureKeepsSharedBackingAfterEveryPlaybackReaderCloses() =
+        runBlocking {
+            val directory = Files.createTempDirectory("sabr-export").toFile()
+            val original = SabrInputStream(6L, { _, _ -> flowOf(chunk("abcdef", 0)) }, tempDirectory = directory)
+            val replacement = SabrInputStream(6L, { _, _ -> error("Fully cached") }, startImmediately = false)
+            var capture: SabrInputStream.CompleteCapture? = null
+            try {
+                assertContentEquals("abcdef".encodeToByteArray(), original.readNBytes(6))
+                replacement.shareCachedDataFrom(original)
+                capture = assertNotNull(original.retainCompleteCapture())
+                val channel = original.cacheChannelForTest()
+                original.closeAsync().join()
+                val output = directory.resolve("audio")
+                assertTrue(capture.copyTo(output))
+                assertContentEquals("abcdef".encodeToByteArray(), replacement.readNBytes(6))
+                replacement.closeAsync().join()
+                assertTrue(channel.isOpen)
+                assertTrue(capture.copyTo(output))
+                assertContentEquals("abcdef".encodeToByteArray(), output.readBytes())
+                channel.truncate(5)
+                assertFalse(capture.copyTo(output))
+                capture.close()
+                assertFalse(channel.isOpen)
+                assertFalse(capture.copyTo(output))
+            } finally {
+                original.close()
+                replacement.close()
+                capture?.close()
+                directory.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun producerCompletionWithSparseCoverageAndUnknownLengthCannotBeExported() {
+        for (size in listOf(6L, null)) {
+            val input = SabrInputStream(size, { _, _ -> flowOf(chunk("ab", 0), chunk("ef", 4)) })
+            try {
+                val bytes = ByteArray(2)
+                assertEquals(2, input.readAtMediaPosition(4, bytes, 0, 2))
+                assertContentEquals("ef".encodeToByteArray(), bytes)
+                assertNull(input.retainCompleteCapture())
+            } finally {
+                input.close()
+            }
+        }
+    }
+
+    @Test
     fun cancelledCacheReadDoesNotCloseBackingForRewindOrReplacement() {
         val original = SabrInputStream(6L, { _, _ -> flowOf(chunk("abcdef", 0)) })
         val replacement = SabrInputStream(6L, { _, _ -> error("Fully cached") }, startImmediately = false)

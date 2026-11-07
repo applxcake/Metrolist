@@ -398,6 +398,7 @@ class MusicService :
                 onPlaybackCommand = playbackBenchmark::cancel,
                 isVideoTransitionPending = { ::videoMode.isInitialized && videoMode.isVideoModeResolving.value },
                 isCasting = { castManager.state.value.isConnected },
+                sabrPlaybackCache = audioCacheManager.sabrPlaybackCache,
             )
         queueCoordinator =
             AndroidQueueCoordinator(

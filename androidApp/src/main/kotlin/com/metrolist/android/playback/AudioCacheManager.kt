@@ -36,6 +36,7 @@ import com.metrolist.shared.playback.PlaybackPreCache
 import com.metrolist.shared.playback.canReuseCachedAudio
 import com.metrolist.shared.playback.downloadSabrAudio
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
+import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.audioCacheBudget
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -230,6 +231,7 @@ class AudioCacheManager(
     private val manuallyRemovedCacheSongs = ConcurrentHashMap<String, Long>()
     private val storageLock = AudioStorageLock()
     private val cacheGeneration = AtomicLong()
+    internal val sabrPlaybackCache = SabrPlaybackCache()
 
     suspend fun isDownloaded(songId: String): Boolean =
         withContext(Dispatchers.IO) {
@@ -322,7 +324,13 @@ class AudioCacheManager(
     ) = withContext(Dispatchers.IO) {
         if (Settings.shared.maxSongCacheSize == 0) return@withContext
         val generation = cacheGeneration.get()
-        val cacheResource = cacheableAudioResource(resource) ?: return@withContext
+        val sabrGeneration = sabrPlaybackCache.generation
+        val sabrCandidate = sabrPlaybackCache.candidate(song.id)
+        val sabrCapture = sabrCandidate?.takeIf { resource != null && it.matches(resource) }?.capture
+        val cacheResource = if (sabrCapture != null) resource else cacheableAudioResource(resource)
+        if (cacheResource == null) return@withContext
+        val allowSabrDownload = sabrCandidate?.canDownload(Settings.shared.historyDuration) == true
+        if (cacheResource.isSabr && sabrCapture == null && !allowSabrDownload) return@withContext
         val mvId = cacheResource.musicVideoId
         val targetSong =
             if (mvId != null && mvId != song.id) {
@@ -351,24 +359,34 @@ class AudioCacheManager(
         try {
             val configured = Settings.shared.maxSongCacheSize.toLong() * 1024L * 1024L
             val budget = if (configured < 0L) MAX_AUDIO_BYTES else minOf(MAX_AUDIO_BYTES, configured)
-            val incoming = cacheResource.contentLengthBytes
+            val incoming = sabrCapture?.size ?: cacheResource.contentLengthBytes
             if (incoming != null) {
                 if (incoming > budget) return@withContext
-                evictIfNeeded(incoming, if (cacheResource.isDirectFile) incoming else 0L)
+                evictIfNeeded(incoming, if (cacheResource.isDirectFile || sabrCapture != null) incoming else 0L)
             }
             val captureComplete = DirectPlaybackCache.awaitCompletion(cacheResource)
             if (cacheResource.isDirectFile && cacheResource.contentLengthBytes != null && !captureComplete) return@withContext
             currentCoroutineContext().ensureActive()
             if (Settings.shared.maxSongCacheSize == 0) return@withContext
-            storeAudioFile(targetSong, cacheResource, KIND_CACHE, maxBytes = budget, cacheMayPublish = {
-                cacheGeneration.get() == generation &&
-                    !shouldSkipManuallyRemovedCache(
-                        manuallyRemovedCacheSongs.containsKey(targetSong.id),
-                        manuallyRemovedCacheSongs[targetSong.id],
-                        playbackInstanceId,
-                        isCurrentSong,
-                    )
-            })
+            storeAudioFile(
+                targetSong,
+                cacheResource,
+                KIND_CACHE,
+                maxBytes = budget,
+                sabrCapture = sabrCapture,
+                allowSabrDownload = allowSabrDownload,
+                cacheMayPublish = {
+                    cacheGeneration.get() == generation &&
+                        (sabrCandidate == null || sabrPlaybackCache.generation == sabrGeneration) &&
+                        !shouldSkipManuallyRemovedCache(
+                            manuallyRemovedCacheSongs.containsKey(targetSong.id),
+                            manuallyRemovedCacheSongs[targetSong.id],
+                            playbackInstanceId,
+                            isCurrentSong,
+                        )
+                },
+            )
+            if (isCached(targetSong.id)) sabrPlaybackCache.discard(song.id)
             evictIfNeeded()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -387,6 +405,7 @@ class AudioCacheManager(
     suspend fun clearCache(): Boolean =
         withContext(Dispatchers.IO) {
             cacheGeneration.incrementAndGet()
+            sabrPlaybackCache.clear()
             DirectPlaybackCache.clear(playbackCaptureDirectory(context))
             clearAudio(KIND_CACHE)
         }
@@ -678,6 +697,8 @@ class AudioCacheManager(
         control: AudioDownloadControl? = null,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit = { _, _ -> },
         maxBytes: Long = MAX_AUDIO_BYTES,
+        sabrCapture: SabrInputStream.CompleteCapture? = null,
+        allowSabrDownload: Boolean = true,
         cacheMayPublish: () -> Boolean = { true },
     ) {
         val existing = database.dao().cachedAudio(song.id)
@@ -714,11 +735,14 @@ class AudioCacheManager(
                         if (reuseCache) {
                             copyAudioTo(checkNotNull(existing).filePath, tempFile)
                             existing.mimeType
+                        } else if (sabrCapture?.copyTo(tempFile) == true) {
+                            checkNotNull(resource.sabrBootstrap).mimeType.substringBefore(';')
                         } else if (DirectPlaybackCache.copyComplete(resource, tempFile)) {
                             resource.mimeType?.substringBefore(';') ?: "application/octet-stream"
                         } else if (resource.isDirectFile && resource.contentLengthBytes != null && kind == KIND_CACHE) {
                             error("Playback capture is incomplete")
                         } else if (resource.isSabr) {
+                            check(allowSabrDownload) { "SABR playback did not reach the cache download threshold" }
                             withSabrDownloadControl(control) {
                                 downloadSabrAudio(
                                     resource,
@@ -1113,6 +1137,7 @@ class AudioCacheManager(
     suspend fun enforceCacheLimit() =
         withContext(Dispatchers.IO) {
             cacheGeneration.incrementAndGet()
+            sabrPlaybackCache.clear()
             DirectPlaybackCache.clear(playbackCaptureDirectory(context))
             evictIfNeeded()
         }

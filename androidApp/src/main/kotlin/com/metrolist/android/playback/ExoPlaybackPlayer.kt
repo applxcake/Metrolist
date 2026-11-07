@@ -311,6 +311,7 @@ class ExoPlaybackPlayer(
     private val onPlaybackCommand: () -> Unit = {},
     private val isVideoTransitionPending: () -> Boolean = { false },
     private val isCasting: () -> Boolean = { false },
+    private val sabrPlaybackCache: SabrPlaybackCache = SabrPlaybackCache(),
 ) : AndroidPlaybackPlayer {
     private val context = context.applicationContext
     private val powerManager = this.context.getSystemService(PowerManager::class.java)
@@ -539,6 +540,7 @@ class ExoPlaybackPlayer(
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (controllerClock != null) return
                 _isPlaying.value = isPlaying
+                sabrPlaybackCache.setPlaying(isPlaying)
                 recordPlaybackState("Android audio rendering changed.")
                 val isLive = currentResource?.isLive == true || currentSongValue?.isLive == true || exo.isCurrentMediaItemLive
                 if (isLive) {
@@ -872,6 +874,7 @@ class ExoPlaybackPlayer(
         )
         exo.pause()
         exo.stop()
+        sabrPlaybackCache.release(activeAudioSource)
         activeAudioSource?.closePlaybackSource()
         activeAudioSource = null
         activeVideoSource?.closePlaybackSource()
@@ -1238,10 +1241,12 @@ class ExoPlaybackPlayer(
         liveSessionStartElapsedRealtimeMs = 0L
         liveSessionAccumulatedMs = 0L
         recoveryReportingFloor = null
+        sabrPlaybackCache.release(activeAudioSource)
         activeAudioSource?.closePlaybackSource()
         activeAudioSource = null
         activeVideoSource?.closePlaybackSource()
         activeVideoSource = null
+        sabrPlaybackCache.clear()
         releasePlayer(exo)
         if (stoppedInstance > 0L) playbackReporter.onPlaybackStopped(stoppedInstance, stoppedPosition)
         val reporters = playbackReporters.toList()
@@ -1910,6 +1915,7 @@ class ExoPlaybackPlayer(
         nextPlayerListener?.let(candidate::removeListener)
         nextPlayerListener = null
         exo = candidate
+        sabrPlaybackCache.release(activeAudioSource)
         activeAudioSource?.closePlaybackSource()
         activeVideoSource?.closePlaybackSource()
         activeAudioSource = nextAudioSource
@@ -1967,6 +1973,7 @@ class ExoPlaybackPlayer(
         _isPlaying.value = candidate.isPlaying
         queue.next()
         if (effectiveSong.id != queueSong.id || (effectiveSong.isLive && !queueSong.isLive)) queue.replaceCurrent(effectiveSong)
+        sabrPlaybackCache.start(effectiveSong.id, resource, activeAudioSource, candidate.isPlaying, newPlayback = true)
         currentSongValue = effectiveSong
         _currentSong.value = effectiveSong
         _loadError.value = null
@@ -2532,6 +2539,7 @@ class ExoPlaybackPlayer(
                     } else {
                         baseSong
                     }
+                sabrPlaybackCache.release(previousAudioSource)
                 previousAudioSource?.closePlaybackSource()
                 previousVideoSource?.closePlaybackSource()
                 currentResource = preparedResource
@@ -2539,6 +2547,13 @@ class ExoPlaybackPlayer(
                 // Cold counterpart readiness can suspend; never restore the intent captured before it.
                 if (!prepareInBackground) candidate.playWhenReady = targetPlaying()
                 _wantsPlayback.value = candidate.playWhenReady
+                sabrPlaybackCache.start(
+                    committedSong.id,
+                    preparedResource,
+                    activeAudioSource,
+                    candidate.isPlaying,
+                    newPlayback = queueTrackChangePending || currentSongValue?.id != committedSong.id,
+                )
                 currentSongValue = committedSong
                 _currentSong.value = committedSong
                 _currentPlaybackResource.value = preparedResource
@@ -2662,6 +2677,7 @@ class ExoPlaybackPlayer(
         val stoppedPosition = exo.currentPosition.coerceAtLeast(0L)
         stopForPlaybackRequest(exo, resumePlayback)
         closeActiveVideoSource()
+        sabrPlaybackCache.release(activeAudioSource)
         activeAudioSource?.closePlaybackSource()
         activeAudioSource = null
         currentResource = null
