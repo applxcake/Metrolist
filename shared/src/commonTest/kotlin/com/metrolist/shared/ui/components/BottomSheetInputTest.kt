@@ -1,11 +1,15 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.gestures.DraggableState
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
@@ -15,6 +19,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -25,6 +30,45 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BottomSheetInputTest {
+    @Test
+    fun containerMorphPreservesMiniPlayerBoundsAndBottomSpacing() {
+        val window = Size(420f, 900f)
+        val miniPlayer = Rect(24f, 0f, 396f, 66f)
+        val collapsedBound = 150f
+        for (step in 0..100) {
+            val progress = step / 100f
+            val bounds = playerSheetBounds(miniPlayer, window, progress)
+            val translationY = (window.height - collapsedBound) * (1f - progress)
+            assertEquals(24f * (1f - progress), bounds.left, 0.0001f)
+            assertEquals(window.width - bounds.left, bounds.right, 0.0001f)
+            assertEquals(window.height - 84f * (1f - progress), bounds.bottom + translationY, 0.0001f)
+            assertTrue(bounds.width >= miniPlayer.width && bounds.height >= miniPlayer.height)
+        }
+        assertEquals(miniPlayer, playerSheetBounds(miniPlayer, window, -1f))
+        assertEquals(Rect(Offset.Zero, window), playerSheetBounds(miniPlayer, window, 2f))
+    }
+
+    @Test
+    fun materialFadeThroughUsesTheSameProgressInBothDirections() {
+        for (scheme in listOf(MotionScheme.standard(), MotionScheme.expressive())) {
+            val motion = PlayerSheetMotion(scheme)
+            assertEquals(0f, motion.expandedAlpha(0f))
+            assertEquals(1f, motion.collapsedAlpha(0f))
+            assertEquals(1f, motion.expandedAlpha(1f))
+            assertEquals(0f, motion.collapsedAlpha(1f))
+            assertEquals(0f, motion.expandedAlpha(0.5f))
+            assertEquals(0f, motion.collapsedAlpha(0.5f))
+            assertTrue(motion.expandedAlpha(0.75f) in 0f..1f)
+            assertTrue(motion.expandedAlpha(0.75f) > 0f)
+            assertTrue(motion.collapsedAlpha(0.25f) > 0f)
+            for (step in 0..100) {
+                val progress = step / 100f
+                assertEquals(motion.expandedAlpha(progress), motion.collapsedAlpha(1f - progress), 0.0001f)
+                assertTrue(motion.expandedAlpha(progress) == 0f || motion.collapsedAlpha(progress) == 0f)
+            }
+        }
+    }
+
     @Test
     fun handleDragsRemainInteractiveWhileOpeningAndClosingAnimationsBlockActions() =
         runTest {
@@ -126,7 +170,59 @@ class BottomSheetInputTest {
             assertTrue(sheet.acceptsInput)
         }
 
-    private fun TestScope.expandedSheet(): BottomSheetState {
+    @Test
+    fun reversingPlayerMotionKeepsTheCurrentPositionAndTheSameSheet() =
+        runTest {
+            val sheet = expandedSheet(MotionScheme.expressive().defaultSpatialSpec())
+            sheet.collapseSoft()
+            advanceTimeBy(96)
+            runCurrent()
+            val collapsingPosition = sheet.value
+            assertTrue(collapsingPosition > sheet.collapsedBound && collapsingPosition < sheet.expandedBound)
+
+            sheet.expandSoft()
+            assertEquals(collapsingPosition, sheet.value)
+            assertEquals(EXPANDED_ANCHOR, sheet.targetAnchor)
+            advanceUntilIdle()
+            assertTrue(sheet.isExpanded)
+
+            sheet.collapseSoft()
+            advanceUntilIdle()
+            assertTrue(sheet.isCollapsed)
+            sheet.expandSoft()
+            advanceTimeBy(96)
+            runCurrent()
+            val expandingPosition = sheet.value
+            assertTrue(expandingPosition > sheet.collapsedBound && expandingPosition < sheet.expandedBound)
+
+            sheet.collapseSoft()
+            assertEquals(expandingPosition, sheet.value)
+            advanceUntilIdle()
+            assertTrue(sheet.isCollapsed)
+        }
+
+    @Test
+    fun resizingDuringPlayerMotionPreservesProgressAndSettlesAtTheNewAnchor() =
+        runTest {
+            val sheet = expandedSheet(MotionScheme.expressive().defaultSpatialSpec())
+            sheet.collapseSoft()
+            advanceTimeBy(96)
+            runCurrent()
+            val progress = sheet.progress
+            assertTrue(progress > 0f && progress < 1f)
+
+            sheet.updateBounds(dismissed = 0.dp, expanded = 600.dp, collapsed = 80.dp, targetAnchor = COLLAPSED_ANCHOR)
+            assertEquals(progress, sheet.progress, absoluteTolerance = 0.0001f)
+            advanceUntilIdle()
+            assertEquals(80.dp, sheet.value)
+            assertTrue(sheet.isCollapsed)
+            sheet.expandSoft()
+            advanceUntilIdle()
+            assertEquals(600.dp, sheet.value)
+            assertTrue(sheet.isExpanded)
+        }
+
+    private fun TestScope.expandedSheet(spatialSpec: AnimationSpec<Dp> = snap()): BottomSheetState {
         val position = Animatable(1000.dp, Dp.VectorConverter).apply { updateBounds(0.dp, 1000.dp) }
         val clock =
             object : MonotonicFrameClock {
@@ -146,7 +242,7 @@ class BottomSheetInputTest {
             onAnchorChanged = {},
             initialCollapsedBound = 100.dp,
             initialAnchor = EXPANDED_ANCHOR,
-            spatialSpec = snap(),
+            spatialSpec = spatialSpec,
         )
     }
 }

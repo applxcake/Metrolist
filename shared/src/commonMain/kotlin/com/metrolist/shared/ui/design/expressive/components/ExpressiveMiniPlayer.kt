@@ -28,7 +28,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -61,9 +60,9 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.components.PlayerSheetSurface
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberTrackMarquee
-import com.metrolist.shared.ui.design.expressive.theme.ExpressiveMiniPlayerShape
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -101,10 +100,9 @@ fun ExpressiveMiniPlayer(
     val layoutDirection = LocalLayoutDirection.current
     val scope = rememberCoroutineScope()
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
-    val shape = remember { ExpressiveMiniPlayerShape(ExpressiveMiniPlayerCornerRadius) }
     val playLabel = stringResource(if (isPlaying) Res.string.pause else Res.string.play)
 
-    Surface(
+    PlayerSheetSurface(
         modifier =
             modifier
                 .fillMaxWidth()
@@ -148,9 +146,10 @@ fun ExpressiveMiniPlayer(
                     },
                 ),
         onClick = onExpand,
-        shape = shape,
+        cornerRadius = ExpressiveMiniPlayerCornerRadius,
+        expressive = true,
         color = containerColor,
-        shadowElevation = 3.dp,
+        elevation = 3.dp,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().height(ExpressiveMiniPlayerHeight).padding(start = 10.dp, end = 12.dp),

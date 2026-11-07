@@ -34,8 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -130,12 +128,12 @@ fun MiniPlayer(
     canSkipNext: Boolean = true,
     canSkipPrevious: Boolean = true,
     error: String? = null,
-    isVisible: Boolean = true,
+    isActive: Boolean = true,
     playbackEnabled: Boolean = true,
 ) {
     val haptics = rememberMetrolistHaptics()
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val active = isVisible && lifecycleState == Lifecycle.State.RESUMED
+    val active = isActive && lifecycleState == Lifecycle.State.RESUMED
     val marqueeModifier = rememberTrackMarquee(song.id, active, 3_000L)
     if (Settings.shared.miniPlayerType == MiniPlayerType.EXPRESSIVE) {
         val pixelSensitivity = (173f - Settings.shared.swipeSensitivity.coerceIn(0f, 100f)) / 100f
@@ -152,7 +150,7 @@ fun MiniPlayer(
             canSkipPrevious = canSkipPrevious,
             playbackEnabled = playbackEnabled,
             swipeThresholdPx = with(LocalDensity.current) { 80.dp.toPx() } * pixelSensitivity,
-            isVisible = isVisible,
+            isVisible = true,
             modifier = modifier.padding(horizontal = 12.dp),
         )
         return
@@ -184,7 +182,7 @@ fun MiniPlayer(
     val swipeThreshold = with(LocalDensity.current) { 80.dp.toPx() } * sensitivityFactor
     val progress = { if (durationMs > 0L) (positionMs().toFloat() / durationMs).coerceIn(0f, 1f) else 0f }
 
-    Card(
+    PlayerSheetSurface(
         modifier =
             modifier
                 .fillMaxWidth()
@@ -192,7 +190,6 @@ fun MiniPlayer(
                 .padding(horizontal = if (isModern) ModernMiniPlayerHorizontalPadding else 0.dp)
                 .graphicsLayer {
                     translationX = dragOffsetX
-                    alpha = if (isVisible) 1f else 0f
                 }.pointerInput(canSkipNext, canSkipPrevious, layoutDirection, swipeThreshold) {
                     detectHorizontalDragGestures(
                         onDragStart = {
@@ -234,11 +231,10 @@ fun MiniPlayer(
                         },
                     )
                 },
-        // Card's own onClick keeps the ripple inside the rounded shape without clipping the elevation shadow.
         onClick = onExpand,
-        shape = RoundedCornerShape(cornerRadius),
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = backgroundColor),
+        cornerRadius = cornerRadius,
+        elevation = 8.dp,
+        color = backgroundColor,
         border =
             BorderStroke(
                 width = 1.dp,

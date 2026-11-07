@@ -39,8 +39,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -149,6 +147,7 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.MiniPlayerActions
+import com.metrolist.shared.ui.components.PlayerSheetSurface
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberTrackMarquee
 import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
@@ -620,7 +619,7 @@ internal fun MiniPlayerCard(
             16.dp
         }
 
-    Card(
+    PlayerSheetSurface(
         modifier =
             modifier
                 .fillMaxWidth()
@@ -673,12 +672,9 @@ internal fun MiniPlayerCard(
                             }
                         }
                 },
-        shape = RoundedCornerShape(cornerRadius),
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = backgroundColor,
-            ),
+        cornerRadius = cornerRadius,
+        elevation = 8.dp,
+        color = backgroundColor,
         border =
             if (isModern) {
                 BorderStroke(
