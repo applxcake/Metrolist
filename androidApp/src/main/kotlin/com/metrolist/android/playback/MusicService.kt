@@ -810,7 +810,7 @@ class MusicService :
                     ),
                 ).setSessionActivity(sessionActivityPendingIntent)
                 .setMediaButtonPreferences(
-                    ImmutableList.of(createPreviousButton(), createLikeButton(), createShuffleButton(), createRepeatButton()),
+                    ImmutableList.of(createPreviousButton(), createLikeButton(), createRepeatButton(), createShuffleButton()),
                 ).build()
                 .also(::addSession)
 
@@ -830,8 +830,8 @@ class MusicService :
                     ImmutableList.of(
                         createPreviousButton(),
                         createLikeButton(),
-                        createShuffleButton(),
                         createRepeatButton(),
+                        createShuffleButton(),
                         createRadioButton(startRadioLabel),
                         createAddToPlaylistButton(),
                     ),
@@ -1903,6 +1903,7 @@ class MusicService :
             .Builder(if (isLiked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
             .setDisplayName(getString(if (isLiked) R.string.remove_from_favorites else R.string.add_to_favorites))
             .setSessionCommand(MediaSessionConstants.CommandToggleLike)
+            .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
             .setEnabled(song != null)
             .build()
     }
@@ -1912,6 +1913,7 @@ class MusicService :
             .Builder(if (_shuffleModeEnabled.value) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
             .setDisplayName(getString(R.string.shuffle))
             .setSessionCommand(MediaSessionConstants.CommandToggleShuffle)
+            .setSlots(CommandButton.SLOT_OVERFLOW)
             .setEnabled(player.currentSong.value != null)
             .build()
 
@@ -1933,6 +1935,8 @@ class MusicService :
             .Builder(icon)
             .setDisplayName(getString(label))
             .setSessionCommand(MediaSessionConstants.CommandToggleRepeat)
+            // Legacy system controls take Like and Repeat from overflow in preference order.
+            .setSlots(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW)
             .setEnabled(player.currentSong.value != null)
             .build()
     }
