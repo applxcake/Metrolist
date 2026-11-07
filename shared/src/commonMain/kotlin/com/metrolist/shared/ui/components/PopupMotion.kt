@@ -14,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,9 +58,24 @@ import androidx.compose.ui.window.Popup as PlatformPopup
 private data class PopupSession(
     val transition: Transition<Boolean>,
     val origin: NavigationPopupOrigin?,
+    val sheetVisible: MutableState<Boolean>,
 )
 
 private val LocalPopupSession = staticCompositionLocalOf<PopupSession?> { null }
+
+@Composable
+internal fun popupSheetVisibility(
+    visible: Boolean,
+    sheetVisible: Boolean,
+): Boolean {
+    val session = LocalPopupSession.current ?: return visible
+    val requested = visible && session.transition.targetState
+    SideEffect { session.sheetVisible.value = requested || sheetVisible }
+    DisposableEffect(session.sheetVisible) {
+        onDispose { session.sheetVisible.value = false }
+    }
+    return requested
+}
 
 @Composable
 internal fun rememberPopupOrigin(): NavigationPopupOrigin? {
@@ -82,12 +99,13 @@ fun PopupVisibility(
     val state = remember { MutableTransitionState(false) }
     state.targetState = visible
     val transition = updateTransition(state, label = "popupVisibility")
+    val sheetVisible = remember { mutableStateOf(false) }
     var requested by remember { mutableStateOf(false) }
-    LaunchedEffect(visible, state.isIdle, state.currentState) {
+    LaunchedEffect(visible, state.isIdle, state.currentState, sheetVisible.value) {
         if (visible) requested = true
-        if (requested && !visible && state.isIdle && !state.currentState) onHidden?.invoke()
+        if (requested && !visible && state.isIdle && !state.currentState && !sheetVisible.value) onHidden?.invoke()
     }
-    if (state.currentState || state.targetState) {
+    if (state.currentState || state.targetState || sheetVisible.value) {
         val containers = LocalNavigationContainerState.current
         val origin = remember { containers?.takePopupSource() }
         val visibilityTransition =
@@ -101,7 +119,7 @@ fun PopupVisibility(
                 }
             }
         CompositionLocalProvider(
-            LocalPopupSession provides PopupSession(transition, origin),
+            LocalPopupSession provides PopupSession(transition, origin, sheetVisible),
             LocalNavVisibilityScope provides visibility,
             content = content,
         )

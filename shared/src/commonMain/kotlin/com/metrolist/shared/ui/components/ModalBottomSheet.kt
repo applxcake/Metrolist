@@ -32,9 +32,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -81,12 +84,14 @@ fun ModalBottomSheet(
     gesturesEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val requestedVisible = popupSheetVisibility(isVisible, sheetState.isVisible)
     val scope = rememberCoroutineScope()
     val onDismiss = rememberUpdatedState(onDismissRequest)
+    val dismissSheet: suspend () -> Unit = {
+        if (sheetState.hide()) onDismiss.value()
+    }
     val dismiss: () -> Unit = {
-        scope.launch {
-            if (sheetState.hide()) onDismiss.value()
-        }
+        scope.launch { dismissSheet() }
     }
     val nestedScrollConnection =
         remember(sheetState) {
@@ -129,12 +134,12 @@ fun ModalBottomSheet(
     val dismissLabel = stringResource(Res.string.dismiss)
     val sheetLabel = stringResource(Res.string.bottom_sheet_pane_title)
     val expandLabel = stringResource(Res.string.expand)
-    val visible = isVisible && sheetState.anchorsState.targetValue != SheetValue.Hidden
+    val visible = requestedVisible && sheetState.anchorsState.targetValue != SheetValue.Hidden
     val scrimAlpha by animateFloatAsState(if (visible) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec())
     val containers = LocalNavigationContainerState.current
     // Consume the button offer without hiding or transforming the control that opened this sheet.
     remember { containers?.takePopupSource() }
-    ModalSheetDialog(onDismissRequest = dismiss, properties = properties, contentColor = contentColor) {
+    ModalSheetDialog(onDismissRequest = dismissSheet, properties = properties, contentColor = contentColor) { backProgress ->
         CompositionLocalProvider(LocalDensity provides density) {
             Box(Modifier.fillMaxSize().blockInput(!visible || sheetState.isAnimationRunning)) {
                 Box(
@@ -157,14 +162,20 @@ fun ModalBottomSheet(
                 // Insets are independent of the sheet offset, so expanding cannot remeasure its anchors.
                 Layout(
                     modifier =
-                        Modifier.fillMaxSize().windowInsetsPadding(
+                        Modifier.fillMaxSize().clipToBounds().windowInsetsPadding(
                             contentWindowInsets().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                         ),
                     content = {
                         Surface(
                             modifier =
                                 modifier
-                                    .widthIn(max = sheetMaxWidth)
+                                    .graphicsLayer {
+                                        if (size.width > 0f && size.height > 0f && sheetState.offset.isFinite()) {
+                                            scaleX = 1f - (48.dp.toPx() / size.width).coerceAtMost(1f) * backProgress
+                                            scaleY = 1f - (24.dp.toPx() / size.height).coerceAtMost(1f) * backProgress
+                                            transformOrigin = TransformOrigin(0.5f, 1f + sheetState.offset / size.height)
+                                        }
+                                    }.widthIn(max = sheetMaxWidth)
                                     .fillMaxWidth()
                                     .then(
                                         if (gesturesEnabled) {
@@ -205,7 +216,18 @@ fun ModalBottomSheet(
                             contentColor = contentColor,
                             tonalElevation = tonalElevation,
                         ) {
-                            Column(Modifier.windowInsetsPadding(contentWindowInsets().only(WindowInsetsSides.Bottom))) {
+                            Column(
+                                Modifier
+                                    .windowInsetsPadding(contentWindowInsets().only(WindowInsetsSides.Bottom))
+                                    .graphicsLayer {
+                                        if (size.width > 0f && size.height > 0f) {
+                                            val scaleX = 1f - (48.dp.toPx() / size.width).coerceAtMost(1f) * backProgress
+                                            val scaleY = 1f - (24.dp.toPx() / size.height).coerceAtMost(1f) * backProgress
+                                            this.scaleY = if (scaleY > 0f) scaleX / scaleY else 1f
+                                            transformOrigin = TransformOrigin(0.5f, 0f)
+                                        }
+                                    },
+                            ) {
                                 if (dragHandle != null) {
                                     val expanded = sheetState.anchorsState.settledValue == SheetValue.Expanded
                                     Box(
@@ -229,22 +251,22 @@ fun ModalBottomSheet(
                     val sheet = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
                     sheetState.updateBounds(constraints.maxHeight.toFloat(), sheet.height.toFloat())
                     layout(constraints.maxWidth, constraints.maxHeight) {
-                        sheet.placeRelative((constraints.maxWidth - sheet.width) / 2, sheetState.offset.roundToInt())
+                        sheet.placeRelativeWithLayer((constraints.maxWidth - sheet.width) / 2, sheetState.offset.roundToInt())
                     }
                 }
             }
         }
     }
-    LaunchedEffect(sheetState, isVisible) {
-        if (isVisible) sheetState.show() else sheetState.hide()
+    LaunchedEffect(sheetState, requestedVisible) {
+        if (requestedVisible) sheetState.show() else sheetState.hide()
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal expect fun ModalSheetDialog(
-    onDismissRequest: () -> Unit,
+    onDismissRequest: suspend () -> Unit,
     properties: ModalBottomSheetProperties,
     contentColor: Color,
-    content: @Composable () -> Unit,
+    content: @Composable (backProgress: Float) -> Unit,
 )

@@ -49,7 +49,8 @@ class ModalSheetState internal constructor(
     private var animation: Job? = null
     private var wheelSettling: Job? = null
 
-    val isVisible: Boolean get() = anchorsState.currentValue != SheetValue.Hidden
+    val isVisible: Boolean
+        get() = anchorsState.currentValue != SheetValue.Hidden || anchorsState.targetValue != SheetValue.Hidden || isAnimationRunning
     internal val isAnimationRunning: Boolean get() = anchorsState.isAnimationRunning
     internal val offset: Float get() = anchorsState.offset
 
