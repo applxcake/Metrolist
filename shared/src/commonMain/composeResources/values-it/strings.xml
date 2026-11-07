@@ -2450,4 +2450,8 @@
     <string name="artist_photo_view_on_lastfm">Vedi su Last.fm</string>
     <string name="artist_photo_open_original">Apri l\'originale</string>
     <string name="artist_photo_content_description">Foto di %1$s</string>
+    <string name="player_canvas_desc">Mostra i video Canvas di Spotify e YouTube nel lettore esteso quando disponibili. Usa più spazio di archiviazione e dati mobili.</string>
+    <string name="artist_photo_uploaded">%1$s caricato</string>
+    <string name="artist_photo_view_author">Vedi il profilo Last.fm dell\'autore</string>
+    <string name="artist_photo_details_unavailable">Dettagli immagine non disponibili</string>
 </resources>
