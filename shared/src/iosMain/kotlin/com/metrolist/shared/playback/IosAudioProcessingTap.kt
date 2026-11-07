@@ -268,15 +268,16 @@ private fun processIosAudioTap(
     val sourceFlags = flagsOut ?: return
     val state = audioTapState(tap) ?: return
     val pitchUnit = state.pitchUnit
+    val pitch = state.pitch.value
     val status: OSStatus =
         if (pitchUnit != null) {
-            val resetStatus = if (processingFlags and kMTAudioProcessingTapFlag_StartOfStream != 0u) pitchUnit.reset() else 0
+            val resetStatus = if (pitch != 1f && processingFlags and kMTAudioProcessingTapFlag_StartOfStream != 0u) pitchUnit.reset() else 0
             if (resetStatus !=
                 0
             ) {
                 resetStatus
             } else {
-                pitchUnit.render(numberFrames.toInt(), buffers, state.pitch.value, framesOut, sourceFlags)
+                pitchUnit.render(numberFrames.toInt(), buffers, pitch, framesOut, sourceFlags)
             }
         } else {
             MTAudioProcessingTapGetSourceAudio(tap, numberFrames, buffers, sourceFlags, null, framesOut)
