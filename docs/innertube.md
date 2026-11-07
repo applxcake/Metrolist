@@ -48,6 +48,8 @@ Desktop publishes the first page of an uncached playlist while completing it in 
 
 Liked-song refreshes retain pending likes and unlikes until a complete playlist response confirms membership or absence. HTTP success and row votes alone do not confirm the playlist change. Cached, downloaded and history songs use the same shared like state and video IDs as remote rows; liking does not require a song-table entry. Signed-out likes persist locally without sending votes.
 
+Automatic liked-song refreshes reuse a complete successful scan for five minutes per account and session, including session restore, collection entry and Android Auto root requests. Local membership changes invalidate freshness. Pending votes still flush and require playlist confirmation before a scan becomes fresh. Pull-to-refresh and downloaded-playlist reconciliation force a scan. Failed, partial and cancelled scans remain stale.
+
 Date Added uses a persisted recency sequence, independent of remote refresh order and manual reordering. Existing snapshots seed recency on upgrade; newly discovered remote likes are prepended in server order because the API does not supply historical like dates.
 
 Previously saved local-only albums can be recovered from the album menu with **Save to YouTube Music** on Android, desktop and iOS while signed in. This explicitly saves the album to the selected account using fresh canonical metadata and repairs its artist associations. Recovery preserves the bookmark date and stored tracks; failed metadata or save requests leave local data unchanged. Library refresh remains a download/reconciliation operation, so it does not silently restore albums intentionally removed from the account.
@@ -97,6 +99,8 @@ Android and desktop accept MP3, M4A, WMA, FLAC, OGG and Ogg Opus (`.opus`) uploa
 Upload library loading uses authenticated `FEmusic_library_privately_owned_tracks`, independent of the general browse-login preference. Load every upload continuation before treating the result as complete. HTTP failures or account changes must not become successful empty lists.
 
 A complete authenticated uploads refresh removes absent uploads from library membership, including stale entries left by older syncs. It runs when opening the Uploaded collection on Android, desktop and iOS, and during library refresh even if another library category fails. It preserves the song, upload playback metadata, downloads, likes, history and local playlist entries. Offline upload lists require library membership. Albums and artists retain the existing tracked-bookmark reconciliation; local-only entries are preserved. Failed, cyclic, ambiguous or unrecognized upload continuations cannot confirm removals.
+
+Uploaded collections observe stored rows while refreshing. Automatic collection and library refreshes share active complete upload scans and reuse successful results for five minutes per account and session. Uploads and deletions invalidate these results. Explicit refresh, retry, deletion lookup and upload-processing polls force a scan. External upload and like changes can remain unseen during the five-minute window.
 
 Uploaded songs offer a confirmed Delete upload action in song and queue menus on Android, desktop and the shared mobile host. Menus resolve missing upload flags and entity IDs from the stored song, or fetch the complete uploads list when the entity ID is missing. A successful deletion clears library membership and keeps local audio and playlist entries. Download removal and playlist removal remain separate actions.
 

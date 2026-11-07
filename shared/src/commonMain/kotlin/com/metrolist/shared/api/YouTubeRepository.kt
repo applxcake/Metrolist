@@ -85,6 +85,7 @@ import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
@@ -296,6 +297,7 @@ class YouTubeRepository(
     private val streamResolverProvider: () -> StreamResolver? = { null },
     private val databaseProvider: () -> MusicDatabase? = { null },
     private val offlineSongAvailabilityProvider: () -> OfflineSongAvailability? = { null },
+    private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     companion object {
         private const val TAG = "YouTubeRepository"
@@ -451,7 +453,7 @@ class YouTubeRepository(
             YouTubeDataPage(emptyList())
         }
 
-    suspend fun getCompleteLibraryItemsResult(): LibraryItemsResult {
+    suspend fun getCompleteLibraryItemsResult(force: Boolean = true): LibraryItemsResult {
         val requestSession = innerTube.sessionSnapshot()
         if (!innerTube.hasSapCookieAuth(requestSession)) return LibraryItemsResult(getLibrary().items, complete = true)
         val results =
@@ -469,7 +471,10 @@ class YouTubeRepository(
                                 if (browseId == "FEmusic_liked_playlists") {
                                     getPlaylistLibraryResult(requestSession)
                                 } else if (browseId == UPLOAD_TRACKS_BROWSE_ID) {
-                                    LibraryItemsResult(getLibraryUploadSongsResult(limit = null).getOrThrow(), complete = true)
+                                    LibraryItemsResult(
+                                        getLibraryUploadSongsResult(limit = null, force = force).getOrThrow(),
+                                        complete = true,
+                                    )
                                 } else {
                                     getAllBrowseItems(browseId, requestSession = requestSession).let {
                                         LibraryItemsResult(it.items, it.complete)
@@ -555,7 +560,55 @@ class YouTubeRepository(
 
     suspend fun getLibraryUploadSongs(limit: Int? = 100): List<SongItem> = getLibraryUploadSongsResult(limit).getOrDefault(emptyList())
 
-    suspend fun getLibraryUploadSongsResult(limit: Int? = 100): Result<List<SongItem>> =
+    private class UploadRefresh(
+        val session: InnerTube.SessionSnapshot,
+        val completion: CompletableDeferred<Result<List<SongItem>>> = CompletableDeferred(),
+        var completedAt: Long? = null,
+    )
+
+    private val uploadRefreshLock = SynchronizedObject()
+    private var uploadRefresh: UploadRefresh? = null
+
+    private fun invalidateUploadedSongs() = synchronized(uploadRefreshLock) { uploadRefresh = null }
+
+    suspend fun getLibraryUploadSongsResult(
+        limit: Int? = 100,
+        force: Boolean = true,
+    ): Result<List<SongItem>> {
+        if (limit != null) return loadLibraryUploadSongs(limit)
+        val session = innerTube.sessionSnapshot()
+        val (refresh, ownsRefresh) =
+            synchronized(uploadRefreshLock) {
+                val active = uploadRefresh?.takeIf { it.session == session }
+                val age = active?.completedAt?.let { nowMs() - it }
+                if (active != null && (age == null || (!force && age in 0 until LIBRARY_REFRESH_TTL_MILLIS))) {
+                    active to false
+                } else {
+                    UploadRefresh(session).also { uploadRefresh = it } to true
+                }
+            }
+        if (!ownsRefresh) return refresh.completion.await().also { requireCurrentSession(session) }
+        try {
+            val result = loadLibraryUploadSongs(limit = null)
+            requireCurrentSession(session)
+            currentCoroutineContext().ensureActive()
+            synchronized(uploadRefreshLock) {
+                if (uploadRefresh !== refresh) throw CancellationException("Uploads changed during refresh")
+                if (result.isSuccess) refresh.completedAt = nowMs() else uploadRefresh = null
+            }
+            refresh.completion.complete(result)
+            return result
+        } finally {
+            if (!refresh.completion.isCompleted) {
+                refresh.completion.cancel()
+                synchronized(uploadRefreshLock) {
+                    if (uploadRefresh === refresh) uploadRefresh = null
+                }
+            }
+        }
+    }
+
+    private suspend fun loadLibraryUploadSongs(limit: Int?): Result<List<SongItem>> =
         try {
             if (limit == 0) return Result.success(emptyList())
             val requestSession = innerTube.sessionSnapshot()
@@ -1602,12 +1655,15 @@ class YouTubeRepository(
 
     suspend fun deleteUploadedSong(entityId: String): Boolean =
         try {
+            invalidateUploadedSongs()
             runSongVote { innerTube.deletePrivatelyOwnedEntity(YouTubeClient.WEB_REMIX, entityId) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             YtLogger.e(TAG, "deleteUploadedSong failed (${e::class.simpleName})")
             false
+        } finally {
+            invalidateUploadedSongs()
         }
 
     private suspend fun runSongVote(request: suspend (InnerTube.SessionSnapshot) -> HttpResponse): Boolean =
@@ -1661,7 +1717,13 @@ class YouTubeRepository(
                 return UploadSongResult(false, UploadFailure.TOO_LARGE)
             }
 
-            val response = innerTube.uploadSong(fileName, contentLength, content)
+            invalidateUploadedSongs()
+            val response =
+                try {
+                    innerTube.uploadSong(fileName, contentLength, content)
+                } finally {
+                    invalidateUploadedSongs()
+                }
             val status = response.status.value
             response.bodyAsChannel().cancel(null)
             if (status in 200..299) {

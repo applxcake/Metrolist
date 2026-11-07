@@ -315,7 +315,7 @@ internal class AutomotiveMediaLibrary(
     private val repository: YouTubeRepository = GlobalYouTubeRepository.instance,
     private val isNetworkConnected: () -> Boolean = { PlaybackNetworkStateStore.current.connected },
     private val nowMs: () -> Long = System::currentTimeMillis,
-    private val refreshLikes: suspend () -> Boolean = { SongLikeState.refreshLikesFromRemote() },
+    private val refreshLikes: suspend () -> Boolean = { SongLikeState.refreshLikesFromRemote(force = false) },
 ) {
     private data class RemotePlaylistState(
         val identity: List<String>,

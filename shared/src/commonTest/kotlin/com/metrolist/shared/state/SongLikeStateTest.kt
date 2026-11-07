@@ -14,6 +14,7 @@ import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
 import com.russhwolf.settings.MapSettings
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -83,14 +84,14 @@ class SongLikeStateTest {
             val response = CompletableDeferred<List<SongItem>>()
             val first =
                 async {
-                    SongLikeState.refreshLikesFromRemote { onProgress ->
+                    SongLikeState.refreshLikesFromRemote(force = false) { onProgress ->
                         onProgress(listOf(testSong))
                         started.complete(Unit)
                         response.await()
                     }
                 }
             started.await()
-            val second = async { SongLikeState.refreshLikesFromRemote { error("Duplicate request") } }
+            val second = async { SongLikeState.refreshLikesFromRemote(force = false) { error("Duplicate request") } }
             runCurrent()
             assertTrue(SongLikeState.hasPartialLikes)
             val completeSongs = async(start = CoroutineStart.UNDISPATCHED) { SongLikeState.awaitCompleteLikes() }
@@ -101,14 +102,14 @@ class SongLikeStateTest {
             assertTrue(SongLikeState.likedSongsForDisplay.isEmpty())
             assertFalse(second.await())
             assertFalse(SongLikeState.isRefreshing)
-            assertTrue(SongLikeState.refreshLikesFromRemote { listOf(testSong) })
+            assertTrue(SongLikeState.refreshLikesFromRemote(force = false) { listOf(testSong) })
         }
 
     @Test
     fun failedRefreshClearsLoadingAndPreservesSnapshot() =
         runTest {
             SongLikeState.replaceLikesLocally(listOf(testSong))
-            assertFalse(SongLikeState.refreshLikesFromRemote { error("Offline") })
+            assertFalse(SongLikeState.refreshLikesFromRemote(force = false) { error("Offline") })
             assertFalse(SongLikeState.isRefreshing)
             assertEquals(listOf(testSong), SongLikeState.likedSongs)
         }
@@ -121,7 +122,7 @@ class SongLikeStateTest {
             val continueLoading = CompletableDeferred<Unit>()
             val refresh =
                 async {
-                    SongLikeState.refreshLikesFromRemote { onProgress ->
+                    SongLikeState.refreshLikesFromRemote(force = false) { onProgress ->
                         loadLikedSongPages(
                             flow {
                                 emit(likesPage(remote.take(100), hasMore = true))
@@ -161,7 +162,7 @@ class SongLikeStateTest {
         runTest {
             SongLikeState.replaceLikesLocally(listOf(testSong))
             assertFalse(
-                SongLikeState.refreshLikesFromRemote { onProgress ->
+                SongLikeState.refreshLikesFromRemote(force = false) { onProgress ->
                     loadLikedSongPages(
                         flow {
                             emit(likesPage(listOf(testSong.copy(id = "remote")), hasMore = true))
@@ -183,7 +184,7 @@ class SongLikeStateTest {
     fun incompleteRefreshDiscardsPreviewWithoutSavingIt() =
         runTest {
             assertFalse(
-                SongLikeState.refreshLikesFromRemote { onProgress ->
+                SongLikeState.refreshLikesFromRemote(force = false) { onProgress ->
                     loadLikedSongPages(flowOf(likesPage(listOf(testSong), hasMore = true)), onProgress)
                 },
             )
@@ -192,7 +193,7 @@ class SongLikeStateTest {
             SongLikeState.awaitPersistence()
             assertEquals("[]", Settings.shared.likedSongsJson)
             assertTrue(
-                SongLikeState.refreshLikesFromRemote { onProgress ->
+                SongLikeState.refreshLikesFromRemote(force = false) { onProgress ->
                     loadLikedSongPages(flowOf(likesPage(listOf(testSong))), onProgress)
                 },
             )
@@ -205,7 +206,7 @@ class SongLikeStateTest {
             val remote = (1..4).map { testSong.copy(id = "song-$it") }
             val added = testSong.copy(id = "local-addition")
             assertTrue(
-                SongLikeState.refreshLikesFromRemote { onProgress ->
+                SongLikeState.refreshLikesFromRemote(force = false) { onProgress ->
                     onProgress(remote)
                     assertFalse(SongLikeState.toggleLike(remote[0]))
                     assertEquals(1, SongLikeState.removeLikes(listOf(remote[1].id)))
@@ -228,7 +229,7 @@ class SongLikeStateTest {
         runTest {
             Settings.shared.dataSyncId = "account-a"
             assertFalse(
-                SongLikeState.refreshLikesFromRemote { onProgress ->
+                SongLikeState.refreshLikesFromRemote(force = false) { onProgress ->
                     onProgress(listOf(testSong))
                     assertTrue(SongLikeState.hasPartialLikes)
                     Settings.shared.dataSyncId = "account-b"
@@ -241,6 +242,117 @@ class SongLikeStateTest {
             )
             assertTrue(SongLikeState.likedSongs.isEmpty())
             assertFalse(SongLikeState.hasPartialLikes)
+        }
+
+    @Test
+    fun automaticLikesReuseSuccessfulScansUntilExpiryOrForcedRefresh() =
+        runTest {
+            var now = 1_000L
+            var scans = 0
+            val load: suspend ((List<SongItem>) -> Unit) -> List<SongItem>? = {
+                scans++
+                listOf(testSong)
+            }
+
+            suspend fun refresh(force: Boolean = false) =
+                SongLikeState.refreshLikesFromRemote(force = force, nowMs = { now }, loadSongs = load)
+
+            assertTrue(refresh())
+            assertTrue(refresh())
+            assertEquals(1, scans)
+            now += LIBRARY_REFRESH_TTL_MILLIS - 1
+            assertTrue(refresh())
+            assertEquals(1, scans)
+            now++
+            assertTrue(refresh())
+            assertEquals(2, scans)
+            assertTrue(refresh(force = true))
+            assertEquals(3, scans)
+            assertFalse(SongLikeState.refreshLikesFromRemote(force = true) { error("Offline") })
+            assertTrue(refresh())
+            assertEquals(4, scans)
+        }
+
+    @Test
+    fun accountAndSessionChangesInvalidateCompletedLikesScans() =
+        runTest {
+            var scans = 0
+
+            suspend fun refresh() =
+                SongLikeState.refreshLikesFromRemote(force = false) {
+                    scans++
+                    listOf(testSong)
+                }
+            Settings.shared.dataSyncId = "account-a"
+            assertTrue(refresh())
+            Settings.shared.dataSyncId = "account-b"
+            assertTrue(refresh())
+            Settings.shared.dataSyncId = "account-a"
+            assertTrue(refresh())
+            assertEquals(3, scans)
+            val tube = GlobalInnerTube.instance
+            val oldAuthUser = tube.authUser
+            try {
+                tube.authUser = if (oldAuthUser == "1") "2" else "1"
+                assertTrue(refresh())
+                assertEquals(4, scans)
+                assertTrue(refresh())
+                assertEquals(4, scans)
+            } finally {
+                tube.authUser = oldAuthUser
+            }
+        }
+
+    @Test
+    fun pendingUnlikesPreventFreshnessUntilCompletePlaylistConfirmation() =
+        runTest {
+            var scans = 0
+            var remote = listOf(testSong)
+
+            suspend fun refresh() =
+                SongLikeState.refreshLikesFromRemote(force = false) {
+                    scans++
+                    remote
+                }
+            assertTrue(refresh())
+            assertTrue(SongLikeState.removeLike(testSong.id))
+            assertTrue(refresh())
+            assertTrue(refresh())
+            assertEquals(3, scans)
+            assertFalse(SongLikeState.isLiked(testSong.id))
+            assertEquals(mapOf(testSong.id to SongVote.INDIFFERENT), pendingVotes())
+            remote = emptyList()
+            assertTrue(refresh())
+            assertTrue(pendingVotes().isEmpty())
+            assertTrue(refresh())
+            assertEquals(4, scans)
+        }
+
+    @Test
+    fun localMembershipChangesDuringScansCannotMakeLikesFresh() =
+        runTest {
+            assertTrue(
+                SongLikeState.refreshLikesFromRemote(force = false) {
+                    SongLikeState.addLike(testSong)
+                    Settings.shared.pendingSongVotesJson = "{}"
+                    listOf(testSong)
+                },
+            )
+            var scans = 0
+
+            suspend fun refresh() =
+                SongLikeState.refreshLikesFromRemote(force = false) {
+                    scans++
+                    listOf(testSong)
+                }
+            assertTrue(refresh())
+            assertEquals(1, scans)
+            SongLikeState.replaceLikesLocally(emptyList())
+            assertTrue(refresh())
+            assertEquals(2, scans)
+            SongLikeState.appendLikes(listOf(testSong.copy(id = "local")))
+            assertTrue(refresh())
+            assertEquals(3, scans)
         }
 
     private fun likesPage(

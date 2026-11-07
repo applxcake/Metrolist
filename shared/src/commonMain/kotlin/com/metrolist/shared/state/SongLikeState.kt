@@ -19,6 +19,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.moveSelection
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -41,6 +42,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlin.time.Clock
 
 object SongLikeState {
     private const val TAG = "SongLikeState"
@@ -62,12 +64,21 @@ object SongLikeState {
         val account: String,
         val generation: Long,
         val localSnapshot: List<SongItem>,
+        val voteRevision: Long,
         val completion: CompletableDeferred<Boolean> = CompletableDeferred(),
         val removedIds: MutableSet<String> = mutableSetOf(),
         val likedIds: MutableSet<String> = mutableSetOf(),
     )
 
     private var activeRefresh: RemoteRefresh? = null
+
+    private data class SuccessfulRefresh(
+        val session: InnerTube.SessionSnapshot,
+        val account: String,
+        val completedAt: Long,
+    )
+
+    private var successfulRefresh: SuccessfulRefresh? = null
     private var remotePreview by mutableStateOf<Map<String, SongItem>?>(null)
     val hasPartialLikes: Boolean get() = remotePreview != null
     val likedSongsForDisplay: List<SongItem>
@@ -103,6 +114,7 @@ object SongLikeState {
     fun refreshFromSettings() =
         synchronized(remoteSyncGate) {
             remoteSyncGate.begin()
+            successfulRefresh = null
             remotePreview = null
             voteRevision.incrementAndGet()
             synchronized(persistenceGate) {
@@ -187,6 +199,7 @@ object SongLikeState {
         if (previous == current) return false
 
         remoteSyncGate.begin()
+        successfulRefresh = null
         remotePreview = null
         Settings.shared.pendingSongVotesJson = "{}"
         voteRevision.incrementAndGet()
@@ -352,6 +365,8 @@ object SongLikeState {
         orderCustomized: Boolean? = null,
     ) = synchronized(remoteSyncGate) {
         activateOrderAccount()
+        successfulRefresh = null
+        voteRevision.incrementAndGet()
         Settings.shared.likedSongsOrderCustomized = orderCustomized ?: Settings.shared.likedSongsOrderCustomized
         updateLikedSongs(songs.distinctBy(SongItem::id))
         saveLikedSongs()
@@ -390,6 +405,8 @@ object SongLikeState {
         }
 
     suspend fun refreshLikesFromRemote(
+        force: Boolean = true,
+        nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
         loadSongs: suspend (onProgress: (List<SongItem>) -> Unit) -> List<SongItem>? = { onProgress ->
             if (GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) {
                 loadLikedSongPages(
@@ -404,19 +421,31 @@ object SongLikeState {
         val requestSession = GlobalInnerTube.instance.sessionSnapshot()
         val (refresh, ownsRefresh) =
             synchronized(remoteSyncGate) {
-                val active = activeRefresh
+                activateOrderAccount()
                 val account = currentOrderAccount()
+                val fresh =
+                    successfulRefresh?.let {
+                        !force && it.session == requestSession && it.account == account &&
+                            nowMs() - it.completedAt in 0 until LIBRARY_REFRESH_TTL_MILLIS && pendingVotes().isEmpty()
+                    } == true
+                if (fresh) return@synchronized null to false
+                val active = activeRefresh
                 if (active?.session == requestSession && active.account == account && remoteSyncGate.isCurrent(active.generation)) {
                     active to false
                 } else {
                     val (generation, snapshot) = beginRemoteRefresh()
-                    val refresh = RemoteRefresh(requestSession, account, generation, snapshot)
+                    successfulRefresh = null
+                    val refresh = RemoteRefresh(requestSession, account, generation, snapshot, voteRevision.value)
                     activeRefresh = refresh
                     remotePreview = emptyMap<String, SongItem>().takeIf { snapshot.isEmpty() }
                     isRefreshing = true
                     refresh to true
                 }
             }
+        if (refresh == null) {
+            syncPendingVotes()
+            return true
+        }
         if (!ownsRefresh) return refresh.completion.await()
         try {
             val result =
@@ -445,12 +474,17 @@ object SongLikeState {
                                 }
                             } ?: return@withLock false
                         synchronized(remoteSyncGate) {
-                            GlobalInnerTube.instance.sessionSnapshot() == requestSession &&
-                                applyRemoteRefresh(
-                                    refresh.generation,
-                                    remoteSongs.filterNot { it.id in refresh.removedIds },
-                                    refresh.localSnapshot,
-                                )
+                            val applied =
+                                GlobalInnerTube.instance.sessionSnapshot() == requestSession &&
+                                    applyRemoteRefresh(
+                                        refresh.generation,
+                                        remoteSongs.filterNot { it.id in refresh.removedIds },
+                                        refresh.localSnapshot,
+                                    )
+                            if (applied && voteRevision.value == refresh.voteRevision && pendingVotes().isEmpty()) {
+                                successfulRefresh = SuccessfulRefresh(requestSession, refresh.account, nowMs())
+                            }
+                            applied
                         }
                     } catch (e: CancellationException) {
                         throw e
@@ -486,7 +520,7 @@ object SongLikeState {
     }
 
     fun refreshLikesFromRemoteAsync() {
-        scope.launch { refreshLikesFromRemote() }
+        scope.launch { refreshLikesFromRemote(force = false) }
     }
 
     fun toggleLike(song: SongItem): Boolean =
@@ -534,6 +568,8 @@ object SongLikeState {
             val existingIds = currentList.mapTo(HashSet()) { it.id }
             val toAdd = songs.filter { existingIds.add(it.id) }
             if (toAdd.isNotEmpty()) {
+                successfulRefresh = null
+                voteRevision.incrementAndGet()
                 currentList.addAll(toAdd)
                 updateLikedSongs(currentList, existingIds)
                 saveLikedSongs()
@@ -654,6 +690,7 @@ object SongLikeState {
 
     private fun queueVotes(votes: Map<String, SongVote>) {
         synchronized(remoteSyncGate) {
+            successfulRefresh = null
             voteRevision.incrementAndGet()
             activeRefresh?.let { refresh ->
                 votes.forEach { (id, vote) ->

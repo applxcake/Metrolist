@@ -388,16 +388,13 @@ fun AutoPlaylistScreen(
         selection.retain(songs.map { it.id })
     }
 
-    suspend fun loadUploadedSongs(): List<SongItem> {
-        val result = runCatching { database.refreshUploadedSongs(GlobalYouTubeRepository.instance) }
-        return result.getOrElse {
-            if (it is CancellationException) throw it
+    suspend fun loadUploadedSongs() {
+        try {
+            database.refreshUploadedSongs(GlobalYouTubeRepository.instance)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             Toast.makeText(context, getString(Res.string.upload_failed), Toast.LENGTH_LONG).show()
-            database
-                .dao()
-                .uploadedSongsByNameAsc()
-                .first()
-                .map { it.toSongItem() }
         }
     }
 
@@ -458,7 +455,7 @@ fun AutoPlaylistScreen(
                 isLoading = false
 
                 if (GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) {
-                    SongLikeState.refreshLikesFromRemote()
+                    SongLikeState.refreshLikesFromRemote(force = false)
                 }
             }
 
@@ -532,9 +529,17 @@ fun AutoPlaylistScreen(
             }
 
             "uploaded" -> {
-                songs = loadUploadedSongs()
-                isLoading = false
-                database.dao().uploadedSongsByNameAsc().collect { stored -> songs = stored.map { it.toSongItem() } }
+                launch {
+                    try {
+                        loadUploadedSongs()
+                    } finally {
+                        isLoading = false
+                    }
+                }
+                database.dao().uploadedSongsByNameAsc().collect { stored ->
+                    songs = stored.map { it.toSongItem() }
+                    if (stored.isNotEmpty()) isLoading = false
+                }
                 return@LaunchedEffect
             }
 
@@ -701,7 +706,7 @@ fun AutoPlaylistScreen(
                     userRefreshing = true
                     scope.launch {
                         try {
-                            SongLikeState.refreshLikesFromRemote()
+                            SongLikeState.refreshLikesFromRemote(force = true)
                         } finally {
                             userRefreshing = false
                         }

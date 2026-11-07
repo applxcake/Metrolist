@@ -349,7 +349,7 @@ class LibraryViewModel(
             try {
                 val repository = GlobalYouTubeRepository.instance
                 val canReconcile = repository.canManagePlaylists()
-                val musicResult = repository.getCompleteLibraryItemsResult()
+                val musicResult = repository.getCompleteLibraryItemsResult(force = force)
                 val (podcastsResult, episodesResult) = loadPodcastLibrary(repository, canReconcile)
                 if (musicResult.items.isEmpty() && musicResult.uploadedSongs == null && podcastsResult.isFailure &&
                     episodesResult.isFailure
