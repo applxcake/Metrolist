@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.theme.uiEnhanced
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.pow
@@ -139,6 +140,7 @@ fun BottomSheet(
     preserveContentWhenCollapsed: Boolean = false,
     morphCollapsedContainer: Boolean = false,
     backHandlerEnabled: Boolean = true,
+    predictiveBack: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -159,6 +161,14 @@ fun BottomSheet(
 
     val isOpening by remember(state) { derivedStateOf { state.progress > 0f } }
     val handlesBack by remember(state) { derivedStateOf { state.progress > 0.2f && !state.isDismissed } }
+    val backProgress =
+        if (predictiveBack) {
+            rememberSheetBackProgress(enabled = backHandlerEnabled && handlesBack) {
+                state.collapse(motionScheme.defaultSpatialSpec()).join()
+            }
+        } else {
+            null
+        }
     // Resizing for the IME can briefly give a collapsed sheet positive progress.
     LaunchedEffect(state.isExpanded) {
         if (state.isExpanded) {
@@ -284,7 +294,9 @@ fun BottomSheet(
                     }
                 }.then(if (state.isCollapsed && !isDraggableWhenCollapsed) Modifier else dragGestureModifier),
     ) {
-        NavigationBackHandler(enabled = backHandlerEnabled && handlesBack, onBack = state::collapseSoft)
+        if (!predictiveBack) {
+            NavigationBackHandler(enabled = backHandlerEnabled && handlesBack, onBack = state::collapseSoft)
+        }
 
         // Preserved content must gate its own collectors and effects while hidden.
         // Keep its measured shell ready, but never place or draw it while collapsed.
@@ -310,9 +322,15 @@ fun BottomSheet(
                             compositingStrategy =
                                 if (state.progress > 0f && state.progress < 1f) CompositingStrategy.Offscreen else fadeStrategy
                             alpha = expandedAlpha(state.progress).coerceIn(0f, 1f)
+                            if (backProgress != null) {
+                                applySheetBackTransform(backProgress.value, (state.expandedBound - state.value).toPx().coerceAtLeast(0f))
+                            }
                         },
-                content = content,
-            )
+            ) {
+                CompositionLocalProvider(LocalSheetBackProgress provides backProgress) {
+                    content()
+                }
+            }
         }
 
         if (!state.isDismissed) {
@@ -484,10 +502,10 @@ class BottomSheetState(
         if (expandedBound > collapsedBound) (value - collapsedBound) / (expandedBound - collapsedBound) else 0f
     }
 
-    fun collapse(animationSpec: AnimationSpec<Dp>) {
+    fun collapse(animationSpec: AnimationSpec<Dp>): Job {
         onDismissComplete = null
         changeAnchor(COLLAPSED_ANCHOR)
-        coroutineScope.launch {
+        return coroutineScope.launch {
             animatable.animateTo(collapsedBound, animationSpec)
         }
     }

@@ -36,7 +36,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -170,11 +169,7 @@ fun ModalBottomSheet(
                             modifier =
                                 modifier
                                     .graphicsLayer {
-                                        if (size.width > 0f && size.height > 0f && sheetState.offset.isFinite()) {
-                                            scaleX = 1f - (48.dp.toPx() / size.width).coerceAtMost(1f) * backProgress
-                                            scaleY = 1f - (24.dp.toPx() / size.height).coerceAtMost(1f) * backProgress
-                                            transformOrigin = TransformOrigin(0.5f, 1f + sheetState.offset / size.height)
-                                        }
+                                        applySheetBackTransform(backProgress, sheetState.offset)
                                     }.widthIn(max = sheetMaxWidth)
                                     .fillMaxWidth()
                                     .then(
@@ -220,12 +215,7 @@ fun ModalBottomSheet(
                                 Modifier
                                     .windowInsetsPadding(contentWindowInsets().only(WindowInsetsSides.Bottom))
                                     .graphicsLayer {
-                                        if (size.width > 0f && size.height > 0f) {
-                                            val scaleX = 1f - (48.dp.toPx() / size.width).coerceAtMost(1f) * backProgress
-                                            val scaleY = 1f - (24.dp.toPx() / size.height).coerceAtMost(1f) * backProgress
-                                            this.scaleY = if (scaleY > 0f) scaleX / scaleY else 1f
-                                            transformOrigin = TransformOrigin(0.5f, 0f)
-                                        }
+                                        applySheetBackContentTransform(backProgress)
                                     },
                             ) {
                                 if (dragHandle != null) {

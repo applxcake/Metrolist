@@ -10,6 +10,7 @@ package com.metrolist.shared.ui.player
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -61,6 +62,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -71,6 +73,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -113,12 +116,16 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.components.applySheetBackContentTransform
+import com.metrolist.shared.ui.components.applySheetBackTransform
 import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
+import com.metrolist.shared.ui.components.rememberSheetBackProgress
 import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.nativeBlurCompat
@@ -126,6 +133,7 @@ import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -150,11 +158,26 @@ fun FullscreenPlayerContent(
     onOpenCast: () -> Unit,
     isCasting: Boolean,
     canControlPlayback: Boolean,
+    backHandlerEnabled: Boolean = true,
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
     var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
 
     val isSplitScreen = uiState.isLyricsVisible || uiState.isQueueVisible
+    val drawerVisibility = remember { MutableTransitionState(isSplitScreen) }
+    drawerVisibility.targetState = isSplitScreen
+    var queueClosing by remember { mutableStateOf(false) }
+    val backProgress =
+        rememberSheetBackProgress(enabled = backHandlerEnabled && uiState.isQueueVisible) {
+            queueClosing = true
+            try {
+                drawerVisibility.targetState = false
+                viewModel.setQueueVisible(false)
+                snapshotFlow { drawerVisibility.isIdle }.first { it }
+            } finally {
+                queueClosing = false
+            }
+        }
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -270,7 +293,7 @@ fun FullscreenPlayerContent(
 
             // Right: Drawer (Lyrics or Queue)
             AnimatedVisibility(
-                visible = isSplitScreen,
+                visibleState = drawerVisibility,
                 enter = slideInHorizontally { it } + fadeIn(),
                 exit = slideOutHorizontally { it } + fadeOut(),
                 modifier = Modifier.fillMaxHeight().fillMaxWidth(0.45f),
@@ -278,32 +301,38 @@ fun FullscreenPlayerContent(
                 Surface(
                     color = Color.Black.copy(alpha = 0.2f),
                     shape = RoundedCornerShape(topStart = 32.dp, bottomStart = 32.dp),
-                    modifier = Modifier.fillMaxSize().padding(vertical = 32.dp).padding(end = 32.dp),
+                    modifier =
+                        Modifier.fillMaxSize().padding(vertical = 32.dp).padding(end = 32.dp).graphicsLayer {
+                            applySheetBackTransform(backProgress.value, 0f)
+                        },
                 ) {
-                    if (uiState.isLyricsVisible) {
-                        Box(modifier = Modifier.padding(24.dp)) {
-                            LyricsViewWithPosition(
+                    Box(Modifier.fillMaxSize().graphicsLayer { applySheetBackContentTransform(backProgress.value) }) {
+                        if (uiState.isLyricsVisible) {
+                            Box(modifier = Modifier.padding(24.dp)) {
+                                LyricsViewWithPosition(
+                                    viewModel = viewModel,
+                                    lyrics = uiState.lyrics,
+                                    songwriters = uiState.lyricsSongwriters,
+                                    agents = uiState.lyricsAgents,
+                                    provider = uiState.lyricsProvider,
+                                    timingOffsetMs = uiState.lyricsOffsetMs,
+                                    onSeek = viewModel::seekToPosition,
+                                    isLoading = uiState.isLyricsLoading,
+                                    textColor = Color.White,
+                                    isCasting = isCasting,
+                                )
+                            }
+                        } else if (uiState.isQueueVisible || queueClosing) {
+                            QueueScreen(
+                                onClose = { viewModel.setQueueVisible(false) },
+                                onShowSleepTimer = onShowSleepTimer,
+                                onNavigateToArtist = onNavigateToArtist,
+                                modifier = Modifier.fillMaxSize().blockInput(!uiState.isQueueVisible),
                                 viewModel = viewModel,
-                                lyrics = uiState.lyrics,
-                                songwriters = uiState.lyricsSongwriters,
-                                agents = uiState.lyricsAgents,
-                                provider = uiState.lyricsProvider,
-                                timingOffsetMs = uiState.lyricsOffsetMs,
-                                onSeek = viewModel::seekToPosition,
-                                isLoading = uiState.isLyricsLoading,
-                                textColor = Color.White,
-                                isCasting = isCasting,
+                                backHandlerEnabled = backHandlerEnabled && uiState.isQueueVisible,
+                                handleDismissalBack = false,
                             )
                         }
-                    } else if (uiState.isQueueVisible) {
-                        QueueScreen(
-                            onClose = { viewModel.setQueueVisible(false) },
-                            onShowSleepTimer = onShowSleepTimer,
-                            onNavigateToArtist = onNavigateToArtist,
-                            modifier = Modifier.fillMaxSize(),
-                            viewModel = viewModel,
-                            backHandlerEnabled = false,
-                        )
                     }
                 }
             }
