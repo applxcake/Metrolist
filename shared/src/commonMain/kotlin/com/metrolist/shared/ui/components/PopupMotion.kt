@@ -94,6 +94,7 @@ internal fun rememberPopupOrigin(): NavigationPopupOrigin? {
 fun PopupVisibility(
     visible: Boolean,
     onHidden: (() -> Unit)? = null,
+    useContainerTransform: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val state = remember { MutableTransitionState(false) }
@@ -107,7 +108,7 @@ fun PopupVisibility(
     }
     if (state.currentState || state.targetState || sheetVisible.value) {
         val containers = LocalNavigationContainerState.current
-        val origin = remember { containers?.takePopupSource() }
+        val origin = remember { containers?.takePopupSource()?.takeIf { useContainerTransform } }
         val visibilityTransition =
             transition.createChildTransition(label = "popupContainerVisibility") {
                 if (it) EnterExitState.Visible else EnterExitState.PostExit

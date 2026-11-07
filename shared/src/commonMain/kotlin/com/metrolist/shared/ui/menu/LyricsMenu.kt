@@ -4,24 +4,19 @@ package com.metrolist.shared.ui.menu
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,10 +25,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,33 +34,25 @@ import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.ai_translation_for_track
 import com.metrolist.shared.generated.resources.cancel
-import com.metrolist.shared.generated.resources.choose_lyrics
 import com.metrolist.shared.generated.resources.copied
 import com.metrolist.shared.generated.resources.copy
 import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.edit_lyrics
-import com.metrolist.shared.generated.resources.loading_provider_results
 import com.metrolist.shared.generated.resources.lyrics_offset
-import com.metrolist.shared.generated.resources.lyrics_providers_loading
 import com.metrolist.shared.generated.resources.lyrics_romanize_title
 import com.metrolist.shared.generated.resources.lyrics_show_translations
-import com.metrolist.shared.generated.resources.lyrics_timing_line_synced
-import com.metrolist.shared.generated.resources.lyrics_timing_unsynced
-import com.metrolist.shared.generated.resources.lyrics_timing_word_synced
 import com.metrolist.shared.generated.resources.no_provider_results_found
 import com.metrolist.shared.generated.resources.offset_ms
 import com.metrolist.shared.generated.resources.refetch
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.sources
 import com.metrolist.shared.model.LyricsProviderResult
-import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.AlertDialog
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.Material3MenuGroup
 import com.metrolist.shared.ui.components.Material3MenuItemData
@@ -145,7 +130,7 @@ fun LyricsMenu(
         )
     }
 
-    PopupVisibility(visible = showSearchDialog) {
+    PopupVisibility(visible = showSearchDialog, useContainerTransform = false) {
         LyricsSearchDialog(
             initialTitle = queryTitle,
             initialArtist = queryArtist,
@@ -158,81 +143,16 @@ fun LyricsMenu(
         )
     }
 
-    // --- Choose Provider Dialog ---
-    PopupVisibility(visible = showProviderDialog) {
-        AlertDialog(
-            onDismissRequest = { showProviderDialog = false },
-            title = { Text(stringResource(Res.string.choose_lyrics)) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScrollWithDrag(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (lyricsUiState.isProviderResultsLoading && lyricsUiState.providerResults.isEmpty()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            ContainedLoadingIndicator(Modifier.size(20.dp), label = stringResource(Res.string.lyrics_providers_loading))
-                        }
-                    } else if (lyricsUiState.providerResults.isEmpty()) {
-                        Text(
-                            text = stringResource(Res.string.no_provider_results_found),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp),
-                        )
-                    } else {
-                        if (lyricsUiState.isProviderResultsLoading) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                ContainedLoadingIndicator(Modifier.size(16.dp), label = stringResource(Res.string.loading_provider_results))
-                            }
-                        }
-                        lyricsUiState.providerResults.forEach { result ->
-                            Surface(
-                                onClick = {
-                                    onSelectProvider(result)
-                                    showProviderDialog = false
-                                    onDismiss()
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Text(
-                                        text = result.providerName,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    Text(
-                                        text =
-                                            stringResource(
-                                                when (result.timingKind) {
-                                                    LyricsTimingKind.UNSYNCED -> Res.string.lyrics_timing_unsynced
-                                                    LyricsTimingKind.LINE_SYNCED -> Res.string.lyrics_timing_line_synced
-                                                    LyricsTimingKind.WORD_SYNCED -> Res.string.lyrics_timing_word_synced
-                                                },
-                                            ),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showProviderDialog = false }, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(Res.string.cancel))
-                }
+    PopupVisibility(visible = showProviderDialog, useContainerTransform = false) {
+        LyricsProviderDialog(
+            results = lyricsUiState.providerResults,
+            isLoading = lyricsUiState.isProviderResultsLoading,
+            noResultsText = stringResource(Res.string.no_provider_results_found),
+            onDismiss = { showProviderDialog = false },
+            onSelect = { result ->
+                onSelectProvider(result)
+                showProviderDialog = false
+                onDismiss()
             },
         )
     }
