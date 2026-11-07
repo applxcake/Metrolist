@@ -59,6 +59,7 @@ import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.mostPlayedHistorySongs
+import com.metrolist.shared.db.refreshHistoryPlaylist
 import com.metrolist.shared.db.refreshUploadedSongs
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
@@ -484,6 +485,7 @@ internal fun MobileSongCollectionScreen(
             try {
                 val loaded =
                     if (localPlaylistId != null) {
+                        database.refreshHistoryPlaylist(localPlaylistId)
                         database
                             .dao()
                             .playlistSongs(localPlaylistId)

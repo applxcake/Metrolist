@@ -10,6 +10,7 @@ import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.db.refreshHistoryPlaylist
 import com.metrolist.shared.state.SongLikeState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -97,7 +98,9 @@ class WidgetActionReceiver : BroadcastReceiver() {
                         } else {
                             val songs =
                                 withContext(Dispatchers.IO) {
-                                    val dao = GlobalContext.get().get<MusicDatabase>().dao()
+                                    val database = GlobalContext.get().get<MusicDatabase>()
+                                    database.refreshHistoryPlaylist(id)
+                                    val dao = database.dao()
                                     when (type) {
                                         PlaylistWidgetReceiver.TARGET_TYPE_LOCAL -> {
                                             dao.playlistSongs(id).first().map { it.song.toSongItem() }

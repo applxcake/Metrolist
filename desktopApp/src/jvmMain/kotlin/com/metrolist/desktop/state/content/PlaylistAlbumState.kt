@@ -17,6 +17,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.emptyHistoryPlaylist
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.loadAndCachePlaylistPage
+import com.metrolist.shared.db.refreshHistoryPlaylist
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.playlist_removed_from_youtube
@@ -142,6 +143,7 @@ object PlaylistAlbumState {
                 try {
                     val localPlaylist =
                         withContext(Dispatchers.IO) {
+                            database.refreshHistoryPlaylist(id)
                             database.dao().playlist(id).first()
                                 ?: database.dao().playlistByBrowseId(id.removePrefix("VL")).first()
                                 ?: database.dao().playlistByBrowseId(id).first()

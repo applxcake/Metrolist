@@ -18,6 +18,7 @@ import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.db.refreshHistoryPlaylist
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistItem
@@ -864,6 +865,7 @@ internal class AutomotiveMediaLibrary(
                 }
                 val songs =
                     if (local.playlist.isLocal || local.playlist.browseId == null) {
+                        database.refreshHistoryPlaylist(local.id)
                         database
                             .dao()
                             .playlistSongs(local.id)
@@ -1186,6 +1188,7 @@ internal class AutomotiveMediaLibrary(
         requiredCount: Int?,
         refresh: Boolean = false,
     ): List<SongItem> {
+        database.refreshHistoryPlaylist(playlistId)
         val playlist =
             database
                 .dao()

@@ -9,6 +9,8 @@ import com.metrolist.shared.generated.resources.history_playlist_weekly
 import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.settings.Settings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -44,6 +46,10 @@ fun isHistoryPlaylistId(id: String): Boolean = HistoryPlaylistPeriod.entries.any
 suspend fun emptyHistoryPlaylist(id: String): PlaylistItem? {
     val builtin = BuiltinPlaylist.fromId(id)?.takeIf { it.collectionType == null } ?: return null
     return builtin.playlist(getString(builtin.title)).copy(thumbnail = null, songCount = "0")
+}
+
+suspend fun MusicDatabase.refreshHistoryPlaylist(id: String) {
+    if (isHistoryPlaylistId(id)) withContext(Dispatchers.Default) { refreshHistoryPlaylists() }
 }
 
 internal suspend fun MusicDatabase.refreshHistoryPlaylists(nowMs: Long = Clock.System.now().toEpochMilliseconds()) {

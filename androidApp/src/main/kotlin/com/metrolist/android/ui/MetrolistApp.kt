@@ -242,6 +242,7 @@ import com.metrolist.shared.constants.ModernMiniPlayerHeight
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.deviceconnect.DeviceConnectPairingHost
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_login
@@ -1029,6 +1030,13 @@ fun MetrolistApp(
                     val isInPipMode = LocalIsInPipMode.current
                     val contentObscured by remember(playerBottomSheetState) {
                         derivedStateOf { playerBackgroundOpaque && playerBottomSheetState.isSettledExpanded }
+                    }
+                    val libraryNeeded =
+                        currentRoute == Screen.Library || (currentRoute is Screen.Playlist && isHistoryPlaylistId(currentRoute.id))
+                    val libraryActive = libraryNeeded && !contentObscured && !isInPipMode
+                    LifecycleStartEffect(libraryViewModel, libraryActive) {
+                        libraryViewModel.setActive(libraryActive)
+                        onStopOrDispose { libraryViewModel.setActive(false) }
                     }
                     val listenTogetherVisible = currentRoute == Screen.ListenTogether && !isPlayerExpandedOrExpanding && !isInPipMode
                     LifecycleResumeEffect(listenTogetherVisible) {

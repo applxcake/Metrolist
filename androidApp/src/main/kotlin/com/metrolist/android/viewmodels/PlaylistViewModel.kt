@@ -25,6 +25,7 @@ import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.loadAndCachePlaylistPage
+import com.metrolist.shared.db.refreshHistoryPlaylist
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.added_song
 import com.metrolist.shared.generated.resources.could_not_finish_adding_song
@@ -265,6 +266,7 @@ class PlaylistViewModel(
                             return@launch
                         }
 
+                        database.refreshHistoryPlaylist(id)
                         val localEntity = database.dao().findPlaylistEntity(id)
                         if (localEntity == null) {
                             emptyHistoryPlaylist(id)?.let { header ->

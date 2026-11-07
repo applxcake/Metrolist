@@ -15,6 +15,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 
 class HistoryPlaylistsTest {
     // 2026-01-15T12:00:00Z
@@ -136,6 +137,35 @@ class HistoryPlaylistsTest {
             database.play("A", nextWeek - 3 * day)
             database.refreshHistoryPlaylists(nextWeek)
             assertEquals(listOf("B", "A"), database.songIds(PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID))
+        }
+
+    @Test
+    fun openingHistoryPlaylistRollsOverWithoutOpeningLibrary() =
+        withDatabase { database ->
+            Settings.shared.historyPlaylistsEnabled = true
+            val current = Clock.System.now().toEpochMilliseconds()
+            val previous = current - 40 * day
+            database.play("old", previous - day)
+            database.refreshHistoryPlaylists(previous)
+            assertEquals(listOf("old"), database.songIds(PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID))
+
+            database.play("current", current - day)
+            val offline = database.loadOfflinePlaylist(PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID, setOf("current"))
+            assertEquals(
+                listOf("current"),
+                offline
+                    .orEmpty()
+                    .values
+                    .flatten()
+                    .filterIsInstance<SongItem>()
+                    .map { it.id },
+            )
+            assertEquals(listOf("current"), database.songIds(PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID))
+            assertEquals(listOf("current"), database.songIds(PlaylistEntity.MONTHLY_MOST_PLAYLIST_ID))
+
+            Settings.shared.historyPlaylistsEnabled = false
+            database.refreshHistoryPlaylist(PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID)
+            assertNull(database.dao().findPlaylistEntity(PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID))
         }
 
     @Test

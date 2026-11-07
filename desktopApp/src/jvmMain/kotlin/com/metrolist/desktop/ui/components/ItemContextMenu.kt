@@ -92,6 +92,7 @@ import com.metrolist.desktop.utils.exportCollection
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.loadAndCachePlaylist
+import com.metrolist.shared.db.refreshHistoryPlaylist
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.action_like
@@ -925,7 +926,9 @@ private suspend fun loadMediaSongs(
                 }
             }
         } else if (item is PlaylistItem) {
-            val dao = GlobalContext.get().get<MusicDatabase>().dao()
+            val database = GlobalContext.get().get<MusicDatabase>()
+            database.refreshHistoryPlaylist(item.id)
+            val dao = database.dao()
             val storedPlaylist = dao.findPlaylistEntity(item.id)
             if (item.isLocal || storedPlaylist?.isLocal == true || (storedPlaylist != null && storedPlaylist.browseId == null)) {
                 storedPlaylist

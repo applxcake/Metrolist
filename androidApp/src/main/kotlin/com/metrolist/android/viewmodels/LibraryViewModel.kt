@@ -27,6 +27,8 @@ class LibraryViewModel(
 
     fun setSearchQuery(query: String) = sharedViewModel.setSearchQuery(query)
 
+    fun setActive(active: Boolean) = sharedViewModel.setActive(active)
+
     fun refresh(force: Boolean = true) = sharedViewModel.refresh(force)
 
     fun refreshAfterHomeLoaded() = sharedViewModel.refreshAfterHomeLoaded()

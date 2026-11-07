@@ -76,6 +76,7 @@ object LibraryContentState {
         private set
     private var unfilteredLibraryItems: List<YTItem> = emptyList()
     private val playlistSources = UserPlaylistSourceCache()
+    private var playlistObservationJob: Job? = null
     private var playlistRefreshJob: Job? = null
     private var playlistRefreshGeneration = 0L
 
@@ -93,18 +94,28 @@ object LibraryContentState {
             BlockedContent.version.drop(1).collect { applyBlockedContentFilter() }
         }
         AppState.scope.launch {
-            database.dao().allPlaylists().collect { playlists ->
-                playlistSources.updateLocal(playlists)
-                publishUserPlaylists()
-            }
-        }
-        AppState.scope.launch {
             libraryViewModel.contentMatchedSongs.collect { contentMatchedSongs = it }
         }
     }
 
     val contentSearchHasMore = libraryViewModel.contentSearchHasMore
     val presentation = libraryViewModel.presentation
+
+    fun setActive(active: Boolean) {
+        libraryViewModel.setActive(active)
+        if (!active) {
+            playlistObservationJob?.cancel()
+            playlistObservationJob = null
+        } else if (playlistObservationJob == null) {
+            playlistObservationJob =
+                AppState.scope.launch {
+                    database.dao().allPlaylists().collect { playlists ->
+                        playlistSources.updateLocal(playlists)
+                        publishUserPlaylists()
+                    }
+                }
+        }
+    }
 
     fun loadMoreContentMatches() = libraryViewModel.loadMoreContentMatches()
 

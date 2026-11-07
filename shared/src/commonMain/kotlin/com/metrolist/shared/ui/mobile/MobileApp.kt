@@ -88,6 +88,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import com.metrolist.innertubex.utils.YouTubeUrlParser
@@ -95,6 +96,7 @@ import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account
 import com.metrolist.shared.generated.resources.action_login
@@ -382,6 +384,14 @@ fun MobileApp(
     val containers = remember { NavigationContainerState() }
     val currentRoute = routeStack.lastOrNull() ?: selectedTab
     var showPlayer by remember { mutableStateOf(false) }
+    val libraryNeeded =
+        currentRoute == MobileRoute.Library ||
+            (currentRoute is MobileRoute.SongCollection && currentRoute.localPlaylistId?.let(::isHistoryPlaylistId) == true)
+    val libraryActive = libraryNeeded && !(showPlayer && playerState.currentSong != null)
+    LifecycleStartEffect(libraryViewModel, libraryActive) {
+        libraryViewModel.setActive(libraryActive)
+        onStopOrDispose { libraryViewModel.setActive(false) }
+    }
     val latestVideoResolver = rememberUpdatedState(resolveAndPlayVideo)
     val videoLookup = remember(scope) { MobileVideoLookup(scope, { latestVideoResolver.value(it) }) { showPlayer = true } }
 
