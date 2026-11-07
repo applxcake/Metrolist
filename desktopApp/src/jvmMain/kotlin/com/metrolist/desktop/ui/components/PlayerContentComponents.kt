@@ -3,6 +3,9 @@
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -150,6 +153,16 @@ fun PlayerCoreContent(
 
     val artworkRatio =
         if (PlayerState.animatedCoverUrl != null) 1f else (currentTrack?.previewAspectRatio ?: 1f).coerceAtLeast(1f)
+
+    var targetArtworkHeight by remember { mutableStateOf<Dp?>(null) }
+    val animatedArtworkHeight =
+        targetArtworkHeight?.let { height ->
+            animateDpAsState(
+                targetValue = height,
+                animationSpec = tween(400, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)),
+                label = "animatedArtworkSize",
+            )
+        }
 
     val content = @Composable {
         Box(
@@ -424,13 +437,23 @@ fun PlayerCoreContent(
     ) { measurables, constraints ->
         // Measure controls first so font scaling, player styles and inline lyrics leave room for artwork.
         val controls = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity))
-        val artworkSize =
+        val targetArtworkSize =
             fullscreenArtworkSize(
                 constraints.maxWidth,
                 availableHeight.roundToPx(),
                 controls.height,
                 artworkRatio,
                 (556.dp * scale).roundToPx(),
+            )
+        // Start at the measured size, including when a zero-height viewport becomes visible again.
+        targetArtworkHeight = targetArtworkSize.height.takeIf { it > 0 }?.toDp()
+        val artworkSize =
+            fullscreenArtworkSize(
+                constraints.maxWidth,
+                availableHeight.roundToPx(),
+                controls.height,
+                artworkRatio,
+                animatedArtworkHeight?.value?.roundToPx() ?: targetArtworkSize.height,
             )
         val artwork = measurables[0].measure(Constraints.fixed(artworkSize.width, artworkSize.height))
         layout(constraints.maxWidth, artwork.height + controls.height) {

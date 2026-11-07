@@ -64,6 +64,25 @@ class FullscreenArtworkSizeTest {
     }
 
     @Test
+    fun interpolatedHeightStaysWithinResizedWidthAndMeasuredControls() {
+        for (height in listOf(300, 400, 500, 556)) {
+            assertEquals(IntSize(300, 300), fullscreenArtworkSize(300, 890, 332, 1f, height))
+            assertEquals(IntSize(120, 120), fullscreenArtworkSize(752, 400, 280, 1f, height))
+            assertEquals(IntSize.Zero, fullscreenArtworkSize(752, 300, 340, 1f, height))
+        }
+        assertEquals(IntSize(400, 400), fullscreenArtworkSize(872, 890, 332, 1f, 400))
+        assertEquals(IntSize(556, 556), fullscreenArtworkSize(872, 890, 332, 1f, 556))
+    }
+
+    @Test
+    fun interpolatedVideoHeightKeepsItsAspectRatioAfterAWindowShrink() {
+        for (height in listOf(250, 350, 450, 556)) {
+            assertEquals(IntSize(320, 180), fullscreenArtworkSize(320, 890, 332, 16f / 9f, height))
+            assertEquals(IntSize(320, 180), fullscreenArtworkSize(1232, 512, 332, 16f / 9f, height))
+        }
+    }
+
+    @Test
     fun displayDensityDoesNotChangeTheArtworkProportion() {
         assertEquals(IntSize(1112, 1112), fullscreenArtworkSize(3744, 1780, 664, 1f, 1112))
     }
