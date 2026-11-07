@@ -35,6 +35,7 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -114,33 +115,27 @@ internal fun PlayerBackgroundArtwork(
     artworkCrossfade: PlayerArtworkCrossfade,
     content: @Composable (String) -> Unit,
 ) {
-    if (LocalPlayerTrackArtwork.current?.url == thumbnailUrl && artworkCrossfade.nextArtworkUrl == null) {
-        content(thumbnailUrl)
-        return
-    }
+    val prepared = LocalPlayerTrackArtwork.current
     val transitionState = remember { SeekableTransitionState(thumbnailUrl) }
     val transition = rememberTransition(transitionState)
     LaunchedEffect(thumbnailUrl, artworkCrossfade.nextArtworkUrl, artworkCrossfade.progress) {
-        val nextUrl = artworkCrossfade.nextArtworkUrl
-        when {
-            nextUrl != null && nextUrl != thumbnailUrl -> {
-                transitionState.seekTo(artworkCrossfade.progress.coerceIn(0f, 1f), nextUrl)
-            }
-
-            thumbnailUrl == transitionState.targetState -> {
-                transitionState.snapTo(thumbnailUrl)
-            }
-
-            else -> {
-                transitionState.animateTo(thumbnailUrl)
-            }
+        when (val next = playerBackgroundTransition(thumbnailUrl, transitionState.targetState, artworkCrossfade)) {
+            is PlayerBackgroundTransition.Animate -> transitionState.animateTo(next.artworkUrl)
+            is PlayerBackgroundTransition.Snap -> transitionState.snapTo(next.artworkUrl)
+            is PlayerBackgroundTransition.Seek -> transitionState.seekTo(next.fraction, next.artworkUrl)
         }
     }
     transition.Crossfade(
         modifier = Modifier.fillMaxSize(),
         animationSpec = tween(500, easing = LinearEasing),
-        content = content,
-    )
+    ) { currentUrl ->
+        // Keep each fading layer's decoded cover instead of requesting the outgoing artwork again.
+        var retained by remember { mutableStateOf<PlayerTrackArtwork?>(null) }
+        retained = retainPlayerBackgroundArtwork(currentUrl, prepared, retained)
+        CompositionLocalProvider(LocalPlayerTrackArtwork provides retained) {
+            content(currentUrl)
+        }
+    }
 }
 
 @Composable
