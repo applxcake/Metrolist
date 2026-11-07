@@ -9,7 +9,6 @@ package com.metrolist.shared.ui.player
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -1855,13 +1854,13 @@ internal fun ActiveLyricsLine(
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                 )
-            val reservedLineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
+            val reservedLineHeight = with(LocalDensity.current) { style.lineHeight.toDp() * 2 }
             val lyricsContent = @Composable {
                 AnimatedContent(
                     targetState = currentLine to lineEndTime,
                     transitionSpec = {
                         (fadeIn(animationSpec = tween(400)) togetherWith fadeOut(animationSpec = tween(400)))
-                            .using(SizeTransform(clip = false))
+                            .using(null)
                     },
                     contentAlignment = Alignment.Center,
                     label = "activeLyricLineSwitch",
