@@ -39,6 +39,8 @@ For Android mini-player progress, compare Modern and Vintage during playback, pa
 
 Live YouTube tests are opt-in and never run in CI. See [InnerTube live tests](innertube.md#live-tests).
 
+For mobile Equalizer, open it from the player menu and check that the menu finishes closing before the equalizer sheet opens. Check one scrim and drag handle, outside-tap and Close dismissal, drag dismissal, completed and cancelled predictive Back, and repeated opening. Open Tempo and pitch from Equalizer, then return with its Back button, Done and system Back. Check both page transitions, scrolling, large text, RTL, disabled animations, varispeed, Listen Together restrictions and iOS pitch unavailability. Check the Android menu's direct Tempo and pitch entry in both directions. Equalizer presets, live edits, imports and saved profiles must retain their behavior. The maintainer verifies devices; iOS compilation and rendering need macOS.
+
 For the desktop YouTube channel picker, check Portuguese, long translated labels and large font scales with two channels and a long channel list. Cancel and Continue must remain visible while the channel list scrolls. Check the validation-error prompt's Close button too. Android's channel picker uses the standard alert dialog; verify its Continue label with the same locales and font scales.
 
 For the shared About header, check narrow and wide widths, Portuguese and RTL locales, and large font scales on Android, desktop and iOS. Version, architecture and build-type badges wrap onto centered rows and keep single-line labels. A label wider than the card ellipsizes instead of growing vertically. Check that the community buttons below the header still fit and open their links.
