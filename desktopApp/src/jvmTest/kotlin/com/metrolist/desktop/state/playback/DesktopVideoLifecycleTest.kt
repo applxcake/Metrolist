@@ -3,6 +3,8 @@ package com.metrolist.desktop.state.playback
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.CounterpartSegment
+import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_OMV
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicPlayer
@@ -23,8 +25,15 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Before
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
 import java.util.Properties
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -125,6 +134,106 @@ class DesktopVideoLifecycleTest {
                 player.release()
                 UiState.showVideoViewer = previousViewer
                 UiState.showVideoFullscreen = previousFullscreen
+            }
+        }
+
+    @Test
+    fun hidingDuringOriginalAudioResolutionPreservesRestoreRequestAfterRevealAndClose() =
+        runTest {
+            val previousViewer = UiState.showVideoViewer
+            val previousFullscreen = UiState.showVideoFullscreen
+            UiState.showVideoViewer = true
+            UiState.showVideoFullscreen = false
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val requests = Channel<String>(Channel.UNLIMITED)
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        requests.trySend(chain.request().url.toString())
+                        // Record the requested source without decoding audio or opening an output device.
+                        Response
+                            .Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(403)
+                            .message("Forbidden")
+                            .body(byteArrayOf().toResponseBody())
+                            .build()
+                    }.build()
+            val player = MusicPlayer(mediaHttpClient = client)
+            val song = SongItem("audio", "Audio", null, emptyList(), null)
+            val original =
+                PlaybackResource(song.id, "https://media.example.test/audio", emptyMap(), null, null, contentLengthBytes = 1024L)
+            val counterpart = original.copy(url = "https://media.example.test/video-audio", musicVideoId = "video", videoUrl = "video")
+            val positionMap = CounterpartPositionMap(listOf(CounterpartSegment(0L, 12_000L, 180_000L)))
+            startKoin {
+                modules(
+                    module {
+                        single {
+                            MusicVideoResolver(
+                                counterpartLookup = { MusicVideoCounterpart(song.id, "video", MUSIC_VIDEO_TYPE_OMV, positionMap) },
+                            )
+                        }
+                    },
+                )
+            }
+            val job = SupervisorJob()
+            val started = CompletableDeferred<Unit>()
+            val resolved = CompletableDeferred<Unit>()
+            var visible = true
+            var unavailable = 0
+            val video =
+                DesktopVideoLifecycle(
+                    scope = CoroutineScope(job + StandardTestDispatcher(testScheduler)),
+                    player = player,
+                    queue = MusicQueue().apply { setQueue(listOf(song)) },
+                    status = { DesktopVideoPlaybackStatus(song, 1L, { false }, false, 1f, true, videoVisible = visible) },
+                    onUnavailable = { unavailable++ },
+                    fetchSource = { requestedSong, wantVideo ->
+                        assertEquals(song, requestedSong)
+                        assertFalse(wantVideo)
+                        started.complete(Unit)
+                        resolved.await()
+                        original
+                    },
+                    retimeLyrics = {},
+                )
+            try {
+                assertFalse(player.playPaused(song, counterpart))
+                assertEquals(counterpart.url, requests.receive())
+                video.setAvailability(true)
+                video.setVideoResource(counterpart)
+                video.retainOriginalAudioForCounterpart(song, counterpart)
+                started.await()
+                visible = false
+                video.updateVisibility()
+                resolved.complete(Unit)
+                job.children.toList().joinAll()
+                assertEquals(counterpart, player.currentPlaybackResource.value)
+                assertFalse(video.isVideoActive)
+                assertTrue(UiState.showVideoViewer)
+
+                visible = true
+                video.updateVisibility()
+                UiState.showVideoViewer = false
+                video.stopVideo()
+                video.restoreOriginalAudioSource()
+                job.children.toList().joinAll()
+
+                assertEquals(original.url, requests.tryReceive().getOrNull())
+                assertEquals(positionMap, video.mvPositionMap)
+                assertEquals(0, unavailable)
+            } finally {
+                job.cancelAndJoin()
+                video.close()
+                player.release()
+                client.connectionPool.evictAll()
+                client.dispatcher.executorService.shutdownNow()
+                stopKoin()
+                UiState.showVideoViewer = previousViewer
+                UiState.showVideoFullscreen = previousFullscreen
+                Dispatchers.resetMain()
             }
         }
 

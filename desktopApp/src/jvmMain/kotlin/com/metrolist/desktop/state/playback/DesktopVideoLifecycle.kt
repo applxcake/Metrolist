@@ -537,7 +537,9 @@ internal class DesktopVideoLifecycle(
             videoRecoveryJob = null
             videoRecoveryActive = false
         }
-        cancelBackgroundResolution()
+        // Original audio must finish resolving for the continuing song while video is stopped.
+        backgroundResourceJob?.cancel()
+        backgroundResourceJob = null
         videoSeekTimeoutJob?.cancel()
         videoStallWatchdogJob?.cancel()
         videoStallWatchdogJob = null
