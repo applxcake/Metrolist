@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +38,10 @@ internal const val OVERLAY_SCRIM_ALPHA = 0.6f
 
 /** Scrim alpha used to dim the active track thumbnail so the badge stays legible. */
 internal const val ACTIVE_THUMBNAIL_SCRIM_ALPHA = 0.6f
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun currentSongArtworkShape(): Shape = MaterialShapes.Cookie9Sided.toShape()
 
 /** Centered play badge shown on song thumbnails while the track is not actively playing. */
 @Composable

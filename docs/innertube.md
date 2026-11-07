@@ -46,7 +46,9 @@ Desktop keeps cached liked songs visible during refresh. With no cached likes, i
 
 Desktop publishes the first page of an uncached playlist while completing it in the background. Full-playlist playback, shuffle and download actions wait for completion; the cache is replaced only after all pages succeed. Android completes paginated playlists before presenting a global sort.
 
-Liked-song refreshes retain pending unlikes until a complete playlist response confirms absence; HTTP success or a neutral row vote alone does not confirm playlist removal. Date Added uses a persisted recency sequence, independent of remote refresh order and manual reordering. Existing snapshots seed recency on upgrade; newly discovered remote likes are prepended in server order because the API does not supply historical like dates.
+Liked-song refreshes retain pending likes and unlikes until a complete playlist response confirms membership or absence. HTTP success and row votes alone do not confirm the playlist change. Cached, downloaded and history songs use the same shared like state and video IDs as remote rows; liking does not require a song-table entry. Signed-out likes persist locally without sending votes.
+
+Date Added uses a persisted recency sequence, independent of remote refresh order and manual reordering. Existing snapshots seed recency on upgrade; newly discovered remote likes are prepended in server order because the API does not supply historical like dates.
 
 Previously saved local-only albums can be recovered from the album menu with **Save to YouTube Music** on Android, desktop and iOS while signed in. This explicitly saves the album to the selected account using fresh canonical metadata and repairs its artist associations. Recovery preserves the bookmark date and stored tracks; failed metadata or save requests leave local data unchanged. Library refresh remains a download/reconciliation operation, so it does not silently restore albums intentionally removed from the account.
 

@@ -18,6 +18,8 @@ Main-window and mini-player render callbacks retain the previous frame time when
 
 The player volume popup shows the current percentage above its vertical slider, formatted for the app locale and updated while dragging. Scrolling over the volume icon or anywhere in the popup adjusts volume by five percentage points per wheel tick. These events cannot scroll the page, even at minimum or maximum volume. Check scrolling in both directions, zero, intermediate and full volume in the player bar, expanded player and fullscreen video, including locales with different digits or percent spacing.
 
+Desktop connected player controls show Queue, Lyrics, Shuffle, Repeat and Volume in that order. Overflow retains the same order and uses the inactive button colors until its menu opens. Check the bottom bar, expanded player and fullscreen video at narrow and wide widths, including connected end shapes and Listen Together guest controls. The bottom bar places the explicit badge after the artist names in both compact and wider layouts.
+
 After songs are successfully added to an existing or newly created playlist, the picker closes and the bottom snackbar briefly shows the song count and playlist name. Failed or cancelled additions keep their existing in-dialog feedback.
 
 Playlist artist names open the artist page when an artist ID and navigation callback are available, including in Liked Songs, reorder mode and suggestion rows. Check artist clicks in narrow and wide desktop windows, with reordering both off and on. Android and iOS playlist metadata remains non-clickable.
@@ -46,11 +48,17 @@ The player overflow menu uses the shared artist action: one navigable artist ope
 
 ## Navigation defaults
 
+Collapsed and expanded sidebars show the same configured destinations, in the same order. Hidden items and the Listen Together master switch still control visibility. The destination list scrolls when the window is too short. The expanded sidebar uses Material's 220 dp minimum width. Its rows use a full-width Material pill for selection, hover and keyboard focus; long labels ellipsize inside it.
+
+Browse pages, including New releases, and artist pages place Back in their shared header. Search keeps its own back action. The desktop content host does not draw another button over page titles. Check French and longer labels, both sidebar states, short windows, RTL, keyboard focus, and header scrolling on New releases, other Browse pages, Artist and Search.
+
 Appearance → Navigation tabs → Default open tab selects Home, Search, or a library category, including Playlists. Home and library categories are offered only while their sidebar items are visible; Search remains available independently. Hiding the selected destination chooses the first available startup option. The sidebar edit button controls visibility and order.
 
 Changing the default clears the saved library filter so the selected category opens on the next launch. Subsequent library filter changes remain saved, matching mobile behavior.
 
 Desktop playlist and album song rows link artist names to their artist pages. The mini-player links artists in both layouts and the album in its standard layout, bringing the main window forward to show the destination. Links use only the label text as their click target; metadata without a destination ID remains plain text. Mobile playlist and album rows retain their existing playback interaction.
+
+Wide artist track rows keep title, artist/duration, plays and album in weighted columns. Download badges stay inside the title column so mixed download states cannot move the other columns. Desktop artist, album, playlist and search rows show the explicit badge immediately after the single-line title; long text ellipsizes and row height can grow with the font size.
 
 ## Horizontal scrolling
 
@@ -120,11 +128,15 @@ Timed sleep timers wait until fade start or expiry when their countdown is not v
 
 ## Fullscreen player and window placement
 
+The expanded desktop player sizes artwork from the height left after measuring its title, seek bar and controls. Artwork stays centered without lyrics. Lyrics sit beside it when the player pane is at least 760 dp wide. Artwork width follows the available player pane, including when Up Next is open. Check small and large windows, inline lyrics, large fonts, all player styles, animated covers and video playback. Controls retain scrolling when they exceed the window height; the Standard seek bar keeps the stock Material 3 Slider.
+
 On Windows, empty space in the custom title bar uses native caption hit-testing for dragging, double-click maximize/restore and Aero Snap. The background focus handler starts below the caption inset so it cannot turn that space into client input. Search, account, refresh and other title-bar controls retain their input. Verify both desktop layouts, floating and maximized windows, dragging after restore and player fullscreen, double-click, Snap, display scaling and open overlays on a Windows host. Linux and macOS keep their existing title-bar handling.
 
 Desktop omits the mobile immersive-player setting because expanding the player does not hide system bars. Use the player's fullscreen button to enter fullscreen.
 
 Lyrics and Up Next can stay open together when the desktop layout has room. The regular layout reserves the primary content width and divides the remaining space between the drawers, with at least 280 dp each. The expanded player keeps its wide artwork/lyrics layout beside the queue; video fullscreen reserves at least 480 dp for video beside both drawers. Narrowing the window keeps the most recently opened panel. Check opening in either order, resizing and switching between regular, expanded and video fullscreen players.
+
+The desktop queue header keeps its title, track count, duration and lock button. Its top corners match the panel's 16 dp radius. The list omits the second Queue heading, and the header has no close button. Close the panel with the floating toolbar's right-pointing chevron or the player's Queue button. The chevron mirrors in RTL. Mobile sheets keep their existing headings and downward collapse arrows.
 
 The player fullscreen button and Escape (when no dialog or overlay takes priority) use the same toggle. On Windows 10/11 the custom borderless window restores its previous style, frame and placement when leaving fullscreen. Entering player fullscreen records the current window placement, size and position; leaving restores them. A window that was already in native fullscreen stays there when the player leaves fullscreen. Native window controls and the macOS View menu still exit native fullscreen. On macOS and Linux with no track loaded, the player fullscreen shortcut exits native fullscreen to the last non-fullscreen placement (floating after a restart). Exiting native fullscreen separately cancels the player's fullscreen state so Escape cannot reopen it. Quitting while maximized or fullscreen retains the latest floating window size and position. Window placement is restored on launch; positions whose title bar is outside all connected displays are recentered. Confirm native frame restoration on a Windows host after switching from both floating and maximized windows.
 

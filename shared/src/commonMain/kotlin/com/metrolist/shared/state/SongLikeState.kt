@@ -602,8 +602,8 @@ object SongLikeState {
         val pending = pendingVotes().toMutableMap()
         votes.forEach { (id, vote) ->
             if (pending[id] != null && pending[id] != vote) return@forEach
-            // A neutral vote can arrive before the liked playlist drops the song.
-            if (pending[id] != SongVote.INDIFFERENT) pending.remove(id)
+            // Row votes can arrive before the liked playlist confirms a like or unlike.
+            if (pending[id] == SongVote.DISLIKE) pending.remove(id)
             when (vote) {
                 SongVote.DISLIKE -> {
                     dislikedSongIds = dislikedSongIds + id
@@ -689,8 +689,8 @@ object SongLikeState {
                             SongVote.DISLIKE -> repository.dislikeVideo(id)
                             SongVote.INDIFFERENT -> repository.unlikeVideo(id)
                         }
-                    // HTTP success does not confirm removal from the liked playlist.
-                    if (succeeded && vote != SongVote.INDIFFERENT) {
+                    // HTTP success does not confirm the liked playlist's membership.
+                    if (succeeded && vote == SongVote.DISLIKE) {
                         synchronized(remoteSyncGate) {
                             if (Settings.shared.likedSongsOrderAccount == account && pendingVotes()[id] == vote) {
                                 savePendingVotes(pendingVotes() - id)

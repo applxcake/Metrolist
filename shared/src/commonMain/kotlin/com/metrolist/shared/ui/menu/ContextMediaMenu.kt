@@ -82,6 +82,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -101,6 +102,7 @@ import com.metrolist.shared.ui.components.isAutoPlaylistIcon
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
+import com.metrolist.shared.utils.isDesktop
 import org.jetbrains.compose.resources.stringResource
 
 @Stable
@@ -130,9 +132,10 @@ class CursorContextMenuState {
         position: Offset,
         density: Density,
         pointerType: PointerType,
+        secondary: Boolean = true,
     ) {
         isMouseInput = pointerType == PointerType.Mouse
-        with(density) { offset = DpOffset(position.x.toDp(), position.y.toDp()) }
+        offset = if (isDesktop && !secondary) DpOffset.Zero else with(density) { DpOffset(position.x.toDp(), position.y.toDp()) }
     }
 }
 
@@ -146,12 +149,19 @@ fun Modifier.contextMenuAnchor(state: CursorContextMenuState): Modifier =
         val density = LocalDensity.current
         var origin by remember { mutableStateOf(Offset.Zero) }
         onGloballyPositioned { origin = it.localToWindow(Offset.Zero) }
-            .pointerInput(state, density, origin) {
+            .onPreviewKeyEvent { event ->
+                if (isDesktop && event.type == KeyEventType.KeyDown) {
+                    state.updateCursor(Offset.Zero, density, PointerType.Unknown)
+                }
+                false
+            }.pointerInput(state, density, origin) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.type == PointerEventType.Press) {
-                            event.changes.firstOrNull()?.let { state.updateCursor(origin + it.position, density, it.type) }
+                            event.changes.firstOrNull()?.let {
+                                state.updateCursor(origin + it.position, density, it.type, event.buttons.isSecondaryPressed)
+                            }
                         }
                     }
                 }
@@ -234,8 +244,14 @@ fun CursorDropdownMenu(
     anchorOffset: DpOffset = DpOffset.Zero,
     animated: Boolean = true,
     modifier: Modifier = Modifier,
+    sidePlacementWidth: Dp? = null,
+    tonalElevation: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (isDesktop) {
+        DesktopDropdownMenu(expanded, offset, onDismissRequest, modifier, sidePlacementWidth, tonalElevation, content)
+        return
+    }
     if (offset == DpOffset.Zero && animated) {
         DropdownMenu(
             expanded = expanded,
@@ -333,10 +349,21 @@ fun MediaContextMenu(
     primaryActions: List<PlayerMenuAction> = emptyList(),
     actionGroups: List<List<PlayerMenuAction>>,
     subtitleLinks: AnnotatedString? = null,
+    preferSidePlacement: Boolean = false,
+    tonalElevation: Dp = 0.dp,
 ) {
-    CursorDropdownMenu(expanded, offset, onDismiss, anchorOffset, animated) {
+    val menuWidth = 360.dp
+    CursorDropdownMenu(
+        expanded,
+        offset,
+        onDismiss,
+        anchorOffset,
+        animated,
+        sidePlacementWidth = menuWidth.takeIf { preferSidePlacement },
+        tonalElevation = tonalElevation,
+    ) {
         Column(
-            modifier = Modifier.width(360.dp).padding(horizontal = 8.dp),
+            modifier = Modifier.width(menuWidth).padding(horizontal = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             MediaContextMenuHeader(
@@ -465,37 +492,37 @@ private fun MediaContextMenuHeader(
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isExplicit) {
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    ) {
-                        Text(
-                            "E",
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                }
                 Text(
                     title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).basicMarquee(),
+                    modifier = Modifier.weight(1f, fill = false).basicMarquee(),
                 )
+                if (isExplicit && subtitle.isNullOrBlank()) {
+                    Spacer(Modifier.width(6.dp))
+                    MediaMenuExplicitBadge()
+                }
             }
             subtitle?.takeIf(String::isNotBlank)?.let {
-                Text(
-                    subtitleLinks ?: AnnotatedString(it),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = if (subtitleLinks == null) Modifier.basicMarquee() else Modifier,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        subtitleLinks ?: AnnotatedString(it),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier =
+                            Modifier.weight(1f, fill = false).then(
+                                if (subtitleLinks == null) Modifier.basicMarquee() else Modifier,
+                            ),
+                    )
+                    if (isExplicit) {
+                        Spacer(Modifier.width(6.dp))
+                        MediaMenuExplicitBadge()
+                    }
+                }
             }
         }
     }

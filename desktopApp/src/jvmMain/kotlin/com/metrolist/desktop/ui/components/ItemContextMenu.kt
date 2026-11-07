@@ -237,9 +237,8 @@ fun SongContextMenu(
             },
             onDismiss = { showEditDialog = false },
         )
-        return
     }
-    MediaContextMenu(expanded = expanded, offset = offset, onDismiss = onDismiss) {
+    MediaContextMenu(expanded = expanded && !showEditDialog, offset = offset, onDismiss = onDismiss) {
         val playback = LocalPlaybackController.current
         val isLiked = PlayerState.isLiked(song.id)
         val isDisliked = PlayerState.isDisliked(song.id)

@@ -453,7 +453,6 @@ private fun LocalPlaylistLayout(
                 removeLabel = stringResource(Res.string.remove),
                 onDismiss = {
                     songMenu.dismiss()
-                    menuSong = null
                 },
             )
         }

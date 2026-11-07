@@ -27,11 +27,13 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.BrowseContent
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun BrowseScreen(colorScheme: ColorScheme) {
+    val navigator = LocalNavigator.current
     val menu = rememberCursorContextMenuState()
     val selectedSong = remember { mutableStateOf<SongItem?>(null) }
     val selectedAlbum = remember { mutableStateOf<AlbumItem?>(null) }
@@ -43,14 +45,16 @@ fun BrowseScreen(colorScheme: ColorScheme) {
             title = BrowseState.browsePageData.title ?: BrowseState.selectedBrowseTitle,
             isLoading = BrowseState.isBrowseLoading,
             isLoadingMore = BrowseState.isLoadingMore,
-            onBackClick = null,
+            onBackClick = { navigator.goBack() },
             onItemClick = ::openBrowseItem,
             onItemLongClick = {
                 if (it is SongItem) {
+                    selectedAlbum.value = null
                     selectedSong.value = it
                     menu.open()
                 }
                 if (it is AlbumItem) {
+                    selectedSong.value = null
                     selectedAlbum.value = it
                     menu.open()
                 }
@@ -66,7 +70,6 @@ fun BrowseScreen(colorScheme: ColorScheme) {
                 offset = menu.offset,
                 onDismiss = {
                     menu.dismiss()
-                    selectedAlbum.value = null
                 },
             )
         }
@@ -77,7 +80,6 @@ fun BrowseScreen(colorScheme: ColorScheme) {
                 offset = menu.offset,
                 onDismiss = {
                     menu.dismiss()
-                    selectedSong.value = null
                 },
             )
         }

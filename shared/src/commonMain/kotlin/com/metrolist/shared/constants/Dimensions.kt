@@ -63,7 +63,7 @@ fun gridCaptionHeight(largeText: Boolean): Dp =
 
 val ThumbnailCornerRadius = 4.dp
 
-val WideNavigationRailExpandedWidth = 180.dp
+val WideNavigationRailExpandedWidth = 220.dp
 val WideNavigationRailCollapsedWidth = 96.dp
 
 val GridItemSize.thumbnailHeight: Dp

@@ -47,16 +47,16 @@ This follow-up has no hosted timing result yet. Compare cold and warm manual run
 
 ## Local measurements
 
-Both phases used the lane wrapper, Temurin 25, two workers, a 4 GB Gradle heap and in-process Kotlin. The wrapper stops daemons after each invocation. Dependencies were already downloaded. Clean runs deleted the affected modules' build directories. Incremental means an unchanged second invocation.
+Both phases used the lane wrapper, Temurin 25, two workers, a 4 GB Gradle heap and in-process Kotlin. The wrapper stops daemons after each invocation. Dependencies were already downloaded. Clean runs deleted the affected modules' build directories. No-op means an unchanged second invocation.
 
-The table uses Gradle profile totals, which include startup and exclude waiting for the lane lock. Wrapper wall time can be much larger: the baseline Android incremental invocation took 189.7s externally but only 5.275s in Gradle.
+The table uses Gradle profile totals, which include startup and exclude waiting for the lane lock. Wrapper wall time can be much larger: the baseline Android no-op invocation took 189.7s externally but only 5.275s in Gradle.
 
 | Task | Mode | Before | After |
 | --- | --- | ---: | ---: |
 | `:androidApp:assembleDebug` | Clean, no build cache | 124.82s | 125.07s |
-| `:androidApp:assembleDebug` | Incremental, no build cache | 5.275s | 4.631s |
+| `:androidApp:assembleDebug` | No-op, no build cache | 5.275s | 4.631s |
 | `:desktopApp:compileKotlinJvm` | Clean, no build cache | 108.45s | 106.39s |
-| `:desktopApp:compileKotlinJvm` | Incremental, no build cache | 3.900s | 3.892s |
+| `:desktopApp:compileKotlinJvm` | No-op, no build cache | 3.900s | 3.892s |
 | Catalog and accessor regeneration | Warm build cache, generated outputs deleted | 3.651s | 2.836s |
 
 These are single samples. Uncached compilation shows no meaningful improvement. In the baseline Android profile, shared Kotlin compilation took 71.30s and Android Kotlin compilation took 20.53s. The cache change saves regeneration work; it does not change compiler optimizations.
@@ -85,3 +85,72 @@ The next hosted release must compare cold and warm caches on each runner. No hos
 Kotlin's [release-cache options](https://kotlinlang.org/docs/native-improving-compilation-time.html#enable-caches-for-release-binaries) trade some compiler optimizations for build speed. This change leaves those compiler settings alone. Code-edit incremental compilation was not measured.
 
 Read-only Sentry searches found no unresolved rc8 issues for `gradle` or `packaging`. The broad `build` search returned an iOS HTTP 503 event; its latest event showed a network-tracker stack, unrelated to build execution.
+
+## Local edit regression in Kotlin 2.5
+
+The November 6 investigation compares `a1190107c` with main at `8a2103ec9`. The report describes builds on a ThinkPad T480 increasing from about five minutes to over twenty minutes. Its task, RAM and whether the builds were clean or followed an edit are unknown, so these measurements cannot reproduce that machine's absolute times.
+
+### Measurement conditions
+
+The host has a Ryzen 9 7950X3D and 30 GiB RAM. Each build used Gradle 9.8.2, Temurin 25.0.5, `taskset -c 0-7`, nice level 19, the shared Gradle lock, and a new daemon for each invocation. The repository defaults supplied four workers, a 4 GiB Gradle heap, 1 GiB metaspace, Parallel GC and in-process Kotlin. The lane wrapper launched every build. Command shims for the benchmarks removed its worker, JVM and compiler-strategy overrides. The remaining measurements held `/tmp/metrolist-gradle.lock` for the whole batch and skipped nested acquisition. Logs confirmed four worker leases and eight available CPUs.
+
+Each revision has a separate disposable worktree. The benchmark Gradle home shares downloaded dependencies, artifact transforms, native services, toolchains and wrapper distributions with the host cache, but has a separate daemon directory and no user `gradle.properties`. Artifact transforms and operating system file caches can affect first runs. Builds remain concurrent with unrelated host activity. Eight Ryzen cores do not reproduce a T480's four cores with SMT, storage or thermal limits. This lane did not impose a RAM cap; the separate memory investigation covers that case.
+
+Every measured invocation used `--no-daemon --no-build-cache --no-scan --profile --info -Pkotlin.build.report.output=file`. GC logging added `-Xlog:gc*:file=<run>/gc.log:time,uptime,level,tags` to the checkout's JVM arguments. Times below come from Gradle profiles and exclude waiting for the shared lock. Task times overlap and must not be added to recover wall time.
+
+Clean builds delete the five modules' build directories while retaining downloaded dependencies, transforms and configuration-cache entries. A body edit changes `getCurrentTimeMillis()` in `commonMain` to add `1L`. An ABI edit then adds a public overload with a `Long` parameter. Existing callers still compile. No-op means no source edit. These edits exist only in the benchmark worktrees.
+
+### Kotlin boundary
+
+`f3faebb04` has Kotlin 2.4.21, AGP 9.5.0 and the old incremental opt-in. `9b0b4bcc0` has Kotlin 2.5.0-Beta2, AGP 9.6.0-alpha02 and the replacement opt-in disabled. Both use Compose 1.13.0-beta02, KSP 2.3.13 and Room 2.8.5. Their common Kotlin source sizes are both 6.57 MiB.
+
+| Desktop measurement | `f3faebb04` | `9b0b4bcc0` |
+| --- | ---: | ---: |
+| Clean build | 120.930 s | 114.680 s |
+| Build after body edit | 21.514 s | 85.200 s |
+| Shared Kotlin after body edit | 2.981 s | 75.760 s |
+| KSP after body edit | 5.096 s | 4.354 s |
+| Kotlin lines analyzed after body edit | 29 | 282,383 |
+
+The build after the body edit became 3.96 times slower at this boundary. Clean compiler task time stayed close, at 73.51 versus 75.45 seconds. The Kotlin build report changes from one incremental iteration over 29 lines to `Incremental compilation might be incorrect (KT-62686)` and a full shared rebuild. This isolates most of the observed edit regression before Room 3 and the later preview-library changes.
+
+The [Kotlin 2.5.0-Beta2 property definitions](https://github.com/JetBrains/kotlin/blob/v2.5.0-Beta2/libraries/tools/kotlin-gradle-plugin/src/common/kotlin/org/jetbrains/kotlin/gradle/plugin/PropertiesProvider.kt#L631-L666) give `kotlin.jvm.enableIncrementalCompilationOfCommonSources` a default of `false`. The [deprecated-property checker](https://github.com/JetBrains/kotlin/blob/v2.5.0-Beta2/libraries/tools/kotlin-gradle-plugin/src/common/kotlin/org/jetbrains/kotlin/gradle/plugin/diagnostics/checkers/GradleDeprecatedPropertyChecker.kt#L138-L145) retains the old `kotlin.internal.incremental.enableUnsafeOptimizationsForMultiplatform` name only for a deprecation error. Restoring the old property does not restore incremental compilation.
+
+The Room 3 migration is `4c35bbe4b`. The suggested `e09eb1ff0` revision adds backup tests, and `c62b0be5b` changes an iOS migration test. The original `a1190107c` baseline already uses Kotlin 2.4.21 and Compose 1.13.0-beta01. The later Compose change updates beta01 to beta02; it does not introduce Compose 1.13.
+
+### Historical and current defaults
+
+All builds in this table passed. Times are seconds. Android uses `:androidApp:assembleDebug`; desktop uses `:desktopApp:compileKotlinJvm`.
+
+| Target | Build state | `a1190107c` | `8a2103ec9` |
+| --- | --- | ---: | ---: |
+| Android | Clean, no build cache | 122.830 | 126.620 |
+| Android | Common body edit | 12.173 | 98.530 |
+| Android | Common ABI edit | 17.341 | 84.620 |
+| Android | No-op | 4.736 | 4.962 |
+| Desktop | Clean, no build cache | 101.950 | 112.220 |
+| Desktop | Common body edit | 10.414 | 83.810 |
+| Desktop | Common ABI edit | 15.711 | 84.060 |
+| Desktop | No-op | 3.562 | 3.649 |
+
+The Android clean column uses the warm repeat. The first main clean sample took 205.540 seconds with identical source and defaults. Shared artifact transforms, operating-system caches and host activity affect these first samples. The repeat and the desktop comparison do not reproduce a fourfold regression in clean builds. Warm clean builds increased by 3.1% on Android and 10.1% on desktop in these samples. Body edits became about eight times slower, while no-op times stayed close.
+
+### Task graph and cache results
+
+The measured Android debug builds do not run R8, lint, Sentry uploads, `generateRoomMigrationTestSchemas`, `generateOpusTestFixture`, desktop compilation or iOS compilation. Android's Sentry configuration explicitly ignores debug and benchmark build types. Room KSP runs in shared production source sets; `androidApp` does not apply KSP. The migration-schema and Opus generators belong to test sources.
+
+Both revisions keep `buildOpusJni` up to date on unchanged builds. Current main also keeps it up to date after the body edit. Its declared cacheable inputs cover JNI sources, ABI and toolchain pins. No repeated native rebuild explains this edit regression. The configuration cache is reused on current main's no-op build, which takes 4.962 seconds versus 4.736 seconds on the historical revision. Both use Gradle 9.8.2 and the same configuration-cache property.
+
+Main's Android body edit spends 88.399 of 98.530 seconds in shared Kotlin compilation and 4.580 seconds in KSP. Its GC pauses total 4.492 seconds. The first main clean sample spends 12.695 of 205.540 seconds in GC pauses. These samples show full recompilation rather than GC thrashing as the main edit cost. Common Kotlin sources also grew from 595 files and 5.73 MiB at `a1190107c` to 710 files and 6.68 MiB at `8a2103ec9`, which adds work to clean builds.
+
+The public incremental option also enables JVM classpath metadata by default. [Kotlin PR 7638](https://github.com/JetBrains/kotlin/pull/7638) explains why common fragments need this metadata to avoid resolving platform declarations. Turning off `kotlin.internal.jvm.enableKmpClasspathMetadataForIncrementalCompilation` removes that correctness mechanism. It is not a safe replacement for testing the public option with its default metadata behavior.
+
+### Replacement incremental option
+
+The public option was tested on a fresh worktree of `8a2103ec9`, with its default classpath metadata enabled. The first desktop compile passed in 125.180 seconds. The same body edit passed in 13.400 seconds, including 4.234 seconds of shared Kotlin compilation. The subsequent ABI addition failed in 14.287 seconds at `:shared:compileKotlinDesktop` with `EXPECT_ACTUAL_IR_MISMATCH`.
+
+The compiler reports incompatible parameter types for `com.metrolist.shared.api.lastfm.LastFM.MatchedArtist.<init>` between `<commonMain> for JVM` and `<Metrolist:shared> for JVM`. This is an ordinary common data class, and the probe only adds an overload in `TimeUtils.kt`. The ABI build with default settings passes with the same edited source. A fresh compile of that edited source with the option disabled also passed in 111.650 seconds. A successful sample with a body edit therefore does not establish that this option is usable for general development.
+
+The repository keeps the compiler default. No tested property change restores correct incremental compilation for these edits. Changing Kotlin or AGP requires checking compatibility with Room 3 and the current Compose libraries. Heap and GC tuning belongs to the separate investigation with RAM caps; GC pauses account for less than 7% of the reported default build samples here.
+
+Raw commands, exit codes, Gradle profiles, Kotlin reports and GC logs are retained locally in `/mnt/work/projects/Metrolist-KMP-lanes/rc8-build-evidence/`. Setup failures, the initial run with two workers and cancelled lock requests are excluded from the tables. The repository change records the measurements and corrects build guidance.

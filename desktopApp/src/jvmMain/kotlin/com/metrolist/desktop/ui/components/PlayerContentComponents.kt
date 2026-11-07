@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,12 +44,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
@@ -102,19 +101,16 @@ import kotlin.time.Duration.Companion.milliseconds
 fun PlayerContentColumn(
     currentTrack: SongItem?,
     isPlaying: Boolean,
-    artworkSize: Dp,
+    availableHeight: Dp,
     modifier: Modifier = Modifier,
     toggleWindowFullscreen: () -> Unit,
 ) {
-    val density = LocalDensity.current
-    var viewportHeight by remember { mutableStateOf(0.dp) }
     // verticalScroll measures unbounded, so stretch to the viewport to keep Arrangement.Center working.
     Column(
         modifier =
             modifier
-                .onSizeChanged { viewportHeight = with(density) { it.height.toDp() } }
                 .verticalScrollWithDrag(rememberScrollState())
-                .heightIn(min = viewportHeight)
+                .heightIn(min = availableHeight)
                 .padding(vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -122,7 +118,7 @@ fun PlayerContentColumn(
         PlayerCoreContent(
             currentTrack = currentTrack,
             isPlaying = isPlaying,
-            artworkSize = artworkSize,
+            availableHeight = (availableHeight - 48.dp).coerceAtLeast(0.dp),
             toggleWindowFullscreen = toggleWindowFullscreen,
         )
     }
@@ -132,7 +128,7 @@ fun PlayerContentColumn(
 fun PlayerCoreContent(
     currentTrack: SongItem?,
     isPlaying: Boolean,
-    artworkSize: Dp,
+    availableHeight: Dp,
     toggleWindowFullscreen: () -> Unit,
 ) {
     val playerMenu = rememberCursorContextMenuState()
@@ -148,59 +144,41 @@ fun PlayerCoreContent(
     var showDetailsDialog by remember { mutableStateOf(false) }
     var showSleepDialog by remember { mutableStateOf(false) }
 
-    Box(
-        modifier =
-            Modifier
-                .widthIn(max = 700.dp)
-                .padding(horizontal = 24.dp)
-                .cursorContextMenu(playerMenu),
-        contentAlignment = Alignment.Center,
-    ) {
+    val artworkRatio =
+        if (PlayerState.animatedCoverUrl != null) 1f else (currentTrack?.previewAspectRatio ?: 1f).coerceAtLeast(1f)
+
+    val content = @Composable {
+        Box(
+            contentAlignment = Alignment.Center,
+        ) {
+            var hasAnimatedFrame by remember(PlayerState.animatedCoverUrl) { mutableStateOf(false) }
+            AsyncImage(
+                url = PlayerState.currentArtworkUrl ?: "",
+                artworkPreview = PlayerState.artworkPreview,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .alpha(if (hasAnimatedFrame) 0f else 1f)
+                        .clip(RoundedCornerShape(28.dp))
+                        .shadow(24.dp, RoundedCornerShape(28.dp)),
+                extractColor = true,
+                contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+            )
+            PlayerState.animatedCoverUrl?.let { coverUrl ->
+                AnimatedCover(
+                    url = coverUrl,
+                    active = PlayerState.isPlaying && !UiState.videoFullscreenObscuresPlayer,
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp)),
+                    contentScale = ContentScale.Crop,
+                    onFrameAvailabilityChanged = { hasAnimatedFrame = it },
+                )
+            }
+        }
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier,
+            modifier = Modifier.widthIn(max = 652.dp).fillMaxWidth(),
         ) {
-            Box(
-                modifier =
-                    run {
-                        val ratio =
-                            if (PlayerState.animatedCoverUrl != null) {
-                                1f
-                            } else {
-                                currentTrack?.previewAspectRatio ?: 1f
-                            }
-                        if (ratio > 1f) {
-                            Modifier.width(artworkSize).aspectRatio(ratio)
-                        } else {
-                            Modifier.size(artworkSize)
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                var hasAnimatedFrame by remember(PlayerState.animatedCoverUrl) { mutableStateOf(false) }
-                AsyncImage(
-                    url = PlayerState.currentArtworkUrl ?: "",
-                    artworkPreview = PlayerState.artworkPreview,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .alpha(if (hasAnimatedFrame) 0f else 1f)
-                            .clip(RoundedCornerShape(28.dp))
-                            .shadow(24.dp, RoundedCornerShape(28.dp)),
-                    extractColor = true,
-                    contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-                )
-                PlayerState.animatedCoverUrl?.let { coverUrl ->
-                    AnimatedCover(
-                        url = coverUrl,
-                        active = PlayerState.isPlaying && !UiState.videoFullscreenObscuresPlayer,
-                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp)),
-                        contentScale = ContentScale.Crop,
-                        onFrameAvailabilityChanged = { hasAnimatedFrame = it },
-                    )
-                }
-            }
-
             ActiveLyricsLine(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
 
             Spacer(Modifier.height(14.dp))
@@ -407,29 +385,44 @@ fun PlayerCoreContent(
                         }
                     }
 
-                    if (playerMenu.expanded) {
-                        PlayerMenuPanel(
-                            expanded = playerMenu.expanded,
-                            offset = playerMenu.offset,
-                            onDismiss = playerMenu::dismiss,
-                            onShowAddToPlaylistDialog = {
-                                PlayerState.currentTrack?.let { song ->
-                                    PlayerState.showAddToPlaylistSong = song
-                                }
-                                playerMenu.dismiss()
-                            },
-                            onShowDetailsDialog = {
-                                playerMenu.dismiss()
-                                showDetailsDialog = true
-                            },
-                            onShowSleepTimerDialog = {
-                                playerMenu.dismiss()
-                                showSleepDialog = true
-                            },
-                        )
-                    }
+                    PlayerMenuPanel(
+                        expanded = playerMenu.expanded,
+                        offset = playerMenu.offset,
+                        onDismiss = playerMenu::dismiss,
+                        onShowAddToPlaylistDialog = {
+                            PlayerState.currentTrack?.let { song ->
+                                PlayerState.showAddToPlaylistSong = song
+                            }
+                            playerMenu.dismiss()
+                        },
+                        onShowDetailsDialog = {
+                            playerMenu.dismiss()
+                            showDetailsDialog = true
+                        },
+                        onShowSleepTimerDialog = {
+                            playerMenu.dismiss()
+                            showSleepDialog = true
+                        },
+                    )
                 }
             }
+        }
+    }
+    Layout(
+        content = content,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .cursorContextMenu(playerMenu),
+    ) { measurables, constraints ->
+        // Measure controls first so font scaling, player styles and inline lyrics leave room for artwork.
+        val controls = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity))
+        val artworkSize = fullscreenArtworkSize(constraints.maxWidth, availableHeight.roundToPx(), controls.height, artworkRatio)
+        val artwork = measurables[0].measure(Constraints.fixed(artworkSize.width, artworkSize.height))
+        layout(constraints.maxWidth, artwork.height + controls.height) {
+            artwork.placeRelative((constraints.maxWidth - artwork.width) / 2, 0)
+            controls.placeRelative((constraints.maxWidth - controls.width) / 2, artwork.height)
         }
     }
     PopupVisibility(visible = showCastDialog) {

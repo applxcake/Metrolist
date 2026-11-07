@@ -1,6 +1,21 @@
 package com.metrolist.shared.ui.settings
 
-internal fun settingsPageStackOnNavigate(
+internal fun SettingsUiRegistry.settingsPageStack(pageId: SettingsPageId): List<String> {
+    val path = mutableListOf<SettingsPageId>()
+    var current: SettingsPageId? = pageId
+    while (current != null && current !in path) {
+        path += current
+        if (rootGroups.any { current in it.pages }) break
+        current =
+            pages
+                .firstOrNull { page ->
+                    page.groups.any { group -> group.items.any { it.destination == current } }
+                }?.id
+    }
+    return path.asReversed().map { it.name }
+}
+
+internal fun SettingsUiRegistry.settingsPageStackOnNavigate(
     pageStack: List<String>,
     pageId: SettingsPageId,
     parentPageId: SettingsPageId? = null,
@@ -9,7 +24,7 @@ internal fun settingsPageStackOnNavigate(
     if (pageId in externalPages) {
         null
     } else if (parentPageId == null) {
-        listOf(pageId.name)
+        settingsPageStack(pageId)
     } else {
         // The expanded layout displays its default tab before the stack has an entry.
         pageStack.ifEmpty { listOf(parentPageId.name) } + pageId.name

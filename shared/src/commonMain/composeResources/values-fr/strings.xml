@@ -876,7 +876,6 @@
     <string name="close">Fermer</string>
     <string name="menu_close_window">Fermer la fenêtre</string>
     <string name="close_fullscreen_player">Quitter le lecteur plein écran</string>
-    <string name="close_queue">Quitter la file d\u0027attente</string>
     <string name="close_search">Quitter la recherche</string>
     <string name="close_video_fullscreen">Quitter la vidéo plein écran</string>
     <string name="close_miniplayer">Fermer le mini-lecteur</string>

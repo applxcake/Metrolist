@@ -15,6 +15,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.go_back
@@ -26,6 +27,17 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Horizontal screen margin shared by the cover, title block and action row of every collection header. */
 val CollectionHeaderHorizontalPadding = 16.dp
+
+internal fun mediumCollectionArtworkSize(
+    contentWidth: Dp,
+    contentHeight: Dp,
+): Dp =
+    minOf(
+        256.dp,
+        (contentWidth - CollectionHeaderHorizontalPadding * 2 - 24.dp) * 0.4f,
+        // Lazy headers have unbounded height; use the viewport to leave room for songs.
+        contentHeight.coerceAtLeast(0.dp) * 0.4f,
+    )
 
 /** Corner shape of the cover in the compact album, playlist and auto playlist headers. */
 fun collectionCoverShape(): RoundedCornerShape = RoundedCornerShape(uiEnhanced(8.dp, 28.dp))

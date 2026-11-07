@@ -74,6 +74,92 @@ class YouTubeVoteAuthenticationTest {
         }
 
     @Test
+    fun successfulLikeSurvivesStaleMembershipUntilAdditionIsConfirmed() =
+        runBlocking {
+            SongLikeState.refreshFromSettings()
+            val song = SongItem("cached-song", "Cached song", null, emptyList(), null)
+            assertTrue(SongLikeState.toggleLike(song))
+            var requests = 0
+            HttpClient(
+                MockEngine {
+                    requests++
+                    respond("{}", HttpStatusCode.OK, JSON_HEADERS)
+                },
+            ) {
+                install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+            }.use { client ->
+                val repository =
+                    YouTubeRepository(
+                        InnerTube(client).apply { cookie = "SAPISID=test" },
+                        databaseProvider = { error("Song votes must not require a database") },
+                    )
+                SongLikeState.syncPendingVotes(repository)
+                assertEquals(1, requests)
+                assertEquals(
+                    mapOf(song.id to SongVote.LIKE),
+                    Json.decodeFromString<Map<String, SongVote>>(Settings.shared.pendingSongVotesJson),
+                )
+                SongLikeState.reconcileRemoteVotes(mapOf(song.id to SongVote.INDIFFERENT), SongLikeState.voteObservationRevision())
+                SongLikeState.awaitPersistence()
+                SongLikeState.refreshFromSettings()
+                repeat(2) {
+                    SongLikeState.replaceLikesFromRemote(emptyList())
+                    assertTrue(SongLikeState.isLiked(song.id))
+                    assertEquals(listOf(song), SongLikeState.likedSongsFlow.value)
+                }
+                SongLikeState.replaceLikesFromRemote(listOf(song))
+                assertEquals("{}", Settings.shared.pendingSongVotesJson)
+                SongLikeState.syncPendingVotes(repository)
+                assertEquals(1, requests)
+                SongLikeState.replaceLikesFromRemote(emptyList())
+                assertFalse(SongLikeState.isLiked(song.id))
+                SongLikeState.awaitPersistence()
+            }
+        }
+
+    @Test
+    fun rowLikeDoesNotConfirmLikedPlaylistMembership() =
+        runBlocking {
+            SongLikeState.refreshFromSettings()
+            val song = SongItem("downloaded-song", "Downloaded song", null, emptyList(), null)
+            SongLikeState.toggleLike(song)
+            SongLikeState.reconcileRemoteVotes(mapOf(song.id to SongVote.LIKE), SongLikeState.voteObservationRevision())
+            SongLikeState.replaceLikesFromRemote(emptyList())
+            assertTrue(SongLikeState.isLiked(song.id))
+            SongLikeState.replaceLikesFromRemote(listOf(song))
+            assertEquals("{}", Settings.shared.pendingSongVotesJson)
+            SongLikeState.awaitPersistence()
+        }
+
+    @Test
+    fun signedOutSongTogglePersistsWithoutSendingVotes() =
+        runBlocking {
+            SongLikeState.refreshFromSettings()
+            val song = SongItem("cached-song", "Cached song", null, emptyList(), null)
+            var requests = 0
+            HttpClient(
+                MockEngine {
+                    requests++
+                    respond("{}", HttpStatusCode.OK, JSON_HEADERS)
+                },
+            ).use { client ->
+                val repository = YouTubeRepository(InnerTube(client))
+                assertTrue(SongLikeState.toggleLike(song))
+                SongLikeState.syncPendingVotes(repository)
+                SongLikeState.awaitPersistence()
+                SongLikeState.refreshFromSettings()
+                assertTrue(SongLikeState.isLiked(song.id))
+                assertEquals(listOf(song), SongLikeState.likedSongsFlow.value)
+                assertFalse(SongLikeState.toggleLike(song))
+                SongLikeState.syncPendingVotes(repository)
+                SongLikeState.awaitPersistence()
+                SongLikeState.refreshFromSettings()
+                assertFalse(SongLikeState.isLiked(song.id))
+                assertEquals(0, requests)
+            }
+        }
+
+    @Test
     fun successfulUnlikeSurvivesStaleMembershipUntilRemovalIsConfirmed() =
         runBlocking {
             SongLikeState.refreshFromSettings()

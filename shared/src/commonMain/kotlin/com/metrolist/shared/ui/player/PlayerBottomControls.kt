@@ -45,8 +45,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -70,6 +73,7 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.SleepTimerState
+import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.formatSleepTimerRemaining
@@ -82,10 +86,6 @@ import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.metrolist.shared.settings.PlayerBackgroundStyle
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 
 @Composable
 internal fun Modifier.focusedPlayerBorder(
@@ -282,14 +282,22 @@ internal fun PlayerBottomControls(
                         onShowPlayerMenu()
                     },
                     shapes = IconButtonDefaults.shapes(shape = CircleShape),
-                    modifier = Modifier
-                        .size(touchTarget)
-                        .focusedPlayerBorder(CircleShape)
-                        .navigationPopupSource()
-                        .graphicsLayer {
-                            blendMode = if (playerBackground != PlayerBackgroundStyle.SOLID && darkTheme) BlendMode.Screen else BlendMode.SrcOver
-                            compositingStrategy = CompositingStrategy.Offscreen
-                        },
+                    modifier =
+                        Modifier
+                            .size(touchTarget)
+                            .focusedPlayerBorder(CircleShape)
+                            .navigationPopupSource()
+                            .graphicsLayer {
+                                blendMode =
+                                    if (playerBackground != PlayerBackgroundStyle.SOLID &&
+                                        darkTheme
+                                    ) {
+                                        BlendMode.Screen
+                                    } else {
+                                        BlendMode.SrcOver
+                                    }
+                                compositingStrategy = CompositingStrategy.Offscreen
+                            },
                     colors =
                         IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),

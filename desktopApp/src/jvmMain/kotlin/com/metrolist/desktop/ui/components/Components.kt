@@ -22,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import coil3.BitmapImage
@@ -49,8 +51,6 @@ import java.util.LinkedHashMap
 import java.util.concurrent.ConcurrentHashMap
 import coil3.compose.AsyncImage as CoilAsyncImage
 import org.jetbrains.skia.Image as SkiaImage
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 
 private const val THEME_SAMPLE_WIDTH = 128
 
@@ -98,18 +98,20 @@ internal fun AsyncImage(
     alignment: Alignment = Alignment.Center,
     maxDecodeWidth: Int? = null, // if set, bitmap is downscaled to this width at decode time
     artworkPreview: PlayerArtworkPreview? = null,
-    saturation: Float = 1f
+    saturation: Float = 1f,
 ) {
     val context = LocalPlatformContext.current
     val canonicalUrl = remember(url) { canonicalArtworkUrl(url) }
     val artworkColorsEnabled = Settings.shared.materialYouEnabled && Settings.shared.dynamicTheme
 
-    val saturationMatrix = remember(saturation) {
-        ColorMatrix().apply { setToSaturation(saturation) }
-    }
-    val saturationFilter = remember(saturationMatrix) {
-        ColorFilter.colorMatrix(saturationMatrix)
-    }
+    val saturationMatrix =
+        remember(saturation) {
+            ColorMatrix().apply { setToSaturation(saturation) }
+        }
+    val saturationFilter =
+        remember(saturationMatrix) {
+            ColorFilter.colorMatrix(saturationMatrix)
+        }
 
     LaunchedEffect(canonicalUrl, extractColor, artworkColorsEnabled) {
         if (!extractColor || !artworkColorsEnabled) return@LaunchedEffect
@@ -168,7 +170,7 @@ internal fun AsyncImage(
                     artworkPreview?.retain(it.result.image)
                 },
                 onError = { hasError = true },
-                colorFilter = saturationFilter
+                colorFilter = saturationFilter,
             )
         }
         if (hasError) {

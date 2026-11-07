@@ -5,13 +5,8 @@
 
 package com.metrolist.desktop.ui.screens.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,15 +29,14 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.state.DesktopLocaleManager
 import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.app.UiState
@@ -73,7 +67,6 @@ import com.metrolist.shared.generated.resources.app_font_inter
 import com.metrolist.shared.generated.resources.app_font_maple_mono
 import com.metrolist.shared.generated.resources.app_font_system
 import com.metrolist.shared.generated.resources.app_language_system
-import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.device_language
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.settings_artist_source_custom
@@ -94,7 +87,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.state.contentCountryCodes
-import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.components.Dialog
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.HomeShelfBuilder
 import com.metrolist.shared.ui.screens.homeContentText
@@ -288,34 +281,12 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         UiState.openPlaylistImportRequested = false
     }
     val settingsTitle = stringResource(Res.string.settings)
-    NavigationBackHandler(onBack = dismiss)
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(colorScheme.scrim.copy(alpha = 0.32f))
-                .windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Top))
-                .semantics {
-                    paneTitle = settingsTitle
-                    isTraversalGroup = true
-                }.focusRequester(focusRequester)
-                .focusable(),
-        contentAlignment = Alignment.Center,
+    Dialog(
+        onDismissRequest = dismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        // Keep scrim activation outside the card's key-event path so typing Space cannot dismiss settings.
-        Box(
-            modifier =
-                Modifier
-                    .matchParentSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClickLabel = stringResource(Res.string.close),
-                        onClick = dismiss,
-                    ),
-        )
+        LaunchedEffect(Unit) { focusRequester.requestFocus() }
         val downloadedFiles = LibraryState.downloadedFiles
         val cachedSongIds by produceState(emptySet<String>()) {
             withContext(Dispatchers.IO) {
@@ -339,14 +310,18 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         Card(
             modifier =
                 Modifier
+                    .windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Top))
                     .padding(16.dp)
+                    .semantics {
+                        paneTitle = settingsTitle
+                        isTraversalGroup = true
+                    }.focusRequester(focusRequester)
+                    .focusable()
                     .focusGroup()
                     .widthIn(max = 1180.dp)
                     .fillMaxWidth()
                     .heightIn(max = 800.dp)
-                    .fillMaxHeight()
-                    // Taps on the card surface must not reach the scrim's dismiss handler.
-                    .pointerInput(Unit) { detectTapGestures {} },
+                    .fillMaxHeight(),
             shape = RoundedCornerShape(32.dp),
             colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),

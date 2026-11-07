@@ -9,6 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
@@ -20,8 +22,6 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Scale
 import com.metrolist.shared.utils.rememberCachedArtworkPreview
-import androidx.compose.ui.graphics.ColorFilter
-mport androidx.compose.ui.graphics.ColorMatrix
 
 @Composable
 actual fun AsyncImage(
@@ -33,7 +33,7 @@ actual fun AsyncImage(
     shape: Shape?,
     error: Painter?,
     previewUrl: String?,
-    saturation: Float = 1f
+    saturation: Float,
 ) {
     val context = LocalPlatformContext.current
 
@@ -57,17 +57,15 @@ actual fun AsyncImage(
     val errorPainter = error.takeIf { state is AsyncImagePainter.State.Error }
     val showImage = state is AsyncImagePainter.State.Success || errorPainter != null
 
-    val saturationMatrix = remember(saturation) {
-        ColorMatrix().apply { setToSaturation(saturation) }
-    }
-    val saturationFilter = remember(saturationMatrix) {
-        ColorFilter.colorMatrix(saturationMatrix)
-    }
+    val saturationFilter =
+        remember(saturation) {
+            ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(saturation) })
+        }
 
     Box(modifier = (if (shape != null) modifier.clip(shape) else modifier).then(sizeResolver)) {
         if (!url.isNullOrBlank() && !showImage && preview == null) {
             if (previewUrl != null && previewUrl != url) {
-                AsyncImage(previewUrl, Modifier.fillMaxSize(), contentScale = contentScale, alignment = alignment)
+                AsyncImage(previewUrl, Modifier.fillMaxSize(), contentScale = contentScale, alignment = alignment, saturation = saturation)
             } else {
                 ImageLoadingPlaceholder(
                     modifier = Modifier.fillMaxSize(),
@@ -81,7 +79,7 @@ actual fun AsyncImage(
             modifier = Modifier.fillMaxSize(),
             contentScale = contentScale,
             alignment = alignment,
-            colorFilter = saturationFilter
+            colorFilter = saturationFilter,
         )
     }
 }

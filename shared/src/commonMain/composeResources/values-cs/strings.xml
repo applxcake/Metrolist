@@ -1667,7 +1667,6 @@
     <string name="startup_error_title">Chyba při spuštění aplikace Metrolist</string>
     <string name="top_tracks">Top skladby</string>
     <string name="exit_expanded_mode">Ukončit rozšířený režim</string>
-    <string name="close_queue">Zavřít frontu</string>
     <string name="close_video_fullscreen">Zavřít video v režimu celé obrazovky</string>
     <string name="miniplayer">Mini přehrávač</string>
     <string name="no_track_playing">Nepřehrává se</string>

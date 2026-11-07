@@ -30,12 +30,15 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -44,6 +47,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationItemIconPosition
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarArrangement
@@ -523,12 +527,14 @@ private fun <T> DesktopWideNavigationScaffold(
                                 }
                             }
                         } else {
-                            visibleItems.forEach { item ->
-                                val selected = item.key == selectedKey
-                                WideNavigationRailItem(
-                                    selected = selected,
-                                    onClick = { onSelect(item.key) },
-                                    icon = {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(if (isSidebarExpanded) 0.dp else 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                visibleItems.forEach { item ->
+                                    val selected = item.key == selectedKey
+                                    val icon: @Composable () -> Unit = {
                                         AnimatedContent(
                                             targetState = selected,
                                             contentAlignment = Alignment.Center,
@@ -558,38 +564,50 @@ private fun <T> DesktopWideNavigationScaffold(
                                                 contentDescription = null,
                                             )
                                         }
-                                    },
-                                    label = {
-                                        Text(
-                                            text = item.label,
-                                            textAlign = if (isSidebarExpanded) TextAlign.Start else TextAlign.Center,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                    }
+                                    if (isSidebarExpanded) {
+                                        NavigationDrawerItem(
+                                            selected = selected,
+                                            onClick = { onSelect(item.key) },
+                                            icon = icon,
+                                            label = {
+                                                Text(
+                                                    item.label,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            },
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
                                         )
-                                    },
-                                    railExpanded = isSidebarExpanded,
-                                    iconPosition =
-                                        if (isSidebarExpanded) {
-                                            NavigationItemIconPosition.Start
-                                        } else {
-                                            NavigationItemIconPosition.Top
-                                        },
-                                    colors =
-                                        WideNavigationRailItemDefaults.colors(
-                                            selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            selectedTextColorTopIconPosition = MaterialTheme.colorScheme.onSurface,
-                                            selectedTextColorStartIconPosition = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            selectedIndicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        ),
-                                    modifier =
-                                        if (isSidebarExpanded) {
-                                            Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                        } else {
-                                            Modifier.padding(vertical = 4.dp)
-                                        },
-                                )
+                                    } else {
+                                        WideNavigationRailItem(
+                                            selected = selected,
+                                            onClick = { onSelect(item.key) },
+                                            icon = icon,
+                                            label = {
+                                                Text(
+                                                    text = item.label,
+                                                    textAlign = TextAlign.Center,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            },
+                                            railExpanded = false,
+                                            iconPosition = NavigationItemIconPosition.Top,
+                                            colors =
+                                                WideNavigationRailItemDefaults.colors(
+                                                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                    selectedTextColorTopIconPosition = MaterialTheme.colorScheme.onSurface,
+                                                    selectedTextColorStartIconPosition = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                    selectedIndicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                ),
+                                            modifier = Modifier.heightIn(min = 64.dp).padding(vertical = 4.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

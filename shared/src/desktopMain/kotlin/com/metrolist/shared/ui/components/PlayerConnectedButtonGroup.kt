@@ -21,11 +21,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,6 +46,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -78,6 +84,7 @@ import com.metrolist.shared.generated.resources.subtitles
 import com.metrolist.shared.generated.resources.video_viewer
 import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
@@ -86,10 +93,6 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import java.text.NumberFormat
 import java.util.Locale
-import com.metrolist.shared.settings.PlayerBackgroundStyle
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 
 @Composable
 actual fun PlayerConnectedButtonGroup(
@@ -136,13 +139,12 @@ actual fun PlayerConnectedButtonGroup(
                 onQueueClick,
                 isQueueActive,
             ),
-            onSleepTimerClick?.let {
+            onLyricsClick?.let {
                 PlayerControlAction(
-                    MetrolistIcons.Outlined.Bedtime,
-                    sleepTimerContentDescription ?: stringResource(Res.string.sleep_timer),
+                    MetrolistIcons.Default.Lyrics,
+                    stringResource(Res.string.lyrics),
                     it,
-                    isSleepTimerActive,
-                    text = sleepTimerDisplay,
+                    isLyricsActive,
                 )
             },
             onShuffleClick?.let {
@@ -151,14 +153,6 @@ actual fun PlayerConnectedButtonGroup(
                     stringResource(Res.string.shuffle),
                     it,
                     isShuffled,
-                )
-            },
-            onLyricsClick?.let {
-                PlayerControlAction(
-                    MetrolistIcons.Default.Lyrics,
-                    stringResource(Res.string.lyrics),
-                    it,
-                    isLyricsActive,
                 )
             },
             onRepeatClick?.let {
@@ -173,6 +167,15 @@ actual fun PlayerConnectedButtonGroup(
                     repeatContentDescription(repeatMode),
                     it,
                     repeatMode != RepeatMode.OFF,
+                )
+            },
+            onSleepTimerClick?.let {
+                PlayerControlAction(
+                    MetrolistIcons.Outlined.Bedtime,
+                    sleepTimerContentDescription ?: stringResource(Res.string.sleep_timer),
+                    it,
+                    isSleepTimerActive,
+                    text = sleepTimerDisplay,
                 )
             },
         )
@@ -308,10 +311,25 @@ actual fun PlayerConnectedButtonGroup(
                     }
                 }
             ButtonGroup(
-                overflowIndicator = {
+                overflowIndicator = { menuState ->
                     ButtonGroupDefaults.OverflowIndicator(
-                        menuState = it,
+                        menuState = menuState,
                         modifier = Modifier.onSizeChanged { size -> overflowWidth = size.width },
+                        colors =
+                            IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor =
+                                    if (menuState.isShowing) {
+                                        MaterialTheme.colorScheme.secondary
+                                    } else {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    },
+                                contentColor =
+                                    if (menuState.isShowing) {
+                                        MaterialTheme.colorScheme.onSecondary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    },
+                            ),
                     )
                 },
                 expandedRatio = 1f,
@@ -322,7 +340,8 @@ actual fun PlayerConnectedButtonGroup(
                         .onSizeChanged { measuredWidth = it.width }
                         .then(if (sectioned) Modifier else Modifier.weight(1f, fill = false))
                         .graphicsLayer {
-                            blendMode = if (playerBackground != PlayerBackgroundStyle.SOLID && darkTheme) BlendMode.Screen else BlendMode.SrcOver
+                            blendMode =
+                                if (playerBackground != PlayerBackgroundStyle.SOLID && darkTheme) BlendMode.Screen else BlendMode.SrcOver
                             compositingStrategy = CompositingStrategy.Offscreen
                         },
             ) {
@@ -358,9 +377,13 @@ actual fun PlayerConnectedButtonGroup(
                                                 ButtonGroupDefaults.connectedMiddleButtonShapes()
                                             }
                                         }.withStaticCorners(),
-                                    colors = FilledTonalToggleButtonDefaults.colors(
-                                        containerColor = filledTonalToggleButtonDefaults.containerColor.copy(alpha = if (darkTheme) 0.5f else 1f)
-                                    ),
+                                    colors =
+                                        FilledTonalToggleButtonDefaults.colors(
+                                            containerColor =
+                                                filledTonalToggleButtonDefaults.containerColor.copy(
+                                                    alpha = if (darkTheme) 0.5f else 1f,
+                                                ),
+                                        ),
                                     contentPadding = PaddingValues(horizontal = if (action.text != null) 8.dp else 0.dp),
                                     modifier =
                                         Modifier
@@ -455,21 +478,29 @@ actual fun PlayerConnectedButtonGroup(
                             }
                         },
                         menuContent = { menu ->
-                            DropdownMenuItem(
-                                text = { Text(action.contentDescription) },
-                                leadingIcon = { Icon(action.icon, null) },
-                                trailingIcon = {
-                                    when {
-                                        action.trailingText != null -> Text(action.trailingText)
-                                        action.checked == true -> Icon(MetrolistIcons.Default.Check, null)
-                                    }
-                                },
-                                onClick = {
-                                    action.onClick()
-                                    menu.dismiss()
-                                },
-                                enabled = action.enabled,
-                            )
+                            DropdownMenuGroup(
+                                shapes = MenuDefaults.groupShape(0, 1),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                tonalElevation = 0.dp,
+                                shadowElevation = 0.dp,
+                            ) {
+                                DropdownMenuItem(
+                                    shape = MenuDefaults.itemShape(0, 1).shape,
+                                    text = { Text(action.contentDescription) },
+                                    leadingIcon = { Icon(action.icon, null) },
+                                    trailingContent = {
+                                        when {
+                                            action.trailingText != null -> Text(action.trailingText)
+                                            action.checked == true -> Icon(MetrolistIcons.Default.Check, null)
+                                        }
+                                    },
+                                    onClick = {
+                                        action.onClick()
+                                        menu.dismiss()
+                                    },
+                                    enabled = action.enabled,
+                                )
+                            }
                         },
                     )
                 }

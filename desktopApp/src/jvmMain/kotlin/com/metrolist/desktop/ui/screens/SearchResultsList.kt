@@ -80,6 +80,7 @@ fun SearchResultsList(
             },
             onItemLongClick = { item ->
                 selectedItemForMenu = item
+                menuAnchor.open()
             },
             onSongSave = { PlayerState.showAddToPlaylistSong = it },
             onHistoryItemClick = { query ->
@@ -141,54 +142,54 @@ fun SearchResultsList(
                 is SongItem -> {
                     SongContextMenu(
                         song = item,
-                        expanded = true,
+                        expanded = menuAnchor.expanded,
                         offset = menuAnchor.offset,
-                        onDismiss = { selectedItemForMenu = null },
+                        onDismiss = menuAnchor::dismiss,
                     )
                 }
 
                 is AlbumItem -> {
                     AlbumContextMenu(
                         album = item,
-                        expanded = true,
+                        expanded = menuAnchor.expanded,
                         offset = menuAnchor.offset,
-                        onDismiss = { selectedItemForMenu = null },
+                        onDismiss = menuAnchor::dismiss,
                     )
                 }
 
                 is ArtistItem -> {
                     ArtistContextMenu(
                         artist = item,
-                        expanded = true,
+                        expanded = menuAnchor.expanded,
                         offset = menuAnchor.offset,
-                        onDismiss = { selectedItemForMenu = null },
+                        onDismiss = menuAnchor::dismiss,
                     )
                 }
 
                 is PlaylistItem -> {
                     PlaylistContextMenu(
                         playlist = item,
-                        expanded = true,
+                        expanded = menuAnchor.expanded,
                         offset = menuAnchor.offset,
-                        onDismiss = { selectedItemForMenu = null },
+                        onDismiss = menuAnchor::dismiss,
                     )
                 }
 
                 is PodcastItem -> {
                     PodcastContextMenu(
                         podcast = item,
-                        expanded = true,
+                        expanded = menuAnchor.expanded,
                         offset = menuAnchor.offset,
-                        onDismiss = { selectedItemForMenu = null },
+                        onDismiss = menuAnchor::dismiss,
                     )
                 }
 
                 is EpisodeItem -> {
                     EpisodeContextMenu(
                         episode = item,
-                        expanded = true,
+                        expanded = menuAnchor.expanded,
                         offset = menuAnchor.offset,
-                        onDismiss = { selectedItemForMenu = null },
+                        onDismiss = menuAnchor::dismiss,
                     )
                 }
 

@@ -16,4 +16,5 @@ expect fun AsyncImage(
     shape: Shape? = null,
     error: Painter? = null,
     previewUrl: String? = null,
+    saturation: Float = 1f,
 )

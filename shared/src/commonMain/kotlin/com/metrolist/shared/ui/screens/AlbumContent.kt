@@ -53,6 +53,7 @@ import com.metrolist.shared.ui.components.OtherVersionItem
 import com.metrolist.shared.ui.components.PlaylistHeaderActions
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongListItem
+import com.metrolist.shared.ui.components.mediumCollectionArtworkSize
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.selection.SelectionToolbarLayout
@@ -164,6 +165,15 @@ fun AlbumContent(
             BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val isWide = maxWidth >= 960.dp
                 val isMedium = maxWidth >= 600.dp && !isWide
+                val mediumArtworkSize =
+                    if (isDesktop && isMedium) {
+                        mediumCollectionArtworkSize(
+                            maxWidth,
+                            maxHeight - contentPadding.calculateTopPadding() - contentPadding.calculateBottomPadding(),
+                        )
+                    } else {
+                        176.dp
+                    }
                 val playbackActions: @Composable (() -> Unit)? =
                     if (showPlayback || onFavorite != null) {
                         {
@@ -286,6 +296,7 @@ fun AlbumContent(
                                                         index = index,
                                                         count = displayedSongs.size,
                                                         isSelected = isTrackSelected(song),
+                                                        isCurrent = song.id == currentSongId,
                                                     ) {
                                                         SongListItem(
                                                             song = song,
@@ -394,6 +405,7 @@ fun AlbumContent(
                                         showMoreLabel = text.showMore,
                                         showLessLabel = text.showLess,
                                         isMedium = isMedium,
+                                        mediumArtworkSize = mediumArtworkSize,
                                         actions = playbackActions,
                                     )
                                 }
@@ -451,6 +463,7 @@ fun AlbumContent(
                                             index = index,
                                             count = displayedSongs.size,
                                             modifier = itemModifier.padding(horizontal = CollectionHeaderHorizontalPadding),
+                                            isCurrent = song.id == currentSongId,
                                         ) {
                                             SongListItem(
                                                 song = song,

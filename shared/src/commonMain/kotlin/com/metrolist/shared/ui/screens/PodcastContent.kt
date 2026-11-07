@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -109,13 +110,17 @@ import com.metrolist.shared.ui.components.episodeProgressFraction
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.loadingShimmer
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.CursorDropdownMenu
+import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
+import com.metrolist.shared.utils.isDesktop
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
@@ -466,6 +471,7 @@ private fun EpisodeRow(
     onShowDetails: () -> Unit,
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val menuAnchor = rememberCursorContextMenuState()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val progress = episodeProgressFraction(episode.id, episode.duration, episode.playbackProgressPercent)
@@ -483,6 +489,7 @@ private fun EpisodeRow(
                 .fillMaxWidth()
                 .clip(shape)
                 .clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick)
+                .then(if (isDesktop) Modifier.contextMenuAnchor(menuAnchor) else Modifier)
                 .onSecondaryClick { showMenu = true },
         colors =
             CardDefaults.cardColors(
@@ -521,7 +528,7 @@ private fun EpisodeRow(
                     ) {
                         Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.episode_actions), Modifier.size(20.dp))
                     }
-                    DropdownMenuPopup(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    val menuContent: @Composable ColumnScope.() -> Unit = {
                         DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                             EpisodeAction(
                                 stringResource(if (episode.saved) Res.string.remove_from_saved_episodes else Res.string.save_episode),
@@ -548,6 +555,11 @@ private fun EpisodeRow(
                                 onShare()
                             }
                         }
+                    }
+                    if (isDesktop) {
+                        CursorDropdownMenu(showMenu, menuAnchor.offset, { showMenu = false }, content = menuContent)
+                    } else {
+                        DropdownMenuPopup(expanded = showMenu, onDismissRequest = { showMenu = false }, content = menuContent)
                     }
                 }
             }

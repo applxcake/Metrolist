@@ -101,7 +101,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.BottomPlayerHeight
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
@@ -180,6 +179,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.blockInput
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
@@ -783,10 +783,6 @@ fun StandardBottomPlayer(
                                     ),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                if (PlayerState.currentTrack?.isExplicit == true) {
-                                    ExplicitBadge()
-                                    Spacer(Modifier.width(4.dp))
-                                }
                                 artists.forEachIndexed { idx, artist ->
                                     Text(
                                         text = artist.displayName,
@@ -809,6 +805,10 @@ fun StandardBottomPlayer(
                                             color = colorScheme.onSurfaceVariant,
                                         )
                                     }
+                                }
+                                if (PlayerState.currentTrack?.isExplicit == true) {
+                                    Spacer(Modifier.width(4.dp))
+                                    ExplicitBadge()
                                 }
                             }
                         }
@@ -900,7 +900,7 @@ fun StandardBottomPlayer(
                             ) {
                                 IconButton(
                                     onClick = playerMenu::openAnchored,
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier.fillMaxSize().navigationPopupSource(),
                                     shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
@@ -918,8 +918,6 @@ fun StandardBottomPlayer(
                             PlayerMenuPanel(
                                 expanded = playerMenu.expanded,
                                 offset = playerMenu.offset,
-                                anchorOffset = DpOffset((-6).dp, -(BottomPlayerHeight - 16.dp)),
-                                animated = true,
                                 onDismiss = playerMenu::dismiss,
                                 onShowAddToPlaylistDialog = {
                                     playerMenu.dismiss()
@@ -1042,10 +1040,6 @@ fun StandardBottomPlayer(
                                         ),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    if (PlayerState.currentTrack?.isExplicit == true) {
-                                        ExplicitBadge()
-                                        Spacer(Modifier.width(4.dp))
-                                    }
                                     artists.forEachIndexed { idx, artist ->
                                         Text(
                                             text = artist.displayName,
@@ -1068,6 +1062,10 @@ fun StandardBottomPlayer(
                                                 color = colorScheme.onSurfaceVariant,
                                             )
                                         }
+                                    }
+                                    if (PlayerState.currentTrack?.isExplicit == true) {
+                                        Spacer(Modifier.width(4.dp))
+                                        ExplicitBadge()
                                     }
                                 }
                             }
@@ -1099,8 +1097,6 @@ fun StandardBottomPlayer(
                                     PlayerMenuPanel(
                                         expanded = playerMenu.expanded,
                                         offset = playerMenu.offset,
-                                        anchorOffset = DpOffset((-6).dp, -(BottomPlayerHeight - 16.dp)),
-                                        animated = true,
                                         onDismiss = playerMenu::dismiss,
                                         onShowAddToPlaylistDialog = {
                                             playerMenu.dismiss()
@@ -1245,6 +1241,10 @@ fun StandardBottomPlayer(
                             showMiniplayer = PlayerState.showMiniplayer,
                             onFullscreenClick = toggleWindowFullscreen,
                             isFullscreen = PlayerState.isFullscreen,
+                            onShuffleClick = if (!isListenTogetherGuest) ({ PlayerState.toggleShuffle() }) else null,
+                            isShuffled = PlayerState.shuffleEnabled,
+                            onRepeatClick = if (!isListenTogetherGuest) ({ PlayerState.cycleRepeatMode() }) else null,
+                            repeatMode = PlayerState.repeatMode,
                             onVideoClick =
                                 if (shouldShowVideoButton()) {
                                     { PlayerState.requestVideoMode() }

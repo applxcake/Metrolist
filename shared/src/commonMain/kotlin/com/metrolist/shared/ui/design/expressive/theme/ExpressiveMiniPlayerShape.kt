@@ -93,6 +93,7 @@ class ExpressiveMiniPlayerShape(
                 // Square corner: the incoming and outgoing straight edges meet at the corner point.
                 return
             }
+
             fun rot(
                 x: Float,
                 y: Float,
@@ -103,6 +104,7 @@ class ExpressiveMiniPlayerShape(
                     2 -> -x to -y
                     else -> y to -x
                 }
+
             fun abs(
                 x: Float,
                 y: Float,

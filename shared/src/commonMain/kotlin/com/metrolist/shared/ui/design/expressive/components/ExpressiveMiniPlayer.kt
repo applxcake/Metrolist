@@ -128,7 +128,11 @@ fun ExpressiveMiniPlayer(
                                     scope.launch {
                                         Animatable(from).animateTo(
                                             targetValue = 0f,
-                                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+                                            animationSpec =
+                                                spring(
+                                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                    stiffness = Spring.StiffnessLow,
+                                                ),
                                         ) { dragOffsetX = value }
                                     }
                                 },

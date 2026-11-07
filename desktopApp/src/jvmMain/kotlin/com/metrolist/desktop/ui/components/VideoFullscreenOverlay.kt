@@ -726,24 +726,22 @@ private fun FullscreenVideoControls(
                                         iconSize = 18.dp,
                                     )
 
-                                    if (playerMenu.expanded) {
-                                        PlayerMenuPanel(
-                                            expanded = playerMenu.expanded,
-                                            offset = playerMenu.offset,
-                                            onDismiss = playerMenu::dismiss,
-                                            onShowAddToPlaylistDialog = {
-                                                PlayerState.currentTrack?.let { song ->
-                                                    PlayerState.showAddToPlaylistSong = song
-                                                }
-                                                playerMenu.dismiss()
-                                            },
-                                            onShowDetailsDialog = {
-                                                playerMenu.dismiss()
-                                                onShowDetailsDialog()
-                                            },
-                                            onShowSleepTimerDialog = null,
-                                        )
-                                    }
+                                    PlayerMenuPanel(
+                                        expanded = playerMenu.expanded,
+                                        offset = playerMenu.offset,
+                                        onDismiss = playerMenu::dismiss,
+                                        onShowAddToPlaylistDialog = {
+                                            PlayerState.currentTrack?.let { song ->
+                                                PlayerState.showAddToPlaylistSong = song
+                                            }
+                                            playerMenu.dismiss()
+                                        },
+                                        onShowDetailsDialog = {
+                                            playerMenu.dismiss()
+                                            onShowDetailsDialog()
+                                        },
+                                        onShowSleepTimerDialog = null,
+                                    )
                                 }
                             }
                         }

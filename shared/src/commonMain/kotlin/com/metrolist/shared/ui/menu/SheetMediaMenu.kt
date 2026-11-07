@@ -154,35 +154,21 @@ fun ExpressiveMediaMenuHeader(
 
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isExplicit && subtitle.isNullOrBlank()) {
-                    Icon(
-                        imageVector = SongStatusIcons.Explicit,
-                        contentDescription = stringResource(Res.string.explicit),
-                        tint = Color.Unspecified,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
                 Text(
                     text = title,
                     style = if (artistId != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+                    modifier = Modifier.weight(1f, fill = false).basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
                 )
+                if (isExplicit && subtitle.isNullOrBlank()) {
+                    Spacer(Modifier.width(6.dp))
+                    MediaMenuExplicitBadge()
+                }
             }
             subtitle?.takeIf { it.isNotBlank() }?.let {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (isExplicit) {
-                        Icon(
-                            imageVector = SongStatusIcons.Explicit,
-                            contentDescription = stringResource(Res.string.explicit),
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                    }
                     Text(
                         text = subtitleLinks ?: AnnotatedString(it),
                         style = MaterialTheme.typography.bodyMedium,
@@ -192,7 +178,7 @@ fun ExpressiveMediaMenuHeader(
                         // Marquee shifts the text layout and breaks link taps.
                         modifier =
                             Modifier
-                                .weight(1f)
+                                .weight(1f, fill = false)
                                 .then(
                                     if (subtitleLinks == null) {
                                         Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
@@ -201,6 +187,10 @@ fun ExpressiveMediaMenuHeader(
                                     },
                                 ),
                     )
+                    if (isExplicit) {
+                        Spacer(Modifier.width(6.dp))
+                        MediaMenuExplicitBadge()
+                    }
                 }
             }
         }
@@ -274,6 +264,16 @@ fun ExpressiveMediaMenuHeader(
             }
         }
     }
+}
+
+@Composable
+internal fun MediaMenuExplicitBadge() {
+    Icon(
+        imageVector = SongStatusIcons.Explicit,
+        contentDescription = stringResource(Res.string.explicit),
+        tint = Color.Unspecified,
+        modifier = Modifier.size(16.dp),
+    )
 }
 
 data class MediaMenuHeaderAction(

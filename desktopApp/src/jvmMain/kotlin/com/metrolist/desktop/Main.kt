@@ -15,7 +15,6 @@
 package com.metrolist.desktop
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -193,10 +192,7 @@ import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.NavigationContentProvider
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
-import com.metrolist.shared.ui.navigation.acceptsInput
-import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.navigation.navigationContainerTransform
-import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
@@ -275,7 +271,6 @@ private fun WindowScope.AppContent(
             resolveDesktopSeedColor(UiState.seedColor),
     ) {
         val colorScheme = MaterialTheme.colorScheme
-        val motion = rememberNavigationMotion()
         val isExpandedPlayerVisible = PlayerState.currentTrack != null && PlayerState.isExpanded
         checkDarkMode(
             if (isExpandedPlayerVisible && !UiState.showSettings && !UiState.isRefreshingApp) {
@@ -554,14 +549,8 @@ private fun WindowScope.AppContent(
                     LoadingScreen()
                 }
             }
-            AnimatedVisibility(
-                visible = UiState.showSettings,
-                enter = motion.popupEnter,
-                exit = motion.popupExit,
-            ) {
-                Box(Modifier.blockInput(!transition.acceptsInput(EnterExitState.Visible))) {
-                    SettingsOverlay(colorScheme)
-                }
+            PopupVisibility(visible = UiState.showSettings) {
+                SettingsOverlay(colorScheme)
             }
             SnackbarHost(AppState.snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
         }
@@ -573,17 +562,11 @@ private fun WindowScope.AppContent(
             )
         }
 
-        AnimatedVisibility(
-            visible = UiState.showShortcutsDialog,
-            enter = motion.popupEnter,
-            exit = motion.popupExit,
-        ) {
-            Box(Modifier.blockInput(!transition.acceptsInput(EnterExitState.Visible))) {
-                ShortcutsOverlay(
-                    colorScheme = colorScheme,
-                    onDismiss = { UiState.showShortcutsDialog = false },
-                )
-            }
+        PopupVisibility(visible = UiState.showShortcutsDialog) {
+            ShortcutsOverlay(
+                colorScheme = colorScheme,
+                onDismiss = { UiState.showShortcutsDialog = false },
+            )
         }
     }
 }

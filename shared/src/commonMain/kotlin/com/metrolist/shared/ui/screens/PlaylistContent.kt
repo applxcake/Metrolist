@@ -64,6 +64,7 @@ import com.metrolist.shared.ui.components.PlaylistHeaderActions
 import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.ScrollingAddButton
 import com.metrolist.shared.ui.components.SongListItem
+import com.metrolist.shared.ui.components.mediumCollectionArtworkSize
 import com.metrolist.shared.ui.components.rememberScrollingFabState
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
@@ -244,6 +245,15 @@ fun PlaylistContent(
             BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val isWide = maxWidth >= 960.dp
                 val isMedium = maxWidth >= 600.dp && !isWide
+                val mediumArtworkSize =
+                    if (isDesktop && isMedium) {
+                        mediumCollectionArtworkSize(
+                            maxWidth,
+                            maxHeight - contentPadding.calculateTopPadding() - contentPadding.calculateBottomPadding(),
+                        )
+                    } else {
+                        160.dp
+                    }
                 LaunchedEffect(isSearchOpen, isWide, loadingHeader) {
                     // Opened from outside the list (top bar) while scrolled away: bring the search bar into view.
                     if (isSearchOpen && !isWide && listState.layoutInfo.visibleItemsInfo.none { it.key == "order_controls" }) {
@@ -506,6 +516,7 @@ fun PlaylistContent(
                                             onAuthorClick = onArtistClick,
                                             fallbackIcon = fallbackIcon,
                                             isMedium = isMedium,
+                                            mediumArtworkSize = mediumArtworkSize,
                                             onEditCover = onEditCover,
                                             actions =
                                                 if (showPlayback || onAddToLibrary != null) {
@@ -783,7 +794,14 @@ private fun LazyItemScope.PlaylistSongItemRow(
         modifier = Modifier.fillMaxWidth(),
         container = { content ->
             trackContainer(song, reorderableState != null) {
-                GroupedListItem(index = index, count = count, modifier = modifier, isSelected = isSelected, content = content)
+                GroupedListItem(
+                    index = index,
+                    count = count,
+                    modifier = modifier,
+                    isSelected = isSelected,
+                    isCurrent = song.id == currentSongId,
+                    content = content,
+                )
             }
         },
         currentSongId = currentSongId,
@@ -819,7 +837,7 @@ private fun PlaylistSuggestionItemRow(
     trackContainer: @Composable (SongItem, Boolean, @Composable () -> Unit) -> Unit,
 ) {
     trackContainer(song, true) {
-        GroupedListItem(index = index, count = count, modifier = modifier) {
+        GroupedListItem(index = index, count = count, modifier = modifier, isCurrent = song.id == currentSongId) {
             SongListItem(
                 song = song,
                 index = null,

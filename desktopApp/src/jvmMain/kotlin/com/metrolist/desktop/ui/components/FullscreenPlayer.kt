@@ -3,10 +3,8 @@
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,10 +55,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -78,12 +76,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.UiState
-import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
-import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_fullscreen_player
-import com.metrolist.shared.generated.resources.close_queue
 import com.metrolist.shared.generated.resources.exit_expanded_mode
 import com.metrolist.shared.generated.resources.lock_queue
 import com.metrolist.shared.generated.resources.n_song
@@ -176,7 +171,7 @@ fun FullscreenPlayerView(
                         modifier = Modifier.fillMaxSize(),
                         extractColor = true,
                         contentScale = ContentScale.Crop,
-                        saturation = 1.25f
+                        saturation = 1.25f,
                     )
                 }
                 Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
@@ -226,39 +221,13 @@ fun FullscreenPlayerView(
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize().padding(end = if (dockQueue) animatedQueueWidth.coerceAtLeast(0.dp) else 0.dp),
             ) {
-                val maxW = maxWidth
-                val maxH = maxHeight
-                val isWide = maxW > 900.dp
-                val hasInlineLyrics =
-                    (Settings.shared.showLyricsOnPlayer || PlayerState.isSubtitleActive) &&
-                        !UiState.showLyricsDrawer &&
-                        LyricsUtils.hasPlaybackTiming(LyricsState.currentLyricsEntries)
-                val targetArtworkSize =
-                    remember(maxW, maxH, isWide, UiState.showLyricsDrawer, hasInlineLyrics) {
-                        if (UiState.showLyricsDrawer && isWide) {
-                            (minOf(maxW / 2, maxH) * 0.48f).coerceAtMost(480.dp)
-                        } else if (hasInlineLyrics) {
-                            (minOf(maxW, maxH) * 0.38f).coerceAtMost(440.dp)
-                        } else {
-                            (minOf(maxW, maxH) * 0.45f).coerceAtMost(560.dp)
-                        }
-                    }
-                val animatedArtworkSize by animateDpAsState(
-                    targetValue = targetArtworkSize,
-                    animationSpec =
-                        tween(
-                            durationMillis = 400,
-                            easing =
-                                CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f),
-                        ),
-                    label = "animatedArtworkSize",
-                )
+                val isWide = maxWidth >= 760.dp
 
                 val content = @Composable {
                     FullscreenContentLayout(
                         currentTrack = currentTrack,
                         isPlaying = isPlaying,
-                        artworkSize = animatedArtworkSize,
+                        availableHeight = maxHeight,
                         isWide = isWide,
                         toggleWindowFullscreen = toggleFullscreen,
                         closeExpandedPlayer = ::closeExpandedPlayer,

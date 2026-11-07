@@ -162,7 +162,7 @@ fun ArtistScreenHost() {
         onPlayItem = { if (it is AlbumItem) PlaylistAlbumState.playAlbum(it.id) },
         isSongLiked = PlayerState::isLiked,
         onLikeSong = PlayerState::toggleLike,
-        onBackClick = null,
+        onBackClick = { navigator.goBack() },
         onMenuClick = artistMenu::open,
         onPlayAllClick = ArtistState::playAllArtistSongs,
         onShuffleClick = ArtistState::shuffleArtistSongs,
@@ -211,7 +211,6 @@ fun ArtistScreenHost() {
             }
             val dismissItemMenu = {
                 itemMenu.dismiss()
-                selectedItem.value = null
             }
             when (val item = selectedItem.value) {
                 is SongItem -> {

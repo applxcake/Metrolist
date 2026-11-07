@@ -116,7 +116,7 @@ fun AppContentHost(
                         ) {
                             ArtistScreenHost()
                         } else {
-                            LoadingScreen()
+                            CollectionHeaderNavigation({ navigator.goBack() }) { LoadingScreen() }
                         }
                     }
 
@@ -147,7 +147,7 @@ fun AppContentHost(
                         ) {
                             BrowseScreen(colorScheme)
                         } else {
-                            LoadingScreen()
+                            CollectionHeaderNavigation({ navigator.goBack() }) { LoadingScreen() }
                         }
                     }
 

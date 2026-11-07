@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -598,7 +599,12 @@ private fun HomeCarouselShelf(
         preferredItemWidth = imageSize,
         itemSpacing = CarouselItemSpacing,
         contentPadding = PaddingValues(0.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = if (isWide) 24.dp else 16.dp).carouselScroll(state),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (isWide) 24.dp else 16.dp)
+                .clip(RoundedCornerShape(CarouselItemCornerRadius))
+                .carouselScroll(state),
     ) { index ->
         CarouselItem(
             shelf.items[index],

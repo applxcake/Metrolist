@@ -162,6 +162,7 @@ private fun VideoPreview(modifier: Modifier = Modifier) {
 
         Row(Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(16.dp))) {
             IconButton(onClick = {
+                menuOffset = DpOffset.Zero
                 showContextMenu = true
             }, modifier = Modifier.size(32.dp).navigationPopupSource(), shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options), tint = Color.White)
