@@ -891,7 +891,7 @@ fun MetrolistApp(
                                 CircleShape,
                                 scale = 1.08f,
                                 bringIntoView = false,
-                            ).navigationPopupSource(),
+                            ).navigationPopupSource(captureContent = true),
                         shapes = IconButtonDefaults.shapes(),
                     ) {
                         TopBarProfileAvatar(
@@ -900,7 +900,7 @@ fun MetrolistApp(
                             hasPendingUpdate = hasPendingUpdate,
                         )
                     }
-                    PopupVisibility(visible = showAccountMenu) {
+                    if (showAccountMenu) {
                         AccountMenu(
                             onClose = { showAccountMenu = false },
                             onNavigateToLogin = { navigator.navigate(Screen.Login) },

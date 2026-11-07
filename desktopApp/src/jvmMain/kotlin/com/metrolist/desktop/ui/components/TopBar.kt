@@ -787,7 +787,7 @@ private fun AccountMenuButton(
     Box {
         IconButton(
             onClick = onToggleAccountMenu,
-            modifier = Modifier.size(40.dp).navigationPopupSource(),
+            modifier = Modifier.size(40.dp).navigationPopupSource(captureContent = true),
             shapes = IconButtonDefaults.shapes(),
         ) {
             val profilePicUrl = AuthState.profilePicUrl

@@ -109,7 +109,7 @@ fun AccountMenu(onDismiss: () -> Unit) {
         onLogout = performLogout,
         isLoggingOut = isLoggingOut,
         menuMaxWidth = 432.dp,
-        afterMenuContent = {
+        afterMenuContent = { dismiss ->
             if (Settings.shared.credentialsPending) {
                 Row(
                     Modifier.fillMaxWidth().padding(16.dp),
@@ -137,7 +137,7 @@ fun AccountMenu(onDismiss: () -> Unit) {
                         FilledTonalButton(
                             onClick = {
                                 logoutError = null
-                                performLogout(onDismiss)
+                                performLogout { dismiss {} }
                             },
                             enabled = !isLoggingOut,
                             shapes = ButtonDefaults.shapes(),
@@ -154,8 +154,7 @@ fun AccountMenu(onDismiss: () -> Unit) {
                             Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    onDismiss()
-                                    AppState.installUpdate()
+                                    dismiss { AppState.installUpdate() }
                                 }.padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),

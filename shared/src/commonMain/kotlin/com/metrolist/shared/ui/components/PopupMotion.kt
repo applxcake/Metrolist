@@ -55,13 +55,13 @@ import com.metrolist.shared.ui.navigation.resetPopupSource
 import androidx.compose.ui.window.Dialog as PlatformDialog
 import androidx.compose.ui.window.Popup as PlatformPopup
 
-private data class PopupSession(
+internal data class PopupSession(
     val transition: Transition<Boolean>,
     val origin: NavigationPopupOrigin?,
     val sheetVisible: MutableState<Boolean>,
 )
 
-private val LocalPopupSession = staticCompositionLocalOf<PopupSession?> { null }
+internal val LocalPopupSession = staticCompositionLocalOf<PopupSession?> { null }
 
 @Composable
 internal fun popupSheetVisibility(

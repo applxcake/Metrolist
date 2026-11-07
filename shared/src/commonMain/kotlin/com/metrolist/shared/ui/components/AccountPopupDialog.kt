@@ -9,26 +9,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
+import com.metrolist.shared.ui.navigation.acceptsInput
+import com.metrolist.shared.ui.navigation.blockInput
 
 private val AccountPopupMaxWidth = 480.dp
 
-/**
- * A floating account dialog shown at the top of the screen when the profile button in the top
- * app bar is tapped. Mirrors the legacy Metrolist design: full-width surface anchored near the
- * top with a 28dp corner radius, an 8dp tonal elevation and identical safe padding.
- */
+/** A centered account menu that transforms to and from the profile button. */
 @Composable
 fun AccountPopupDialog(
     onDismiss: () -> Unit,
@@ -49,7 +48,7 @@ fun AccountPopupDialog(
     showIntegrations: Boolean = true,
     initialFocusRequester: FocusRequester? = null,
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
-    afterMenuContent: (@Composable ColumnScope.() -> Unit)? = null,
+    afterMenuContent: (@Composable ColumnScope.((() -> Unit) -> Unit) -> Unit)? = null,
 ) {
     if (LocalUseDesktopUi.current) {
         AccountMenu(
@@ -76,60 +75,65 @@ fun AccountPopupDialog(
         )
         return
     }
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties =
-            DialogProperties(
-                usePlatformDefaultWidth = false,
-                dismissOnClickOutside = true,
-            ),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectTapGestures(onTap = { onDismiss() })
-                    },
-            contentAlignment = Alignment.Center,
+    val dismissal = remember { AccountMenuDismissal() }
+    val dismiss = { dismissal.dismiss() }
+    val density = LocalDensity.current
+    PopupVisibility(dismissal.visible, onHidden = { dismissal.finish(onDismiss) }) {
+        val interactive = checkNotNull(LocalPopupSession.current).transition.acceptsInput(true)
+        val dismissRequest = { if (interactive && !isLoggingOut) dismiss() }
+        Dialog(
+            onDismissRequest = dismissRequest,
+            properties =
+                DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    dismissOnClickOutside = true,
+                ),
         ) {
-            Surface(
-                modifier =
-                    Modifier
-                        .padding(16.dp)
-                        // Cap the width so landscape screens don't get an edge-to-edge dialog.
-                        .widthIn(max = AccountPopupMaxWidth)
-                        .fillMaxWidth()
-                        .popupMotion(RoundedCornerShape(28.dp), containerColor = MaterialTheme.colorScheme.surface)
-                        .clip(RoundedCornerShape(28.dp)),
-                shape = MaterialTheme.shapes.large,
-                // Same background as the settings screen (colorScheme.surface). Rows inside
-                // already use surfaceContainer, matching the settings containers.
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp,
-            ) {
-                AccountMenuContent(
-                    isSignedIn = isSignedIn,
-                    accountName = accountName,
-                    accountSubtitle = accountSubtitle,
-                    accountImageUrl = accountImageUrl,
-                    onDismiss = onDismiss,
-                    onSignIn = onSignIn,
-                    onTokenLogin = onTokenLogin,
-                    onSwitchChannel = onSwitchChannel,
-                    onNavigateToHistory = onNavigateToHistory,
-                    onNavigateToStatistics = onNavigateToStatistics,
-                    onNavigateToIntegrations = onNavigateToIntegrations,
-                    onNavigateToSettings = onNavigateToSettings,
-                    onLogout = { onLogout { onDismiss() } },
-                    isLoggingOut = isLoggingOut,
-                    showStatistics = showStatistics,
-                    showIntegrations = showIntegrations,
-                    modifier = Modifier.padding(14.dp),
-                    initialFocusRequester = initialFocusRequester,
-                    focusModifier = focusModifier,
-                    afterMenuContent = afterMenuContent,
-                )
+            CompositionLocalProvider(LocalDensity provides density) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .blockInput(!interactive)
+                            .pointerInput(dismissRequest) {
+                                detectTapGestures(onTap = { dismissRequest() })
+                            },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AccountMenuContainer(
+                        modifier =
+                            Modifier
+                                .padding(16.dp)
+                                // Cap the width so landscape screens don't get an edge-to-edge dialog.
+                                .widthIn(max = AccountPopupMaxWidth)
+                                .fillMaxWidth(),
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                    ) {
+                        AccountMenuContent(
+                            isSignedIn = isSignedIn,
+                            accountName = accountName,
+                            accountSubtitle = accountSubtitle,
+                            accountImageUrl = accountImageUrl,
+                            onDismiss = dismissal::dismiss,
+                            onSignIn = onSignIn,
+                            onTokenLogin = onTokenLogin,
+                            onSwitchChannel = onSwitchChannel,
+                            onNavigateToHistory = onNavigateToHistory,
+                            onNavigateToStatistics = onNavigateToStatistics,
+                            onNavigateToIntegrations = onNavigateToIntegrations,
+                            onNavigateToSettings = onNavigateToSettings,
+                            onLogout = { onLogout(dismiss) },
+                            isLoggingOut = isLoggingOut,
+                            showStatistics = showStatistics,
+                            showIntegrations = showIntegrations,
+                            modifier = Modifier.padding(14.dp),
+                            initialFocusRequester = initialFocusRequester,
+                            focusModifier = focusModifier,
+                            afterMenuContent = afterMenuContent,
+                        )
+                    }
+                }
             }
         }
     }
