@@ -31,6 +31,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -419,90 +421,103 @@ object SongLikeState {
         },
     ): Boolean {
         val requestSession = GlobalInnerTube.instance.sessionSnapshot()
-        val (refresh, ownsRefresh) =
-            synchronized(remoteSyncGate) {
-                activateOrderAccount()
-                val account = currentOrderAccount()
-                val fresh =
-                    successfulRefresh?.let {
-                        !force && it.session == requestSession && it.account == account &&
-                            nowMs() - it.completedAt in 0 until LIBRARY_REFRESH_TTL_MILLIS && pendingVotes().isEmpty()
-                    } == true
-                if (fresh) return@synchronized null to false
-                val active = activeRefresh
-                if (active?.session == requestSession && active.account == account && remoteSyncGate.isCurrent(active.generation)) {
-                    active to false
-                } else {
-                    val (generation, snapshot) = beginRemoteRefresh()
-                    successfulRefresh = null
-                    val refresh = RemoteRefresh(requestSession, account, generation, snapshot, voteRevision.value)
-                    activeRefresh = refresh
-                    remotePreview = emptyMap<String, SongItem>().takeIf { snapshot.isEmpty() }
-                    isRefreshing = true
-                    refresh to true
-                }
-            }
-        if (refresh == null) {
-            syncPendingVotes()
-            return true
-        }
-        if (!ownsRefresh) return refresh.completion.await()
-        try {
-            val result =
-                remoteSyncMutex.withLock {
-                    if (!remoteSyncGate.isCurrent(refresh.generation)) return@withLock false
-                    try {
-                        syncPendingVotes()
-                        val remoteSongs =
-                            withContext(Dispatchers.Default) {
-                                loadSongs { songs ->
-                                    synchronized(remoteSyncGate) {
-                                        activateOrderAccount()
-                                        if (remoteSyncGate.isCurrent(refresh.generation) &&
-                                            GlobalInnerTube.instance.sessionSnapshot() == requestSession &&
-                                            refresh.localSnapshot.isEmpty()
-                                        ) {
-                                            val pending = pendingVotes()
-                                            remotePreview =
-                                                songs
-                                                    .filter {
-                                                        it.id !in refresh.removedIds &&
-                                                            pending[it.id].let { vote -> vote == null || vote == SongVote.LIKE }
-                                                    }.associateBy(SongItem::id)
-                                        }
-                                    }
-                                }
-                            } ?: return@withLock false
-                        synchronized(remoteSyncGate) {
-                            val applied =
-                                GlobalInnerTube.instance.sessionSnapshot() == requestSession &&
-                                    applyRemoteRefresh(
-                                        refresh.generation,
-                                        remoteSongs.filterNot { it.id in refresh.removedIds },
-                                        refresh.localSnapshot,
-                                    )
-                            if (applied && voteRevision.value == refresh.voteRevision && pendingVotes().isEmpty()) {
-                                successfulRefresh = SuccessfulRefresh(requestSession, refresh.account, nowMs())
-                            }
-                            applied
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        YtLogger.w(TAG, "Unable to refresh liked songs")
-                        false
+        val requestAccount = synchronized(remoteSyncGate) { currentOrderAccount() }
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val (refresh, ownsRefresh) =
+                synchronized(remoteSyncGate) {
+                    activateOrderAccount()
+                    val account = currentOrderAccount()
+                    if (account != requestAccount || GlobalInnerTube.instance.sessionSnapshot() != requestSession) return false
+                    val fresh =
+                        successfulRefresh?.let {
+                            !force && it.session == requestSession && it.account == account &&
+                                nowMs() - it.completedAt in 0 until LIBRARY_REFRESH_TTL_MILLIS && pendingVotes().isEmpty()
+                        } == true
+                    if (fresh) return@synchronized null to false
+                    val active = activeRefresh
+                    if (active?.session == requestSession && active.account == account && remoteSyncGate.isCurrent(active.generation)) {
+                        active to false
+                    } else {
+                        val (generation, snapshot) = beginRemoteRefresh()
+                        successfulRefresh = null
+                        val refresh = RemoteRefresh(requestSession, account, generation, snapshot, voteRevision.value)
+                        activeRefresh = refresh
+                        remotePreview = emptyMap<String, SongItem>().takeIf { snapshot.isEmpty() }
+                        isRefreshing = true
+                        refresh to true
                     }
                 }
-            refresh.completion.complete(result)
-            return result
-        } finally {
-            refresh.completion.complete(false)
-            synchronized(remoteSyncGate) {
-                if (activeRefresh === refresh) {
-                    activeRefresh = null
-                    remotePreview = null
-                    isRefreshing = false
+            if (refresh == null) {
+                syncPendingVotes()
+                return true
+            }
+            if (!ownsRefresh) {
+                try {
+                    return refresh.completion.await()
+                } catch (e: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    continue
                 }
+            }
+            try {
+                val result =
+                    remoteSyncMutex.withLock {
+                        if (!remoteSyncGate.isCurrent(refresh.generation)) return@withLock false
+                        try {
+                            syncPendingVotes()
+                            val remoteSongs =
+                                withContext(Dispatchers.Default) {
+                                    loadSongs { songs ->
+                                        synchronized(remoteSyncGate) {
+                                            activateOrderAccount()
+                                            if (remoteSyncGate.isCurrent(refresh.generation) &&
+                                                GlobalInnerTube.instance.sessionSnapshot() == requestSession &&
+                                                refresh.localSnapshot.isEmpty()
+                                            ) {
+                                                val pending = pendingVotes()
+                                                remotePreview =
+                                                    songs
+                                                        .filter {
+                                                            it.id !in refresh.removedIds &&
+                                                                pending[it.id].let { vote -> vote == null || vote == SongVote.LIKE }
+                                                        }.associateBy(SongItem::id)
+                                            }
+                                        }
+                                    }
+                                } ?: return@withLock false
+                            synchronized(remoteSyncGate) {
+                                currentCoroutineContext().ensureActive()
+                                val applied =
+                                    GlobalInnerTube.instance.sessionSnapshot() == requestSession &&
+                                        applyRemoteRefresh(
+                                            refresh.generation,
+                                            remoteSongs.filterNot { it.id in refresh.removedIds },
+                                            refresh.localSnapshot,
+                                        )
+                                if (applied && voteRevision.value == refresh.voteRevision && pendingVotes().isEmpty()) {
+                                    successfulRefresh = SuccessfulRefresh(requestSession, refresh.account, nowMs())
+                                }
+                                applied
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            YtLogger.w(TAG, "Unable to refresh liked songs")
+                            false
+                        }
+                    }
+                refresh.completion.complete(result)
+                return result
+            } finally {
+                synchronized(remoteSyncGate) {
+                    if (activeRefresh === refresh) {
+                        activeRefresh = null
+                        remotePreview = null
+                        isRefreshing = false
+                    }
+                }
+                refresh.completion.cancel()
             }
         }
     }
@@ -510,7 +525,12 @@ object SongLikeState {
     suspend fun awaitCompleteLikes(): List<SongItem>? {
         val refresh = synchronized(remoteSyncGate) { activeRefresh?.takeIf { it.localSnapshot.isEmpty() } }
         if (refresh == null) return likedSongs
-        if (!refresh.completion.await()) return null
+        try {
+            if (!refresh.completion.await()) return null
+        } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            return null
+        }
         return synchronized(remoteSyncGate) {
             likedSongs.takeIf {
                 remoteSyncGate.isCurrent(refresh.generation) && currentOrderAccount() == refresh.account &&

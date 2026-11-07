@@ -23,6 +23,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -519,6 +521,95 @@ class UploadedSongsTest {
                 assertFailsWith<CancellationException> { old.await() }
                 repository.getLibraryUploadSongsResult(limit = null, force = false).getOrThrow()
                 assertEquals(4, scans)
+            } finally {
+                tube.close()
+                client.close()
+            }
+        }
+
+    @Test
+    fun activeUploadWaiterRetriesWhenOwnerIsCancelled() =
+        runTest {
+            var requests = 0
+            val started = CompletableDeferred<Unit>()
+            val retryStarted = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        if (requests == 1) {
+                            started.complete(Unit)
+                            awaitCancellation()
+                        }
+                        retryStarted.complete(Unit)
+                        release.await()
+                        respond(
+                            """{"contents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"contents":[${row(
+                                "upload",
+                            )}]}}]}}}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+            val repository = YouTubeRepository(tube)
+            try {
+                val owner = async { repository.getLibraryUploadSongsResult(limit = null, force = false) }
+                started.await()
+                val cancelledWaiter =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        repository.getLibraryUploadSongsResult(limit = null, force = false)
+                    }
+                cancelledWaiter.cancelAndJoin()
+                assertFailsWith<CancellationException> { cancelledWaiter.await() }
+                assertTrue(owner.isActive)
+                assertEquals(1, requests)
+                val waiter =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        repository.getLibraryUploadSongsResult(limit = null, force = false).getOrThrow()
+                    }
+                owner.cancelAndJoin()
+                assertFailsWith<CancellationException> { owner.await() }
+                retryStarted.await()
+                assertFalse(waiter.isCompleted)
+                assertEquals(2, requests)
+                release.complete(Unit)
+                assertEquals(listOf("upload"), waiter.await().map { it.id })
+                assertEquals(waiter.await(), repository.getLibraryUploadSongsResult(limit = null, force = false).getOrThrow())
+                assertEquals(2, requests)
+            } finally {
+                tube.close()
+                client.close()
+            }
+        }
+
+    @Test
+    fun cancelledUploadOwnerDoesNotRetryWaiterAfterSessionChanges() =
+        runTest {
+            var requests = 0
+            val started = CompletableDeferred<Unit>()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        started.complete(Unit)
+                        awaitCancellation()
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+            val repository = YouTubeRepository(tube)
+            try {
+                val owner = async { repository.getLibraryUploadSongsResult(limit = null, force = false) }
+                started.await()
+                val waiter =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        repository.getLibraryUploadSongsResult(limit = null, force = false)
+                    }
+                tube.authUser = "1"
+                owner.cancelAndJoin()
+                assertFailsWith<CancellationException> { waiter.await() }
+                assertEquals(1, requests)
             } finally {
                 tube.close()
                 client.close()

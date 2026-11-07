@@ -18,10 +18,12 @@ import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
 import com.russhwolf.settings.MapSettings
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -38,6 +40,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import com.russhwolf.settings.Settings as KmpSettings
@@ -78,10 +81,12 @@ class SongLikeStateTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun cancellingRefreshClearsLoadingAndReleasesJoinedCallers() =
+    fun activeLikeWaiterRetriesWhenOwnerIsCancelled() =
         runTest {
             val started = CompletableDeferred<Unit>()
             val response = CompletableDeferred<List<SongItem>>()
+            val retryStarted = CompletableDeferred<Unit>()
+            var retries = 0
             val first =
                 async {
                     SongLikeState.refreshLikesFromRemote(force = false) { onProgress ->
@@ -91,18 +96,79 @@ class SongLikeStateTest {
                     }
                 }
             started.await()
-            val second = async { SongLikeState.refreshLikesFromRemote(force = false) { error("Duplicate request") } }
+            val cancelledWaiter =
+                async(start = CoroutineStart.UNDISPATCHED) {
+                    SongLikeState.refreshLikesFromRemote(force = false) { error("Cancelled waiter retried") }
+                }
+            cancelledWaiter.cancelAndJoin()
+            assertFailsWith<CancellationException> { cancelledWaiter.await() }
+            assertTrue(first.isActive)
+            val second =
+                async(start = CoroutineStart.UNDISPATCHED) {
+                    SongLikeState.refreshLikesFromRemote(force = false) {
+                        retries++
+                        retryStarted.complete(Unit)
+                        response.await()
+                    }
+                }
             runCurrent()
             assertTrue(SongLikeState.hasPartialLikes)
             val completeSongs = async(start = CoroutineStart.UNDISPATCHED) { SongLikeState.awaitCompleteLikes() }
             runCurrent()
             first.cancelAndJoin()
             assertEquals(null, completeSongs.await())
-            assertFalse(SongLikeState.hasPartialLikes)
+            retryStarted.await()
+            assertEquals(1, retries)
+            assertTrue(SongLikeState.hasPartialLikes)
             assertTrue(SongLikeState.likedSongsForDisplay.isEmpty())
-            assertFalse(second.await())
+            assertFalse(second.isCompleted)
+            response.complete(listOf(testSong))
+            assertTrue(second.await())
+            assertEquals(listOf(testSong), SongLikeState.likedSongs)
             assertFalse(SongLikeState.isRefreshing)
+            assertTrue(SongLikeState.refreshLikesFromRemote(force = false) { error("Successful retry is fresh") })
+        }
+
+    @Test
+    fun cancelledLikeScanCanBeRetriedAutomatically() =
+        runTest {
+            assertFailsWith<CancellationException> {
+                SongLikeState.refreshLikesFromRemote(force = false) { throw CancellationException("Screen closed") }
+            }
+            assertFalse(SongLikeState.isRefreshing)
+            assertFalse(SongLikeState.hasPartialLikes)
             assertTrue(SongLikeState.refreshLikesFromRemote(force = false) { listOf(testSong) })
+            assertTrue(SongLikeState.refreshLikesFromRemote(force = false) { error("Successful retry is fresh") })
+        }
+
+    @Test
+    fun cancelledLikeOwnerDoesNotRetryWaiterAfterAccountOrSessionChanges() =
+        runTest {
+            for (changeSession in listOf(false, true)) {
+                val started = CompletableDeferred<Unit>()
+                val owner =
+                    async {
+                        SongLikeState.refreshLikesFromRemote(force = false) {
+                            started.complete(Unit)
+                            awaitCancellation()
+                        }
+                    }
+                started.await()
+                val waiter =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        SongLikeState.refreshLikesFromRemote(force = false) { error("Previous account retried") }
+                    }
+                val tube = GlobalInnerTube.instance
+                val previousAuthUser = tube.authUser
+                try {
+                    if (changeSession) tube.authUser = "1" else Settings.shared.dataSyncId = "other-account"
+                    owner.cancelAndJoin()
+                    assertFalse(waiter.await())
+                    assertFalse(SongLikeState.isRefreshing)
+                } finally {
+                    tube.authUser = previousAuthUser
+                }
+            }
         }
 
     @Test

@@ -577,32 +577,44 @@ class YouTubeRepository(
     ): Result<List<SongItem>> {
         if (limit != null) return loadLibraryUploadSongs(limit)
         val session = innerTube.sessionSnapshot()
-        val (refresh, ownsRefresh) =
-            synchronized(uploadRefreshLock) {
-                val active = uploadRefresh?.takeIf { it.session == session }
-                val age = active?.completedAt?.let { nowMs() - it }
-                if (active != null && (age == null || (!force && age in 0 until LIBRARY_REFRESH_TTL_MILLIS))) {
-                    active to false
-                } else {
-                    UploadRefresh(session).also { uploadRefresh = it } to true
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            requireCurrentSession(session)
+            val (refresh, ownsRefresh) =
+                synchronized(uploadRefreshLock) {
+                    val active = uploadRefresh?.takeIf { it.session == session }
+                    val age = active?.completedAt?.let { nowMs() - it }
+                    if (active != null && (age == null || (!force && age in 0 until LIBRARY_REFRESH_TTL_MILLIS))) {
+                        active to false
+                    } else {
+                        UploadRefresh(session).also { uploadRefresh = it } to true
+                    }
+                }
+            if (!ownsRefresh) {
+                try {
+                    return refresh.completion.await().also { requireCurrentSession(session) }
+                } catch (e: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    requireCurrentSession(session)
+                    continue
                 }
             }
-        if (!ownsRefresh) return refresh.completion.await().also { requireCurrentSession(session) }
-        try {
-            val result = loadLibraryUploadSongs(limit = null)
-            requireCurrentSession(session)
-            currentCoroutineContext().ensureActive()
-            synchronized(uploadRefreshLock) {
-                if (uploadRefresh !== refresh) throw CancellationException("Uploads changed during refresh")
-                if (result.isSuccess) refresh.completedAt = nowMs() else uploadRefresh = null
-            }
-            refresh.completion.complete(result)
-            return result
-        } finally {
-            if (!refresh.completion.isCompleted) {
-                refresh.completion.cancel()
+            try {
+                val result = loadLibraryUploadSongs(limit = null)
+                requireCurrentSession(session)
+                currentCoroutineContext().ensureActive()
                 synchronized(uploadRefreshLock) {
-                    if (uploadRefresh === refresh) uploadRefresh = null
+                    if (uploadRefresh !== refresh) throw CancellationException("Uploads changed during refresh")
+                    if (result.isSuccess) refresh.completedAt = nowMs() else uploadRefresh = null
+                }
+                refresh.completion.complete(result)
+                return result
+            } finally {
+                if (!refresh.completion.isCompleted) {
+                    synchronized(uploadRefreshLock) {
+                        if (uploadRefresh === refresh) uploadRefresh = null
+                    }
+                    refresh.completion.cancel()
                 }
             }
         }
