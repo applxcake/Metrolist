@@ -36,13 +36,25 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import platform.AVFoundation.AVKeyValueStatusLoaded
 import platform.AVFoundation.AVMediaTypeAudio
+import platform.AVFoundation.AVPlayer
+import platform.AVFoundation.AVPlayerItem
+import platform.AVFoundation.AVPlayerItemStatusFailed
+import platform.AVFoundation.AVPlayerItemStatusReadyToPlay
 import platform.AVFoundation.cancelLoading
+import platform.AVFoundation.currentTime
 import platform.AVFoundation.duration
+import platform.AVFoundation.error
+import platform.AVFoundation.pause
+import platform.AVFoundation.play
 import platform.AVFoundation.playable
+import platform.AVFoundation.replaceCurrentItemWithPlayerItem
+import platform.AVFoundation.seekToTime
+import platform.AVFoundation.status
 import platform.AVFoundation.tracksWithMediaType
 import platform.CoreFoundation.CFRunLoopRunInMode
 import platform.CoreFoundation.kCFRunLoopDefaultMode
 import platform.CoreMedia.CMTimeGetSeconds
+import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
@@ -62,17 +74,16 @@ import kotlin.time.TimeSource
 
 class IosPlaybackCacheTest {
     @Test
-    fun fragmentedSabrAacLoadsThroughTheResourceLoader() {
-        assertSabrAssetLoads(fragmentedAacFixture(), itag = 140, durationMs = 4000)
+    fun fragmentedSabrAacPlaysThroughTheResourceLoader() {
+        assertSabrPlayback(fragmentedAacFixture(), itag = 140, durationMs = 4000)
     }
 
     @Test
-    fun sabrOpusLoadsThroughTheResourceLoader() {
-        assertSabrAssetLoads(opusWebmFixture(), itag = 251, durationMs = 2000)
+    fun sabrOpusPlaysThroughTheResourceLoader() {
+        assertSabrPlayback(opusWebmFixture(), itag = 251, durationMs = 2000)
     }
 
-    // The simulator's AVPlayerItem fails with -12746 for both formats, so playback needs a real iPhone.
-    private fun assertSabrAssetLoads(
+    private fun assertSabrPlayback(
         input: ByteArray,
         itag: Int,
         durationMs: Long,
@@ -90,6 +101,7 @@ class IosPlaybackCacheTest {
                 },
             )
         val cache = IosPlaybackCache(client, scope)
+        val player = AVPlayer()
         val label = if (itag == 140) "fragmented AAC" else "remuxed Opus control"
         try {
             val capture = assertNotNull(cache.acquire(sabrAudioResource(input.size.toLong(), itag, durationMs)))
@@ -116,7 +128,45 @@ class IosPlaybackCacheTest {
                 val expectedSeconds = durationMs / 1000.0
                 val actualSeconds = CMTimeGetSeconds(asset.duration)
                 assertTrue(abs(actualSeconds - expectedSeconds) < 0.1, "$label duration is $actualSeconds")
+
+                val item = AVPlayerItem(asset = asset)
+                player.replaceCurrentItemWithPlayerItem(item)
+
+                fun checkFailure() {
+                    assertFalse(capture.failed, "$label capture failed: ${capture.failure}")
+                    assertFalse(item.status == AVPlayerItemStatusFailed, "$label player item failed: ${item.error}")
+                }
+                waitForNative("$label player item did not become readyToPlay") {
+                    checkFailure()
+                    item.status == AVPlayerItemStatusReadyToPlay
+                }
+                player.play()
+                waitForNative("$label playback clock did not advance; compare the Opus control for simulator media-service failures") {
+                    checkFailure()
+                    CMTimeGetSeconds(player.currentTime()) > 0.2
+                }
+                player.pause()
+                val target = expectedSeconds * 0.65
+                val zero = CMTimeMakeWithSeconds(0.0, 600)
+                val seekFinished = CompletableDeferred<Boolean>()
+                player.seekToTime(CMTimeMakeWithSeconds(target, 600), toleranceBefore = zero, toleranceAfter = zero) {
+                    seekFinished.complete(it)
+                }
+                waitForNative("$label seek did not finish") {
+                    checkFailure()
+                    seekFinished.isCompleted
+                }
+                assertTrue(seekFinished.getCompleted(), "$label seek was cancelled")
+                val soughtSeconds = CMTimeGetSeconds(player.currentTime())
+                assertTrue(abs(soughtSeconds - target) < 0.1, "$label seek to $target landed at $soughtSeconds")
+                player.play()
+                waitForNative("$label playback clock did not advance after seeking") {
+                    checkFailure()
+                    CMTimeGetSeconds(player.currentTime()) > soughtSeconds + 0.2
+                }
             } finally {
+                player.pause()
+                player.replaceCurrentItemWithPlayerItem(null)
                 asset.cancelLoading()
                 cache.release(capture)
             }
