@@ -190,6 +190,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 
 val LocalCaptionBarInsets = staticCompositionLocalOf { WindowInsets(0) }
+internal val DesktopTitleBarHeight = 48.dp
 
 @Composable
 fun WindowScope.CustomTitleBar(
@@ -224,7 +225,7 @@ fun WindowScope.CustomTitleBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(DesktopTitleBarHeight)
                     .background(colorScheme.surfaceContainer)
                     .windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Right))
                     .padding(horizontal = 8.dp),
@@ -285,7 +286,7 @@ fun WindowScope.CustomTitleBar(
         // In native macOS fullscreen the traffic lights are hidden by the OS, so no offset is needed there.
         val trafficLightOffset = if (UiState.isNativeFullscreen) 0.dp else 78.dp
         Row(
-            modifier = Modifier.fillMaxWidth().height(48.dp).background(colorScheme.surfaceContainer),
+            modifier = Modifier.fillMaxWidth().height(DesktopTitleBarHeight).background(colorScheme.surfaceContainer),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (trafficLightOffset > 0.dp) Spacer(Modifier.width(trafficLightOffset))
@@ -351,7 +352,7 @@ fun WindowScope.TopBarWithPlayer(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(DesktopTitleBarHeight)
                     .background(bgColor)
                     .windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Right))
                     .padding(horizontal = 8.dp),
@@ -718,7 +719,7 @@ fun WindowScope.TopBarWithPlayer(
         // Traffic lights are hidden in macOS native fullscreen — use no offset there.
         val trafficLightOffset = if (UiState.isNativeFullscreen) 0.dp else 78.dp
         Row(
-            modifier = Modifier.fillMaxWidth().height(48.dp).background(colorScheme.surfaceContainer),
+            modifier = Modifier.fillMaxWidth().height(DesktopTitleBarHeight).background(colorScheme.surfaceContainer),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (trafficLightOffset > 0.dp) Spacer(Modifier.width(trafficLightOffset))
