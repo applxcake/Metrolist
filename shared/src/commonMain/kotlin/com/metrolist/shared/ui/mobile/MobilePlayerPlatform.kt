@@ -15,6 +15,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -41,11 +42,13 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ModalBottomSheet
+import com.metrolist.shared.ui.components.ModalSheetState
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SleepTimerDialog
 import com.metrolist.shared.ui.components.TempoPitchControls
-import com.metrolist.shared.ui.equalizer.MetroEqDialog
+import com.metrolist.shared.ui.components.rememberModalSheetState
+import com.metrolist.shared.ui.equalizer.MetroEqSheet
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsMenu
 import com.metrolist.shared.ui.menu.MediaDownloadState
@@ -61,6 +64,7 @@ import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.viewmodels.LyricsUiState
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** Player platform for the shared mobile app, with menus in common code. */
@@ -168,16 +172,33 @@ internal class MobilePlayerPlatform(
         val controller = LocalPlaybackController.current
         val playbackState by controller.state.collectAsState()
         val inRoom by listenTogether.isInRoom.collectAsState()
+        val scope = rememberCoroutineScope()
+        val menuSheetState = rememberModalSheetState()
         var showEqualizer by remember { mutableStateOf(false) }
         var showTempoPitch by remember { mutableStateOf(false) }
-        PopupVisibility(visible = showEqualizer) {
-            MetroEqDialog(
-                onDismiss = {
-                    showEqualizer = false
-                    onDismiss()
-                },
+        if (showEqualizer) {
+            MetroEqSheet(
+                onDismiss = onDismiss,
+                varispeed = Settings.shared.varispeed,
                 isAudioProcessingAvailable = playbackState.isAudioProcessingAvailable,
-            )
+            ) { onBack ->
+                Column {
+                    if (!playbackState.isPitchProcessingAvailable) {
+                        Text(stringResource(Res.string.playback_pitch))
+                        Text(stringResource(Res.string.unavailable))
+                    }
+                    TempoPitchControls(
+                        speed = playbackState.playbackSpeed,
+                        pitch = playbackState.playbackPitch,
+                        onSpeedChange = controller::setPlaybackSpeed,
+                        onPitchChange = if (playbackState.isPitchProcessingAvailable) controller::setPlaybackPitch else null,
+                        speedEnabled = !inRoom,
+                        varispeed = Settings.shared.varispeed,
+                        onDone = onBack,
+                    )
+                }
+            }
+            return
         }
         PopupVisibility(visible = showTempoPitch) {
             AlertDialog(
@@ -225,7 +246,7 @@ internal class MobilePlayerPlatform(
                 )
             }
         }
-        MenuSheet(onDismiss) {
+        MenuSheet(onDismiss, sheetState = menuSheetState) {
             MediaMenuSheetContent(
                 songMediaMenuModel(
                     song = song,
@@ -253,7 +274,14 @@ internal class MobilePlayerPlatform(
                     onShowDetails = onShowSongDetails,
                     additionalActions =
                         listOfNotNull(
-                            equalizerMenuAction(onOpen = { showEqualizer = true }, showDescription = false),
+                            equalizerMenuAction(
+                                onOpen = {
+                                    scope.launch {
+                                        if (menuSheetState.hide()) showEqualizer = true
+                                    }
+                                },
+                                showDescription = false,
+                            ),
                             tempoPitchMenuAction(varispeed = Settings.shared.varispeed) { showTempoPitch = true },
                             playerSession?.takeUnless { isGuest }?.let {
                                 PlayerMenuAction(
@@ -450,8 +478,9 @@ internal class MobilePlayerPlatform(
     @Composable
     private fun MenuSheet(
         onDismiss: () -> Unit,
+        sheetState: ModalSheetState = rememberModalSheetState(),
         content: @Composable ColumnScope.() -> Unit,
-    ) = ModalBottomSheet(onDismissRequest = onDismiss, shape = ComponentShapes.BottomSheetShape) {
+    ) = ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, shape = ComponentShapes.BottomSheetShape) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
             content = content,

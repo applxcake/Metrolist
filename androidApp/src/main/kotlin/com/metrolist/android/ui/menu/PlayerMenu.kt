@@ -10,7 +10,10 @@ package com.metrolist.android.ui.menu
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -98,12 +101,15 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.targetHeight
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.TempoPitchControls
+import com.metrolist.shared.ui.components.rememberModalSheetState
 import com.metrolist.shared.ui.equalizer.MetroEqDialog
+import com.metrolist.shared.ui.equalizer.MetroEqSheet
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
 import com.metrolist.shared.ui.menu.albumNavigationMenuAction
@@ -116,6 +122,10 @@ import com.metrolist.shared.ui.menu.rememberDeleteUploadAction
 import com.metrolist.shared.ui.menu.songPrimaryActions
 import com.metrolist.shared.ui.menu.suggestToHostMenuAction
 import com.metrolist.shared.ui.menu.tempoPitchMenuAction
+import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.navigation.acceptsInput
+import com.metrolist.shared.ui.navigation.blockInput
+import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.utils.formatPlaybackSpeed
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -176,13 +186,33 @@ fun PlayerMenu(
     val currentPlaybackResource by playerConnection?.currentPlaybackResource?.collectAsState() ?: remember { mutableStateOf(null) }
 
     val addToPlaylist = LocalPlaylistAdder.current
+    val isTv = LocalIsTv.current
+    val menuSheetState = rememberModalSheetState()
     var showPlaybackSpeed by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
-    PopupVisibility(visible = showEqualizer) {
+    PopupVisibility(visible = isTv && showEqualizer) {
         MetroEqDialog(
             onDismiss = { showEqualizer = false },
             rememberProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
         )
+    }
+    if (showEqualizer && !isTv) {
+        MetroEqSheet(
+            onDismiss = onDismiss,
+            varispeed = Settings.shared.varispeed,
+            rememberProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
+        ) { onBack ->
+            TempoPitchControls(
+                speed = playbackSpeed,
+                pitch = playbackPitch,
+                onSpeedChange = onPlaybackSpeedChange,
+                onPitchChange = onPlaybackPitchChange,
+                speedEnabled = !isInListenTogetherRoom,
+                varispeed = Settings.shared.varispeed,
+                onDone = onBack,
+            )
+        }
+        return
     }
     var showVideoResolution by remember { mutableStateOf(false) }
     var downloadRefreshKey by remember { mutableIntStateOf(0) }
@@ -203,6 +233,7 @@ fun PlayerMenu(
     MediaMenuBottomSheet(
         onDismissRequest = onDismiss,
         scrollContent = false,
+        sheetState = menuSheetState,
     ) {
         if (showVideoResolution) {
             VideoResolutionPage(
@@ -216,313 +247,333 @@ fun PlayerMenu(
                 },
                 onBack = { showVideoResolution = false },
             )
-        } else if (showPlaybackSpeed) {
-            PlaybackSpeedPage(
-                speed = playbackSpeed,
-                onSpeedChange = onPlaybackSpeedChange,
-                pitch = playbackPitch,
-                onPitchChange = onPlaybackPitchChange,
-                speedEnabled = !isInListenTogetherRoom,
-                varispeed = Settings.shared.varispeed,
-                onBack = { showPlaybackSpeed = false },
-            )
         } else {
-            LazyColumn(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding =
-                    PaddingValues(
-                        bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
-                    ),
-            ) {
-                // Header: title, artist, and thumbnail
-                item {
-                    ExpressiveMediaMenuHeader(
-                        title = songTitle,
-                        subtitle = artistName,
-                        thumbnail = thumbnail,
-                        thumbnailAspectRatio = currentSong?.toSongItem()?.previewAspectRatio ?: 1f,
-                        subtitleLinks =
-                            artistLinksText(currentSong?.artists.orEmpty()) {
-                                onNavigateToArtist(it)
-                                onDismiss()
-                            },
-                    )
-                }
-
-                // Volume Section
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(28.dp),
-                        colors =
-                            CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            ),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp),
+            val motion = rememberNavigationMotion()
+            NavigationBackHandler(enabled = showPlaybackSpeed && !isTv) { showPlaybackSpeed = false }
+            AnimatedContent(
+                targetState = showPlaybackSpeed,
+                transitionSpec = { motion.transition(isPop = !targetState) },
+                label = "playerMenuTempoPitch",
+            ) { playbackSpeedPage ->
+                Box(Modifier.blockInput(!transition.acceptsInput(EnterExitState.Visible))) {
+                    if (playbackSpeedPage) {
+                        PlaybackSpeedPage(
+                            speed = playbackSpeed,
+                            onSpeedChange = onPlaybackSpeedChange,
+                            pitch = playbackPitch,
+                            onPitchChange = onPlaybackPitchChange,
+                            speedEnabled = !isInListenTogetherRoom,
+                            varispeed = Settings.shared.varispeed,
+                            onBack = { showPlaybackSpeed = false },
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding =
+                                PaddingValues(
+                                    bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
+                                ),
                         ) {
-                            Text(
-                                text = stringResource(Res.string.volume),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            // Header: title, artist, and thumbnail
+                            item {
+                                ExpressiveMediaMenuHeader(
+                                    title = songTitle,
+                                    subtitle = artistName,
+                                    thumbnail = thumbnail,
+                                    thumbnailAspectRatio = currentSong?.toSongItem()?.previewAspectRatio ?: 1f,
+                                    subtitleLinks =
+                                        artistLinksText(currentSong?.artists.orEmpty()) {
+                                            onNavigateToArtist(it)
+                                            onDismiss()
+                                        },
+                                )
+                            }
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                val percentSymbol = stringResource(Res.string.percent_symbol)
-                                val volumeLabelStyle =
-                                    MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontFeatureSettings = "tnum",
-                                    )
-                                val textMeasurer = rememberTextMeasurer()
-                                val volumeLabelWidth =
-                                    with(LocalDensity.current) {
-                                        textMeasurer
-                                            .measure(100.toString() + percentSymbol, volumeLabelStyle)
-                                            .size.width
-                                            .toDp()
-                                    }
-                                val sliderState = rememberSliderState(value = volume)
-                                sliderState.value = volume
-                                Slider(
-                                    state = sliderState,
-                                    onValueChange = onVolumeChange,
-                                    modifier = Modifier.weight(1f),
+                            // Volume Section
+                            item {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(28.dp),
                                     colors =
-                                        SliderDefaults.colors(
-                                            thumbColor = MaterialTheme.colorScheme.primary,
-                                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                                            inactiveTrackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                                        CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        ),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(20.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(Res.string.volume),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            val percentSymbol = stringResource(Res.string.percent_symbol)
+                                            val volumeLabelStyle =
+                                                MaterialTheme.typography.labelLarge.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontFeatureSettings = "tnum",
+                                                )
+                                            val textMeasurer = rememberTextMeasurer()
+                                            val volumeLabelWidth =
+                                                with(LocalDensity.current) {
+                                                    textMeasurer
+                                                        .measure(100.toString() + percentSymbol, volumeLabelStyle)
+                                                        .size.width
+                                                        .toDp()
+                                                }
+                                            val sliderState = rememberSliderState(value = volume)
+                                            sliderState.value = volume
+                                            Slider(
+                                                state = sliderState,
+                                                onValueChange = onVolumeChange,
+                                                modifier = Modifier.weight(1f),
+                                                colors =
+                                                    SliderDefaults.colors(
+                                                        thumbColor = MaterialTheme.colorScheme.primary,
+                                                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                                                        inactiveTrackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                                                    ),
+                                            )
+
+                                            Text(
+                                                text = (volume.coerceIn(0f, 1f) * 100).roundToInt().toString() + percentSymbol,
+                                                modifier = Modifier.width(volumeLabelWidth),
+                                                style = volumeLabelStyle,
+                                                textAlign = TextAlign.End,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Action row: Start Radio, Add to Playlist, Share
+                            item {
+                                PlayerMenuPrimaryActions(
+                                    actions =
+                                        songPrimaryActions(
+                                            onDismiss = onDismiss,
+                                            isGuest = isGuest,
+                                            onStartRadio = currentSong?.let { song -> { playerViewModel.startRadio(song.toSongItem()) } },
+                                            onAddToPlaylist = {
+                                                currentSong?.toSongItem()?.let { song ->
+                                                    addToPlaylist(listOf(song))
+                                                    onDismiss()
+                                                }
+                                            },
+                                            onShare = playerViewModel::shareSong,
+                                            onAltShare = { playerViewModel.copySongLink(true) },
                                         ),
                                 )
+                            }
 
-                                Text(
-                                    text = (volume.coerceIn(0f, 1f) * 100).roundToInt().toString() + percentSymbol,
-                                    modifier = Modifier.width(volumeLabelWidth),
-                                    style = volumeLabelStyle,
-                                    textAlign = TextAlign.End,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            if (isGuest) {
+                                item {
+                                    PlayerMenuActionGroup(
+                                        actions =
+                                            listOf(
+                                                suggestToHostMenuAction(onDismiss) {
+                                                    currentSong?.toSongItem()?.let { AndroidListenTogetherManager.suggestTrack(it) }
+                                                    Toast.makeText(context, suggestedToHostText, Toast.LENGTH_SHORT).show()
+                                                },
+                                            ),
+                                    )
+                                }
+                            }
+
+                            deleteUploadAction?.let { action ->
+                                item { PlayerMenuActionGroup(actions = listOf(action)) }
+                            }
+
+                            // View Artist, View Album, Song Details
+                            item {
+                                PlayerMenuActionGroup(
+                                    actions =
+                                        buildList {
+                                            artistAction?.let(::add)
+                                            albumNavigationMenuAction(
+                                                onDismiss,
+                                                currentSong?.albumId?.let { albumId -> { onNavigateToAlbum(albumId) } },
+                                                currentSong?.album?.takeIf { it.isNotBlank() },
+                                            )?.let(::add)
+                                            add(
+                                                PlayerMenuAction(
+                                                    icon = MetrolistIcons.Outlined.Info,
+                                                    title = stringResource(Res.string.song_details),
+                                                    onClick = onShowSongDetails,
+                                                ),
+                                            )
+                                        },
+                                )
+                            }
+
+                            if (uiState.isVideoModeActive && !isInListenTogetherRoom) {
+                                item {
+                                    PlayerMenuActionGroup(
+                                        actions =
+                                            listOf(
+                                                PlayerMenuAction(
+                                                    icon = MetrolistIcons.Outlined.Tune,
+                                                    title = stringResource(Res.string.music_video_resolution),
+                                                    description = stringResource(Res.string.music_video_resolution_desc),
+                                                    onClick = { showVideoResolution = true },
+                                                ),
+                                            ),
+                                    )
+                                }
+                            }
+
+                            // Download/Remove Download
+                            item {
+                                PlayerMenuActionGroup(
+                                    actions =
+                                        buildList {
+                                            add(
+                                                PlayerMenuAction(
+                                                    icon =
+                                                        if (isDownloaded) {
+                                                            MetrolistIcons.Outlined.OfflinePin
+                                                        } else {
+                                                            MetrolistIcons.Outlined.Download
+                                                        },
+                                                    title =
+                                                        stringResource(
+                                                            if (isDownloaded) Res.string.remove_download else Res.string.action_download,
+                                                        ),
+                                                    onClick = {
+                                                        val song = currentSong?.toSongItem()
+                                                        if (song != null) {
+                                                            if (isDownloaded) {
+                                                                coroutineScope.launch {
+                                                                    val removed = audioCacheManager.removeDownload(song.id)
+                                                                    Toast
+                                                                        .makeText(
+                                                                            context,
+                                                                            getString(
+                                                                                if (removed) {
+                                                                                    Res.string.removed_download
+                                                                                } else {
+                                                                                    Res.string.download_not_found
+                                                                                },
+                                                                            ),
+                                                                            Toast.LENGTH_SHORT,
+                                                                        ).show()
+                                                                    downloadRefreshKey++
+                                                                    onDismiss()
+                                                                }
+                                                            } else {
+                                                                requireDownloadNotifications {
+                                                                    coroutineScope.launch {
+                                                                        val ok = downloadManager.download(song)
+                                                                        Toast
+                                                                            .makeText(
+                                                                                context,
+                                                                                if (ok) {
+                                                                                    getString(
+                                                                                        Res.string.queued_song,
+                                                                                        song.title,
+                                                                                    )
+                                                                                } else {
+                                                                                    getString(Res.string.could_not_queue_download)
+                                                                                },
+                                                                                Toast.LENGTH_SHORT,
+                                                                            ).show()
+                                                                        if (ok) downloadRefreshKey++
+                                                                    }
+                                                                }
+                                                                onDismiss()
+                                                            }
+                                                        }
+                                                    },
+                                                ),
+                                            )
+                                            dislikeMenuAction(
+                                                isDisliked,
+                                                onDismiss,
+                                                onDislike = {
+                                                    playerViewModel.toggleDislikeCurrentSong()
+                                                    Toast
+                                                        .makeText(
+                                                            context,
+                                                            if (isDisliked) removedDislikeText else dislikedText,
+                                                            Toast.LENGTH_SHORT,
+                                                        ).show()
+                                                },
+                                            )?.let(::add)
+                                            blockArtistMenuAction(
+                                                onDismiss,
+                                                onBlockArtist =
+                                                    firstArtistId?.let {
+                                                        {
+                                                            playerViewModel.blockCurrentArtist()
+                                                            Toast.makeText(context, blockedArtistText, Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    },
+                                                description = artistName,
+                                            )?.let(::add)
+                                        },
+                                )
+                            }
+
+                            if (Settings.shared.listenTogetherEnabled) {
+                                item {
+                                    PlayerMenuActionGroup(
+                                        actions =
+                                            listOf(
+                                                PlayerMenuAction(
+                                                    icon = MetrolistIcons.Default.Groups,
+                                                    title = stringResource(Res.string.listen_together),
+                                                    onClick = {
+                                                        onDismiss()
+                                                        onNavigateToListenTogether()
+                                                    },
+                                                ),
+                                            ),
+                                    )
+                                }
+                            }
+
+                            item {
+                                PlayerMenuActionGroup(
+                                    actions =
+                                        listOfNotNull(
+                                            equalizerMenuAction(onOpen = {
+                                                if (isTv) {
+                                                    showEqualizer = true
+                                                } else {
+                                                    coroutineScope.launch {
+                                                        if (menuSheetState.hide()) showEqualizer = true
+                                                    }
+                                                }
+                                            }),
+                                            PlayerMenuAction(
+                                                icon = MetrolistIcons.Outlined.Equalizer,
+                                                title = stringResource(Res.string.system_equalizer),
+                                                onClick = {
+                                                    if (!launchSystemEqualizer(context, playerConnection?.audioSessionId ?: 0) {
+                                                            systemEqualizerLauncher.launch(it)
+                                                        }
+                                                    ) {
+                                                        Toast.makeText(context, systemEqualizerUnavailable, Toast.LENGTH_SHORT).show()
+                                                    }
+                                                },
+                                            ),
+                                            tempoPitchMenuAction(Settings.shared.varispeed) { showPlaybackSpeed = true },
+                                        ),
                                 )
                             }
                         }
                     }
-                }
-
-                // Action row: Start Radio, Add to Playlist, Share
-                item {
-                    PlayerMenuPrimaryActions(
-                        actions =
-                            songPrimaryActions(
-                                onDismiss = onDismiss,
-                                isGuest = isGuest,
-                                onStartRadio = currentSong?.let { song -> { playerViewModel.startRadio(song.toSongItem()) } },
-                                onAddToPlaylist = {
-                                    currentSong?.toSongItem()?.let { song ->
-                                        addToPlaylist(listOf(song))
-                                        onDismiss()
-                                    }
-                                },
-                                onShare = playerViewModel::shareSong,
-                                onAltShare = { playerViewModel.copySongLink(true) },
-                            ),
-                    )
-                }
-
-                if (isGuest) {
-                    item {
-                        PlayerMenuActionGroup(
-                            actions =
-                                listOf(
-                                    suggestToHostMenuAction(onDismiss) {
-                                        currentSong?.toSongItem()?.let { AndroidListenTogetherManager.suggestTrack(it) }
-                                        Toast.makeText(context, suggestedToHostText, Toast.LENGTH_SHORT).show()
-                                    },
-                                ),
-                        )
-                    }
-                }
-
-                deleteUploadAction?.let { action ->
-                    item { PlayerMenuActionGroup(actions = listOf(action)) }
-                }
-
-                // View Artist, View Album, Song Details
-                item {
-                    PlayerMenuActionGroup(
-                        actions =
-                            buildList {
-                                artistAction?.let(::add)
-                                albumNavigationMenuAction(
-                                    onDismiss,
-                                    currentSong?.albumId?.let { albumId -> { onNavigateToAlbum(albumId) } },
-                                    currentSong?.album?.takeIf { it.isNotBlank() },
-                                )?.let(::add)
-                                add(
-                                    PlayerMenuAction(
-                                        icon = MetrolistIcons.Outlined.Info,
-                                        title = stringResource(Res.string.song_details),
-                                        onClick = onShowSongDetails,
-                                    ),
-                                )
-                            },
-                    )
-                }
-
-                if (uiState.isVideoModeActive && !isInListenTogetherRoom) {
-                    item {
-                        PlayerMenuActionGroup(
-                            actions =
-                                listOf(
-                                    PlayerMenuAction(
-                                        icon = MetrolistIcons.Outlined.Tune,
-                                        title = stringResource(Res.string.music_video_resolution),
-                                        description = stringResource(Res.string.music_video_resolution_desc),
-                                        onClick = { showVideoResolution = true },
-                                    ),
-                                ),
-                        )
-                    }
-                }
-
-                // Download/Remove Download
-                item {
-                    PlayerMenuActionGroup(
-                        actions =
-                            buildList {
-                                add(
-                                    PlayerMenuAction(
-                                        icon =
-                                            if (isDownloaded) {
-                                                MetrolistIcons.Outlined.OfflinePin
-                                            } else {
-                                                MetrolistIcons.Outlined.Download
-                                            },
-                                        title =
-                                            stringResource(
-                                                if (isDownloaded) Res.string.remove_download else Res.string.action_download,
-                                            ),
-                                        onClick = {
-                                            val song = currentSong?.toSongItem()
-                                            if (song != null) {
-                                                if (isDownloaded) {
-                                                    coroutineScope.launch {
-                                                        val removed = audioCacheManager.removeDownload(song.id)
-                                                        Toast
-                                                            .makeText(
-                                                                context,
-                                                                getString(
-                                                                    if (removed) {
-                                                                        Res.string.removed_download
-                                                                    } else {
-                                                                        Res.string.download_not_found
-                                                                    },
-                                                                ),
-                                                                Toast.LENGTH_SHORT,
-                                                            ).show()
-                                                        downloadRefreshKey++
-                                                        onDismiss()
-                                                    }
-                                                } else {
-                                                    requireDownloadNotifications {
-                                                        coroutineScope.launch {
-                                                            val ok = downloadManager.download(song)
-                                                            Toast
-                                                                .makeText(
-                                                                    context,
-                                                                    if (ok) {
-                                                                        getString(
-                                                                            Res.string.queued_song,
-                                                                            song.title,
-                                                                        )
-                                                                    } else {
-                                                                        getString(Res.string.could_not_queue_download)
-                                                                    },
-                                                                    Toast.LENGTH_SHORT,
-                                                                ).show()
-                                                            if (ok) downloadRefreshKey++
-                                                        }
-                                                    }
-                                                    onDismiss()
-                                                }
-                                            }
-                                        },
-                                    ),
-                                )
-                                dislikeMenuAction(
-                                    isDisliked,
-                                    onDismiss,
-                                    onDislike = {
-                                        playerViewModel.toggleDislikeCurrentSong()
-                                        Toast
-                                            .makeText(
-                                                context,
-                                                if (isDisliked) removedDislikeText else dislikedText,
-                                                Toast.LENGTH_SHORT,
-                                            ).show()
-                                    },
-                                )?.let(::add)
-                                blockArtistMenuAction(
-                                    onDismiss,
-                                    onBlockArtist =
-                                        firstArtistId?.let {
-                                            {
-                                                playerViewModel.blockCurrentArtist()
-                                                Toast.makeText(context, blockedArtistText, Toast.LENGTH_SHORT).show()
-                                            }
-                                        },
-                                    description = artistName,
-                                )?.let(::add)
-                            },
-                    )
-                }
-
-                if (Settings.shared.listenTogetherEnabled) {
-                    item {
-                        PlayerMenuActionGroup(
-                            actions =
-                                listOf(
-                                    PlayerMenuAction(
-                                        icon = MetrolistIcons.Default.Groups,
-                                        title = stringResource(Res.string.listen_together),
-                                        onClick = {
-                                            onDismiss()
-                                            onNavigateToListenTogether()
-                                        },
-                                    ),
-                                ),
-                        )
-                    }
-                }
-
-                item {
-                    PlayerMenuActionGroup(
-                        actions =
-                            listOfNotNull(
-                                equalizerMenuAction(onOpen = { showEqualizer = true }),
-                                PlayerMenuAction(
-                                    icon = MetrolistIcons.Outlined.Equalizer,
-                                    title = stringResource(Res.string.system_equalizer),
-                                    onClick = {
-                                        if (!launchSystemEqualizer(context, playerConnection?.audioSessionId ?: 0) {
-                                                systemEqualizerLauncher.launch(it)
-                                            }
-                                        ) {
-                                            Toast.makeText(context, systemEqualizerUnavailable, Toast.LENGTH_SHORT).show()
-                                        }
-                                    },
-                                ),
-                                tempoPitchMenuAction(Settings.shared.varispeed) { showPlaybackSpeed = true },
-                            ),
-                    )
                 }
             }
         }
