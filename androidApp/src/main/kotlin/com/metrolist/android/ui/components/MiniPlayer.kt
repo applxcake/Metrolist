@@ -362,12 +362,21 @@ fun MiniPlayer(
                 active = miniPlayerActive,
                 onTogglePlay = {
                     hapticManager.perform(HapticEvent.PRESS)
-                    if (isListenTogetherGuest) playerConnection.setVolume(if (volume > 0.01f) 0f else 1f)
-                    else playerConnection.togglePlayPause()
+                    if (isListenTogetherGuest) {
+                        playerConnection.setVolume(if (volume > 0.01f) 0f else 1f)
+                    } else {
+                        playerConnection.togglePlayPause()
+                    }
                 },
-                onSkipNext = { hapticManager.perform(HapticEvent.PRESS); playerConnection.skipToNext() },
+                onSkipNext = {
+                    hapticManager.perform(HapticEvent.PRESS)
+                    playerConnection.skipToNext()
+                },
                 onSkipPrevious = { playerConnection.skipToPrevious() },
-                onExpand = { hapticManager.perform(HapticEvent.PRESS); onExpand() },
+                onExpand = {
+                    hapticManager.perform(HapticEvent.PRESS)
+                    onExpand()
+                },
                 canSkipNext = canSkipNext && !isListenTogetherGuest,
                 canSkipPrevious = canSkipPrevious && !isListenTogetherGuest,
                 playbackEnabled = true,

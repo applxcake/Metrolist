@@ -46,6 +46,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -81,6 +84,7 @@ import com.metrolist.shared.generated.resources.subtitles
 import com.metrolist.shared.generated.resources.video_viewer
 import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
@@ -89,10 +93,6 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import java.text.NumberFormat
 import java.util.Locale
-import com.metrolist.shared.settings.PlayerBackgroundStyle
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 
 @Composable
 actual fun PlayerConnectedButtonGroup(
@@ -340,7 +340,8 @@ actual fun PlayerConnectedButtonGroup(
                         .onSizeChanged { measuredWidth = it.width }
                         .then(if (sectioned) Modifier else Modifier.weight(1f, fill = false))
                         .graphicsLayer {
-                            blendMode = if (playerBackground != PlayerBackgroundStyle.SOLID && darkTheme) BlendMode.Screen else BlendMode.SrcOver
+                            blendMode =
+                                if (playerBackground != PlayerBackgroundStyle.SOLID && darkTheme) BlendMode.Screen else BlendMode.SrcOver
                             compositingStrategy = CompositingStrategy.Offscreen
                         },
             ) {
@@ -376,9 +377,13 @@ actual fun PlayerConnectedButtonGroup(
                                                 ButtonGroupDefaults.connectedMiddleButtonShapes()
                                             }
                                         }.withStaticCorners(),
-                                    colors = FilledTonalToggleButtonDefaults.colors(
-                                        containerColor = filledTonalToggleButtonDefaults.containerColor.copy(alpha = if (darkTheme) 0.5f else 1f)
-                                    ),
+                                    colors =
+                                        FilledTonalToggleButtonDefaults.colors(
+                                            containerColor =
+                                                filledTonalToggleButtonDefaults.containerColor.copy(
+                                                    alpha = if (darkTheme) 0.5f else 1f,
+                                                ),
+                                        ),
                                     contentPadding = PaddingValues(horizontal = if (action.text != null) 8.dp else 0.dp),
                                     modifier =
                                         Modifier

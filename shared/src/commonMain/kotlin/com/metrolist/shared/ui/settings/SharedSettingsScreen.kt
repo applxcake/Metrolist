@@ -1254,6 +1254,7 @@ private fun SettingsItemRow(
         }
     }
 }
+
 @Composable
 private fun NavigationPaneItem(
     page: SettingsPageRegistration,
