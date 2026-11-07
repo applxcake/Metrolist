@@ -117,8 +117,6 @@ internal fun PlayerBottomControls(
     isFullscreen: Boolean = false,
     onDeviceConnectClick: (() -> Unit)? = null,
     isDeviceConnectActive: Boolean = false,
-    onOpenCast: () -> Unit,
-    isCasting: Boolean,
     modifier: Modifier = Modifier,
     isListenTogetherGuest: Boolean = false,
     controlHeight: Dp = QueuePeekHeight,
@@ -127,7 +125,6 @@ internal fun PlayerBottomControls(
 ) {
     val hapticManager = rememberMetrolistHaptics()
     val playerConnection = LocalPlayerSession.current
-    val platform = LocalPlayerPlatform.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
     val playerBackground = Settings.shared.playerBackgroundStyle
@@ -228,17 +225,6 @@ internal fun PlayerBottomControls(
                         ?.takeIf { sleepTimerState.isActive }
                         ?.let(::formatSleepTimerRemaining),
                 sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
-                onCastClick =
-                    onOpenCast
-                        .takeIf {
-                            !isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible
-                        }?.let { openCast ->
-                            {
-                                hapticManager.perform(HapticEvent.PRESS)
-                                openCast()
-                            }
-                        },
-                isCasting = isCasting,
                 onDeviceConnectClick = onDeviceConnectClick,
                 isDeviceConnectActive = isDeviceConnectActive,
                 touchTarget = touchTarget,
