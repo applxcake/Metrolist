@@ -36,6 +36,90 @@ import kotlin.test.assertTrue
 
 class IosPitchAudioUnitTest {
     @Test
+    fun unityPitchReadsExactlyOneCycleWithoutPaddingOrLatencyPreroll() {
+        for ((channels, planar) in listOf(1 to false, 2 to false, 2 to true)) {
+            memScoped {
+                val maxFrames = 4474
+                val bufferCount = if (planar) channels else 1
+                val format = alloc<AudioStreamBasicDescription>()
+                format.mSampleRate = 48_000.0
+                format.mFormatID = kAudioFormatLinearPCM
+                format.mFormatFlags =
+                    kAudioFormatFlagIsFloat or kAudioFormatFlagIsPacked or (if (planar) kAudioFormatFlagIsNonInterleaved else 0u)
+                format.mBytesPerPacket = (Float.SIZE_BYTES * if (planar) 1 else channels).toUInt()
+                format.mFramesPerPacket = 1u
+                format.mBytesPerFrame = format.mBytesPerPacket
+                format.mChannelsPerFrame = channels.toUInt()
+                format.mBitsPerChannel = 32u
+                format.mReserved = 0u
+                val sourceData = List(bufferCount) { allocArray<FloatVar>(maxFrames * if (planar) 1 else channels) }
+                var position = 0
+                var cycleFrames = 0
+                var availableFrames = 0
+                var calls = 0
+                var endOfStream = false
+                val unit =
+                    assertNotNull(
+                        IosPitchAudioUnit.create(format.ptr, maxFrames) { requested, buffers, count, flags ->
+                            assertEquals(cycleFrames, requested)
+                            assertEquals(1, ++calls, "Unity pitch must not pull more source in the same cycle")
+                            repeat(bufferCount) { index ->
+                                buffers.pointed.mBuffers[index].apply {
+                                    mNumberChannels = (if (planar) 1 else channels).toUInt()
+                                    mData = sourceData[index]
+                                    mDataByteSize = (availableFrames * mNumberChannels.toInt() * Float.SIZE_BYTES).toUInt()
+                                    repeat(availableFrames) { frame ->
+                                        repeat(mNumberChannels.toInt()) { channel ->
+                                            val absoluteChannel = if (planar) index else channel
+                                            sourceData[index][frame * mNumberChannels.toInt() + channel] =
+                                                (position + frame + 1 + absoluteChannel * 100_000).toFloat()
+                                        }
+                                    }
+                                }
+                            }
+                            count.pointed.value = availableFrames.toLong()
+                            flags.pointed.value = if (endOfStream) kMTAudioProcessingTapFlag_EndOfStream else 0u
+                            position += availableFrames
+                            0
+                        },
+                    )
+                try {
+                    val buffers =
+                        allocArray<ByteVar>(
+                            sizeOf<AudioBufferList>() + sizeOf<AudioBuffer>() * (bufferCount - 1),
+                        ).reinterpret<AudioBufferList>()
+                    buffers.pointed.mNumberBuffers = bufferCount.toUInt()
+                    val count = alloc<CMItemCountVar>()
+                    val flags = alloc<MTAudioProcessingTapFlagsVar>()
+                    // Include varying conversion cycles, temporary exhaustion and a short final cycle.
+                    for (available in listOf(4474, 4473, 4474, 0, 4473, 73)) {
+                        cycleFrames = if (available == 4473) 4473 else maxFrames
+                        availableFrames = available
+                        endOfStream = available == 73
+                        calls = 0
+                        val start = position
+                        assertEquals(0, unit.render(cycleFrames, buffers, 1f, count.ptr, flags.ptr))
+                        assertEquals(1, calls)
+                        assertEquals(available.toLong(), count.value)
+                        assertEquals(if (endOfStream) kMTAudioProcessingTapFlag_EndOfStream else 0u, flags.value)
+                        repeat(channels) { channel ->
+                            val data = assertNotNull(buffers.pointed.mBuffers[if (planar) channel else 0].mData).reinterpret<FloatVar>()
+                            repeat(available) { frame ->
+                                assertEquals(
+                                    (start + frame + 1 + channel * 100_000).toFloat(),
+                                    data[if (planar) frame else frame * channels + channel],
+                                )
+                            }
+                        }
+                    }
+                } finally {
+                    unit.close()
+                }
+            }
+        }
+    }
+
+    @Test
     fun shortReadsPreserveEverySourceFrameAndOnlyPadAtEofOrNoProgress() {
         for ((channels, planar) in listOf(1 to false, 2 to false, 2 to true)) {
             memScoped {
@@ -234,6 +318,28 @@ class IosPitchAudioUnitTest {
                                 abs(frequency - (440 + channel * 220) * ratio) < 15,
                                 "frequency=$frequency, pitch=$ratio, channel=$channel",
                             )
+                        }
+                    }
+                    // Re-enter the same pitch after bypass and compare with an explicitly reset unit.
+                    val firstPitchedBlock = Array(channels) { FloatArray(maxFrames) }
+                    var expectedSourcePosition = 0
+                    repeat(2) { pass ->
+                        sourcePosition = 0
+                        assertEquals(0, unit.render(maxFrames, buffers, 1f, count.ptr, flags.ptr))
+                        if (pass == 0) assertEquals(0, unit.reset())
+                        assertEquals(0, unit.render(maxFrames, buffers, 0.5f, count.ptr, flags.ptr))
+                        assertEquals(maxFrames.toLong(), count.value)
+                        if (pass == 0) expectedSourcePosition = sourcePosition else assertEquals(expectedSourcePosition, sourcePosition)
+                        repeat(channels) { channel ->
+                            val data = assertNotNull(buffers.pointed.mBuffers[if (planar) channel else 0].mData).reinterpret<FloatVar>()
+                            repeat(maxFrames) { frame ->
+                                val sample = data[if (planar) frame else frame * channels + channel]
+                                if (pass == 0) {
+                                    firstPitchedBlock[channel][frame] = sample
+                                } else {
+                                    assertEquals(firstPitchedBlock[channel][frame], sample, "Re-enabled pitch must discard old AU state")
+                                }
+                            }
                         }
                     }
                     assertEquals(0, unit.reset())

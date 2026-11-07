@@ -103,6 +103,7 @@ internal class IosPitchAudioUnit private constructor(
     private var sourceEnded = false
     private var sourceFlags = 0u
     private var pitch = Float.NaN
+    private var needsReset = false
 
     fun reset(): Int {
         renderTime = 0L
@@ -111,7 +112,9 @@ internal class IosPitchAudioUnit private constructor(
         outputFrames = 0L
         sourceEnded = false
         sourceFlags = 0u
-        return AudioUnitReset(unit, kAudioUnitScope_Global, 0u)
+        val status = AudioUnitReset(unit, kAudioUnitScope_Global, 0u)
+        needsReset = status != 0
+        return status
     }
 
     fun render(
@@ -122,6 +125,15 @@ internal class IosPitchAudioUnit private constructor(
         flagsOut: CPointer<MTAudioProcessingTapFlagsVar>,
     ): Int {
         if (frames !in 1..maxFrames || buffers.pointed.mNumberBuffers.toInt() != bufferCount) return -50
+        if (pitchRatio == 1f) {
+            needsReset = true
+            return readSource(frames, buffers, framesOut, flagsOut)
+        }
+        if (needsReset) {
+            // Discard buffered audio from before bypass, including a previous EOF or seek.
+            val status = reset()
+            if (status != 0) return status
+        }
         if (pitch != pitchRatio) {
             val status =
                 AudioUnitSetParameter(
