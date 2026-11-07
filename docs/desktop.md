@@ -6,6 +6,8 @@ On Linux, automatic audio output selection tries ALSA `default` mixers first, th
 
 For audible microcuts, export the playback event log immediately after a gap. The desktop renderer records an empty output buffer between writes, the actual buffer size and duration, time since the last write, device running state and render-thread priority. Startup, pause, seek flush and end-of-track drain do not count as underruns. Repeated underruns are counted with at most one log entry per second. These records can identify output starvation; they do not establish whether the decoder, network, JVM scheduling or audio driver caused it.
 
+After a track ends, seeking keeps playback paused at the selected position. Play resumes there, or restarts from zero when the position is at the end. Repeat modes and queue advancement still use the normal EOF event.
+
 Inline search history supports arrow-key selection, Enter to submit and Delete to remove the selected entry. Inline search is disabled and its history hidden while the expanded player covers it; the search shortcut remains available for opening floating search over the player.
 
 Settings fades and scales in and out like the shortcuts overlay, remaining mounted until its exit transition finishes. Its dismissible scrim is a sibling of the settings card, so Space typed in search cannot bubble to the scrim's click handler. Check typing multiword queries, moving the caret with Left/Right, opening, closing with Escape, the close button and the scrim, and reopening during the exit transition.

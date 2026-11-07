@@ -39,6 +39,44 @@ import kotlin.test.assertTrue
 
 class MusicPlayerRestoreTest {
     @Test
+    fun endedTrackPublishesTheSeekPositionAndResumesPlayback() =
+        runBlocking {
+            val file = Files.createTempFile("metrolist-ended-track", ".wav")
+            val output = TestPlaybackLine(automatic = true)
+            val player = MusicPlayer(rendererFactory = { rate, channels -> AudioRenderer(rate, channels, output.line) })
+            val completions = Channel<Long>(Channel.UNLIMITED)
+            val observer = launch(start = CoroutineStart.UNDISPATCHED) { player.onEOFPlaybackInstance.collect(completions::send) }
+            try {
+                Files.write(file, silentWav())
+                val song = SongItem("ended", "Ended", null, emptyList(), null)
+                player.play(song, resource(song.id, file.toString()))
+                val instanceId = player.currentPlaybackInstanceId
+                assertEquals(instanceId, withTimeout(5_000L) { completions.receive() })
+                withTimeout(5_000L) { player.isPlaying.first { !it } }
+                assertFalse(player.wantsPlayback)
+
+                output.automatic = false
+                player.seekTo(500L)
+                withTimeout(5_000L) { player.currentPosition.first { it == 500L } }
+                assertEquals(500L, player.currentPlaybackPositionMs())
+                assertFalse(player.wantsPlayback)
+                player.resume()
+                output.advanceUntil(8_800L)
+                withTimeout(5_000L) { player.isPlaying.first { it } }
+                assertEquals(600L, player.currentPlaybackPositionMs())
+                assertEquals(instanceId, player.currentPlaybackInstanceId)
+                assertTrue(player.wantsPlayback)
+                assertTrue(completions.tryReceive().isFailure)
+                output.automatic = true
+                assertEquals(instanceId, withTimeout(5_000L) { completions.receive() })
+            } finally {
+                observer.cancel()
+                player.release()
+                Files.deleteIfExists(file)
+            }
+        }
+
+    @Test
     fun trackReplacementPreservesPausedIntentWithoutStartingAudio() {
         val file = Files.createTempFile("metrolist-paused-skip", ".wav")
         val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
