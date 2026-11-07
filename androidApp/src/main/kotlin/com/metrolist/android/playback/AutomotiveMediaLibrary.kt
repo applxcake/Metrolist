@@ -41,11 +41,16 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -244,6 +249,16 @@ internal data class AutomotiveLikedQueueSource(
     val signedOut: Boolean,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun Flow<AutomotiveLikedQueueSource>.withLegacyLikes(loadLegacy: () -> Flow<List<SongItem>>): Flow<AutomotiveLikedQueueSource> =
+    flatMapLatest { source ->
+        if (source.likes.isEmpty() && source.signedOut) {
+            loadLegacy().map { source.copy(likes = it) }
+        } else {
+            flowOf(source)
+        }
+    }
+
 internal fun invalidateLikedQueueContexts(
     queues: MutableMap<String, AutomotiveSongQueue>,
     likedContexts: MutableMap<String, AutomotiveSongQueue>,
@@ -350,17 +365,15 @@ internal class AutomotiveMediaLibrary(
         combine(
             SongLikeState.likedSongsFlow,
             snapshotFlow { Settings.shared.likedSongsOrderAccount to signedOutLocalLibrary },
-            database.dao().likedSongsByCreateDateAsc(),
-        ) { liked, identity, legacy ->
-            AutomotiveLikedQueueSource(
-                automotiveLikedSongs(liked, identity.second) { legacy.map { it.toSongItem() } }.let(::filterSongs),
-                identity.first,
-                identity.second,
-            )
-        }.distinctUntilChanged().collect { source ->
-            invalidateChangedLikeQueues()
-            onChanged(source.likes.size + if (source.likes.isNotEmpty()) 1 else 0)
-        }
+        ) { liked, identity -> AutomotiveLikedQueueSource(liked, identity.first, identity.second) }
+            .withLegacyLikes {
+                database.dao().likedSongsByCreateDateAsc().map { legacy -> legacy.map { it.toSongItem() } }
+            }.map { source -> source.copy(likes = filterSongs(source.likes)) }
+            .distinctUntilChanged()
+            .collect { source ->
+                invalidateChangedLikeQueues()
+                onChanged(source.likes.size + if (source.likes.isNotEmpty()) 1 else 0)
+            }
     }
 
     private fun invalidateChangedLikeQueues() {

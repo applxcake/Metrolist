@@ -66,6 +66,14 @@ class QueueDurationHydrationTest {
                     assertEquals(listOf(183L, 245L, 183L), restored.items.value.map { SongMetadataState.apply(it).duration })
                     assertEquals(1, restored.currentIndex.value)
                 }
+                dao.update(SongEntity("later", "Later", duration = 0))
+                withTimeout(5_000) {
+                    SongMetadataState.revision.first { SongMetadataState.apply(later).duration == null }
+                }
+                dao.delete(SongEntity("cached", "Stored title"))
+                withTimeout(5_000) {
+                    SongMetadataState.revision.first { SongMetadataState.apply(cached).duration == null }
+                }
                 job.cancelAndJoin()
                 assertNull(SongMetadataState.apply(cached).duration)
                 assertEquals("Embedded", SongMetadataState.apply(cached.copy(customTitle = "Embedded")).title)
