@@ -3,21 +3,26 @@ package com.metrolist.shared.ui.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.savedstate.compose.serialization.serializers.MutableStateSerializer
+import androidx.savedstate.compose.serialization.serializers.SnapshotStateListSerializer
 import androidx.savedstate.serialization.SavedStateConfiguration
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.modules.SerializersModule
@@ -111,20 +116,32 @@ fun rememberNavigationState(
                 *if (key == startRoute && initialDestination != key) arrayOf(key, initialDestination) else arrayOf(key),
             )
         }
+    val forwardRoutes =
+        rememberSerializable(startRoute, topLevelRoutes, serializer = SnapshotStateListSerializer(ForwardRoute.serializer())) {
+            mutableStateListOf<ForwardRoute>()
+        }
 
     return remember(startRoute, topLevelRoutes) {
         NavigationState(
             startRoute = startRoute,
             topLevelRoute = topLevelRoute,
             backStacks = backStacks,
+            forwardRoutes = forwardRoutes,
         )
     }
 }
+
+@Serializable
+data class ForwardRoute(
+    val topLevelRoute: Screen,
+    val route: Screen,
+)
 
 class NavigationState(
     startRoute: Screen,
     topLevelRoute: MutableState<Screen>,
     val backStacks: Map<Screen, NavBackStack<NavKey>>,
+    internal val forwardRoutes: SnapshotStateList<ForwardRoute> = mutableStateListOf(),
 ) {
     val containers = NavigationContainerState()
     var startRoute: Screen by mutableStateOf(startRoute)
@@ -135,13 +152,22 @@ class NavigationState(
 
     val stacksInUse: List<Screen>
         get() = if (topLevelRoute == startRoute) listOf(startRoute) else listOf(startRoute, topLevelRoute)
+
+    internal fun retainedRoutes(root: Screen): List<NavKey> {
+        val stack = backStacks.getValue(root)
+        return stack +
+            forwardRoutes
+                .asReversed()
+                .filter { it.topLevelRoute == root }
+                .map { it.route }
+                .filter { it !in stack }
+                .distinct()
+    }
 }
 
 class Navigator(
     val state: NavigationState,
 ) {
-    private val forwardRoutes = mutableStateListOf<Screen>()
-
     val canGoBack: Boolean
         get() = state.currentRoute != state.topLevelRoute || state.topLevelRoute != state.startRoute
 
@@ -153,7 +179,7 @@ class Navigator(
         }
 
     val canGoForward: Boolean
-        get() = forwardRoutes.isNotEmpty()
+        get() = state.forwardRoutes.isNotEmpty()
 
     fun navigate(route: Screen) {
         navigate(route, clearForwardRoutes = true)
@@ -176,7 +202,7 @@ class Navigator(
         if (!canGoBack) return false
         val previous = state.currentRoute
         val currentStack = state.backStacks.getValue(state.topLevelRoute)
-        forwardRoutes.add(state.currentRoute)
+        state.forwardRoutes.add(ForwardRoute(state.topLevelRoute, state.currentRoute))
 
         if (currentStack.last() == state.topLevelRoute) {
             state.topLevelRoute = state.startRoute
@@ -188,8 +214,8 @@ class Navigator(
     }
 
     fun goForward(): Boolean {
-        val route = forwardRoutes.removeLastOrNull() ?: return false
-        navigate(route, clearForwardRoutes = false)
+        val entry = state.forwardRoutes.removeLastOrNull() ?: return false
+        navigate(entry.route, clearForwardRoutes = false)
         return true
     }
 
@@ -204,7 +230,7 @@ class Navigator(
             } else {
                 requestedRoute
             }
-        if (clearForwardRoutes) forwardRoutes.clear()
+        if (clearForwardRoutes) state.forwardRoutes.clear()
         if (route in state.backStacks) {
             if (route == state.topLevelRoute) {
                 val stack = state.backStacks.getValue(route)
@@ -222,14 +248,20 @@ class Navigator(
 val LocalNavigator = staticCompositionLocalOf<Navigator> { error("No Navigator provided") }
 
 @Composable
-fun NavigationState.toEntries(entryProvider: (NavKey) -> NavEntry<NavKey>): List<NavEntry<NavKey>> {
+fun NavigationState.toEntries(
+    entryProvider: (NavKey) -> NavEntry<NavKey>,
+    entryDecorators: @Composable () -> List<NavEntryDecorator<NavKey>> = { emptyList() },
+): List<NavEntry<NavKey>> {
     val decoratedEntries =
-        backStacks.mapValues { (_, stack) ->
-            rememberDecoratedNavEntries(
-                backStack = stack,
-                entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
-                entryProvider = entryProvider,
-            )
+        backStacks.mapValues { (root, stack) ->
+            key(root) {
+                // Forward entries retain state and stores, but never participate in scene selection.
+                rememberDecoratedNavEntries(
+                    backStack = retainedRoutes(root),
+                    entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator<NavKey>()) + entryDecorators(),
+                    entryProvider = entryProvider,
+                ).take(stack.size)
+            }
         }
 
     return stacksInUse.flatMap { decoratedEntries[it].orEmpty() }
