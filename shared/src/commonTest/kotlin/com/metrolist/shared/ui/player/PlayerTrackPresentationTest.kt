@@ -1,7 +1,9 @@
 package com.metrolist.shared.ui.player
 
+import androidx.compose.ui.unit.IntSize
 import coil3.ColorImage
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.viewmodels.PlayerViewModel.SongUiModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,6 +26,92 @@ class PlayerTrackPresentationTest {
         id: String,
         thumbnail: String? = id,
     ) = SongUiModel(id, "Title $id", listOf(ArtistTiny(id, "Artist $id")), thumbnail, 1000L)
+
+    @Test
+    fun compactArtworkUsesTheShortWindowEdgeInBothOrientations() {
+        assertEquals(IntSize(720, 720), playerArtworkRequestSize(IntSize(720, 1600), PlayerThumbnailStyle.COMPACT, false))
+        assertEquals(IntSize(720, 720), playerArtworkRequestSize(IntSize(1600, 720), PlayerThumbnailStyle.COMPACT, false))
+        assertEquals(IntSize(1200, 1200), playerArtworkRequestSize(IntSize(1200, 1200), PlayerThumbnailStyle.COMPACT, false))
+    }
+
+    @Test
+    fun fullWindowArtworkModesRetainWindowDimensions() {
+        for (window in listOf(IntSize(720, 1600), IntSize(1600, 720))) {
+            assertEquals(window, playerArtworkRequestSize(window, PlayerThumbnailStyle.FULLSCREEN, false))
+            assertEquals(window, playerArtworkRequestSize(window, PlayerThumbnailStyle.CANVAS, false))
+            assertEquals(window, playerArtworkRequestSize(window, PlayerThumbnailStyle.COMPACT, true))
+        }
+    }
+
+    @Test
+    fun resolutionReloadRetainsMatchingArtworkAndPublishesMetadataImmediately() =
+        runTest {
+            val songs = MutableStateFlow<SongUiModel?>(song("current"))
+            val retained = PlayerTrackArtwork("current", image = ColorImage())
+            val replacement = PlayerTrackArtwork("current", image = ColorImage())
+            val seen = mutableListOf<PlayerTrackPresentation>()
+            songs
+                .withPlayerTrackArtwork(initialArtwork = retained) {
+                    delay(100)
+                    replacement
+                }.onEach(seen::add)
+                .launchIn(backgroundScope)
+
+            runCurrent()
+            assertSame(retained, seen.last().artwork)
+            songs.value = songs.value?.copy(title = "Edited title")
+            runCurrent()
+            assertEquals("Edited title", seen.last().song?.title)
+            assertSame(retained, seen.last().artwork)
+            advanceTimeBy(100)
+            runCurrent()
+            assertSame(replacement, seen.last().artwork)
+            assertEquals("Edited title", seen.last().song?.title)
+            seen.forEach { assertEquals("current", it.artwork.url) }
+        }
+
+    @Test
+    fun failedResolutionReloadRetainsTheMatchingArtwork() =
+        runTest {
+            val retained = PlayerTrackArtwork("current", image = ColorImage())
+            val seen = mutableListOf<PlayerTrackPresentation>()
+            MutableStateFlow<SongUiModel?>(song("current"))
+                .withPlayerTrackArtwork(initialArtwork = retained) {
+                    delay(100)
+                    error("decode failed")
+                }.onEach(seen::add)
+                .launchIn(backgroundScope)
+
+            runCurrent()
+            advanceTimeBy(100)
+            runCurrent()
+            assertSame(retained, seen.last().artwork)
+        }
+
+    @Test
+    fun trackChangesDuringResolutionReloadClearTheRetainedCover() =
+        runTest {
+            val songs = MutableStateFlow<SongUiModel?>(song("first"))
+            val retained = PlayerTrackArtwork("first", image = ColorImage())
+            val seen = mutableListOf<PlayerTrackPresentation>()
+            songs
+                .withPlayerTrackArtwork(initialArtwork = retained) { url ->
+                    delay(100)
+                    PlayerTrackArtwork(url, image = ColorImage())
+                }.onEach(seen::add)
+                .launchIn(backgroundScope)
+
+            runCurrent()
+            assertSame(retained, seen.last().artwork)
+            songs.value = song("second")
+            runCurrent()
+            assertEquals("second", seen.last().song?.id)
+            assertEquals("second", seen.last().artwork.url)
+            assertNull(seen.last().artwork.image)
+            advanceTimeBy(100)
+            runCurrent()
+            assertEquals("second", seen.last().artwork.url)
+        }
 
     @Test
     fun openingPlayerDuringAnArtworkRequestPublishesTheCurrentSong() =

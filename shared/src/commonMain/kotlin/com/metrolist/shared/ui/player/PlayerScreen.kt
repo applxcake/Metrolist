@@ -466,6 +466,8 @@ fun PlayerScreen(
     val isImmersive = Settings.shared.immersivePlayer
     val allowArtworkExpansion = !isImmersive || !isLandscape
     val isFullscreen = uiState.isFullscreen && allowArtworkExpansion
+    val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
+    val artworkRequestSize = playerArtworkRequestSize(windowSize, playerThumbnailStyle, isFullscreen)
     val onToggleFullscreen = viewModel::toggleFullscreen.takeIf { allowArtworkExpansion }
     LaunchedEffect(allowArtworkExpansion, uiState.isFullscreen) {
         if (!allowArtworkExpansion && uiState.isFullscreen) viewModel.setFullscreen(false)
@@ -475,7 +477,7 @@ fun PlayerScreen(
     val artworkPrefetchUrls by remember(viewModel) {
         viewModel.uiState.map { it.adjacentArtworkUrls() }.distinctUntilChanged()
     }.collectAsState(viewModel.uiState.value.adjacentArtworkUrls())
-    val trackPresentation = rememberPlayerTrackPresentation(currentSongs, windowSize, artworkPrefetchUrls, isScreenVisible)
+    val trackPresentation = rememberPlayerTrackPresentation(currentSongs, artworkRequestSize, artworkPrefetchUrls, isScreenVisible)
     val currentSong = trackPresentation.song
     val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss = {})
     val isPlaying = uiState.isPlaying
@@ -616,7 +618,6 @@ fun PlayerScreen(
 
     // Keep artwork, title and controls warm. Heavy content is attached only after settling.
 
-    val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
     val playerType = Settings.shared.playerType
     val usesFullscreenThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN && allowArtworkExpansion
     val prefersTallCover = usesFullscreenThumbnail && !isLandscape

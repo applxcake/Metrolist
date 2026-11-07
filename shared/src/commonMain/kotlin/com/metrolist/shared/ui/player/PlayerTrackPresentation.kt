@@ -16,6 +16,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.size.Scale
+import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.ui.components.PrefetchPlayerArtwork
 import com.metrolist.shared.ui.utils.toImageBitmap
 import com.metrolist.shared.viewmodels.PlayerViewModel.SongUiModel
@@ -44,9 +45,23 @@ internal data class PlayerTrackPresentation(
 
 internal val LocalPlayerTrackArtwork = compositionLocalOf<PlayerTrackArtwork?> { null }
 
+internal fun playerArtworkRequestSize(
+    windowSize: IntSize,
+    thumbnailStyle: PlayerThumbnailStyle,
+    isFullscreen: Boolean,
+): IntSize {
+    if (isFullscreen || thumbnailStyle != PlayerThumbnailStyle.COMPACT) return windowSize
+    // The compact square fits within the short edge, independent of sheet and lyrics animations.
+    val edge = minOf(windowSize.width, windowSize.height)
+    return IntSize(edge, edge)
+}
+
 // Artwork requests must not delay song metadata, including when the player opens during a pending load.
 @OptIn(ExperimentalCoroutinesApi::class)
-internal fun Flow<SongUiModel?>.withPlayerTrackArtwork(load: suspend (String) -> PlayerTrackArtwork): Flow<PlayerTrackPresentation> {
+internal fun Flow<SongUiModel?>.withPlayerTrackArtwork(
+    initialArtwork: PlayerTrackArtwork = PlayerTrackArtwork(null),
+    load: suspend (String) -> PlayerTrackArtwork,
+): Flow<PlayerTrackPresentation> {
     val artwork =
         map { it?.displayThumbnail }.distinctUntilChanged().mapLatest { url ->
             if (url.isNullOrBlank()) {
@@ -61,8 +76,11 @@ internal fun Flow<SongUiModel?>.withPlayerTrackArtwork(load: suspend (String) ->
                 }
             }
         }
-    return combine(this, artwork.onStart { emit(PlayerTrackArtwork(null)) }) { song, loaded ->
-        val matchingArtwork = loaded.takeIf { it.url == song?.displayThumbnail } ?: PlayerTrackArtwork(song?.displayThumbnail)
+    return combine(this, artwork.onStart { emit(initialArtwork) }) { song, loaded ->
+        val matchingArtwork =
+            loaded.takeIf { it.url == song?.displayThumbnail && (it.image != null || it.bitmap != null) }
+                ?: initialArtwork.takeIf { it.url == song?.displayThumbnail }
+                ?: PlayerTrackArtwork(song?.displayThumbnail)
         PlayerTrackPresentation(song, matchingArtwork)
     }.distinctUntilChanged()
 }
@@ -75,26 +93,25 @@ internal fun rememberPlayerTrackPresentation(
     isScreenVisible: Boolean,
 ): PlayerTrackPresentation {
     val context = LocalPlatformContext.current
-    val presentations =
-        remember(songs, context, size) {
-            songs.withPlayerTrackArtwork { url ->
-                withContext(Dispatchers.IO) {
-                    val request =
-                        ImageRequest
-                            .Builder(context)
-                            .data(url)
-                            .size(size.width.coerceAtLeast(1), size.height.coerceAtLeast(1))
-                            .scale(Scale.FILL)
-                            .build()
-                    val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image
-                    PlayerTrackArtwork(url, image, image?.toImageBitmap())
-                }
-            }
-        }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val active = isScreenVisible && lifecycleState == Lifecycle.State.RESUMED
-    val presentation by produceState(PlayerTrackPresentation(), presentations, active) {
-        if (active) presentations.collect { value = it }
+    val presentation by produceState(PlayerTrackPresentation(), songs, context, size, active) {
+        if (active) {
+            songs
+                .withPlayerTrackArtwork(initialArtwork = value.artwork) { url ->
+                    withContext(Dispatchers.IO) {
+                        val request =
+                            ImageRequest
+                                .Builder(context)
+                                .data(url)
+                                .size(size.width.coerceAtLeast(1), size.height.coerceAtLeast(1))
+                                .scale(Scale.FILL)
+                                .build()
+                        val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image
+                        PlayerTrackArtwork(url, image, image?.toImageBitmap())
+                    }
+                }.collect { value = it }
+        }
     }
     val request =
         remember(context, presentation.artwork.url, size) {
