@@ -10,8 +10,10 @@ import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.defaultDirection
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,14 +45,16 @@ class HistoryViewModel internal constructor(
     private val update: suspend (Long, String, String, String?) -> Unit,
     private val sync: suspend () -> Boolean,
     private val canDeleteRemote: () -> Boolean,
+    private val applicationScope: CoroutineScope,
 ) : ViewModel() {
-    constructor(repository: PlayHistoryRepository) : this(
+    constructor(repository: PlayHistoryRepository, applicationScope: CoroutineScope) : this(
         repository::getHistoryPage,
         repository::getHistoryIds,
         repository::deleteHistoryEntries,
         repository::updateHistoryEntry,
         repository::syncFromYouTubeHistory,
         { GlobalYouTubeRepository.instance.isHistorySyncEnabled() },
+        applicationScope,
     )
 
     private val _uiState = MutableStateFlow(HistoryUiState())
@@ -226,9 +230,10 @@ class HistoryViewModel internal constructor(
         selectionJob?.cancel()
         loadJob?.cancel()
         _uiState.value = _uiState.value.copy(isDeleting = true, isLoading = false, error = null)
+        val result = applicationScope.async(Dispatchers.Main.immediate) { delete(ids, deleteRemote) }
         viewModelScope.launch {
             try {
-                delete(ids, deleteRemote)
+                result.await()
                 failedDeletion = null
                 _uiState.value = _uiState.value.copy(selectedIds = emptySet())
                 val state = _uiState.value
@@ -259,8 +264,9 @@ class HistoryViewModel internal constructor(
         artists: String,
         album: String?,
     ) {
+        val result = applicationScope.async(Dispatchers.Main.immediate) { update(id, title, artists, album) }
         viewModelScope.launch {
-            update(id, title, artists, album)
+            result.await()
             reload()
         }
     }

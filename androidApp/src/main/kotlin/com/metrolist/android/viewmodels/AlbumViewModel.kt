@@ -11,6 +11,7 @@ import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.viewmodels.AlbumViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +23,7 @@ class AlbumViewModel(
     val albumId: String? = null,
     private val database: MusicDatabase,
     private val downloadManager: SongDownloadManager,
+    private val applicationScope: CoroutineScope,
 ) : ViewModel() {
     private val sharedViewModel =
         AlbumViewModel(albumId, viewModelScope)
@@ -66,7 +68,7 @@ class AlbumViewModel(
                 .onSuccess { liked ->
                     if (selectedAlbumId.value == album.id) _isFavorite.value = liked
                     if (shouldAutoDownloadLikedAlbum(liked, Settings.shared.autoDownloadOnLike, songs.size)) {
-                        viewModelScope.launch(Dispatchers.IO) {
+                        applicationScope.launch(Dispatchers.IO) {
                             try {
                                 val allSongs = cursor?.let { GlobalYouTubeRepository.instance.completePlaylistPage(it).songs } ?: songs
                                 downloadManager.downloadAll(allSongs)

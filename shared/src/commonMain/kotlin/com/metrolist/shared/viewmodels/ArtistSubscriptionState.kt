@@ -25,18 +25,25 @@ class ArtistSubscriptionState {
     ): Job? {
         val requested = beginToggle() ?: return null
         return scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            var succeeded = false
-            try {
-                succeeded = request(requested)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                // Restore the confirmed state before reporting a failed request.
-            } finally {
-                finishToggle(requested, succeeded)
-            }
-            if (!succeeded) onError()
+            if (!requestToggle(requested, request)) onError()
         }
+    }
+
+    internal suspend fun requestToggle(
+        requested: Boolean,
+        request: suspend (Boolean) -> Boolean,
+    ): Boolean {
+        var succeeded = false
+        try {
+            succeeded = request(requested)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Restore the confirmed state before reporting a failed request.
+        } finally {
+            finishToggle(requested, succeeded)
+        }
+        return succeeded
     }
 
     fun applyBrowse(
