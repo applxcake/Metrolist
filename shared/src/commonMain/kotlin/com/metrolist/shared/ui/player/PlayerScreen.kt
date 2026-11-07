@@ -619,13 +619,14 @@ fun PlayerScreen(
     val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
     val playerType = Settings.shared.playerType
     val usesFullscreenThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN && allowArtworkExpansion
+    val prefersTallCover = usesFullscreenThumbnail && !isLandscape
     val playbackNetwork by PlaybackNetworkStateStore.state.collectAsState()
     val artworkAllowedOnNetwork = Settings.shared.isAnimatedArtworkAllowedOnNetwork(playbackNetwork)
-    val canvasLayers = remember(currentSong?.id, artworkAllowedOnNetwork) { CanvasLayers() }
+    val canvasLayers = remember(artworkAllowedOnNetwork) { CanvasLayers() }
     LaunchedEffect(
         playerThumbnailStyle,
         Settings.shared.enableAnimatedCovers,
-        Settings.shared.isPlayerCanvasEnabled,
+        Settings.shared.isCanvasEnabled,
         Settings.shared.canvasEnabledSources,
         Settings.shared.canvasContentOrder,
         Settings.shared.youtubeCanvasMode,
@@ -639,19 +640,21 @@ fun PlayerScreen(
             platform,
             canvasLayers.failed,
             artworkAllowedOnNetwork,
-            Settings.shared.isPlayerCanvasEnabled,
+            Settings.shared.isCanvasEnabled,
             Settings.shared.enableAnimatedCovers,
             Settings.shared.canvasContentOrder,
             Settings.shared.canvasEnabledSources,
             Settings.shared.musicVideoPlaybackEnabled,
             Settings.shared.animatedCoverResolution,
-        ) { if (artworkAllowedOnNetwork) canvasLayers.select(currentSong, platform) else null }
+            prefersTallCover,
+        ) { if (artworkAllowedOnNetwork) canvasLayers.select(currentSong, platform, preferTall = prefersTallCover) else null }
     // Spotify and YouTube canvases are full-screen backdrops; only Apple Music covers play inside the artwork square.
     val canRenderCanvasThumbnail =
-        Settings.shared.isPlayerCanvasEnabled && currentCanvasLayer != null && currentCanvasLayer.source != CanvasContentSource.APPLE_MUSIC
+        Settings.shared.isCanvasEnabled && currentCanvasLayer != null && currentCanvasLayer.source != CanvasContentSource.APPLE_MUSIC
+    val isArtworkCover = currentCanvasLayer?.source == CanvasContentSource.APPLE_MUSIC
     val renderAnimatedCover = artworkAllowedOnNetwork && canvasLayers.shouldRender(currentCanvasLayer, playerContentState)
     val artworkOverlay: @Composable (Modifier) -> Unit = { artworkModifier ->
-        if (renderAnimatedCover && !uiState.isLyricsVisible && currentCanvasLayer?.source == CanvasContentSource.APPLE_MUSIC) {
+        if (renderAnimatedCover && !uiState.isLyricsVisible && isArtworkCover) {
             canvasLayers.Render(
                 current = currentCanvasLayer,
                 playing = isPlaying,
@@ -667,8 +670,15 @@ fun PlayerScreen(
             canvasLayers.failed
                 .filter {
                     it.first == currentSong?.id || it.first == uiState.nextCanvasSongId ||
-                        it.first == uiState.previousCanvasSongId
+                        it.first == uiState.previousCanvasSongId || it.first == CanvasContentSource.APPLE_MUSIC.name
                 }.toSet()
+    }
+    // The layers outlive songs, so a clip that failed earlier is retried when its song or album comes up again.
+    LaunchedEffect(currentSong?.id) {
+        canvasLayers.failed = canvasLayers.failed.filterNot { it.first == currentSong?.id }.toSet()
+    }
+    LaunchedEffect(currentSong?.appleMusicAnimatedCoverUrl) {
+        canvasLayers.failed = canvasLayers.failed.filterNot { it.first == CanvasContentSource.APPLE_MUSIC.name }.toSet()
     }
     val playerBackground = Settings.shared.playerBackgroundStyle
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
@@ -976,11 +986,12 @@ fun PlayerScreen(
                                             alpha = 1f,
                                             transitionBounds = transitionBounds,
                                             isLandscape = useLandscapeLayout,
-                                            canvasReady = animatedCoverReady,
+                                            canvasReady = animatedCoverReady && isArtworkCover,
                                             canvasKey = currentCanvasLayer?.key,
+                                            canvasTall = currentCanvasLayer?.tall == true,
                                             artworkCrossfade = artworkCrossfade,
                                             canvasContent =
-                                                if (currentCanvasLayer != null && renderAnimatedCover && !uiState.isLyricsVisible) {
+                                                if (renderAnimatedCover && !uiState.isLyricsVisible && isArtworkCover) {
                                                     { modifier, onFrame ->
                                                         canvasLayers.Render(
                                                             current = currentCanvasLayer,
@@ -1036,10 +1047,8 @@ fun PlayerScreen(
                                     )
                                 }
 
-                                if (canRenderCanvasThumbnail &&
-                                    (!showFullscreenThumbnailBackground || currentSong?.displayThumbnail == null) &&
-                                    renderAnimatedCover && !showVideoSurface
-                                ) {
+                                // Canvas covers the whole player, over the Fullscreen artwork if that style is active.
+                                if (canRenderCanvasThumbnail && renderAnimatedCover && !showVideoSurface) {
                                     Box(Modifier.fillMaxSize()) {
                                         canvasLayers.Render(
                                             current = currentCanvasLayer,

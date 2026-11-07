@@ -164,12 +164,61 @@ https://untrusted.example/video.m3u8
         }
 
     @Test
+    fun returnsAndCachesTheTallClipBesideTheSquareClip(): Unit =
+        runBlocking {
+            withFreshSettings {
+                val ampRequests = mutableListOf<String>()
+                val client =
+                    buildClient(
+                        songSearch(albumTrack),
+                        mapOf(ALBUM_ID to ALBUM_MP4),
+                        ampRequests,
+                        tallUrlByCollectionId = mapOf(ALBUM_ID to ALBUM_TALL_MP4),
+                    )
+                val service = AnimatedArtworkService(client)
+
+                try {
+                    val fetched = service.fetchAnimatedCover("Sharks", "Imagine Dragons", "Mercury - Acts 1 & 2")
+                    assertEquals(ALBUM_MP4, fetched?.url)
+                    assertEquals(ALBUM_TALL_MP4, fetched?.tallUrl)
+
+                    val cached = service.fetchAnimatedCover("Sharks", "Imagine Dragons", "Mercury - Acts 1 & 2")
+                    assertEquals(ALBUM_TALL_MP4, cached?.tallUrl)
+                    assertEquals(1, ampRequests.size)
+                } finally {
+                    service.dispose()
+                    service.clearCache()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
+    fun squareClipStaysWhenAppleHasNoTallClip(): Unit =
+        runBlocking {
+            withFreshSettings {
+                val client = buildClient(songSearch(albumTrack), mapOf(ALBUM_ID to ALBUM_MP4))
+                val service = AnimatedArtworkService(client)
+
+                try {
+                    val fetched = service.fetchAnimatedCover("Sharks", "Imagine Dragons", "Mercury - Acts 1 & 2")
+                    assertEquals(ALBUM_MP4, fetched?.url)
+                    assertNull(fetched?.tallUrl)
+                } finally {
+                    service.dispose()
+                    service.clearCache()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
     fun untrustedCachedUrlIsDroppedAndNotServed(): Unit =
         runBlocking {
             withFreshSettings {
                 val now = Long.MAX_VALUE
                 Settings.shared.animatedCoverCacheJson =
-                    """{"v8|imagine dragons|T|sharks|RMEDIUM_720|CUS":{"url":"http://evil.example.com/x.m3u8","cachedAt":$now}}"""
+                    """{"v9|imagine dragons|T|sharks|RMEDIUM_720|CUS":{"url":"http://evil.example.com/x.m3u8","cachedAt":$now}}"""
                 val ampRequests = mutableListOf<String>()
                 val client =
                     buildClient(
@@ -197,7 +246,7 @@ https://untrusted.example/video.m3u8
             withFreshSettings {
                 val now = Long.MAX_VALUE
                 Settings.shared.animatedCoverCacheJson =
-                    """{"v8|imagine dragons|T|sharks|RMEDIUM_720|CUS":{"url":"https://itunes.apple.com:99999@evil.example.com/x.m3u8","cachedAt":$now}}"""
+                    """{"v9|imagine dragons|T|sharks|RMEDIUM_720|CUS":{"url":"https://itunes.apple.com:99999@evil.example.com/x.m3u8","cachedAt":$now}}"""
                 val ampRequests = mutableListOf<String>()
                 val client =
                     buildClient(
@@ -256,7 +305,7 @@ https://untrusted.example/video.m3u8
             withFreshSettings {
                 val now = Long.MAX_VALUE
                 Settings.shared.animatedCoverCacheJson =
-                    """{"v8|imagine dragons|T|sharks|RMEDIUM_720|CUS":{"url":"https://video-ssl.itunes.apple.com:99999/x.m3u8","cachedAt":$now},"v8|imagine dragons|T|believer|RMEDIUM_720|CUS":{"url":"https://evil-apple.com/x.m3u8","cachedAt":$now},"v8|imagine dragons|T|radioactive|RMEDIUM_720|CUS":{"url":"https://video-ssl.itunes.apple.com:443/x.mp4","cachedAt":$now}}"""
+                    """{"v9|imagine dragons|T|sharks|RMEDIUM_720|CUS":{"url":"https://video-ssl.itunes.apple.com:99999/x.m3u8","cachedAt":$now},"v9|imagine dragons|T|believer|RMEDIUM_720|CUS":{"url":"https://evil-apple.com/x.m3u8","cachedAt":$now},"v9|imagine dragons|T|radioactive|RMEDIUM_720|CUS":{"url":"https://video-ssl.itunes.apple.com:443/x.mp4","cachedAt":$now}}"""
                 val ampRequests = mutableListOf<String>()
                 val client =
                     buildClient(
@@ -343,7 +392,7 @@ https://untrusted.example/video.m3u8
         val now = Long.MAX_VALUE
         Settings.shared.enableAppleMusicArtistImages = true
         Settings.shared.animatedCoverCacheJson =
-            """{"v8|imagine dragons|T|sharks|RMEDIUM_720|CUS":{"url":"$SINGLE_MP4","cachedAt":$now}}"""
+            """{"v9|imagine dragons|T|sharks|RMEDIUM_720|CUS":{"url":"$SINGLE_MP4","cachedAt":$now}}"""
         Settings.shared.appleMusicArtistCacheJson =
             """{"us||cached artist|true|false|MEDIUM_720":{"imageUrl":"$CACHED_ARTIST_IMAGE_URL","cachedAt":$now,"isMissing":false,"shortLived":false}}"""
     }
@@ -368,6 +417,7 @@ https://untrusted.example/video.m3u8
         requestedAmpUrls: MutableList<String> = mutableListOf(),
         requestedHosts: MutableList<String>? = null,
         playlistResponses: Map<String, String> = emptyMap(),
+        tallUrlByCollectionId: Map<Long, String> = emptyMap(),
     ): HttpClient =
         HttpClient(
             MockEngine { request ->
@@ -406,8 +456,10 @@ https://untrusted.example/video.m3u8
                         if (videoUrl == null) {
                             respond("""{"resources":{"albums":{}}}""", HttpStatusCode.OK)
                         } else {
+                            val tall =
+                                tallUrlByCollectionId[collectionId]?.let { ""","motionTallVideo3x4":{"video":"$it"}""" }.orEmpty()
                             respond(
-                                """{"resources":{"albums":{"$collectionId":{"attributes":{"editorialVideo":{"motionSquareVideo1x1":{"video":"$videoUrl"}}}}}}}""",
+                                """{"resources":{"albums":{"$collectionId":{"attributes":{"editorialVideo":{"motionSquareVideo1x1":{"video":"$videoUrl"}$tall}}}}}}""",
                                 HttpStatusCode.OK,
                             )
                         }
@@ -428,6 +480,7 @@ https://untrusted.example/video.m3u8
 
         private const val CACHED_ARTIST_IMAGE_URL = "https://is1-ssl.mzstatic.com/image/thumb/cached.webp"
         private const val ALBUM_MP4 = "https://video-ssl.itunes.apple.com/itunes-assets/mercury.mp4"
+        private const val ALBUM_TALL_MP4 = "https://video-ssl.itunes.apple.com/itunes-assets/mercury-tall.mp4"
         private const val SINGLE_MP4 = "https://video-ssl.itunes.apple.com/itunes-assets/sharks-single.mp4"
 
         private const val EMPTY_ITUNES_RESULTS = """{"resultCount":0,"results":[]}"""

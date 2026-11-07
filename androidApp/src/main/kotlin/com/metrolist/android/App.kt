@@ -152,6 +152,7 @@ class App :
         AndroidContextProvider.applicationContext = applicationContext
         val processName = currentProcessName()
         if (processName == packageName) {
+            Settings.shared.hasCanvasToggle = true
             recovery.run { initializeMainProcess() }
             return
         }

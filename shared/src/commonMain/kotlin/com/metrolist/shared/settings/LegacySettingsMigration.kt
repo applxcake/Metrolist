@@ -22,7 +22,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 private const val LEGACY_MIGRATION_VERSION_KEY = "settingsMigrationVersion"
 private const val LEGACY_VALUE_MIGRATION_VERSION = 2
-private const val LEGACY_MIGRATION_VERSION = 13
+private const val LEGACY_MIGRATION_VERSION = 14
 
 private val removedPlayerSettingsKeys =
     setOf(
@@ -71,7 +71,6 @@ private val removedUnusedSettingsKeys =
 
 internal val removedLegacyKeys =
     setOf(
-        "playerCanvasEnabled",
         "hidePlayerThumbnail",
         "defaultLibraryChip",
         "newPlayerDesign",
@@ -306,6 +305,7 @@ private val floatKeys =
 internal fun migrateLegacySettings(settings: KmpSettings) {
     val migrationVersion = settings.readIntOrNull(LEGACY_MIGRATION_VERSION_KEY) ?: 0
     if (migrationVersion < LEGACY_MIGRATION_VERSION) removedUnusedSettingsKeys.forEach(settings::remove)
+    if (migrationVersion in 11 until LEGACY_MIGRATION_VERSION) restoreCanvasToggle(settings)
     if (migrationVersion == 11) {
         migrateLyricsAiDefaultModel(settings)
         settings.putInt(LEGACY_MIGRATION_VERSION_KEY, LEGACY_MIGRATION_VERSION)
@@ -322,16 +322,6 @@ internal fun migrateLegacySettings(settings: KmpSettings) {
         }
     }
     migrateCanvasThumbnailStyle(settings)
-    if (settings.hasKey("playerCanvasEnabled")) {
-        val canvas =
-            settings.readBooleanOrNull("playerCanvasEnabled")
-                ?: settings.readStringOrNull("playerCanvasEnabled")?.toBooleanStrictOrNull() ?: false
-        val covers =
-            settings.readBooleanOrNull("enableAnimatedCovers")
-                ?: settings.readStringOrNull("enableAnimatedCovers")?.toBooleanStrictOrNull() ?: false
-        settings.putBoolean("enableAnimatedCovers", canvas && covers)
-        settings.remove("playerCanvasEnabled")
-    }
     if (settings.readBooleanOrNull("pureBlack") == true) {
         settings.putInt("themeMode", ThemeMode.PURE_BLACK.ordinal)
     }
@@ -540,6 +530,15 @@ internal fun convertLegacyValue(
             value as? String
         }
     }
+
+// Versions 11-13 folded Canvas into the animated covers toggle; keep Canvas on for users who had that toggle on.
+private fun restoreCanvasToggle(settings: KmpSettings) {
+    if (settings.hasKey("playerCanvasEnabled")) return
+    val covers =
+        settings.readBooleanOrNull("enableAnimatedCovers")
+            ?: settings.readStringOrNull("enableAnimatedCovers")?.toBooleanStrictOrNull() ?: false
+    if (covers) settings.putBoolean("playerCanvasEnabled", true)
+}
 
 private fun migrateCanvasThumbnailStyle(settings: KmpSettings) {
     val isCanvasStyle =

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -269,6 +270,7 @@ internal fun FullscreenThumbnailBackground(
     canvasContent: (@Composable (Modifier, ((ImageBitmap?) -> Unit)?) -> Unit)? = null,
     canvasReady: Boolean = false,
     canvasKey: Pair<String, String>? = null,
+    canvasTall: Boolean = false,
     artworkCrossfade: PlayerArtworkCrossfade = PlayerArtworkCrossfade(),
 ) {
     if (isLandscape) {
@@ -294,7 +296,7 @@ internal fun FullscreenThumbnailBackground(
     }
 
     var coverReady by remember(thumbnailUrl, animatedCoverUrl) { mutableStateOf(false) }
-    var canvasFrame by remember(thumbnailUrl, animatedCoverUrl, canvasKey, canvasContent != null) { mutableStateOf<ImageBitmap?>(null) }
+    var canvasFrame by remember(animatedCoverUrl, canvasKey, canvasContent != null) { mutableStateOf<ImageBitmap?>(null) }
     val videoVisible by key(thumbnailUrl, canvasKey, animatedCoverUrl) {
         animateFloatAsState(if (canvasReady || coverReady) 1f else 0f, tween(CANVAS_CROSSFADE_DURATION_MS))
     }
@@ -307,17 +309,21 @@ internal fun FullscreenThumbnailBackground(
             .coerceAtLeast(fadeStart + 0.06f)
             .coerceIn(0f, 0.85f)
     val statusBarFadeHeight = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 56.dp
-    val artworkFadeMask =
-        Brush.verticalGradient(
-            colorStops =
-                arrayOf(
-                    0.0f to Color.Black,
-                    (fadeStart - 0.03f).coerceAtLeast(0f) to Color.Black,
-                    fadeStart to Color.Black,
-                    mirrorSeam to Color.Transparent,
-                    1.0f to Color.Transparent,
-                ),
-        )
+
+    fun fadeMask(
+        start: Float,
+        seam: Float,
+    ) = Brush.verticalGradient(
+        colorStops =
+            arrayOf(
+                0.0f to Color.Black,
+                (start - 0.03f).coerceAtLeast(0f) to Color.Black,
+                start to Color.Black,
+                seam to Color.Transparent,
+                1.0f to Color.Transparent,
+            ),
+    )
+    val artworkFadeMask = fadeMask(fadeStart, mirrorSeam)
     BoxWithConstraints(
         modifier =
             Modifier
@@ -326,6 +332,10 @@ internal fun FullscreenThumbnailBackground(
                 .alpha(alpha),
     ) {
         val density = LocalDensity.current
+        // A 3:4 clip ends at its own height, so it bleeds into the blurred mirror from there instead of from the artwork seam.
+        val clipSeam = if (canvasTall) (maxWidth * (4f / 3f) / maxHeight).coerceIn(0.3f, 0.85f) else mirrorSeam
+        val clipFadeStart = (clipSeam - (mirrorSeam - fadeStart)).coerceAtLeast(0f)
+        val clipFadeMask = if (canvasTall) fadeMask(clipFadeStart, clipSeam) else artworkFadeMask
         val artworkSize =
             with(density) {
                 IntSize(maxWidth.roundToPx().coerceAtLeast(1), (maxHeight * mirrorSeam).roundToPx().coerceAtLeast(1))
@@ -360,7 +370,15 @@ internal fun FullscreenThumbnailBackground(
         PlayerBackgroundArtwork(thumbnailUrl, artworkCrossfade) { currentUrl ->
             val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl, artworkSize)
             val backdropBitmap = canvasFrame ?: artworkBitmap
-            if (backdropBitmap != null && (hasVideo || playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK)) {
+            val clipFrame = canvasFrame.takeIf { canvasTall }
+            if (clipFrame != null) {
+                FullscreenMirroredBlurCanvas(
+                    artwork = clipFrame,
+                    mirrorSeamFraction = clipSeam,
+                    mirrorFadeStart = clipFadeStart,
+                    scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
+                )
+            } else if (backdropBitmap != null && (hasVideo || playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK)) {
                 FullscreenBlurredBackdropCanvas(
                     artwork = backdropBitmap,
                     scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
@@ -442,9 +460,14 @@ internal fun FullscreenThumbnailBackground(
                         compositingStrategy = CompositingStrategy.Offscreen
                     }.drawWithContent {
                         drawContent()
-                        drawRect(brush = artworkFadeMask, blendMode = BlendMode.DstIn)
+                        drawRect(brush = clipFadeMask, blendMode = BlendMode.DstIn)
                     }
-            if (canvasContent != null) {
+            if (canvasContent != null && canvasTall) {
+                // A 3:4 clip fits the width at the top; the mask and blurred backdrop take over below it.
+                Box(videoModifier) {
+                    canvasContent(Modifier.fillMaxWidth().aspectRatio(3f / 4f).align(Alignment.TopCenter)) { canvasFrame = it }
+                }
+            } else if (canvasContent != null) {
                 canvasContent(videoModifier) { canvasFrame = it }
             } else if (animatedCoverUrl != null) {
                 AnimatedCoverVideo(
@@ -509,7 +532,7 @@ private fun LandscapeFullscreenThumbnailBackground(
     artworkCrossfade: PlayerArtworkCrossfade = PlayerArtworkCrossfade(),
 ) {
     var coverReady by remember(thumbnailUrl, animatedCoverUrl) { mutableStateOf(false) }
-    var canvasFrame by remember(thumbnailUrl, animatedCoverUrl, canvasKey, canvasContent != null) { mutableStateOf<ImageBitmap?>(null) }
+    var canvasFrame by remember(animatedCoverUrl, canvasKey, canvasContent != null) { mutableStateOf<ImageBitmap?>(null) }
     val videoVisible by key(thumbnailUrl, canvasKey, animatedCoverUrl) {
         animateFloatAsState(if (canvasReady || coverReady) 1f else 0f, tween(CANVAS_CROSSFADE_DURATION_MS))
     }

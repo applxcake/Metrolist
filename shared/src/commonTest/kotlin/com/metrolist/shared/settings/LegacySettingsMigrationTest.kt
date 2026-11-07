@@ -35,7 +35,7 @@ class LegacySettingsMigrationTest {
         backing.putInt("settingsMigrationVersion", 11)
         migrateLegacySettings(backing)
         assertEquals(AiProviderPresets.DEFAULT_LYRICS_AI_MODEL, backing.getString("lyricsAiModel", ""))
-        assertEquals(13, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(14, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -54,7 +54,7 @@ class LegacySettingsMigrationTest {
             assertTrue(settings.forceBottomNavBar)
             migrateLegacySettings(backing)
             assertEquals(0.85f, backing.getFloat("density_scale_factor", 1f))
-            assertEquals(13, backing.getInt("settingsMigrationVersion", 0))
+            assertEquals(14, backing.getInt("settingsMigrationVersion", 0))
         }
     }
 
@@ -115,7 +115,7 @@ class LegacySettingsMigrationTest {
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
         assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
         assertFalse(settings.enableAnimatedCovers)
-        assertEquals(13, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(14, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -129,26 +129,24 @@ class LegacySettingsMigrationTest {
         val settings = Settings(backing)
 
         assertTrue(settings.enableAnimatedCovers)
-        assertTrue(settings.isPlayerCanvasEnabled)
+        assertTrue(settings.playerCanvasEnabled)
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
-        assertEquals(13, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(14, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
-    fun restoredCanvasStyleDoesNotBypassDisabledAnimatedCovers() {
+    fun canvasAndAnimatedCoversToggleIndependently() {
         val settings = Settings(MapSettings())
-        settings.importBackupSettings(
-            settings.portableSettingsFromLegacy(mapOf("playerThumbnailStyle" to PlayerThumbnailStyle.CANVAS.name)),
-        )
-        assertFalse(settings.isPlayerCanvasEnabled)
+        settings.playerCanvasEnabled = true
+        assertFalse(settings.enableAnimatedCovers)
         settings.enableAnimatedCovers = true
-        assertTrue(settings.isPlayerCanvasEnabled)
-        settings.enableAnimatedCovers = false
-        assertFalse(settings.isPlayerCanvasEnabled)
+        settings.playerCanvasEnabled = false
+        assertTrue(settings.enableAnimatedCovers)
+        assertFalse(settings.playerCanvasEnabled)
     }
 
     @Test
-    fun artworkMigrationRespectsEitherDisabledToggleAndIsIdempotent() {
+    fun migrationKeepsBothArtworkTogglesAsStored() {
         for (canvas in listOf(true, false)) {
             for (covers in listOf(true, false)) {
                 val backing =
@@ -158,36 +156,36 @@ class LegacySettingsMigrationTest {
                         "enableAnimatedCovers" to covers,
                     )
                 val settings = Settings(backing)
-                assertEquals(canvas && covers, settings.enableAnimatedCovers)
-                assertFalse(backing.hasKey("playerCanvasEnabled"))
-                settings.enableAnimatedCovers = !settings.enableAnimatedCovers
-                assertEquals(!(canvas && covers), Settings(backing).enableAnimatedCovers)
+                assertEquals(canvas, settings.playerCanvasEnabled)
+                assertEquals(covers, settings.enableAnimatedCovers)
             }
         }
-        assertTrue(Settings(MapSettings("playerCanvasEnabled" to "true", "enableAnimatedCovers" to "true")).enableAnimatedCovers)
-        assertTrue(Settings(MapSettings("enableAnimatedCovers" to true)).enableAnimatedCovers)
-        assertFalse(Settings(MapSettings("playerCanvasEnabled" to true)).enableAnimatedCovers)
     }
 
     @Test
-    fun artworkMigrationAppliesToLegacyAndPortableBackups() {
+    fun mergedToggleTurnsCanvasBackOnOnlyForUsersWhoHadAnimatedCovers() {
+        for (version in 11..13) {
+            assertTrue(Settings(MapSettings("settingsMigrationVersion" to version, "enableAnimatedCovers" to true)).playerCanvasEnabled)
+            assertFalse(Settings(MapSettings("settingsMigrationVersion" to version, "enableAnimatedCovers" to false)).playerCanvasEnabled)
+        }
+        assertFalse(Settings(MapSettings("settingsMigrationVersion" to 14, "enableAnimatedCovers" to true)).playerCanvasEnabled)
+        assertFalse(
+            Settings(
+                MapSettings("settingsMigrationVersion" to 12, "playerCanvasEnabled" to false, "enableAnimatedCovers" to true),
+            ).playerCanvasEnabled,
+        )
+    }
+
+    @Test
+    fun backupsKeepBothArtworkTogglesAsStored() {
         for (canvas in listOf(true, false)) {
             for (covers in listOf(true, false)) {
                 val settings = Settings(MapSettings())
                 val values = mapOf("playerCanvasEnabled" to canvas, "enableAnimatedCovers" to covers)
                 settings.importBackupSettings(settings.portableSettingsFromLegacy(values))
-                assertEquals(canvas && covers, settings.enableAnimatedCovers)
-                settings.enableAnimatedCovers = true
-                settings.importBackupSettings(
-                    PortableSettings(
-                        entries =
-                            values.map { (key, value) ->
-                                PortableSetting(key, SettingType.BOOLEAN, value.toString())
-                            },
-                    ),
-                )
-                assertEquals(canvas && covers, settings.enableAnimatedCovers)
-                assertFalse(settings.exportBackupSettings().entries.any { it.key == "playerCanvasEnabled" })
+                assertEquals(canvas, settings.playerCanvasEnabled)
+                assertEquals(covers, settings.enableAnimatedCovers)
+                assertTrue(settings.exportBackupSettings().entries.any { it.key == "playerCanvasEnabled" })
             }
         }
     }
@@ -216,7 +214,7 @@ class LegacySettingsMigrationTest {
 
         assertEquals(ThemeMode.PURE_BLACK, settings.themeMode)
         assertFalse(backing.hasKey("pureBlack"))
-        assertEquals(13, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(14, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -406,7 +404,7 @@ class LegacySettingsMigrationTest {
 
         migrateLegacySettings(backing)
 
-        assertEquals(13, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(14, backing.getInt("settingsMigrationVersion", 0))
         assertTrue(listOf("desktopSidebarExpanded", "discordRpcAppId", "lastLibraryItemsJson").none(backing::hasKey))
         assertTrue(backing.getBoolean("enableDiscordIntegration", false))
     }
@@ -434,7 +432,7 @@ class LegacySettingsMigrationTest {
 
         migrateLegacySettings(backing)
 
-        assertEquals(13, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(14, backing.getInt("settingsMigrationVersion", 0))
         assertTrue(
             listOf(
                 "enableMusicVideos",

@@ -71,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.artwork.CanvasContentSource
+import com.metrolist.shared.api.artwork.isEnabled
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.settings.Settings
@@ -92,7 +93,8 @@ import kotlin.math.roundToInt
 @Composable
 internal fun CanvasContentOrderSetting(
     platform: SettingsPlatform,
-    enabled: Boolean,
+    canvasEnabled: Boolean,
+    animatedCoversEnabled: Boolean,
     onSpotifySignIn: (() -> Unit)?,
 ) {
     val settings = Settings.shared
@@ -122,7 +124,9 @@ internal fun CanvasContentOrderSetting(
     Column(modifier = Modifier.fillMaxWidth()) {
         availableSources.forEachIndexed { index, source ->
             val label = canvasContentSourceLabel(source)
-            val sourceEnabled = enabled && (source != CanvasContentSource.YOUTUBE_MUSIC_VIDEO || settings.musicVideoPlaybackEnabled)
+            val sourceEnabled =
+                source.isEnabled(canvasEnabled, animatedCoversEnabled) &&
+                    (source != CanvasContentSource.YOUTUBE_MUSIC_VIDEO || settings.musicVideoPlaybackEnabled)
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,

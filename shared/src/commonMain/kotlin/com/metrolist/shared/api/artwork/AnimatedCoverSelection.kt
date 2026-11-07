@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.artwork
 
+import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.YouTubeCanvasMode
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.http.Url
@@ -38,6 +39,18 @@ enum class CanvasContentSource {
             if (csv.isBlank()) entries.toSet() else csv.split(",").mapNotNull { token -> entries.find { it.name == token.trim() } }.toSet()
     }
 }
+
+/** Spotify and YouTube clips are Canvas; Apple Music covers are animated artwork. Each has its own toggle. */
+fun CanvasContentSource.isEnabled(
+    canvasEnabled: Boolean,
+    animatedCoversEnabled: Boolean,
+): Boolean = if (this == CanvasContentSource.APPLE_MUSIC) animatedCoversEnabled else canvasEnabled
+
+/** Disk-cache quality tag; the 3:4 clip is a different file from the square one. */
+fun animatedCoverCacheQuality(
+    resolution: AnimatedCoverResolution,
+    tall: Boolean,
+): String = if (tall) "$resolution:tall" else resolution.toString()
 
 data class YouTubeCanvasClip(
     val startMs: Long,
@@ -117,12 +130,8 @@ fun selectAnimatedCoverUrl(
     enabledSources: Set<CanvasContentSource> = CanvasContentSource.entries.toSet(),
     pendingSources: Set<CanvasContentSource> = emptySet(),
 ): String? {
-    if (!animatedCoversEnabled) return null
-    if (!canvasEnabled) {
-        return animatedCoverUrl?.takeIf { CanvasContentSource.APPLE_MUSIC in enabledSources && it !in failedUrls }
-    }
     for (source in contentOrder) {
-        if (source !in enabledSources) continue
+        if (source !in enabledSources || !source.isEnabled(canvasEnabled, animatedCoversEnabled)) continue
         val url =
             when (source) {
                 CanvasContentSource.SPOTIFY_CANVAS -> canvasUrl.takeIf { canvasState == CanvasArtworkState.AVAILABLE }
