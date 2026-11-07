@@ -105,7 +105,7 @@ fun TopBarWithPlayer(
                 Box {
                     IconButton(
                         onClick = onShowAccountPanel,
-                        modifier = Modifier.size(48.dp).navigationPopupSource(),
+                        modifier = Modifier.size(48.dp).navigationPopupSource(captureContent = true),
                         shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(

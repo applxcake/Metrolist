@@ -1,7 +1,10 @@
 package com.metrolist.android.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -25,6 +28,7 @@ fun AccountMenu(
     val context = LocalContext.current
     val authManager = remember(context) { AuthManager() }
     val initialFocusRequester = remember { FocusRequester() }
+    var logoutAfterClose by remember { mutableStateOf(false) }
     RequestTvFocus(initialFocusRequester)
 
     AccountPopupDialog(
@@ -35,7 +39,10 @@ fun AccountMenu(
                 .ifBlank { authManager.accountEmail }
                 .takeIf { it.isNotBlank() },
         accountImageUrl = authManager.accountThumbnail.takeIf { it.isNotBlank() },
-        onDismiss = onClose,
+        onDismiss = {
+            onClose()
+            if (logoutAfterClose) onLogout()
+        },
         onSignIn = onNavigateToLogin,
         onTokenLogin = onNavigateToTokenLogin,
         onSwitchChannel = onNavigateToSwitchChannel,
@@ -44,7 +51,7 @@ fun AccountMenu(
         onNavigateToIntegrations = onNavigateToIntegrations,
         onNavigateToSettings = onNavigateToSettings,
         onLogout = { onSuccess ->
-            onLogout()
+            logoutAfterClose = true
             onSuccess()
         },
         initialFocusRequester = initialFocusRequester,

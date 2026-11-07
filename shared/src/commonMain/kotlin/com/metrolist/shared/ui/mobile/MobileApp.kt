@@ -828,7 +828,7 @@ fun MobileApp(
                                     }
                                     Box {
                                         IconButton(
-                                            modifier = Modifier.navigationPopupSource(),
+                                            modifier = Modifier.navigationPopupSource(captureContent = true),
                                             onClick = { showAccountMenu = true },
                                             shapes = IconButtonDefaults.shapes(),
                                         ) {
@@ -846,7 +846,7 @@ fun MobileApp(
                                                 )
                                             }
                                         }
-                                        PopupVisibility(visible = showAccountMenu) {
+                                        if (showAccountMenu) {
                                             AccountPopupDialog(
                                                 isSignedIn = authManager.isLoggedIn,
                                                 accountName = authManager.accountName,

@@ -5,11 +5,13 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -20,6 +22,9 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -47,6 +52,7 @@ internal data class NavigationPopupOrigin(
 internal class NavigationPopupSource {
     val token = Uuid.random().toString()
     var coordinates: LayoutCoordinates? = null
+    var content: GraphicsLayer? = null
     var active by mutableStateOf(false)
 }
 
@@ -72,10 +78,15 @@ internal fun Modifier.resetPopupSource(state: NavigationContainerState?): Modifi
     }
 
 @Composable
-fun Modifier.navigationPopupSource(shape: Shape = CircleShape): Modifier {
+fun Modifier.navigationPopupSource(
+    shape: Shape = CircleShape,
+    captureContent: Boolean = false,
+): Modifier {
     val state = LocalNavigationContainerState.current ?: return this
     val source = remember { NavigationPopupSource() }
     val enabled = rememberNavigationMotion().enabled
+    val layer = if (captureContent) rememberGraphicsLayer() else null
+    SideEffect { source.content = layer }
 
     fun offer() {
         val coordinates = source.coordinates?.takeIf { it.isAttached } ?: return
@@ -92,11 +103,21 @@ fun Modifier.navigationPopupSource(shape: Shape = CircleShape): Modifier {
                 override val transition = transition
             }
         }
-    val shared = Modifier.navigationContainerTransform(source.token, shape, visibility)
+    // Captured sources use the popup's absolute-radius clip instead of a circle in the shared overlay.
+    val shared = if (captureContent) Modifier else Modifier.navigationContainerTransform(source.token, shape, visibility)
     return then(shared)
         .onGloballyPositioned { source.coordinates = it }
         .graphicsLayer { alpha = if (source.active && enabled) 0f else 1f }
-        .onPreviewKeyEvent {
+        .then(
+            if (layer == null) {
+                Modifier
+            } else {
+                Modifier.drawWithContent {
+                    layer.record { this@drawWithContent.drawContent() }
+                    drawLayer(layer)
+                }
+            },
+        ).onPreviewKeyEvent {
             if (it.type == KeyEventType.KeyDown && (it.key == Key.Enter || it.key == Key.Spacebar || it.key == Key.DirectionCenter)) offer()
             false
         }.pointerInput(source, state, shape) {
@@ -151,6 +172,7 @@ internal fun Modifier.navigationContainerTransform(
         target = Rect(it.localToScreen(Offset.Zero), it.size.toSize()).takeIf(Rect::isUsable)
     }.graphicsLayer {
         val frame = target?.let { containerBoundsFrame(origin.screenBounds, it, progress) }
+        alpha = if (frame == null) 0f else 1f
         scaleX = frame?.scaleX ?: 1f
         scaleY = frame?.scaleY ?: 1f
         translationX = frame?.translation?.x ?: 0f

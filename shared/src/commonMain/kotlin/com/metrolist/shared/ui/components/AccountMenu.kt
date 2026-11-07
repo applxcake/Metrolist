@@ -26,8 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -89,6 +87,7 @@ import com.metrolist.shared.generated.resources.switch_youtube_channel
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.acceptsInput
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.settings.SettingsNavigationRow
 import com.metrolist.shared.ui.utils.segmentedGroupShape
@@ -120,9 +119,9 @@ fun AccountMenu(
     menuMaxWidth: Dp = 360.dp,
     initialFocusRequester: FocusRequester? = null,
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
-    afterMenuContent: (@Composable ColumnScope.() -> Unit)? = null,
+    afterMenuContent: (@Composable ColumnScope.((() -> Unit) -> Unit) -> Unit)? = null,
 ) {
-    var isVisible by remember { mutableStateOf(true) }
+    val dismissal = remember { AccountMenuDismissal() }
     val density = LocalDensity.current
     val windowSize = LocalWindowInfo.current.containerSize
     val popupSpacing = with(density) { 4.dp.roundToPx() }
@@ -168,51 +167,29 @@ fun AccountMenu(
             }
         }
 
-    val animateDismiss = { isVisible = false }
+    val animateDismiss = { dismissal.dismiss() }
     val menuContent: @Composable () -> Unit = {
-        Card(
+        AccountMenuContainer(
             modifier =
                 Modifier
                     .width(menuWidth)
-                    .popupMotion(RoundedCornerShape(28.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                     .heightIn(max = maxMenuHeight)
                     .then(if (modal) Modifier.pointerInput(Unit) { detectTapGestures {} } else Modifier),
             shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
             AccountMenuContent(
                 isSignedIn = isSignedIn,
                 accountName = accountName,
                 accountSubtitle = accountSubtitle,
                 accountImageUrl = accountImageUrl,
-                onDismiss = animateDismiss,
-                onSignIn = {
-                    animateDismiss()
-                    onSignIn()
-                },
-                onTokenLogin = {
-                    animateDismiss()
-                    onTokenLogin()
-                },
-                onSwitchChannel = {
-                    animateDismiss()
-                    onSwitchChannel()
-                },
-                onNavigateToStatistics =
-                    onNavigateToStatistics?.let { navigate ->
-                        {
-                            animateDismiss()
-                            navigate()
-                        }
-                    },
-                onNavigateToIntegrations = {
-                    animateDismiss()
-                    onNavigateToIntegrations()
-                },
-                onNavigateToSettings = {
-                    animateDismiss()
-                    onNavigateToSettings()
-                },
+                onDismiss = dismissal::dismiss,
+                onSignIn = onSignIn,
+                onTokenLogin = onTokenLogin,
+                onSwitchChannel = onSwitchChannel,
+                onNavigateToStatistics = onNavigateToStatistics,
+                onNavigateToIntegrations = onNavigateToIntegrations,
+                onNavigateToSettings = onNavigateToSettings,
                 onNavigateToHistory = onNavigateToHistory,
                 onLogout = { onLogout(animateDismiss) },
                 isLoggingOut = isLoggingOut,
@@ -226,8 +203,9 @@ fun AccountMenu(
             )
         }
     }
-    val dismissRequest = { if (!isLoggingOut) animateDismiss() }
-    PopupVisibility(isVisible, onHidden = onDismiss) {
+    PopupVisibility(dismissal.visible, onHidden = { dismissal.finish(onDismiss) }) {
+        val interactive = checkNotNull(LocalPopupSession.current).transition.acceptsInput(true)
+        val dismissRequest = { if (interactive && !isLoggingOut) animateDismiss() }
         if (modal) {
             Popup(
                 popupPositionProvider = popupPositionProvider,
@@ -269,7 +247,7 @@ internal fun AccountMenuContent(
     accountName: String?,
     accountSubtitle: String?,
     accountImageUrl: String?,
-    onDismiss: () -> Unit,
+    onDismiss: (() -> Unit) -> Unit,
     onSignIn: () -> Unit,
     onTokenLogin: () -> Unit,
     onSwitchChannel: () -> Unit,
@@ -284,7 +262,7 @@ internal fun AccountMenuContent(
     modifier: Modifier = Modifier,
     initialFocusRequester: FocusRequester? = null,
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
-    afterMenuContent: (@Composable ColumnScope.() -> Unit)? = null,
+    afterMenuContent: (@Composable ColumnScope.((() -> Unit) -> Unit) -> Unit)? = null,
     // Only the desktop popup shows a close button; the mobile dialog dismisses by tapping outside or going back.
     onClose: (() -> Unit)? = null,
 ) {
@@ -297,19 +275,17 @@ internal fun AccountMenuContent(
         modifier = Modifier.verticalScrollWithDrag(rememberScrollState()).then(modifier),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AccountMenuGroup(Modifier.expressiveEntrance(0)) {
+        AccountMenuGroup {
             AccountMenuHero(
                 isSignedIn = isSignedIn,
                 accountName = accountName,
                 accountSubtitle = accountSubtitle,
                 accountImageUrl = accountImageUrl,
                 onClick = {
-                    onDismiss()
-                    if (isSignedIn) onNavigateToSettings() else onSignIn()
+                    onDismiss(if (isSignedIn) onNavigateToSettings else onSignIn)
                 },
                 onAvatarClick = {
-                    onDismiss()
-                    if (isSignedIn) onSwitchChannel() else onSignIn()
+                    onDismiss(if (isSignedIn) onSwitchChannel else onSignIn)
                 },
                 onLogout = { showLogoutDialog = true },
                 isLoggingOut = isLoggingOut,
@@ -329,8 +305,7 @@ internal fun AccountMenuContent(
                         .clip(tokenShape)
                         .background(colorScheme.surfaceContainer)
                         .clickable(interactionSource = tokenInteraction, indication = ripple(), role = Role.Button) {
-                            onDismiss()
-                            onTokenLogin()
+                            onDismiss(onTokenLogin)
                         }.padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -352,7 +327,7 @@ internal fun AccountMenuContent(
         }
 
         if (showHistory || statisticsVisible) {
-            AccountMenuGroup(Modifier.expressiveEntrance(2)) {
+            AccountMenuGroup {
                 if (showHistory) {
                     SettingsNavigationRow(
                         title = stringResource(Res.string.menu_history),
@@ -363,8 +338,7 @@ internal fun AccountMenuContent(
                         first = true,
                         last = !statisticsVisible,
                         onClick = {
-                            onDismiss()
-                            onNavigateToHistory()
+                            onDismiss(onNavigateToHistory)
                         },
                         focusModifier = focusModifier,
                     )
@@ -379,8 +353,7 @@ internal fun AccountMenuContent(
                         first = !showHistory,
                         last = true,
                         onClick = {
-                            onDismiss()
-                            onNavigateToStatistics()
+                            onDismiss(onNavigateToStatistics)
                         },
                         focusModifier = focusModifier,
                     )
@@ -388,7 +361,7 @@ internal fun AccountMenuContent(
             }
         }
 
-        AccountMenuGroup(Modifier.expressiveEntrance(3)) {
+        AccountMenuGroup {
             if (showIntegrations) {
                 SettingsNavigationRow(
                     title = stringResource(Res.string.integrations),
@@ -399,8 +372,7 @@ internal fun AccountMenuContent(
                     first = true,
                     last = false,
                     onClick = {
-                        onDismiss()
-                        onNavigateToIntegrations()
+                        onDismiss(onNavigateToIntegrations)
                     },
                     focusModifier = focusModifier,
                 )
@@ -414,17 +386,16 @@ internal fun AccountMenuContent(
                 first = !showIntegrations,
                 last = true,
                 onClick = {
-                    onDismiss()
-                    onNavigateToSettings()
+                    onDismiss(onNavigateToSettings)
                 },
                 focusModifier = focusModifier,
             )
         }
 
-        afterMenuContent?.invoke(this)
+        afterMenuContent?.invoke(this, onDismiss)
 
         Column(
-            modifier = Modifier.fillMaxWidth().expressiveEntrance(4).padding(top = 4.dp, bottom = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
