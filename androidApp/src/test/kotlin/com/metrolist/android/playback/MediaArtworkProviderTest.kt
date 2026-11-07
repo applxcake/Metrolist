@@ -17,6 +17,7 @@ import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.settings.Settings
@@ -24,6 +25,8 @@ import com.metrolist.shared.storage.ResizableImageDiskCache
 import com.metrolist.shared.utils.bucketedArtworkUrl
 import com.russhwolf.settings.MapSettings
 import okio.Path.Companion.toOkioPath
+import org.jetbrains.compose.resources.ExperimentalResourceApi
+import org.jetbrains.compose.resources.setResourceReaderAndroidContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
@@ -40,6 +43,22 @@ import java.util.concurrent.atomic.AtomicInteger
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [33])
 class MediaArtworkProviderTest {
+    @Test
+    @OptIn(ExperimentalResourceApi::class)
+    fun builtinCoversAreReadableWithoutNetworkOrAnImageCache() {
+        val context = RuntimeEnvironment.getApplication()
+        setResourceReaderAndroidContext(context)
+        val provider = MediaArtworkProvider()
+        provider.attachInfo(context, ProviderInfo().apply { authority = "${context.packageName}.media-artwork" })
+        BuiltinPlaylist.entries.filter { it != BuiltinPlaylist.HISTORY }.forEach { builtin ->
+            val uri = checkNotNull(mediaArtworkUri(context, builtin.icon))
+            val bytes = ParcelFileDescriptor.AutoCloseInputStream(provider.openFile(uri, "r")).use { it.readBytes() }
+            val bitmap = checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+            assertEquals(bitmap.width, bitmap.height)
+            bitmap.recycle()
+        }
+    }
+
     @Test
     @OptIn(DelicateCoilApi::class)
     fun currentArtworkLoadsWithoutAnActivityAfterQueuePublicationEvictsItsApproval() {

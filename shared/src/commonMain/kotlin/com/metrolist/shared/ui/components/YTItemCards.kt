@@ -532,7 +532,9 @@ fun YTGridItem(
                         .background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
-                if (item.thumbnail != null) {
+                if (item is PlaylistItem) {
+                    PlaylistCoverImage(item, Modifier.fillMaxSize())
+                } else if (item.thumbnail != null) {
                     AsyncImage(
                         url = if (squareArtwork) item.thumbnail else item.displayThumbnailUrl,
                         contentDescription = null,
@@ -773,7 +775,9 @@ fun YTListItem(
                     .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            if (item.thumbnail != null) {
+            if (item is PlaylistItem) {
+                PlaylistCoverImage(item, Modifier.fillMaxSize())
+            } else if (item.thumbnail != null) {
                 AsyncImage(
                     url = item.displayThumbnailUrl,
                     contentDescription = null,

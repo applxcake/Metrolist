@@ -27,7 +27,10 @@ import coil3.request.crossfade
 import coil3.toBitmap
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.android.playback.mediaArtworkUri
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.ui.components.libraryArtwork
+import com.metrolist.shared.ui.components.libraryCover
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -148,7 +151,7 @@ class PlaylistWidgetManager(
                         it.id,
                         it.browseId,
                         it.name,
-                        it.thumbnailUrl,
+                        libraryArtwork(it.id, it.thumbnailUrl, it.customThumbnailUrl),
                         it.isLocal,
                     )
                 }
@@ -367,12 +370,12 @@ class PlaylistWidgetManager(
                 .forEach { item ->
                     if (item.type == "LOCAL_PLAYLIST") {
                         add(
-                            QuickPick(
+                            savedPlaylists.firstOrNull { it.id == item.id }?.toQuickPick() ?: QuickPick(
                                 "local:${item.id}",
                                 PlaylistWidgetReceiver.TARGET_TYPE_LOCAL,
                                 item.id,
                                 item.title,
-                                item.thumbnailUrl,
+                                libraryArtwork(item.id, item.thumbnailUrl),
                                 R.drawable.ic_widget_play,
                             ),
                         )
@@ -385,7 +388,7 @@ class PlaylistWidgetManager(
                                     PlaylistWidgetReceiver.TARGET_TYPE_ONLINE,
                                     item.id,
                                     item.title,
-                                    item.thumbnailUrl,
+                                    libraryArtwork(item.id, item.thumbnailUrl),
                                     R.drawable.ic_widget_play,
                                 ),
                         )
@@ -403,38 +406,38 @@ class PlaylistWidgetManager(
                 )
             }
 
-            snapshot.likedSongs.takeIf { it.isNotEmpty() }?.let { songs ->
+            snapshot.likedSongs.takeIf { it.isNotEmpty() }?.let {
                 add(
                     QuickPick(
                         "auto:liked",
                         PlaylistWidgetReceiver.TARGET_TYPE_LIKED,
                         PlaylistWidgetReceiver.TARGET_TYPE_LIKED,
                         context.getString(R.string.liked_songs),
-                        songs.firstOrNull()?.thumbnailUrl,
+                        libraryArtwork("liked"),
                         R.drawable.ic_widget_heart_nav,
                     ),
                 )
             }
-            snapshot.downloadedSongs.takeIf { it.isNotEmpty() }?.let { songs ->
+            snapshot.downloadedSongs.takeIf { it.isNotEmpty() }?.let {
                 add(
                     QuickPick(
                         "auto:downloaded",
                         PlaylistWidgetReceiver.TARGET_TYPE_DOWNLOADED,
                         PlaylistWidgetReceiver.TARGET_TYPE_DOWNLOADED,
                         context.getString(R.string.downloaded_songs),
-                        songs.firstOrNull()?.thumbnailUrl,
+                        libraryArtwork("downloaded"),
                         R.drawable.ic_widget_play,
                     ),
                 )
             }
-            snapshot.topSongs.takeIf { it.isNotEmpty() }?.let { songs ->
+            snapshot.topSongs.takeIf { it.isNotEmpty() }?.let {
                 add(
                     QuickPick(
                         "auto:top100",
                         PlaylistWidgetReceiver.TARGET_TYPE_TOP,
                         "100",
                         context.getString(R.string.my_top),
-                        songs.firstOrNull()?.thumbnailUrl,
+                        libraryArtwork("top100"),
                         R.drawable.ic_widget_play,
                     ),
                 )
@@ -491,7 +494,7 @@ class PlaylistWidgetManager(
                 val request =
                     ImageRequest
                         .Builder(context)
-                        .data(uri)
+                        .data(if (libraryCover(uri) != null) mediaArtworkUri(context, uri) else uri)
                         .size(size, size)
                         .allowHardware(false)
                         .crossfade(false)

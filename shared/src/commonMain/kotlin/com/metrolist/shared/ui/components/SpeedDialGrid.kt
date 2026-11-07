@@ -426,7 +426,9 @@ fun SpeedDialGridItem(
                     onLongClick = onShowMenu,
                 ).onSecondaryClick(onShowSecondaryMenu ?: onShowMenu),
     ) {
-        if (displayItem.thumbnail.isAutoPlaylistIcon()) {
+        if (displayItem is PlaylistItem) {
+            PlaylistCoverImage(displayItem, Modifier.fillMaxSize().clip(artworkShape))
+        } else if (displayItem.thumbnail.isAutoPlaylistIcon()) {
             AutoPlaylistThumbnail(displayItem.thumbnail, Modifier.fillMaxSize(), artworkShape)
         } else if (displayItem.thumbnail != null) {
             AsyncImage(

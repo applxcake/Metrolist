@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
@@ -13,7 +14,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.painterResource
 
 const val AUTO_PLAYLIST_ICON_PREFIX = "auto_playlist_icon_"
 const val AUTO_PLAYLIST_ICON_LIKED = "auto_playlist_icon_liked"
@@ -30,6 +33,10 @@ fun AutoPlaylistThumbnail(
     modifier: Modifier = Modifier,
     shape: Shape = RectangleShape,
 ) {
+    libraryCover(iconIdentifier)?.let { cover ->
+        Image(painterResource(cover), null, modifier.clip(shape), contentScale = ContentScale.Crop)
+        return
+    }
     val (icon, iconTint, iconBackground) = autoPlaylistIconStyle(iconIdentifier)
     BoxWithConstraints(
         modifier =

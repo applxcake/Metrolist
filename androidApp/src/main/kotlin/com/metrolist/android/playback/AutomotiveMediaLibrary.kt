@@ -40,6 +40,7 @@ import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.libraryArtwork
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -464,7 +465,7 @@ internal class AutomotiveMediaLibrary(
                             AutomotiveMediaIds.youtubePlaylist(item.id),
                             item.title,
                             MediaMetadata.MEDIA_TYPE_PLAYLIST,
-                            item.thumbnail,
+                            libraryArtwork(item.id, item.thumbnail, item.customThumbnail),
                             item.author,
                         )
                     }
@@ -645,7 +646,7 @@ internal class AutomotiveMediaLibrary(
                                 mediaId = automotiveStoredPlaylistMediaId(playlist.playlist),
                                 title = playlist.title,
                                 mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST,
-                                artwork = playlist.thumbnailUrl,
+                                artwork = libraryArtwork(playlist.id, playlist.thumbnailUrl, playlist.playlist.customThumbnailUrl),
                             )
                         }
                 }
@@ -689,7 +690,7 @@ internal class AutomotiveMediaLibrary(
                         mediaId = AutomotiveMediaIds.youtubePlaylist(playlist.id),
                         title = playlist.title,
                         mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST,
-                        artwork = playlist.thumbnail,
+                        artwork = libraryArtwork(playlist.id, playlist.thumbnail, playlist.customThumbnail),
                         subtitle = playlist.author,
                     )
                 }
@@ -705,7 +706,7 @@ internal class AutomotiveMediaLibrary(
                     mediaId = automotiveStoredPlaylistMediaId(playlist.playlist),
                     title = playlist.title,
                     mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST,
-                    artwork = playlist.thumbnailUrl,
+                    artwork = libraryArtwork(playlist.id, playlist.thumbnailUrl, playlist.playlist.customThumbnailUrl),
                 )
             }
     }
@@ -1462,8 +1463,19 @@ internal class AutomotiveMediaLibrary(
                     .setTitle(playlist.title)
                     .setDisplayTitle(playlist.title)
                     .setSubtitle(subtitle)
-                    .setArtworkUri(mediaArtworkUri(context, playlist.thumbnail))
-                    .setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST)
+                    .setArtworkUri(
+                        mediaArtworkUri(
+                            context,
+                            libraryArtwork(
+                                playlist.id,
+                                playlist.thumbnail,
+                                playlist.thumbnail.takeIf {
+                                    playlist.source ==
+                                        AutomotivePlaylistSource.LOCAL
+                                },
+                            ),
+                        ),
+                    ).setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST)
                     .setIsBrowsable(false)
                     .setIsPlayable(true)
                     .setExtras(
@@ -1499,8 +1511,18 @@ internal class AutomotiveMediaLibrary(
                     .setTitle(title)
                     .setDisplayTitle(title)
                     .setSubtitle(subtitle)
-                    .setArtworkUri(mediaArtworkUri(context, artwork))
-                    .setMediaType(mediaType)
+                    .setArtworkUri(
+                        mediaArtworkUri(
+                            context,
+                            artwork ?: libraryArtwork(
+                                when (mediaId) {
+                                    AutomotiveMediaIds.DOWNLOADS -> AutomotiveAutoPlaylist.DOWNLOADED.id
+                                    AutomotiveMediaIds.TOP -> AutomotiveAutoPlaylist.TOP.id
+                                    else -> mediaId
+                                },
+                            ).takeUnless { mediaId == AutomotiveMediaIds.HISTORY },
+                        ),
+                    ).setMediaType(mediaType)
                     .setIsBrowsable(true)
                     .setIsPlayable(false)
                     .setExtras(

@@ -46,7 +46,7 @@ private const val PLAYLIST_SONG_COUNT =
 interface PlaylistDao {
     @Query(
         """
-        SELECT p.id, p.browseId, p.name, p.thumbnailUrl, p.isLocal FROM playlist p
+        SELECT p.id, p.browseId, p.name, p.thumbnailUrl, p.customThumbnailUrl, p.isLocal FROM playlist p
         WHERE p.bookmarkedAt IS NOT NULL AND (
             p.rowid IN (
                 SELECT MIN(rowid) FROM playlist WHERE bookmarkedAt IS NOT NULL
@@ -293,5 +293,6 @@ data class WidgetPlaylist(
     val browseId: String?,
     val name: String,
     val thumbnailUrl: String?,
+    val customThumbnailUrl: String?,
     val isLocal: Boolean,
 )

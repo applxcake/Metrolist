@@ -77,6 +77,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PopupVisibility
+import com.metrolist.shared.ui.components.libraryArtwork
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -111,7 +112,7 @@ fun AndroidAutoScreen(onNavigateBack: () -> Unit) {
                 source = AutomotivePlaylistSource.LOCAL,
                 id = playlist.id,
                 title = playlist.title,
-                thumbnail = playlist.thumbnailUrl,
+                thumbnail = libraryArtwork(playlist.id, playlist.thumbnailUrl, playlist.playlist.customThumbnailUrl),
             )
         }
     val localBrowseIds = localPlaylists.mapNotNullTo(mutableSetOf()) { it.playlist.browseId }
@@ -123,7 +124,7 @@ fun AndroidAutoScreen(onNavigateBack: () -> Unit) {
                     source = AutomotivePlaylistSource.YOUTUBE,
                     id = playlist.id,
                     title = playlist.title,
-                    thumbnail = playlist.thumbnail,
+                    thumbnail = libraryArtwork(playlist.id, playlist.thumbnail, playlist.customThumbnail),
                 )
             }
     val automaticChoices =

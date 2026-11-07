@@ -86,7 +86,7 @@ fun PlaylistHeader(
                 PlaylistHeaderWide(
                     playlist = playlist,
                     onEdit = onEdit,
-                    cover = cover,
+                    cover = cover ?: playlist?.let(::libraryCover),
                     previewThumbnail = previewThumbnail,
                     songCountLabel = songCountLabel,
                     onAuthorClick = onAuthorClick,
@@ -100,7 +100,7 @@ fun PlaylistHeader(
                 PlaylistHeaderMedium(
                     playlist = playlist,
                     onEdit = onEdit,
-                    cover = cover,
+                    cover = cover ?: playlist?.let(::libraryCover),
                     previewThumbnail = previewThumbnail,
                     songCountLabel = songCountLabel,
                     onAuthorClick = onAuthorClick,
@@ -115,7 +115,7 @@ fun PlaylistHeader(
                 PlaylistHeaderCompact(
                     playlist = playlist,
                     onEdit = onEdit,
-                    cover = cover,
+                    cover = cover ?: playlist?.let(::libraryCover),
                     previewThumbnail = previewThumbnail,
                     songCountLabel = songCountLabel,
                     onAuthorClick = onAuthorClick,

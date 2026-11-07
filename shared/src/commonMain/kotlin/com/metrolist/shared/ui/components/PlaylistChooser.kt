@@ -172,7 +172,7 @@ internal fun PlaylistChooser(
                         Material3MenuItemData(
                             icon = {
                                 PlaylistCoverImage(
-                                    url = playlist.thumbnailUrl,
+                                    url = libraryArtwork(playlist.id, playlist.thumbnailUrl, playlist.playlist.customThumbnailUrl),
                                     modifier =
                                         Modifier
                                             .size(40.dp)

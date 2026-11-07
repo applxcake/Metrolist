@@ -127,6 +127,7 @@ import com.metrolist.shared.ui.components.ArtistSubtitle
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.FittingText
+import com.metrolist.shared.ui.components.PlaylistCoverImage
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
@@ -628,7 +629,9 @@ private fun RecentSearchItemCard(
                     .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            if (item.thumbnail != null) {
+            if (item is PlaylistItem) {
+                PlaylistCoverImage(item, Modifier.fillMaxSize())
+            } else if (item.thumbnail != null) {
                 AsyncImage(
                     url = item.displayThumbnailUrl,
                     modifier = Modifier.fillMaxSize(),
@@ -868,7 +871,9 @@ private fun SearchRecommendationRow(
                         .background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
-                if (item.thumbnail != null) {
+                if (item is PlaylistItem) {
+                    PlaylistCoverImage(item, Modifier.fillMaxSize())
+                } else if (item.thumbnail != null) {
                     AsyncImage(
                         url = item.displayThumbnailUrl,
                         modifier = Modifier.fillMaxSize(),
@@ -1491,7 +1496,9 @@ private fun TopResultCard(
                                                 .background(MaterialTheme.colorScheme.secondaryContainer),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        if (mainItem.thumbnail != null) {
+                                        if (mainItem is PlaylistItem) {
+                                            PlaylistCoverImage(mainItem, Modifier.fillMaxSize())
+                                        } else if (mainItem.thumbnail != null) {
                                             AsyncImage(
                                                 url = mainItem.displayThumbnailUrl,
                                                 modifier = Modifier.fillMaxSize(),
@@ -1749,7 +1756,9 @@ private fun TopResultItem(
                     .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            if (item.thumbnail != null) {
+            if (item is PlaylistItem) {
+                PlaylistCoverImage(item, Modifier.fillMaxSize())
+            } else if (item.thumbnail != null) {
                 AsyncImage(
                     url = item.displayThumbnailUrl,
                     contentDescription = null,
