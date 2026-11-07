@@ -128,6 +128,12 @@ jobs:
           find iosApp -name "*.swift" -print0 | xargs -0 xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios17.0-simulator -parse
           echo "Static Swift validation passed."
 
+      # AVPlayerItem fails with -12746 on a simulator when the host has no audio device.
+      - name: Install a virtual audio device
+        run: |
+          brew install --cask blackhole-2ch
+          sudo killall coreaudiod
+
       - name: Run iOS backend tests
         shell: bash
         run: |
