@@ -67,6 +67,8 @@ class AudioPlayer(
     @Volatile
     private var acceptingSeeks = false
 
+    private var atEnd = false
+
     @Volatile
     private var frameQueue = LinkedBlockingQueue<QueuedAudioFrame>(15) // ~300ms frame buffer
 
@@ -349,7 +351,6 @@ class AudioPlayer(
                 var silenceSinceNs = 0L
                 var nextSilenceSeekNs = 0L
                 var silenceSeekVersion = seekRequestVersion
-                var completionClaimed = false
                 try {
                     while (isRunning && renderer === r) {
                         workerSignal.awaitWhile { isRunning && renderer === r && (isPaused || isSeeking) }
@@ -365,8 +366,8 @@ class AudioPlayer(
                                     isRunning && renderer === r && !isSeeking && seekRequestVersion == completionSeekVersion
                                 }
                             if (drained && claimCompletion(completionSeekVersion, r)) {
-                                completionClaimed = true
-                                break
+                                signalStateChanged()
+                                if (!closeStarted.get()) onPlaybackCompleted(this)
                             }
                             if (!isRunning || renderer !== r) break
                             continue
@@ -414,9 +415,6 @@ class AudioPlayer(
                     if (renderer === r) {
                         isRunning = false
                         signalStateChanged()
-                        if (completionClaimed && !closeStarted.get()) {
-                            onPlaybackCompleted(this)
-                        }
                     }
                 }
             }.apply {
@@ -440,8 +438,11 @@ class AudioPlayer(
             ) {
                 false
             } else {
-                acceptingSeeks = false
-                isRunning = false
+                // Park the workers so seeking can reuse the completed decoder.
+                atEnd = true
+                isPaused = true
+                playbackWasRequested = false
+                expectedRenderer.pause()
                 true
             }
         }
@@ -460,18 +461,17 @@ class AudioPlayer(
     }
 
     fun resume() {
-        playbackWasRequested = true
-        if (hasFailed) {
-            isPaused = false
-            renderer?.resume()
-            signalStateChanged()
-            return
-        }
-        if (decodeThread?.isAlive != true && renderThread?.isAlive != true) {
-            play()
-        } else {
-            renderer?.resume()
-            isPaused = false
+        synchronized(seekLock) {
+            playbackWasRequested = true
+            if (!hasFailed && (atEnd || (getDuration() > 0L && getCurrentPosition() >= getDuration()))) {
+                requestSeek(0L)
+            }
+            if (!hasFailed && decodeThread?.isAlive != true && renderThread?.isAlive != true) {
+                play()
+            } else {
+                renderer?.resume()
+                isPaused = false
+            }
         }
         signalStateChanged()
     }
@@ -508,6 +508,8 @@ class AudioPlayer(
         if (dur == 0L || boundedPosition <= dur) {
             synchronized(seekLock) {
                 if (!acceptingSeeks || decoder !== d) return -1L
+                // Native seeks can land on the last packet before the requested end.
+                atEnd = dur > 0L && boundedPosition == dur
                 requestVersion = ++seekRequestVersion
                 seekFailure = null
                 d.updatePlaybackSeekTarget(boundedPosition)
@@ -739,6 +741,7 @@ class AudioPlayer(
         val activeSeek =
             synchronized(seekLock) {
                 pendingSeek = null
+                atEnd = false
                 seekRequestVersion++
                 activeSeekPosition = null
                 seekThread?.also { it.interrupt() }

@@ -12,6 +12,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -237,6 +238,75 @@ class AudioPlayerTest {
             assertEquals(1L, completed.count, "Completion preceded slowed audio output")
             line.automatic = true
             assertTrue(completed.await(5, TimeUnit.SECONDS), "Playback did not complete")
+        } finally {
+            player.close()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
+    fun completedPlaybackRemainsSeekableAndResumesAtTheSelectedPosition() {
+        val file = Files.createTempFile("metrolist-ended-seek", ".wav")
+        val completions = LinkedBlockingQueue<Long>()
+        val line = TestPlaybackLine(automatic = true)
+        val player =
+            AudioPlayer(
+                onPlaybackCompleted = { completions.offer(it.getCurrentPosition()) },
+                rendererFactory = { rate, channels -> AudioRenderer(rate, channels, line.line) },
+            )
+        try {
+            Files.write(file, silentWav(sampleRate = 8_000, samples = 16_000))
+            assertTrue(player.loadFile(file.toString()))
+            assertEquals(2_000L, completions.poll(5, TimeUnit.SECONDS))
+            assertFalse(player.isPlaying())
+            assertFalse(player.wantsPlayback)
+
+            line.automatic = false
+            for (position in listOf(1_230L, 740L, 20L)) {
+                assertTrue(player.seekToAwait(position, 5_000L), "Seek after completion was rejected")
+                assertEquals(position, player.getCurrentPosition())
+                assertFalse(player.isPlaying())
+                assertFalse(player.wantsPlayback)
+            }
+            player.resume()
+            line.advanceUntil(800L + 16_000L)
+            assertTrue(player.wantsPlayback)
+            assertTrue(player.isPlaying())
+            assertEquals(120L, player.getCurrentPosition())
+            assertTrue(completions.isEmpty(), "Seeking must not emit another completion")
+            line.automatic = true
+            assertEquals(2_000L, completions.poll(5, TimeUnit.SECONDS))
+        } finally {
+            player.close()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
+    fun resumeAtTheEndRestartsAndDeliversCompletionAgain() {
+        val file = Files.createTempFile("metrolist-ended-replay", ".wav")
+        val completions = LinkedBlockingQueue<Long>()
+        val line = TestPlaybackLine(automatic = true)
+        val player =
+            AudioPlayer(
+                onPlaybackCompleted = { completions.offer(it.getCurrentPosition()) },
+                rendererFactory = { rate, channels -> AudioRenderer(rate, channels, line.line) },
+            )
+        try {
+            Files.write(file, silentWav(sampleRate = 8_000, samples = 8_000))
+            assertTrue(player.loadFile(file.toString()))
+            repeat(3) { replay ->
+                assertEquals(1_000L, completions.poll(5, TimeUnit.SECONDS))
+                line.automatic = false
+                assertFalse(player.wantsPlayback)
+                if (replay == 1) assertTrue(player.seekToAwait(player.getDuration(), 5_000L))
+                player.resume()
+                assertEquals(0L, player.getCurrentPosition())
+                line.advanceUntil((replay + 1) * 8_000L + 800L)
+                assertTrue(player.isPlaying())
+                assertTrue(player.getCurrentPosition() in 1L..100L)
+                line.automatic = true
+            }
         } finally {
             player.close()
             Files.deleteIfExists(file)
