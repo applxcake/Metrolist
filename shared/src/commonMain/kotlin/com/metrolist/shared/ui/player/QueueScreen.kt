@@ -123,8 +123,6 @@ import com.metrolist.shared.generated.resources.pause_track_by_artist
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_track_by_artist
 import com.metrolist.shared.generated.resources.queue
-import com.metrolist.shared.generated.resources.queue_current_paused
-import com.metrolist.shared.generated.resources.queue_current_playing
 import com.metrolist.shared.generated.resources.queue_loading
 import com.metrolist.shared.generated.resources.queue_move_hint
 import com.metrolist.shared.generated.resources.queue_select_hint
@@ -149,10 +147,11 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.ReorderMenu
+import com.metrolist.shared.ui.components.animateCurrentSongColors
 import com.metrolist.shared.ui.components.currentSongArtworkShape
+import com.metrolist.shared.ui.components.currentSongSemantics
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.haptics.HapticEvent
@@ -1282,30 +1281,24 @@ private fun TrackItem(
             track.title,
             track.artist,
         )
-    val backgroundColor =
-        when {
-            isSelected || isMoving -> {
-                MaterialTheme.colorScheme.primaryContainer
-            }
-
-            isActive -> {
-                MaterialTheme.colorScheme.primaryContainer
-            }
-
-            else -> {
-                MaterialTheme.colorScheme.surfaceContainer
-            }
-        }
-
-    val contentColor =
-        if (isActive || isSelected ||
-            isMoving
-        ) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        }
-    val secondaryContentColor = if (isActive || isSelected || isMoving) contentColor else MaterialTheme.colorScheme.secondary
+    val colors =
+        animateCurrentSongColors(
+            isCurrent = isActive,
+            container =
+                if (isSelected ||
+                    isMoving
+                ) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
+            content = if (isSelected || isMoving) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            subtitle =
+                if (isSelected || isMoving) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.secondary,
+        )
+    val backgroundColor = colors.container
+    val contentColor = colors.content
+    val secondaryContentColor = colors.subtitle
     val durationText = remember(track.duration, isActive, currentDuration) { track.durationText(isActive, currentDuration) }
 
     Surface(
@@ -1317,6 +1310,7 @@ private fun TrackItem(
                 .fillMaxWidth()
                 .heightIn(min = 60.dp)
                 .tvFocusHighlight(shape)
+                .currentSongSemantics(isActive, isPlaying)
                 .cursorContextMenu(contextMenu)
                 .combinedClickable(
                     interactionSource = interactionSource,
@@ -1382,31 +1376,6 @@ private fun TrackItem(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp),
                     )
-                }
-                if (isActive) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.52f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (isPlaying) {
-                            NowPlayingBars(
-                                isPlaying = true,
-                                color = Color.White,
-                                modifier = Modifier.size(28.dp),
-                                playbackStateDescription = stringResource(Res.string.queue_current_playing),
-                            )
-                        } else {
-                            Icon(
-                                imageVector = MetrolistIcons.Rounded.PlayArrow,
-                                contentDescription = stringResource(Res.string.queue_current_paused),
-                                tint = Color.White,
-                                modifier = Modifier.size(28.dp),
-                            )
-                        }
-                    }
                 }
             }
 

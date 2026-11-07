@@ -99,8 +99,9 @@ import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.ListItemTitle
-import com.metrolist.shared.ui.components.NowPlayingBars
+import com.metrolist.shared.ui.components.animateCurrentSongColors
 import com.metrolist.shared.ui.components.currentSongArtworkShape
+import com.metrolist.shared.ui.components.currentSongSemantics
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
@@ -280,8 +281,9 @@ fun YTListItem(
             item is ArtistItem -> artistArtworkShape(item.id)
             else -> RoundedCornerShape(ThumbnailCornerRadius)
         }
-    val contentColor = if (isCurrentTrack) colorScheme.onPrimaryContainer else colorScheme.onSurface
-    val subtitleColor = if (isCurrentTrack) contentColor else colorScheme.onSurfaceVariant
+    val colors = animateCurrentSongColors(isCurrentTrack, colorScheme)
+    val contentColor = colors.content
+    val subtitleColor = colors.subtitle
 
     val thumbnail =
         if (item is ArtistItem) {
@@ -313,7 +315,8 @@ fun YTListItem(
                     .heightIn(min = ListItemHeight)
                     .alpha(if (enabled) 1f else 0.38f)
                     .clip(if (isCurrentTrack) CircleShape else RoundedCornerShape(8.dp))
-                    .background(if (isCurrentTrack) colorScheme.primaryContainer else Color.Transparent)
+                    .background(colors.container)
+                    .currentSongSemantics(isCurrentTrack, PlayerState.isPlaying)
                     .hoverable(hoverIS)
                     .clickable(
                         interactionSource = hoverIS,
@@ -324,21 +327,6 @@ fun YTListItem(
         ) {
             Box {
                 AsyncImage(url = previewThumbnail ?: "", modifier = listThumbnailModifier.padding(horizontal = artworkInset), shape = shape)
-                if (isCurrentTrack) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .matchParentSize()
-                                .padding(
-                                    horizontal = artworkInset,
-                                ).clip(shape)
-                                .background(Color.Black.copy(alpha = 0.4f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        NowPlayingBars(PlayerState.isPlaying, Color.White, Modifier.size(ListThumbnailSize.times(0.5f)))
-                    }
-                }
-
                 if (enabled && !isCurrentTrack && item is SongItem) {
                     Box(
                         modifier =
