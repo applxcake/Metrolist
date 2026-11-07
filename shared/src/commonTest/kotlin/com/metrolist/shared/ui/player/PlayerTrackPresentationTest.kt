@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
@@ -47,8 +48,8 @@ class PlayerTrackPresentationTest {
     fun resolutionReloadRetainsMatchingArtworkAndPublishesMetadataImmediately() =
         runTest {
             val songs = MutableStateFlow<SongUiModel?>(song("current"))
-            val retained = PlayerTrackArtwork("current", image = ColorImage())
-            val replacement = PlayerTrackArtwork("current", image = ColorImage())
+            val retained = PlayerTrackArtwork("current", image = ColorImage(width = 720, height = 720))
+            val replacement = PlayerTrackArtwork("current", image = ColorImage(width = 1600, height = 1600))
             val seen = mutableListOf<PlayerTrackPresentation>()
             songs
                 .withPlayerTrackArtwork(initialArtwork = retained) {
@@ -111,6 +112,7 @@ class PlayerTrackPresentationTest {
             advanceTimeBy(100)
             runCurrent()
             assertEquals("second", seen.last().artwork.url)
+            assertNotNull(seen.last().artwork.image)
         }
 
     @Test
