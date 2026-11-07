@@ -1,19 +1,12 @@
 package com.metrolist.shared.ui.components
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
@@ -21,13 +14,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.NavigationEventTransitionState
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.launch
-
-private val SheetBackEasing = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,36 +37,10 @@ internal actual fun ModalSheetDialog(
                 dismissOnClickOutside = properties.shouldDismissOnClickOutside,
             ),
     ) {
-        val back = rememberNavigationEventState(NavigationEventInfo.None)
-        val progress = remember { Animatable(0f) }
-        var completing by remember { mutableStateOf(false) }
-        NavigationBackHandler(
-            state = back,
-            isBackEnabled = properties.shouldDismissOnBackPress,
-            onBackCompleted = {
-                if (!completing) {
-                    completing = true
-                    scope.launch {
-                        try {
-                            onDismiss.value()
-                        } finally {
-                            completing = false
-                        }
-                    }
-                }
-            },
+        val progress by rememberSheetBackProgress(
+            enabled = properties.shouldDismissOnBackPress,
+            onBack = { onDismiss.value() },
         )
-        val gesture = back.transitionState as? NavigationEventTransitionState.InProgress
-        val returnSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-        LaunchedEffect(gesture, completing) {
-            if (!completing) {
-                if (gesture != null) {
-                    progress.snapTo(SheetBackEasing.transform(gesture.latestEvent.progress))
-                } else {
-                    progress.animateTo(0f, returnSpec)
-                }
-            }
-        }
         val view = LocalView.current
         SideEffect {
             // The shared sheet draws its own scrim, including behind the system bars.
@@ -92,6 +53,6 @@ internal actual fun ModalSheetDialog(
                 isAppearanceLightNavigationBars = contentColor.luminance() < 0.5f
             }
         }
-        content(progress.value)
+        content(progress)
     }
 }

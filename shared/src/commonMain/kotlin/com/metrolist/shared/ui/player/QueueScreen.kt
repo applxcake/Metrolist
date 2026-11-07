@@ -356,6 +356,7 @@ fun QueueScreen(
     modifier: Modifier = Modifier,
     nestedScrollConnection: NestedScrollConnection? = null,
     backHandlerEnabled: Boolean = true,
+    handleDismissalBack: Boolean = true,
     reorderEnabled: Boolean = true,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     session: QueueSession? = null,
@@ -419,7 +420,8 @@ fun QueueScreen(
         }
     }
 
-    NavigationBackHandler(enabled = backHandlerEnabled && !tvMenuOpen) {
+    val handlesBack = handleDismissalBack || hasSelection || state.toolbarExpanded || (isTv && (tvMovement.enabled || tvSelecting))
+    NavigationBackHandler(enabled = backHandlerEnabled && !tvMenuOpen && handlesBack) {
         if (isTv && tvMovement.grabbedEntryKey != null) {
             tvMovement = tvMovement.place()
         } else if (isTv && tvMovement.enabled) {
@@ -1576,6 +1578,7 @@ fun QueueScreen(
     session: QueueSession = rememberQueueSession(viewModel),
     nestedScrollConnection: NestedScrollConnection? = null,
     backHandlerEnabled: Boolean = true,
+    handleDismissalBack: Boolean = true,
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var selectedEntryKeys by session::selectedEntryKeys
@@ -1869,6 +1872,7 @@ fun QueueScreen(
         modifier = modifier,
         nestedScrollConnection = nestedScrollConnection,
         backHandlerEnabled = backHandlerEnabled,
+        handleDismissalBack = handleDismissalBack,
         reorderEnabled = !awaitingReorder,
         snackbarHostState = snackbarHostState,
     )

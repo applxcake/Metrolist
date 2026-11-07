@@ -40,7 +40,9 @@ Transitioning pages and popup content consume pointer and keyboard input and hid
 
 Android 14 and later use the dialog's navigation-event dispatcher for Material predictive-back scaling. The scale persists through dismissal and restores on cancellation. The sheet and its content scale separately to preserve the content's aspect ratio, following [Material's sheet implementation](https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/BottomSheet.kt). Other back sources retain the normal slide.
 
-A sheet consumes a pending button source without hiding the button. The persistent mobile queue keeps its existing slide and drag state; the desktop queue drawer keeps its width and fade animation. Neither queue uses a container transform. `ModalSheetStateTest` checks show, expand and hide offsets and visibility through dismissal without rendering UI.
+A sheet consumes a pending button source without hiding the button. The persistent mobile queue uses the same predictive-back scaling on its expanded content, preserves its collapsed controls, and keeps its slide and drag state. The fullscreen queue drawer uses the same scaling through its horizontal exit. Queue selection and TV movement handle Back before queue dismissal. The desktop queue drawer keeps its width and fade animation. Neither queue uses a container transform. `ModalSheetStateTest` checks show, expand and hide offsets and visibility through dismissal without rendering UI.
+
+Back from mobile lyrics collapses the player without changing lyrics visibility or expansion in `PlayerViewModel`. Reopening the player retains that mode for the current session. Open menus, dialogs, lyrics selection and the offset editor handle Back first. Artwork fullscreen keeps its existing Back action.
 
 Subtitle layouts measure both suffix variants during lookahead and the final pass. Sentry `METROLIST-KMP-FE` reports an unmeasured lookahead delegate on this placement path; removing page bounds transforms does not establish that the crash is fixed.
 

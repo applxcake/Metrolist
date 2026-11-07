@@ -204,6 +204,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.components.rememberTrackMarquee
+import com.metrolist.shared.ui.components.sheetBackContent
 import com.metrolist.shared.ui.components.vintageOnButtonColor
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
@@ -580,9 +581,7 @@ fun PlayerScreen(
         when {
             showLyricsOffsetEditor -> showLyricsOffsetEditor = false
             uiState.isQueueVisible -> viewModel.setQueueVisible(false)
-            uiState.isLyricsExpanded -> viewModel.setLyricsExpanded(false)
-            uiState.isLyricsVisible -> viewModel.setLyricsVisible(false)
-            isFullscreen -> viewModel.toggleFullscreen()
+            isFullscreen && !uiState.isLyricsVisible -> viewModel.toggleFullscreen()
             else -> onClose()
         }
     }
@@ -1098,6 +1097,7 @@ fun PlayerScreen(
                         if (isFullscreen) {
                             FullscreenPlayerContent(
                                 canControlPlayback = !isListenTogetherGuest,
+                                backHandlerEnabled = isPlayerBackHandlerEnabled,
                                 viewModel = viewModel,
                                 currentSong = currentSong,
                                 isPlaying = isPlaying,
@@ -2122,6 +2122,7 @@ fun PlayerScreen(
                             BottomSheet(
                                 state = queueSheetState,
                                 backHandlerEnabled = isPlayerBackHandlerEnabled,
+                                predictiveBack = true,
                                 modifier = Modifier.fillMaxSize(),
                                 isDraggableWhenCollapsed = true,
                                 collapsedContentAlpha = { progress -> (1f - progress * 5f).coerceIn(0f, 1f) },
@@ -2203,7 +2204,7 @@ fun PlayerScreen(
                                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 ) {
-                                    Column(modifier = Modifier.fillMaxSize()) {
+                                    Column(modifier = Modifier.fillMaxSize().sheetBackContent()) {
                                         Spacer(
                                             modifier =
                                                 Modifier.layout { _, constraints ->
@@ -2251,6 +2252,7 @@ fun PlayerScreen(
                                                     modifier = Modifier.fillMaxWidth().weight(1f),
                                                     nestedScrollConnection = queueSheetState.preUpPostDownNestedScrollConnection,
                                                     backHandlerEnabled = isPlayerBackHandlerEnabled && queueHandlesBack,
+                                                    handleDismissalBack = false,
                                                 )
                                             }
                                         }
@@ -2303,6 +2305,7 @@ fun PlayerScreen(
                             BottomSheet(
                                 state = queueSheetState,
                                 backHandlerEnabled = isPlayerBackHandlerEnabled,
+                                predictiveBack = true,
                                 isDraggableWhenCollapsed = false,
                                 contentAlpha = { 1f },
                                 collapsedContent = {},
@@ -2311,7 +2314,7 @@ fun PlayerScreen(
                                     modifier = Modifier.fillMaxSize().blockInput(!queueSheetState.acceptsInput),
                                     shape = MaterialTheme.shapes.extraLarge,
                                 ) {
-                                    Column(Modifier.fillMaxSize()) {
+                                    Column(Modifier.fillMaxSize().sheetBackContent()) {
                                         QueueSheetDragHandle(Modifier.align(Alignment.CenterHorizontally))
                                         QueueScreen(
                                             session = queueSession,
@@ -2333,6 +2336,7 @@ fun PlayerScreen(
                                             modifier = Modifier.fillMaxWidth().weight(1f),
                                             nestedScrollConnection = queueSheetState.preUpPostDownNestedScrollConnection,
                                             backHandlerEnabled = isPlayerBackHandlerEnabled,
+                                            handleDismissalBack = false,
                                         )
                                     }
                                 }
