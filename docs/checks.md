@@ -33,6 +33,8 @@ For Android's Original app icon, compare Appearance's picker preview and the lau
 
 For the Android mini player, dismiss it slowly and restore it with the bottom navigation visible. The player must pass behind the bar throughout both animations, and the tab icons must stay visible. Check Modern and Vintage styles, gesture and three-button system navigation, hidden app navigation and rail layouts. Resting spacing and full-screen player expansion must stay unchanged. On the shared mobile host, check that mini-player transitions stay within the content area above bottom navigation.
 
+For Android mini-player progress, compare Modern and Vintage during playback, pause, seeking while paused, track changes, crossfades and Cast playback at different speed settings. Expand and collapse the player, background and resume the app, switch to Expressive and play a live stream. Progress must refresh on collapse and resume. Check recomposition counts and CPU samples during equal collapsed, expanded and Expressive playback intervals. Position updates must stay in drawing, and the mini-player frame loop must stop while expanded, paused, loading, backgrounded or displaying Expressive or live content. The maintainer runs these device checks.
+
 Live YouTube tests are opt-in and never run in CI. See [InnerTube live tests](innertube.md#live-tests).
 
 For the desktop YouTube channel picker, check Portuguese, long translated labels and large font scales with two channels and a long channel list. Cancel and Continue must remain visible while the channel list scrolls. Check the validation-error prompt's Close button too. Android's channel picker uses the standard alert dialog; verify its Continue label with the same locales and font scales.

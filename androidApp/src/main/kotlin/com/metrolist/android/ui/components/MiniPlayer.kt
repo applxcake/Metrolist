@@ -55,11 +55,12 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -85,6 +86,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -149,6 +151,8 @@ import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.MiniPlayerActions
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberTrackMarquee
+import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
+import com.metrolist.shared.ui.components.sliders.progressAtPixel
 import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayer
 import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayerHeight
 import com.metrolist.shared.ui.haptics.HapticEvent
@@ -168,7 +172,9 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
+import kotlin.math.PI
 import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
 
 private val MiniPlayerProgressDiameter = 48.dp
 
@@ -194,66 +200,76 @@ fun MiniPlayer(
     val isListenTogetherGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
     val isMuted = volume <= 0.01f
     val isPlaybackLoading by playerConnection.isPlaybackLoading.collectAsState(initial = false)
-    val currentPosition by playerConnection.currentPosition.collectAsState(initial = 0L)
+    val playbackResource by playerConnection.currentPlaybackResource.collectAsState(initial = null)
+    val isLive = currentSong?.isLive == true || playbackResource?.isLive == true
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val miniPlayerActive = bottomSheetState?.isCollapsed != false && lifecycleState == Lifecycle.State.RESUMED
+    val useDesktopUi = LocalUseDesktopUi.current
+    val isExpressiveMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.EXPRESSIVE && !useDesktopUi
+    val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN && !useDesktopUi
+    val progressActive = miniPlayerActive && !isExpressiveMiniPlayer && !useDesktopUi && !isLive
+    var progressWidthPx by remember { mutableIntStateOf(0) }
+    val progressLengthPx =
+        if (isModern) (with(LocalDensity.current) { MiniPlayerProgressDiameter.toPx() } * PI).roundToInt() else progressWidthPx
     val duration by playerConnection.duration.collectAsState(initial = 0L)
-    val playbackSpeed by playerConnection.playbackSpeedFlow.collectAsState(initial = 1f)
-    val castState by playerConnection.castState.collectAsState()
-    val interpolationSpeed = if (castState.isConnected) 1f else playbackSpeed
-    val latestPosition by rememberUpdatedState(currentPosition)
-    val latestSpeed by rememberUpdatedState(interpolationSpeed)
-    val latestDuration by rememberUpdatedState(duration)
-    val displayedPosition by
-        produceState(
-            currentPosition,
+    val playbackSpeed by playerConnection.playbackSpeedFlow.collectPlaybackDisplayState(progressActive) { it }
+    val isCasting by playerConnection.castState.collectPlaybackDisplayState(progressActive) { it.isConnected }
+    val interpolationSpeed = if (isCasting) 1f else playbackSpeed
+    val isProgressAnimating = progressActive && duration > 0L && isPlaying && !isPlaybackLoading
+    val progress =
+        key(
+            playerConnection,
             currentSong?.id,
+            progressActive,
+            isLive,
             duration,
             interpolationSpeed,
-            isPlaying,
-            isPlaybackLoading,
-            currentPosition.takeUnless {
-                isPlaying &&
-                    !isPlaybackLoading
-            },
+            isProgressAnimating,
+            progressLengthPx,
         ) {
-            value = currentPosition
-            if (isPlaying && !isPlaybackLoading) {
-                var sampledPosition = currentPosition
-                var sampleFrameNanos = 0L
-                while (true) {
-                    withFrameNanos { frameNanos ->
-                        val newSample = latestPosition
-                        if (newSample != sampledPosition || sampleFrameNanos == 0L) {
-                            sampledPosition = newSample
-                            sampleFrameNanos = frameNanos
+            fun positionProgress(position: Long): Float =
+                if (isLive) {
+                    1f
+                } else if (duration > 0L) {
+                    progressAtPixel(position.toFloat() / duration, progressLengthPx)
+                } else {
+                    0f
+                }
+
+            produceState(remember { positionProgress(playerConnection.currentPosition.value) }) {
+                if (!progressActive || duration <= 0L) return@produceState
+                if (isProgressAnimating) {
+                    var sampledPosition = playerConnection.currentPosition.value
+                    var sampleFrameNanos = 0L
+                    while (true) {
+                        withFrameNanos { frameNanos ->
+                            val newSample = playerConnection.currentPosition.value
+                            if (newSample != sampledPosition || sampleFrameNanos == 0L) {
+                                sampledPosition = newSample
+                                sampleFrameNanos = frameNanos
+                            }
+                            value =
+                                positionProgress(
+                                    interpolatePlaybackPosition(
+                                        sampledPositionMs = sampledPosition,
+                                        elapsedRealtimeMs = (frameNanos - sampleFrameNanos) / 1_000_000L,
+                                        playbackSpeed = interpolationSpeed,
+                                        durationMs = duration,
+                                    ),
+                                )
                         }
-                        value =
-                            interpolatePlaybackPosition(
-                                sampledPositionMs = sampledPosition,
-                                elapsedRealtimeMs = (frameNanos - sampleFrameNanos) / 1_000_000L,
-                                playbackSpeed = latestSpeed,
-                                durationMs = latestDuration,
-                            )
                     }
+                } else {
+                    playerConnection.currentPosition.collect { value = positionProgress(it) }
                 }
             }
         }
-    val playbackResource by playerConnection.currentPlaybackResource.collectAsState(initial = null)
-    val isLive = currentSong?.isLive == true || playbackResource?.isLive == true
-    val rawProgress =
-        if (isLive) {
-            1f
-        } else if (duration > 0L) {
-            (displayedPosition.toFloat() / duration).coerceIn(0f, 1f)
-        } else {
-            0f
+    val bufferedProgress =
+        playerConnection.bufferedProgress.collectPlaybackDisplayState(progressActive && !isModern) {
+            if (isLive) 1f else progressAtPixel(it, progressLengthPx)
         }
-    val rawBufferedProgress = playerConnection.bufferedProgress.collectAsState(initial = 0f)
-    val progress = remember(isLive, rawProgress) { derivedStateOf { if (isLive) 1f else rawProgress } }
-    val bufferedProgress = remember(isLive, rawBufferedProgress.value) { derivedStateOf { if (isLive) 1f else rawBufferedProgress.value } }
     val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = false)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState(initial = false)
-    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val miniPlayerActive = bottomSheetState?.isCollapsed != false && lifecycleState == Lifecycle.State.RESUMED
     val crossfadeState = if (miniPlayerActive) playerConnection.crossfadeState.collectAsState() else remember { mutableStateOf(null) }
     val isVideoModeActive by playerConnection.isVideoModeActive.collectAsState()
     val isVideoViewerVisible by playerConnection.isVideoViewerVisible.collectAsState()
@@ -286,9 +302,6 @@ fun MiniPlayer(
     val context = LocalContext.current
 
     val layoutDirection = LocalLayoutDirection.current
-    val useDesktopUi = LocalUseDesktopUi.current
-    val isExpressiveMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.EXPRESSIVE && !useDesktopUi
-    val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN && !useDesktopUi
     val dragOffset = remember { mutableStateOf(Offset.Zero) }
     var offsetResetJob by remember { mutableStateOf<Job?>(null) }
     val animationSpec = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow) }
@@ -390,6 +403,7 @@ fun MiniPlayer(
         MiniPlayerCard(
             currentSong = song,
             isLive = isLive,
+            modifier = Modifier.onSizeChanged { progressWidthPx = it.width },
             marqueeModifier = marqueeModifier,
             nextArtworkUrl = nextArtworkUrl,
             active = miniPlayerActive,
