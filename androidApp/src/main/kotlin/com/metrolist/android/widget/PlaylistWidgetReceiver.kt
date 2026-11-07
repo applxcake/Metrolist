@@ -43,6 +43,13 @@ class PlaylistWidgetReceiver :
         requestWidgetRefresh(context)
     }
 
+    override fun onDeleted(
+        context: Context,
+        appWidgetIds: IntArray,
+    ) {
+        requestWidgetRefresh(context)
+    }
+
     override fun onAppWidgetOptionsChanged(
         context: Context,
         appWidgetManager: AppWidgetManager,
