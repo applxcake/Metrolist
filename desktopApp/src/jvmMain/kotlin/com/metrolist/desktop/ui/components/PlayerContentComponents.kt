@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
@@ -102,6 +103,7 @@ fun PlayerContentColumn(
     currentTrack: SongItem?,
     isPlaying: Boolean,
     availableHeight: Dp,
+    scale: Float,
     modifier: Modifier = Modifier,
     toggleWindowFullscreen: () -> Unit,
 ) {
@@ -111,14 +113,15 @@ fun PlayerContentColumn(
             modifier
                 .verticalScrollWithDrag(rememberScrollState())
                 .heightIn(min = availableHeight)
-                .padding(vertical = 24.dp),
+                .padding(top = 78.dp * scale, bottom = 62.dp * scale),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         PlayerCoreContent(
             currentTrack = currentTrack,
             isPlaying = isPlaying,
-            availableHeight = (availableHeight - 48.dp).coerceAtLeast(0.dp),
+            availableHeight = (availableHeight - 140.dp * scale).coerceAtLeast(0.dp),
+            scale = scale,
             toggleWindowFullscreen = toggleWindowFullscreen,
         )
     }
@@ -129,6 +132,7 @@ fun PlayerCoreContent(
     currentTrack: SongItem?,
     isPlaying: Boolean,
     availableHeight: Dp,
+    scale: Float,
     toggleWindowFullscreen: () -> Unit,
 ) {
     val playerMenu = rememberCursorContextMenuState()
@@ -177,11 +181,11 @@ fun PlayerCoreContent(
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.widthIn(max = 652.dp).fillMaxWidth(),
+            modifier = Modifier.widthIn(max = 650.dp * scale).fillMaxWidth(),
         ) {
             ActiveLyricsLine(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(54.dp * scale))
 
             val isSolid = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.SOLID
             val textBackgroundColor by animateColorAsState(
@@ -198,7 +202,7 @@ fun PlayerCoreContent(
                 ) {
                     Text(
                         currentTrack?.title ?: stringResource(Res.string.not_playing),
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp, lineHeight = 32.sp),
                         fontWeight = FontWeight.Bold,
                         color = textBackgroundColor,
                         maxLines = 1,
@@ -211,10 +215,10 @@ fun PlayerCoreContent(
                                 velocity = 30.dp,
                             ),
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         currentTrack?.artists?.joinToString { it.displayName } ?: "",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
                         color = textBackgroundColor.copy(alpha = 0.8f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -248,12 +252,12 @@ fun PlayerCoreContent(
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(8.dp * scale))
 
             PlayerProgressSection()
 
             if (!isListenTogetherGuest) {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(14.dp * scale))
 
                 Box(
                     modifier = Modifier.fillMaxWidth(),
@@ -302,20 +306,21 @@ fun PlayerCoreContent(
                                 },
                             onTogglePlay = { PlayerState.togglePlay() },
                             onSkipNext = { PlayerState.skipNext() },
-                            buttonHeight = 68.dp,
+                            buttonHeight = (65.dp * scale).coerceAtLeast(52.dp),
+                            sideButtonHeight = (54.dp * scale).coerceAtLeast(44.dp),
                             showLabels = true,
                             sideButtonContainerColor = MaterialTheme.colorScheme.primaryContainer,
                             sideButtonContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             centerButtonContainerColor = MaterialTheme.colorScheme.primary,
                             centerButtonContentColor = MaterialTheme.colorScheme.onPrimary,
                             useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                            modifier = Modifier.widthIn(max = 300.dp),
+                            modifier = Modifier.width(298.dp * scale.coerceAtLeast(0.8f)),
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(42.dp * scale))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -325,6 +330,7 @@ fun PlayerCoreContent(
                 PlayerConnectedButtonGroup(
                     modifier = Modifier.weight(1f).padding(end = 4.dp),
                     sectioned = true,
+                    touchTarget = (35.dp * scale).coerceAtLeast(32.dp),
                     onShuffleClick = if (!isListenTogetherGuest) ({ PlayerState.toggleShuffle() }) else null,
                     isShuffled = PlayerState.shuffleEnabled,
                     onRepeatClick = if (!isListenTogetherGuest) ({ PlayerState.cycleRepeatMode() }) else null,
@@ -369,7 +375,7 @@ fun PlayerCoreContent(
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size((35.dp * scale).coerceAtLeast(32.dp)),
                     ) {
                         IconButton(
                             onClick = playerMenu::openAnchored,
@@ -418,7 +424,14 @@ fun PlayerCoreContent(
     ) { measurables, constraints ->
         // Measure controls first so font scaling, player styles and inline lyrics leave room for artwork.
         val controls = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity))
-        val artworkSize = fullscreenArtworkSize(constraints.maxWidth, availableHeight.roundToPx(), controls.height, artworkRatio)
+        val artworkSize =
+            fullscreenArtworkSize(
+                constraints.maxWidth,
+                availableHeight.roundToPx(),
+                controls.height,
+                artworkRatio,
+                (556.dp * scale).roundToPx(),
+            )
         val artwork = measurables[0].measure(Constraints.fixed(artworkSize.width, artworkSize.height))
         layout(constraints.maxWidth, artwork.height + controls.height) {
             artwork.placeRelative((constraints.maxWidth - artwork.width) / 2, 0)
