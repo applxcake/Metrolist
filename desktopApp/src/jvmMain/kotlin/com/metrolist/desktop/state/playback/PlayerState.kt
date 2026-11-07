@@ -785,6 +785,7 @@ object PlayerState {
                     isPlaying,
                     volume,
                     syncSession.audioOutputEnabled,
+                    isVideoPresented,
                 )
             },
             onUnavailable = {
@@ -806,6 +807,16 @@ object PlayerState {
     val isVideoAvailable: Boolean get() = video.isVideoAvailable
     val isVideoResolving: Boolean get() = video.isVideoResolving
     val isVideoActive: Boolean get() = video.isVideoActive
+    private var videoWindowVisible by mutableStateOf(false)
+    private val isVideoPresented: Boolean
+        get() =
+            Settings.shared.musicVideoPlaybackEnabled && !deviceConnect.isFollowing && currentTrack != null &&
+                shouldPresentDesktopVideo(videoWindowVisible, UiState.showVideoViewer, UiState.showVideoFullscreen, isExpanded)
+
+    internal fun setVideoWindowVisible(visible: Boolean) {
+        videoWindowVisible = visible
+    }
+
     val mvPositionMap: CounterpartPositionMap? get() = video.mvPositionMap
     val mvVideoId: String? get() = video.mvVideoId
     val mvResolutionFailedForSong: String? get() = video.mvResolutionFailedForSong
@@ -1214,6 +1225,9 @@ object PlayerState {
 
         // Initialize UiState here: creating its states inside the snapshotFlow read snapshot throws.
         UiState.showVideoViewer
+        scope.launch {
+            snapshotFlow { isVideoPresented }.collect { video.updateVisibility() }
+        }
         scope.launch {
             snapshotFlow {
                 val song = currentTrack
@@ -1674,7 +1688,7 @@ object PlayerState {
                     val duration = if (pendingResumePosition != null) (queue.currentItem()?.duration ?: 0L) * 1000L else playerDuration
                     playbackPosition.value = position
                     progress = if (duration > 0L) position.toFloat() / duration else 0f
-                    val inVideoMode = isVideoActive || UiState.showVideoViewer || UiState.showVideoFullscreen
+                    val inVideoMode = isVideoPresented
                     val activeBuf =
                         if (inVideoMode) {
                             val videoBuf = video.bufferedPositionMs(duration)
@@ -1881,7 +1895,7 @@ object PlayerState {
         }
         scope.launch {
             snapshotFlow {
-                currentTrack != null && (isVideoActive || UiState.showVideoViewer || UiState.showVideoFullscreen)
+                isVideoPresented
             }.collectLatest { active ->
                 if (!active) {
                     playbackBufferedPosition.value = 0L

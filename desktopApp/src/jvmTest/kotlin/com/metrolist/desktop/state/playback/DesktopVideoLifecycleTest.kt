@@ -28,9 +28,28 @@ import org.junit.Before
 import java.util.Properties
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopVideoLifecycleTest {
+    @Test
+    fun videoNeedsItsOwnVisibleWindowAndAPresentedViewer() {
+        assertFalse(shouldPresentDesktopVideo(true, false, false, false))
+        assertTrue(shouldPresentDesktopVideo(true, true, false, false))
+        assertFalse(shouldPresentDesktopVideo(true, true, false, true))
+        assertTrue(shouldPresentDesktopVideo(true, false, true, false))
+        assertTrue(shouldPresentDesktopVideo(true, false, true, true))
+        assertTrue(shouldPresentDesktopVideo(true, true, true, true))
+        for (mini in listOf(false, true)) {
+            for (fullscreen in listOf(false, true)) {
+                for (expanded in listOf(false, true)) {
+                    assertFalse(shouldPresentDesktopVideo(false, mini, fullscreen, expanded))
+                }
+            }
+        }
+    }
+
     @Before
     fun isolateSettings() {
         Settings.replaceSharedForTest(
@@ -46,6 +65,70 @@ class DesktopVideoLifecycleTest {
     }
 
     @Test
+    fun hidingCancelsVideoResolutionWithoutClearingSelectionOrReportingFailure() =
+        runTest {
+            val previousViewer = UiState.showVideoViewer
+            val previousFullscreen = UiState.showVideoFullscreen
+            UiState.showVideoViewer = true
+            UiState.showVideoFullscreen = false
+            val job = SupervisorJob()
+            val player = MusicPlayer()
+            val song = SongItem("video", "Video", null, emptyList(), null, musicVideoType = MUSIC_VIDEO_TYPE_OMV)
+            val started = Channel<CompletableDeferred<Unit>>(Channel.UNLIMITED)
+            var visible = false
+            var unavailable = 0
+            var requests = 0
+            val video =
+                DesktopVideoLifecycle(
+                    scope = CoroutineScope(job + StandardTestDispatcher(testScheduler)),
+                    player = player,
+                    queue = MusicQueue().apply { setQueue(listOf(song)) },
+                    status = { DesktopVideoPlaybackStatus(song, 1L, { false }, false, 1f, true, videoVisible = visible) },
+                    onUnavailable = { unavailable++ },
+                    fetchSource = { _, _ ->
+                        requests++
+                        val cancelled = CompletableDeferred<Unit>()
+                        started.send(cancelled)
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            cancelled.complete(Unit)
+                        }
+                    },
+                )
+            try {
+                video.attachBackgroundResource(song, 1L)
+                video.startVideo(force = true)
+                video.updateVisibility()
+                assertEquals(0, requests)
+                visible = true
+                video.updateVisibility()
+                val first = started.receive()
+                visible = false
+                video.updateVisibility()
+                first.await()
+                assertFalse(video.isVideoActive)
+                assertFalse(video.isVideoResolving)
+                assertTrue(UiState.showVideoViewer)
+                assertEquals(0, unavailable)
+                visible = true
+                video.updateVisibility()
+                val second = started.receive()
+                assertEquals(2, requests)
+                visible = false
+                video.updateVisibility()
+                second.await()
+                assertEquals(0, unavailable)
+            } finally {
+                job.cancelAndJoin()
+                video.close()
+                player.release()
+                UiState.showVideoViewer = previousViewer
+                UiState.showVideoFullscreen = previousFullscreen
+            }
+        }
+
+    @Test
     fun persistedCounterpartPositionUsesTheQueuedAudioTimeline() =
         runTest {
             val player = MusicPlayer()
@@ -56,7 +139,7 @@ class DesktopVideoLifecycleTest {
                     this,
                     player,
                     queue,
-                    status = { DesktopVideoPlaybackStatus(song, 0, { false }, false, 1f, true) },
+                    status = { DesktopVideoPlaybackStatus(song, 0, { false }, false, 1f, true, videoVisible = true) },
                     onUnavailable = {},
                     fetchSource = { _, _ -> null },
                 )
@@ -89,7 +172,7 @@ class DesktopVideoLifecycleTest {
                     scope = CoroutineScope(job + StandardTestDispatcher(testScheduler)),
                     player = player,
                     queue = MusicQueue(),
-                    status = { DesktopVideoPlaybackStatus(song, generation, { false }, false, 1f, false) },
+                    status = { DesktopVideoPlaybackStatus(song, generation, { false }, false, 1f, false, videoVisible = true) },
                     onUnavailable = { unavailable++ },
                     fetchSource = { _, _ ->
                         val cancelled = CompletableDeferred<Unit>()
@@ -153,7 +236,7 @@ class DesktopVideoLifecycleTest {
                     scope = CoroutineScope(job + StandardTestDispatcher(testScheduler)),
                     player = player,
                     queue = MusicQueue(),
-                    status = { DesktopVideoPlaybackStatus(song, 1L, { false }, false, 1f, false) },
+                    status = { DesktopVideoPlaybackStatus(song, 1L, { false }, false, 1f, false, videoVisible = true) },
                     onUnavailable = { unavailable++ },
                     fetchSource = { _, wantVideo ->
                         check(wantVideo)
