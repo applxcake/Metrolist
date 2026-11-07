@@ -33,13 +33,21 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
@@ -580,6 +588,53 @@ class DefaultStreamResolverTest {
         }
 
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun rapidSkipsKeepTheSelectedRequestAliveAfterALatePreloadFailure() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val extractor = FakeStreamExtractor(delayMs = 1_000L)
+            val resolver =
+                DefaultStreamResolver(
+                    extractor,
+                    InnerTube(HttpClient(MockEngine { respondOk() })),
+                    networkStateFlow = null,
+                    resolveDispatcher = dispatcher,
+                )
+            val requests = MutableSharedFlow<String>(extraBufferCapacity = 1)
+            val played = mutableListOf<String>()
+            val collector =
+                backgroundScope.launch(dispatcher) {
+                    requests.collectLatest { played += resolver.resolve(it).videoId }
+                }
+            try {
+                runCurrent()
+                requests.emit("first")
+                runCurrent()
+                advanceTimeBy(100L)
+                requests.emit("second")
+                runCurrent()
+                advanceTimeBy(100L)
+                requests.emit("first")
+                runCurrent()
+                assertEquals(3, extractor.calls)
+
+                // A released preload can report its failure after the user returns to that song.
+                resolver.reportPlaybackFailure("first", "WEB", null, "stale-preload-profile")
+                runCurrent()
+                advanceTimeBy(1_000L)
+                runCurrent()
+
+                assertEquals(listOf("first"), played)
+                assertEquals(4, extractor.calls)
+                assertTrue("stale-preload-profile" in extractor.exclusions.last())
+                assertTrue(collector.isActive)
+            } finally {
+                collector.cancelAndJoin()
+                resolver.close()
+            }
+        }
+
+    @Test
     fun cancellingLastCallerCancelsExtractionAndAllowsNewResolution() =
         runBlocking {
             val started = CompletableDeferred<Unit>()
@@ -657,30 +712,36 @@ class DefaultStreamResolverTest {
     }
 
     @Test
-    fun networkChangeCancelsUnderlyingExtraction() =
+    fun networkChangeRestartsExtractionWithoutCancellingTheCaller() =
         runBlocking {
+            var network = PlaybackNetworkState(scope = "old-network")
             val started = CompletableDeferred<Unit>()
             val cancelled = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
             val extractor =
                 FakeStreamExtractor(
                     started = started,
-                    release = CompletableDeferred(),
+                    release = release,
                     cancelled = cancelled,
                 )
             val resolver =
                 DefaultStreamResolver(
                     extractor,
                     InnerTube(HttpClient(MockEngine { respondOk() })),
+                    networkState = { network },
                     networkStateFlow = null,
                 )
             try {
                 val caller = async { resolver.resolve("video") }
                 started.await()
 
-                resolver.invalidateNetworkScope(PlaybackNetworkState(scope = "new-network"))
+                network = PlaybackNetworkState(scope = "new-network")
+                resolver.invalidateNetworkScope(network)
 
-                assertFailsWith<CancellationException> { caller.await() }
                 withTimeout(2_000L.milliseconds) { cancelled.await() }
+                release.complete(Unit)
+                assertEquals("https://example.test/video/AUTO/2", withTimeout(2_000L.milliseconds) { caller.await() }.url)
+                assertEquals(2, extractor.calls)
             } finally {
                 resolver.close()
             }
@@ -733,7 +794,7 @@ class DefaultStreamResolverTest {
             networkState = PlaybackNetworkState(scope = "network-a")
             resolver.invalidateNetworkScope(networkState)
             release.complete(Unit)
-            assertFailsWith<CancellationException> { oldCaller.await() }
+            assertEquals("https://example.test/video/AUTO/2", oldCaller.await().url)
             delay(25L.milliseconds)
 
             resolver.resolve("video")
@@ -774,20 +835,32 @@ class DefaultStreamResolverTest {
         }
 
     @Test
-    fun failureCancelsPendingResolutionBeforeItCanReturnTheRejectedStream() =
+    fun failureRestartsPendingResolutionWithoutReturningTheRejectedProfile() =
         runBlocking {
             val started = CompletableDeferred<Unit>()
             val release = CompletableDeferred<Unit>()
-            val extractor = FakeStreamExtractor(started = started, release = release)
+            var calls = 0
+            val extractor =
+                RecordingStreamExtractor(
+                    profiles = listOf("client" to "profile", "alternative" to "alternative-profile"),
+                    onExtract = {
+                        if (++calls == 1) {
+                            started.complete(Unit)
+                            release.await()
+                        }
+                    },
+                )
             val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
             try {
                 val pending = async { resolver.resolve("video") }
                 started.await()
                 resolver.reportPlaybackFailure("video", clientName = "client", responseCode = 403, profileId = "profile")
                 release.complete(Unit)
-                assertFailsWith<CancellationException> { pending.await() }
-                resolver.resolve("video")
-                assertEquals(2, extractor.calls)
+                val resource = withTimeout(2_000L.milliseconds) { pending.await() }
+                assertEquals("alternative-profile", resource.profileId)
+                assertTrue("profile" in checkNotNull(extractor.lastExcludedClients))
+                assertEquals(resource.url, resolver.resolve("video").url)
+                assertEquals(2, calls)
             } finally {
                 resolver.close()
             }
@@ -1184,6 +1257,7 @@ class DefaultStreamResolverTest {
         private val profiles: List<Pair<String, String>> = listOf("client" to "profile"),
         private val includeVideo: Boolean = false,
         private val audioUrl: String? = null,
+        private val onExtract: suspend () -> Unit = {},
     ) : StreamExtractor {
         var lastExcludedClients: Set<String>? = null
         var lastVideoId: String? = null
@@ -1198,6 +1272,7 @@ class DefaultStreamResolverTest {
             audioQuality: AudioQuality,
             clientPlaybackNonce: String,
         ): ExtractedStream? {
+            onExtract()
             lastVideoId = videoId
             lastExcludedClients = excludedClients
             lastHints = hints
