@@ -2,8 +2,13 @@
 
 package com.metrolist.shared.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -62,9 +67,12 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
@@ -292,24 +300,40 @@ fun PlayerPrimaryControls(
                             ),
                     )
                     if (showLabels) {
+                        val playPauseText = if (isPlaying) pauseText else playText
+                        val labelEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                        val labelSpatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<IntSize>()
                         Spacer(Modifier.width(if (isCompact) 6.dp else 10.dp))
-                        Text(
-                            if (isPlaying) pauseText else playText,
-                            modifier = Modifier.weight(1f, fill = false),
-                            style = if (isCompact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
-                            autoSize =
-                                if (isCompact) {
-                                    null
-                                } else {
-                                    TextAutoSize.StepBased(
-                                        minFontSize = MaterialTheme.typography.labelSmall.fontSize,
-                                        maxFontSize = MaterialTheme.typography.titleLarge.fontSize,
-                                    )
+                        AnimatedContent(
+                            targetState = playPauseText,
+                            modifier =
+                                Modifier.weight(1f, fill = false).clearAndSetSemantics {
+                                    text = AnnotatedString(playPauseText)
                                 },
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                            transitionSpec = {
+                                (fadeIn(labelEffectsSpec) togetherWith fadeOut(labelEffectsSpec))
+                                    .using(SizeTransform { _, _ -> labelSpatialSpec })
+                            },
+                            contentAlignment = Alignment.Center,
+                            label = "playPauseLabel",
+                        ) { labelText ->
+                            Text(
+                                labelText,
+                                style = if (isCompact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
+                                autoSize =
+                                    if (isCompact) {
+                                        null
+                                    } else {
+                                        TextAutoSize.StepBased(
+                                            minFontSize = MaterialTheme.typography.labelSmall.fontSize,
+                                            maxFontSize = MaterialTheme.typography.titleLarge.fontSize,
+                                        )
+                                    },
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
