@@ -1,0 +1,43 @@
+package com.metrolist.shared.utils
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class ArtworkUrlTest {
+    @Test
+    fun squareCropFlagsKeepWidthAndHeightTransforms() {
+        for (host in listOf("yt3.googleusercontent.com", "yt3.ggpht.com", "lh3.googleusercontent.com")) {
+            val base = "https://$host/cover"
+            for (transform in listOf("w60-h60", "w544-h544", "s1200")) {
+                val url = "$base=$transform-s-l90-rj?version=2#metrolist-refresh=1"
+                for (size in listOf(256, 544, 1200, 2400)) {
+                    val expected = "$base=w$size-h$size-s-l90-rj?version=2#metrolist-refresh=1"
+                    assertEquals(expected, sizedArtworkUrl(url, size))
+                    assertEquals(expected, bucketedArtworkUrl(url, size))
+                    assertEquals(expected, sizedArtworkUrl(expected, size))
+                }
+                assertEquals(sizedArtworkUrl(url, 1200), canonicalArtworkUrl(url))
+                assertEquals(sizedArtworkUrl(url, 2400), highResolutionArtworkUrl(url))
+                assertEquals(listOf(256, 544, 1200, 2400).map { sizedArtworkUrl(url, it) }, artworkCacheCandidates(url, 1))
+            }
+        }
+    }
+
+    @Test
+    fun otherTransformsAndArtworkSourcesKeepTheirBehavior() {
+        val base = "https://lh3.googleusercontent.com/cover"
+        for (transform in listOf("w544-h544", "s544")) {
+            assertEquals("$base=s1200-l90-rj", canonicalArtworkUrl("$base=$transform-l90-rj"))
+        }
+        assertEquals("$base=s2400", canonicalArtworkUrl("$base=s1600"))
+        val video = "https://i.ytimg.com/vi/video/hqdefault.jpg"
+        assertEquals("$video#revision", canonicalArtworkUrl("$video?sqp=transform&rs=signature#revision"))
+        for (url in listOf(
+            "https://i.ytimg.com/playlist/cover.jpg?sqp=required",
+            "content://covers/song",
+            "https://example.com/cover=s544-s",
+        )) {
+            assertEquals(url, canonicalArtworkUrl(url))
+        }
+    }
+}
