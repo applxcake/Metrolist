@@ -66,7 +66,7 @@ class AndroidAudioTrackSelectionTest {
                 assertEquals(queue.items.value, queue.snapshot().originalItems)
                 assertEquals("https://music.youtube.com/watch?v=obGydj8nf7o", ShareUrls.song(requireNotNull(queue.currentSong()).id))
             }
-            assertEquals(2, searches)
+            assertEquals(1, searches)
         }
 
     @Test

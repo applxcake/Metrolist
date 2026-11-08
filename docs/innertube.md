@@ -122,6 +122,8 @@ Search summary parsing maps singular API item categories to plural section ident
 
 Artist radio uses the header's `startRadioButton` endpoint, including its playlist ID, parameters and optional seed video. Do not invent radio playlist IDs from channel IDs. iOS requests audio even for items that also have video, because its controller does not render video.
 
+Audio counterpart lookups share pending work and cache successful track metadata for five minutes, up to 200 entries per resolver. Keys include source matching metadata, account identity and content locale. Misses and errors remain retryable. Clearing the cache or refetching either song invalidates the result.
+
 ## Audio quality and client availability
 
 Android reads the audio-quality setting for fresh playback, video-to-audio fallback, stream recovery, downloads and cast extraction. Sonos still requests MP4 for compatibility. Existing downloaded/cached files and an already playing stream are reused; changing the setting does not upgrade their encoded audio. Desktop already passes the setting. iOS accepts compatible Opus and AAC at the selected quality and prepares SABR audio as a complete temporary file. See [iOS Opus playback](ios-opus.md).
