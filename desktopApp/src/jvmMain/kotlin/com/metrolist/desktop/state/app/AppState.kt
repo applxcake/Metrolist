@@ -188,6 +188,6 @@ object AppState {
         scope.coroutineContext[Job]?.cancelAndJoin()
         DiscordRpcManager
             .destroy()
-        val _ = runCatching { GlobalYouTube.close() }
+        runCatching { GlobalYouTube.close() }
     }
 }

@@ -199,7 +199,7 @@ object MusicRecognitionService : KoinComponent {
                 }
             } finally {
                 _audioLevel.value = 0f
-                val _ = runCatching { recorder.stop() }
+                runCatching { recorder.stop() }
                 recorder.release()
             }
             output.toByteArray()

@@ -663,17 +663,16 @@ internal class DesktopVideoLifecycle(
                 404, 410, 416 -> PlaybackFailureCategory.URL_EXPIRED
                 else -> PlaybackFailureCategory.UNKNOWN
             }
-        val _ =
-            runCatching {
-                resolver.reportPlaybackFailure(
-                    videoId = resource.videoId,
-                    clientName = resource.clientName,
-                    responseCode = statusCode,
-                    profileId = resource.profileId,
-                    hints = track.toContentHints(),
-                    category = category,
-                )
-            }
+        runCatching {
+            resolver.reportPlaybackFailure(
+                videoId = resource.videoId,
+                clientName = resource.clientName,
+                responseCode = statusCode,
+                profileId = resource.profileId,
+                hints = track.toContentHints(),
+                category = category,
+            )
+        }
     }
 
     private fun startVideoStallWatchdog() {

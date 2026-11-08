@@ -307,7 +307,7 @@ internal class FcastSession(
         closed = true
         heartbeatJob?.cancel()
         readerJob?.cancel()
-        val _ = runCatching { socket.close() }
+        runCatching { socket.close() }
         _state.value = CastSessionState(mediaGeneration = mediaGeneration)
     }
 

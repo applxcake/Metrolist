@@ -73,7 +73,7 @@ internal fun lyPlusSpringFor(
         if (springCache.size >= 64) {
             val eldest = springCache.entries.iterator()
             if (eldest.hasNext()) {
-                val _ = eldest.next()
+                eldest.next()
                 eldest.remove()
             }
         }

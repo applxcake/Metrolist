@@ -304,7 +304,7 @@ object DesktopFontManager {
         val destination = fontDirectory(option)
         val backup = backupDirectory(option)
         if (!destination.exists() && backup.exists()) {
-            val _ = runCatching { move(backup, destination) }
+            runCatching { move(backup, destination) }
         }
         if (destination.exists()) backup.deleteRecursively()
         stagingDirectory(option).deleteRecursively()

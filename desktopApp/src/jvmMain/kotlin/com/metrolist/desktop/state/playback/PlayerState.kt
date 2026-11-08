@@ -644,7 +644,7 @@ object PlayerState {
         ListenTogetherState.close()
         playbackTransitionJob?.cancel()
         videoModeRequestJob?.cancel()
-        val _ = runCatching { video.close() }
+        runCatching { video.close() }
         castTimerVolume.setGain(castManager.state.value, 1f)?.let { castManager.setVolume(it) }
         castManager.release()
         playbackNetworkMonitor.stop()

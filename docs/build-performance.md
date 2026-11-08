@@ -2,6 +2,30 @@
 
 Measurements taken on November 4, 2026, before changing build logic. The local baseline is commit `7df8ba2d0beab88f9cffb020ea28ccc8348fc633`.
 
+## Current compiler versions
+
+For [issue #571](https://github.com/MetrolistGroup/Metrolist-KMP/issues/571), the build returns to Kotlin and Compose compiler 2.4.21 with AGP 9.5.0. It restores `kotlin.internal.incremental.enableUnsafeOptimizationsForMultiplatform=true` and the original KT-62686 guidance in `gradle.properties`. Fresh CI checkouts still compile non-incrementally. Clean `:shared` if a local build misbehaves after changing an expect/actual pair.
+
+The later dependency updates remain, including Room 3.0.3 and KSP 2.3.13. [KSP2](https://github.com/google/ksp/blob/2.3.13/docs/ksp2.md) runs separately from the Kotlin compiler. The [Room 3 release notes](https://developer.android.com/jetpack/androidx/releases/room3#3.0.3) require KSP and Kotlin code generation. Kotlin 2.5's unnamed locals use ordinary expression statements instead. The sections below retain the historical measurements and compiler failures that led to this change.
+
+### Edit builds after the downgrade
+
+The November 8 check used `4f1f938c0` with Kotlin 2.4.21, AGP 9.5.0, Room 3.0.3, KSP 2.3.13 and the unnamed-local rewrites. A full shared desktop compile passed, including Room code generation. No later library version needed changing for that compile.
+
+The host has a Ryzen 9 7950X3D and 30 GiB RAM. Each invocation used Gradle 9.8.2, Temurin 25.0.5 and the lane wrapper's two workers, 4 GB heap, 1 GB metaspace and in-process Kotlin. The wrapper stopped the daemon after each build. These samples did not pin CPU affinity. Both edit builds reused the configuration cache and disabled the build cache.
+
+After priming each flag setting, the probe added the same unused private function to `commonMain/.../utils/TimeUtils.kt`. The probe preserved the file's existing functions and public API. The table uses Gradle profile totals and Kotlin build reports, excluding lock waiting.
+
+| Private-function addition | Flag disabled | Flag enabled |
+| --- | ---: | ---: |
+| Gradle total | 97.670 s | 10.431 s |
+| Shared Kotlin compilation | 86.902 s | 2.772 s |
+| Kotlin lines analyzed | 287,185 | 31 |
+
+Both builds passed. With the flag disabled, Kotlin reported `Incremental compilation might be incorrect (KT-62686)` and rebuilt shared sources. With it enabled, Kotlin compiled only the edited file. Removing the function with the flag enabled also passed, analyzing 29 lines in 2.549 seconds of shared compilation. The probe was removed before platform verification. These are single local samples, not CI measurements.
+
+The timed commands used the lane wrapper with `:shared:compileKotlinDesktop --no-build-cache --no-scan --profile --info -Pkotlin.build.report.output=file --console=plain`, plus `-Pkotlin.internal.incremental.enableUnsafeOptimizationsForMultiplatform=false` or `true`. Logs, profiles and Kotlin reports are retained locally in `/tmp/fix571-kotlin-downgrade/`.
+
 ## Tester releases
 
 Read-only `gh run list` and `gh run view --json jobs,createdAt,updatedAt,url,headSha` supplied the workflow, job and step timings. Job logs supplied task names and cache results. No workflow was dispatched.
@@ -82,7 +106,7 @@ Profiles and raw measurements from this session are in `/tmp/rc8-build-speed/`. 
 
 The next hosted release must compare cold and warm caches on each runner. No hosted after run was authorized, so local timings do not establish a CI speedup. macOS must verify both DMG variants, their background, positions, volume icon and final file icon. Windows and iOS packaging remain unverified here. Linux cannot verify the iOS Kotlin/Native link or Xcode archive.
 
-Kotlin's [release-cache options](https://kotlinlang.org/docs/native-improving-compilation-time.html#enable-caches-for-release-binaries) trade some compiler optimizations for build speed. This change leaves those compiler settings alone. Code-edit incremental compilation was not measured.
+Kotlin's [release-cache options](https://kotlinlang.org/docs/native-improving-compilation-time.html#enable-caches-for-release-binaries) trade some compiler optimizations for build speed. The November 4 packaging changes left those settings alone and did not measure code-edit incremental compilation.
 
 Read-only Sentry searches found no unresolved rc8 issues for `gradle` or `packaging`. The broad `build` search returned an iOS HTTP 503 event; its latest event showed a network-tracker stack, unrelated to build execution.
 
@@ -114,11 +138,11 @@ Clean builds delete the five modules' build directories while retaining download
 
 The build after the body edit became 3.96 times slower at this boundary. Clean compiler task time stayed close, at 73.51 versus 75.45 seconds. The Kotlin build report changes from one incremental iteration over 29 lines to `Incremental compilation might be incorrect (KT-62686)` and a full shared rebuild. This isolates most of the observed edit regression before Room 3 and the later preview-library changes.
 
-The [Kotlin 2.5.0-Beta2 property definitions](https://github.com/JetBrains/kotlin/blob/v2.5.0-Beta2/libraries/tools/kotlin-gradle-plugin/src/common/kotlin/org/jetbrains/kotlin/gradle/plugin/PropertiesProvider.kt#L631-L666) give `kotlin.jvm.enableIncrementalCompilationOfCommonSources` a default of `false`. The [deprecated-property checker](https://github.com/JetBrains/kotlin/blob/v2.5.0-Beta2/libraries/tools/kotlin-gradle-plugin/src/common/kotlin/org/jetbrains/kotlin/gradle/plugin/diagnostics/checkers/GradleDeprecatedPropertyChecker.kt#L138-L145) retains the old `kotlin.internal.incremental.enableUnsafeOptimizationsForMultiplatform` name only for a deprecation error. Restoring the old property does not restore incremental compilation.
+The [Kotlin 2.5.0-Beta2 property definitions](https://github.com/JetBrains/kotlin/blob/v2.5.0-Beta2/libraries/tools/kotlin-gradle-plugin/src/common/kotlin/org/jetbrains/kotlin/gradle/plugin/PropertiesProvider.kt#L631-L666) give `kotlin.jvm.enableIncrementalCompilationOfCommonSources` a default of `false`. The [deprecated-property checker](https://github.com/JetBrains/kotlin/blob/v2.5.0-Beta2/libraries/tools/kotlin-gradle-plugin/src/common/kotlin/org/jetbrains/kotlin/gradle/plugin/diagnostics/checkers/GradleDeprecatedPropertyChecker.kt#L138-L145) retains the old `kotlin.internal.incremental.enableUnsafeOptimizationsForMultiplatform` name only for a deprecation error. Restoring the old property on Kotlin 2.5 does not restore incremental compilation. It requires the compiler downgrade described above.
 
 The Room 3 migration is `4c35bbe4b`. The suggested `e09eb1ff0` revision adds backup tests, and `c62b0be5b` changes an iOS migration test. The original `a1190107c` baseline already uses Kotlin 2.4.21 and Compose 1.13.0-beta01. The later Compose change updates beta01 to beta02; it does not introduce Compose 1.13.
 
-### Historical and current defaults
+### Defaults at the compared revisions
 
 All builds in this table passed. Times are seconds. Android uses `:androidApp:assembleDebug`; desktop uses `:desktopApp:compileKotlinJvm`.
 
@@ -151,6 +175,6 @@ The public option was tested on a fresh worktree of `8a2103ec9`, with its defaul
 
 The compiler reports incompatible parameter types for `com.metrolist.shared.api.lastfm.LastFM.MatchedArtist.<init>` between `<commonMain> for JVM` and `<Metrolist:shared> for JVM`. This is an ordinary common data class, and the probe only adds an overload in `TimeUtils.kt`. The ABI build with default settings passes with the same edited source. A fresh compile of that edited source with the option disabled also passed in 111.650 seconds. A successful sample with a body edit therefore does not establish that this option is usable for general development.
 
-The repository keeps the compiler default. No tested property change restores correct incremental compilation for these edits. Changing Kotlin or AGP requires checking compatibility with Room 3 and the current Compose libraries. Heap and GC tuning belongs to the separate investigation with RAM caps; GC pauses account for less than 7% of the reported default build samples here.
+The Kotlin 2.5 investigation kept the replacement option disabled. No tested property change restored correct incremental compilation on that compiler. The current build uses Kotlin 2.4.21 with its original opt-in. Heap and GC tuning belongs to the separate investigation with RAM caps; GC pauses account for less than 7% of the reported default build samples here.
 
 Raw commands, exit codes, Gradle profiles, Kotlin reports and GC logs are retained locally in `/mnt/work/projects/Metrolist-KMP-lanes/rc8-build-evidence/`. Setup failures, the initial run with two workers and cancelled lock requests are excluded from the tables. The repository change records the measurements and corrects build guidance.

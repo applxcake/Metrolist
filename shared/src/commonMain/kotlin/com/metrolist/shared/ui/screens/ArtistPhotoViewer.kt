@@ -553,7 +553,7 @@ private fun ViewerTopBar(
             )
         }
         FilledTonalIconButton(
-            onClick = { val _ = runCatching { uriHandler.openUri(photo.url) } },
+            onClick = { runCatching { uriHandler.openUri(photo.url) } },
             modifier = Modifier.align(Alignment.CenterEnd),
             shapes = IconButtonDefaults.shapes(),
         ) {
@@ -662,7 +662,7 @@ private fun PhotoDetailsSheet(
                             enabled = profileUrl != null,
                             role = Role.Button,
                             onClickLabel = authorLabel,
-                        ) { profileUrl?.let { val _ = runCatching { uriHandler.openUri(it) } } },
+                        ) { profileUrl?.let { runCatching { uriHandler.openUri(it) } } },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(40.dp)) {
@@ -700,7 +700,7 @@ private fun PhotoDetailsSheet(
                 }
                 if (loading) ContainedLoadingIndicator(Modifier.size(24.dp))
                 photo.pageUrl?.let { pageUrl ->
-                    IconButton(onClick = { val _ = runCatching { uriHandler.openUri(pageUrl) } }, shapes = IconButtonDefaults.shapes()) {
+                    IconButton(onClick = { runCatching { uriHandler.openUri(pageUrl) } }, shapes = IconButtonDefaults.shapes()) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.OpenInNew, stringResource(Res.string.artist_photo_view_on_lastfm))
                     }
                 }

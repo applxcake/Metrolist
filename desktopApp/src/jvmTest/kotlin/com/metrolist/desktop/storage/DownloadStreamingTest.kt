@@ -39,7 +39,7 @@ class DownloadStreamingTest {
                     exchange.use {
                         it.responseHeaders.add("Content-Type", "audio/mp4")
                         it.sendResponseHeaders(200, 0)
-                        val _ = runCatching { it.responseBody.write(ByteArray(size) { 7 }) }
+                        runCatching { it.responseBody.write(ByteArray(size) { 7 }) }
                     }
                 }
             }

@@ -96,7 +96,7 @@ actual class LocalDeviceServer {
             synchronized(lock) {
                 if (generation == currentGeneration) generation++
             }
-            val _ = runCatching { server.stop(0, 0) }
+            runCatching { server.stop(0, 0) }
             scope.cancel()
             throw error
         }
@@ -136,7 +136,7 @@ actual class LocalDeviceServer {
         }
 
         override suspend fun close() {
-            val _ = runCatching { session.close() }
+            runCatching { session.close() }
         }
     }
 }

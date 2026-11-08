@@ -461,7 +461,7 @@ fun FrameWindowScope.WindowsWindowFrame(
     }
 
     DisposableEffect(procedure.windowHandle) {
-        onDispose { val _ = runCatching { WindowsThumbnailToolbar.unregister(window) } }
+        onDispose { runCatching { WindowsThumbnailToolbar.unregister(window) } }
     }
 
     LaunchedEffect(

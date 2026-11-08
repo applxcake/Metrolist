@@ -387,13 +387,12 @@ internal class BotGuardPoTokenMinter private constructor(
 
     @MainThread
     private fun destroyWebView() {
-        val _ =
-            runCatching {
-                webView.loadUrl("about:blank")
-                webView.removeJavascriptInterface(JS_INTERFACE)
-                webView.removeAllViews()
-                webView.destroy()
-            }
+        runCatching {
+            webView.loadUrl("about:blank")
+            webView.removeJavascriptInterface(JS_INTERFACE)
+            webView.removeAllViews()
+            webView.destroy()
+        }
     }
 
     companion object {

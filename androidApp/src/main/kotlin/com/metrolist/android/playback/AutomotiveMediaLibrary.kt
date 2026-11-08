@@ -359,7 +359,7 @@ internal class AutomotiveMediaLibrary(
 
     suspend fun refreshLikedSongs() {
         if (!signedOutLocalLibrary && isNetworkConnected()) {
-            val _ = refreshLikes()
+            refreshLikes()
         }
     }
 

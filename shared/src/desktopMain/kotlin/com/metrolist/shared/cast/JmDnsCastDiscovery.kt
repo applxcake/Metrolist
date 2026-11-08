@@ -26,19 +26,18 @@ class JmDnsCastDiscovery(
         val addresses = runCatching { localAddresses().distinct() }.getOrDefault(emptyList())
         addresses.forEach { address ->
             if (!running) return
-            val _ =
-                runCatching {
-                    val jmDns = JmDNS.create(address, "Metrolist")
-                    synchronized(lock) {
-                        if (!running) {
-                            val _ = runCatching { jmDns.close() }
-                            return
-                        }
-                        instances += jmDns
+            runCatching {
+                val jmDns = JmDNS.create(address, "Metrolist")
+                synchronized(lock) {
+                    if (!running) {
+                        runCatching { jmDns.close() }
+                        return
                     }
-                    register(jmDns, FCAST_TYPE, CastProtocol.FCAST, onDeviceFound, onDeviceLost)
-                    register(jmDns, GOOGLE_CAST_TYPE, CastProtocol.GOOGLE_CAST, onDeviceFound, onDeviceLost)
+                    instances += jmDns
                 }
+                register(jmDns, FCAST_TYPE, CastProtocol.FCAST, onDeviceFound, onDeviceLost)
+                register(jmDns, GOOGLE_CAST_TYPE, CastProtocol.GOOGLE_CAST, onDeviceFound, onDeviceLost)
+            }
         }
     }
 
@@ -91,7 +90,7 @@ class JmDnsCastDiscovery(
                 instances.clear()
                 list
             }
-        toClose.forEach { val _ = runCatching { it.close() } }
+        toClose.forEach { runCatching { it.close() } }
     }
 
     private fun deviceId(

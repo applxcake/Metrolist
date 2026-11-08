@@ -67,10 +67,9 @@ class PendingRestoreTest {
         File(rollback, "settings.json").writeText("original-settings")
         File(directory, "installing").writeText("")
         var settings = "half-imported"
-        val _ =
-            runCatching {
-                pending.install(live, { settings }, { settings = it }) { error("retry failed") }
-            }
+        runCatching {
+            pending.install(live, { settings }, { settings = it }) { error("retry failed") }
+        }
         assertEquals("original", live.readText())
         assertEquals("original-settings", settings)
     }

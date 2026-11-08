@@ -7,22 +7,21 @@ import kotlin.system.exitProcess
 
 internal fun configureDesktopJvmErrorFile() {
     if (System.getProperty("jpackage.app-path").isNullOrBlank() && System.getenv("APPIMAGE").isNullOrBlank()) return
-    val _ =
-        runCatching {
-            val directory = File(XdgUtils.getXdgStateHome(), "metrolist/logs")
-            check(directory.isDirectory || directory.mkdirs()) { "Cannot create JVM crash log directory: $directory" }
-            val pattern = jvmErrorFilePattern(directory)
-            val configured = ManagementFactory.getRuntimeMXBean().inputArguments.lastOrNull { it.startsWith("-XX:ErrorFile=") }
-            if (configured?.substringAfter('=')?.let { File(it).path } == pattern) return
+    runCatching {
+        val directory = File(XdgUtils.getXdgStateHome(), "metrolist/logs")
+        check(directory.isDirectory || directory.mkdirs()) { "Cannot create JVM crash log directory: $directory" }
+        val pattern = jvmErrorFilePattern(directory)
+        val configured = ManagementFactory.getRuntimeMXBean().inputArguments.lastOrNull { it.startsWith("-XX:ErrorFile=") }
+        if (configured?.substringAfter('=')?.let { File(it).path } == pattern) return
 
-            // ErrorFile is read-only after VM startup; relaunch only when the launcher path differs.
-            ProcessBuilder(desktopRestartCommand())
-                .prepareDesktopRelaunch()
-                .withJvmErrorFile(directory)
-                .inheritIO()
-                .start()
-            exitProcess(0)
-        }.onFailure { System.err.println("Unable to configure JVM crash log: ${it.message}") }
+        // ErrorFile is read-only after VM startup; relaunch only when the launcher path differs.
+        ProcessBuilder(desktopRestartCommand())
+            .prepareDesktopRelaunch()
+            .withJvmErrorFile(directory)
+            .inheritIO()
+            .start()
+        exitProcess(0)
+    }.onFailure { System.err.println("Unable to configure JVM crash log: ${it.message}") }
 }
 
 internal fun jvmErrorFilePattern(directory: File): String = directory.absolutePath.replace("%", "%%") + File.separator + "hs_err_pid%p.log"

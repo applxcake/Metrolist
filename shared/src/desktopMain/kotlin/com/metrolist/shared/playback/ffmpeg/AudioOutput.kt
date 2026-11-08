@@ -49,7 +49,7 @@ internal fun openAudioLine(
                 failure = error
             } finally {
                 if (!opened) {
-                    val _ = runCatching { line?.close() }
+                    runCatching { line?.close() }
                 }
             }
         }

@@ -402,7 +402,7 @@ class HttpRangeInputStream(
             chunkCache[start] = bytes
             while (chunkCache.size > MAX_CACHED_CHUNKS) {
                 val iterator = chunkCache.entries.iterator()
-                val _ = iterator.next()
+                iterator.next()
                 iterator.remove()
             }
         }
