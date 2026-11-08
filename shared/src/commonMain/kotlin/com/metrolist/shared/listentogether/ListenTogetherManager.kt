@@ -66,8 +66,10 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -88,6 +90,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
 import kotlin.math.abs
@@ -111,6 +114,7 @@ class ListenTogetherManager(
         base + Random.nextLong((base / 5).coerceAtLeast(1L))
     },
     private val roomRequestTimeoutMs: Long = ROOM_REQUEST_TIMEOUT_MS,
+    private val codecDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private companion object {
         const val DEFAULT_SERVER_URL = "wss://metroserverx.meowery.eu/ws"
@@ -186,6 +190,7 @@ class ListenTogetherManager(
     private val serverClock = ServerClock(monotonicClockMs)
     private val revisionFilter = PlaybackRevisionFilter()
     private val outgoing = Channel<OutgoingMessage>(OUTGOING_CAPACITY)
+    private val encodeMutex = Mutex()
 
     private val _connectionState = MutableStateFlow(ListenTogetherConnectionState.DISCONNECTED)
     val connectionState: StateFlow<ListenTogetherConnectionState> = _connectionState.asStateFlow()
@@ -402,7 +407,7 @@ class ListenTogetherManager(
                     }
                     codec.compressionEnabled = false
                     val capabilities =
-                        codec.encode(
+                        encode(
                             MessageTypes.CLIENT_CAPABILITIES,
                             ClientCapabilities(
                                 supportsProtobuf = true,
@@ -415,7 +420,7 @@ class ListenTogetherManager(
                     val serverCapabilities =
                         withTimeoutOrNull(CAPABILITY_TIMEOUT_MS.milliseconds) {
                             val frame = session.incoming.receive() as? Frame.Binary ?: return@withTimeoutOrNull null
-                            runCatching { codec.decodeServerCapabilities(frame.data) }.getOrNull()
+                            withContext(codecDispatcher) { runCatching { codec.decodeServerCapabilities(frame.data) }.getOrNull() }
                         }
                     if (!Settings.shared.listenTogetherEnabled || closed || generation != connectionGeneration) return@launch
                     if (serverCapabilities?.supportsProtobuf != true) {
@@ -1192,21 +1197,32 @@ class ListenTogetherManager(
         expectedConnectionGeneration: Long? = null,
     ) {
         if (!Settings.shared.listenTogetherEnabled) return
-        if (expectedConnectionGeneration != null && expectedConnectionGeneration != connectionGeneration) return
+        val generation = expectedConnectionGeneration ?: connectionGeneration
+        if (generation != connectionGeneration) return
         val decoded =
-            runCatching { codec.decodeEnvelope(data) }.getOrElse {
+            try {
+                withContext(codecDispatcher) { codec.decodeEnvelope(data) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
                 log(ListenTogetherLogLevel.WARNING, "Invalid protocol envelope")
                 return
             }
+        if (generation != connectionGeneration) return
         val type = decoded.type
-        val requestType = takeRequestType(decoded.requestId)
-        val suggestedTrackId = synchronized(participationLock) { suggestionRequests.remove(decoded.requestId) }
-        val decidedSuggestionId = synchronized(participationLock) { suggestionDecisionRequests.remove(decoded.requestId) }
         val payload =
-            runCatching { codec.decodePayload(type, decoded.payload) }.getOrElse {
+            try {
+                withContext(codecDispatcher) { codec.decodePayload(type, decoded.payload) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
                 log(ListenTogetherLogLevel.WARNING, "Invalid protocol payload")
                 return
             }
+        if (generation != connectionGeneration || !Settings.shared.listenTogetherEnabled) return
+        val requestType = takeRequestType(decoded.requestId)
+        val suggestedTrackId = synchronized(participationLock) { suggestionRequests.remove(decoded.requestId) }
+        val decidedSuggestionId = synchronized(participationLock) { suggestionDecisionRequests.remove(decoded.requestId) }
         when (type) {
             MessageTypes.ACK -> {
                 if (decidedSuggestionId != null) {
@@ -2322,11 +2338,23 @@ class ListenTogetherManager(
         withTimeoutOrNull(SEND_TIMEOUT_MS.milliseconds) { connection?.cancelAndJoin() }
     }
 
+    private suspend fun encode(
+        type: String,
+        payload: Any?,
+        requestId: Long = 0L,
+        compressionEnabled: Boolean = codec.compressionEnabled,
+    ): ByteArray =
+        withContext(codecDispatcher) {
+            createListenTogetherMessageCodec().apply { this.compressionEnabled = compressionEnabled }.encode(type, payload, requestId)
+        }
+
     private suspend fun send(
         type: String,
         payload: Any? = null,
     ): Boolean {
         val session = socket ?: return false
+        val generation = connectionGeneration
+        val compressionEnabled = codec.compressionEnabled
         val requestId = if (ProtocolFeatures.REQUEST_ID in serverFeatures) trackRequest(type) else 0L
         if (requestId != 0L && payload is SuggestTrackPayload) {
             synchronized(participationLock) { suggestionRequests[requestId] = payload.trackInfo.id }
@@ -2340,30 +2368,37 @@ class ListenTogetherManager(
         if (requestId != 0L && decisionId != null) {
             synchronized(participationLock) { suggestionDecisionRequests[requestId] = decisionId }
         }
-        val bytes =
-            runCatching { codec.encode(type, payload, requestId) }.getOrElse {
-                log(ListenTogetherLogLevel.ERROR, "Protocol encoding failed")
-                return false
+        val message =
+            encodeMutex.withLock {
+                if (generation != connectionGeneration || socket !== session) return false
+                val bytes =
+                    try {
+                        encode(type, payload, requestId, compressionEnabled)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        log(ListenTogetherLogLevel.ERROR, "Protocol encoding failed")
+                        return false
+                    }
+                if (generation != connectionGeneration || socket !== session) return false
+                OutgoingMessage(session, bytes).also {
+                    if (outgoing.trySend(it).isFailure) {
+                        log(ListenTogetherLogLevel.ERROR, "Outgoing queue full")
+                        socket = null
+                        session.cancel()
+                        return false
+                    }
+                }
             }
-        val message = OutgoingMessage(session, bytes)
-        if (outgoing.trySend(message).isFailure) {
-            log(ListenTogetherLogLevel.ERROR, "Outgoing queue full")
-            if (socket === session) {
-                socket = null
-                session.cancel()
-            }
-            return false
-        } else {
-            val delivered =
-                withTimeoutOrNull(SEND_TIMEOUT_MS.milliseconds) {
-                    message.delivered.await()
-                } == true
-            if (!delivered && socket === session) {
-                socket = null
-                session.cancel()
-            }
-            return delivered
+        val delivered =
+            withTimeoutOrNull(SEND_TIMEOUT_MS.milliseconds) {
+                message.delivered.await()
+            } == true
+        if (!delivered && socket === session) {
+            socket = null
+            session.cancel()
         }
+        return delivered
     }
 
     private fun trackRequest(type: String): Long =

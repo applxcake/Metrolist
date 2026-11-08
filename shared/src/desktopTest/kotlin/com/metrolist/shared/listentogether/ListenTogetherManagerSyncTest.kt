@@ -1310,6 +1310,7 @@ class ListenTogetherManagerSyncTest {
         val manager =
             ListenTogetherManager(
                 callerScope = scope,
+                codecDispatcher = dispatcher,
                 httpClient = client,
                 playback = playback,
                 resolver =
