@@ -142,6 +142,7 @@ class LibraryViewModel(
     private val scope: CoroutineScope,
     private val database: MusicDatabase? = null,
     private val downloadedSongIds: Flow<Set<String>>? = null,
+    private val repository: YouTubeRepository = GlobalYouTubeRepository.instance,
 ) {
     private val _uiState = MutableStateFlow(LibraryUiState(isLoading = database != null))
     private var downloadedKeys: Set<String> = emptySet()
@@ -171,6 +172,8 @@ class LibraryViewModel(
     private var refreshGeneration = 0L
     private var playlistDeletionVersion = 0L
     private var cachedRemoteItems: List<YTItem> = emptyList()
+    private var cachedRemoteAccountKey: String? = null
+    private var observedAccountKey = currentLibraryAccountKey()
 
     fun setActive(active: Boolean) {
         localActive.value = active
@@ -324,16 +327,21 @@ class LibraryViewModel(
 
     fun refresh(force: Boolean = true) {
         val accountKey = currentLibraryAccountKey()
-        val accountChanged = Settings.shared.lastLibraryRefreshAccount.let { it.isNotBlank() && it != accountKey }
+        val accountChanged =
+            observedAccountKey != accountKey ||
+                Settings.shared.lastLibraryRefreshAccount.let { it.isNotBlank() && it != accountKey }
+        if (accountChanged) {
+            observedAccountKey = accountKey
+            cachedRemoteItems = emptyList()
+            cachedRemoteAccountKey = null
+            LibraryDeletionTracker.clear()
+            Settings.shared.lastLibraryRefreshEpoch = 0L
+            _uiState.update { it.copy(items = emptyList(), isLoading = true) }
+        }
         if (refreshInProgress) {
             if (accountChanged) _uiState.update { it.copy(items = emptyList(), isLoading = true, isRefreshing = false) }
             if (force || accountChanged) pendingRefresh = true
             return
-        }
-        if (accountChanged) {
-            LibraryDeletionTracker.clear()
-            Settings.shared.lastLibraryRefreshEpoch = 0L
-            _uiState.update { it.copy(items = emptyList(), isLoading = true) }
         }
         if (!force && !accountChanged &&
             !shouldRefreshLibrary(Clock.System.now().toEpochMilliseconds(), Settings.shared.lastLibraryRefreshEpoch)
@@ -347,7 +355,6 @@ class LibraryViewModel(
         scope.launch {
             _uiState.update { it.copy(isLoading = it.items.isEmpty(), isRefreshing = it.items.isNotEmpty(), error = null) }
             try {
-                val repository = GlobalYouTubeRepository.instance
                 val canReconcile = repository.canManagePlaylists()
                 val musicResult = repository.getCompleteLibraryItemsResult(force = force)
                 val (podcastsResult, episodesResult) = loadPodcastLibrary(repository, canReconcile)
@@ -403,6 +410,7 @@ class LibraryViewModel(
                     return@launch
                 }
                 cachedRemoteItems = hydratedRemote.let(LibraryDeletionTracker::filterDeleted)
+                cachedRemoteAccountKey = accountKey
                 reconcileLocalItems = (canReconcile && completeRefresh) || accountChanged
                 _uiState.update { it.copy(isRefreshing = false) }
                 Settings.shared.lastLibraryRefreshEpoch = Clock.System.now().toEpochMilliseconds()
@@ -498,12 +506,18 @@ class LibraryViewModel(
         val accountKey = currentLibraryAccountKey()
         val loadedLocal = database?.let { loadLocalItemsWithHistory(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
         if (deletionVersion != playlistDeletionVersion || currentLibraryAccountKey() != accountKey) return
-        val local = if (reconcileLocalItems) filterReconciledLocalItems(loadedLocal, cachedRemoteItems) else loadedLocal
+        val accountRemoteItems = cachedRemoteItems.takeIf { cachedRemoteAccountKey == accountKey }.orEmpty()
+        val local = if (reconcileLocalItems) filterReconciledLocalItems(loadedLocal, accountRemoteItems) else loadedLocal
         reconcileLocalItems = false
         val localKeys = local.mapTo(mutableSetOf(), ::libraryItemKey)
-        val remote = cachedRemoteItems.filterNot { database != null && it is SongItem && it.isUploaded && libraryItemKey(it) !in localKeys }
+        val remote =
+            accountRemoteItems.filterNot {
+                database != null && it is SongItem && it.isUploaded && libraryItemKey(
+                    it,
+                ) !in localKeys
+            }
         val items =
-            if (cachedRemoteItems.isNotEmpty()) {
+            if (accountRemoteItems.isNotEmpty()) {
                 mergeLibraryItems(local, remote.let(LibraryDeletionTracker::filterDeleted), downloadedKeys)
             } else {
                 local
