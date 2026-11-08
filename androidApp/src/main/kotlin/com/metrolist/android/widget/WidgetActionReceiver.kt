@@ -73,7 +73,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
                 val connection = GlobalContext.get().get<PlayerConnection>()
                 when (serviceAction) {
                     MusicWidgetReceiver.ACTION_PLAY_PAUSE -> {
-                        connection.togglePlayPause()
+                        connection.togglePlayPauseFromWidget()
                     }
 
                     MusicWidgetReceiver.ACTION_NEXT -> {

@@ -4,6 +4,11 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,4 +51,50 @@ class WidgetPlaybackStateTest {
         assertEquals(200_000L, state.duration)
         assertEquals(90_000L, state.currentPosition)
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun widgetResumeWaitsForPromotionAndAbortsOnFailureOrReplacement() =
+        runTest {
+            val promoted = CompletableDeferred<Boolean>()
+            var commands = 0
+            var current = true
+            val pending =
+                launch {
+                    runWidgetPlaybackCommand(true, { promoted.await() }, { current }) { commands++ }
+                }
+            runCurrent()
+            assertEquals(0, commands)
+            promoted.complete(true)
+            pending.join()
+            assertEquals(1, commands)
+            runWidgetPlaybackCommand(true, { false }, { true }) { commands++ }
+            assertEquals(1, commands)
+            runWidgetPlaybackCommand(true, {
+                current = false
+                true
+            }, { current }) { commands++ }
+            assertEquals(1, commands)
+            runWidgetPlaybackCommand(false, { error("Pause must not promote the service") }, { true }) { commands++ }
+            assertEquals(2, commands)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun aLaterPauseInvalidatesAResumeWaitingForForegroundPromotion() =
+        runTest {
+            val promoted = CompletableDeferred<Boolean>()
+            var generation = 0L
+            val requestedGeneration = generation
+            var resumes = 0
+            val pending =
+                launch {
+                    runWidgetPlaybackCommand(true, { promoted.await() }, { generation == requestedGeneration }) { resumes++ }
+                }
+            runCurrent()
+            generation++
+            promoted.complete(true)
+            pending.join()
+            assertEquals(0, resumes)
+        }
 }

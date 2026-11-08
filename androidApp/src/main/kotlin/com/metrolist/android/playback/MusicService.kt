@@ -145,6 +145,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -267,6 +268,8 @@ class MusicService :
     var media3Player: Player? = null
         private set
     private var mediaSession: MediaLibrarySession? = null
+    internal var playbackCommandGeneration = 0L
+        private set
     private lateinit var playbackRestoreJob: Job
     private lateinit var automotiveLibrary: AutomotiveMediaLibrary
     private val automotiveRootChildrenLimit = ConcurrentHashMap<MediaSession.ControllerInfo, Int>()
@@ -577,6 +580,7 @@ class MusicService :
     }
 
     internal fun onPlaybackCommand() {
+        playbackCommandGeneration++
         playbackBenchmark.cancel()
         pauseOnMute.cancelResume()
     }
@@ -2024,6 +2028,19 @@ class MusicService :
             .setSessionCommand(MediaSessionConstants.CommandToggleStartRadio)
             .setEnabled(player.currentSong.value != null)
             .build()
+
+    internal suspend fun promoteWidgetPlayback(): Boolean {
+        val session = mediaSession ?: return false
+        return try {
+            onUpdateNotificationAsync(session, true).await()
+            isPlaybackOngoing
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Timber.w(error, "Widget playback foreground promotion failed")
+            false
+        }
+    }
 
     override fun onStartCommand(
         intent: Intent?,
