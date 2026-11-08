@@ -159,6 +159,7 @@ private val enumTypes =
         "appFont" to FontOption.entries.map { it.name },
         "playerType" to PlayerType.entries.map { it.name },
         "miniPlayerType" to MiniPlayerType.entries.map { it.name },
+        "keepScreenOnMode" to KeepScreenOnMode.entries.map { it.name },
         AnimatedCoverResolutionKey to AnimatedCoverResolution.entries.map { it.name },
         AppleMusicArtistVideoResolutionKey to AnimatedCoverResolution.entries.map { it.name },
         YouTubeCanvasQualityKey to MusicVideoQuality.entries.map { it.name },

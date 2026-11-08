@@ -316,6 +316,94 @@ class PortableSettingsTest {
     }
 
     @Test
+    fun removedArtworkAndBrowseSettingsAllowOlderBackupsWithoutRestoringRetiredValues() {
+        val retiredEntries =
+            listOf(
+                PortableSetting("useLoginForBrowse", SettingType.BOOLEAN, "false"),
+                PortableSetting("enableAppleMusicArtwork", SettingType.BOOLEAN, "true"),
+                PortableSetting("appleMusicArtworkCacheJson", SettingType.STRING, "{}"),
+                PortableSetting("showArtistPhotos", SettingType.BOOLEAN, "true"),
+                PortableSetting("lastFmPhotoAutoCycle", SettingType.BOOLEAN, "true"),
+                PortableSetting("lastFmPhotoCycleInterval", SettingType.FLOAT, "8.0"),
+                PortableSetting("artistLastFmPhotosJson", SettingType.STRING, "{}"),
+                PortableSetting("showArtistSubscriberCount", SettingType.BOOLEAN, "false"),
+                PortableSetting("showMonthlyListeners", SettingType.BOOLEAN, "false"),
+                PortableSetting("lastFmShowOnHome", SettingType.BOOLEAN, "false"),
+                PortableSetting("lastFmArtistAvatarsJson", SettingType.STRING, "{}"),
+            )
+        for (retired in retiredEntries) {
+            val backing = FakeSettings()
+            val settings = Settings(backing)
+            settings.importBackupSettings(
+                PortableSettings(entries = listOf(retired, PortableSetting("contentCountry", SettingType.STRING, "DE"))),
+            )
+            assertEquals("DE", settings.contentCountry)
+            assertFalse(backing.hasKey(retired.key))
+            assertFalse(settings.exportBackupSettings().entries.any { it.key == retired.key })
+            val invalidType = if (retired.type == SettingType.STRING) SettingType.BOOLEAN else SettingType.STRING
+            assertFailsWith<IllegalArgumentException> {
+                settings.validatePortableSettings(PortableSettings(entries = listOf(retired.copy(type = invalidType))))
+            }
+        }
+        val settings = Settings(FakeSettings())
+        assertFailsWith<IllegalArgumentException> {
+            settings.validatePortableSettings(
+                PortableSettings(entries = listOf(PortableSetting("lastFmPhotoAutoCycle", SettingType.BOOLEAN, "yes"))),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            settings.validatePortableSettings(
+                PortableSettings(entries = listOf(PortableSetting("lastFmPhotoCycleInterval", SettingType.FLOAT, "NaN"))),
+            )
+        }
+    }
+
+    @Test
+    fun legacyKeepScreenOnRestoresModeAndPreservesExplicitMode() {
+        for (enabled in listOf(false, true)) {
+            val settings = Settings(FakeSettings()).apply { keepScreenOnMode = KeepScreenOnMode.LYRICS }
+            val legacy = PortableSetting("keepScreenOn", SettingType.BOOLEAN, enabled.toString())
+            val expected = if (enabled) KeepScreenOnMode.PLAYER_AND_LYRICS else KeepScreenOnMode.NEVER
+
+            settings.importBackupSettings(PortableSettings(entries = listOf(legacy)))
+            assertEquals(expected, settings.keepScreenOnMode)
+            assertFalse(settings.exportBackupSettings().entries.any { it.key == "keepScreenOn" })
+
+            settings.importBackupSettings(
+                PortableSettings(
+                    entries =
+                        listOf(
+                            legacy,
+                            PortableSetting("keepScreenOnMode", SettingType.INT, KeepScreenOnMode.LYRICS.ordinal.toString()),
+                        ),
+                ),
+            )
+            assertEquals(KeepScreenOnMode.LYRICS, settings.keepScreenOnMode)
+
+            settings.importBackupSettings(settings.portableSettingsFromLegacy(mapOf("keepScreenOn" to enabled)))
+            assertEquals(expected, settings.keepScreenOnMode)
+            for (mode in listOf(KeepScreenOnMode.LYRICS.ordinal, KeepScreenOnMode.LYRICS.name)) {
+                settings.importBackupSettings(
+                    settings.portableSettingsFromLegacy(
+                        mapOf(
+                            "keepScreenOn" to enabled,
+                            "keepScreenOnMode" to mode,
+                        ),
+                    ),
+                )
+                assertEquals(KeepScreenOnMode.LYRICS, settings.keepScreenOnMode)
+            }
+        }
+        val settings = Settings(FakeSettings())
+        assertFailsWith<IllegalArgumentException> {
+            settings.importBackupSettings(PortableSettings(entries = listOf(PortableSetting("keepScreenOn", SettingType.STRING, "true"))))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            settings.importBackupSettings(PortableSettings(entries = listOf(PortableSetting("keepScreenOn", SettingType.BOOLEAN, "yes"))))
+        }
+    }
+
+    @Test
     fun legacyPureBlackBackupRestoresThemeMode() {
         val backup =
             PortableSettings(
