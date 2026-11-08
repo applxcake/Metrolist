@@ -256,6 +256,8 @@ Appearance settings show a **Pure black** switch when theme mode is **Auto**. It
 
 Android passes its current Compose dark-theme state to the shared pure-black helper; desktop and iOS use their synchronized system-theme state. Check a light-to-dark-to-light system transition with the switch both enabled and disabled, including the app background and navigation surfaces.
 
+Desktop initializes its system-theme detector, reads the initial value and registers live updates in application-scoped background work. Theme getters use the cached settings state, including before window creation and in the menu bar. The first frame can use the previous cached theme until detection completes. Detection failures retain that cache; shutdown removes the listener.
+
 ## Android system colors
 
 `androidApp/.../ui/theme/SystemDynamicColorScheme.kt` handles Material You. Android 12 and 13 use Compose dynamic colors. Android 14+ normally reads resolved platform roles and system accessibility contrast.

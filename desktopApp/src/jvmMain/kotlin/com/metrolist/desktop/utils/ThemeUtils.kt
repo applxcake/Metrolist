@@ -1,65 +1,43 @@
 package com.metrolist.desktop.utils
 
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.ThemeMode
+import dev.nucleusframework.darkmodedetector.IDarkModeDetector
 import dev.nucleusframework.darkmodedetector.getPlatformDarkModeDetector
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import java.util.function.Consumer
 
 object ThemeUtils {
-    private val detector =
+    suspend fun observeSystemTheme(detectorFactory: () -> IDarkModeDetector = ::getPlatformDarkModeDetector) {
+        val detector =
+            try {
+                detectorFactory()
+            } catch (_: LinkageError) {
+                return
+            } catch (_: Exception) {
+                return
+            }
         try {
-            getPlatformDarkModeDetector()
+            Settings.shared.systemInDarkTheme = detector.isDark()
         } catch (_: LinkageError) {
-            null
         } catch (_: Exception) {
-            null
         }
-
-    init {
-        // Initialize system theme detection
-        updateSystemTheme()
-
-        // Register listener for theme changes
+        val listener = Consumer<Boolean> { isDark -> Settings.shared.systemInDarkTheme = isDark }
         try {
-            detector?.registerListener { isDark -> Settings.shared.systemInDarkTheme = isDark }
+            detector.registerListener(listener)
+            awaitCancellation()
+        } catch (error: CancellationException) {
+            throw error
         } catch (_: LinkageError) {
         } catch (_: Exception) {
+        } finally {
+            try {
+                detector.removeListener(listener)
+            } catch (_: LinkageError) {
+            } catch (_: Exception) {
+            }
         }
     }
 
-    private fun updateSystemTheme() {
-        try {
-            val isDark = detector?.isDark() ?: return
-            Settings.shared.systemInDarkTheme = isDark
-        } catch (_: LinkageError) {
-        } catch (_: Exception) {
-        }
-    }
-
-    fun getCurrentThemeIsDark(): Boolean =
-        when (Settings.shared.themeMode) {
-            ThemeMode.LIGHT -> {
-                false
-            }
-
-            ThemeMode.DARK -> {
-                true
-            }
-
-            ThemeMode.PURE_BLACK -> {
-                true
-            }
-
-            ThemeMode.AUTO -> {
-                try {
-                    val isDark = detector?.isDark() ?: Settings.shared.systemInDarkTheme
-                    // Update setting to keep it in sync
-                    Settings.shared.systemInDarkTheme = isDark
-                    isDark
-                } catch (_: LinkageError) {
-                    Settings.shared.systemInDarkTheme
-                } catch (_: Exception) {
-                    Settings.shared.systemInDarkTheme
-                }
-            }
-        }
+    fun getCurrentThemeIsDark(): Boolean = Settings.shared.getCurrentThemeIsDark()
 }
