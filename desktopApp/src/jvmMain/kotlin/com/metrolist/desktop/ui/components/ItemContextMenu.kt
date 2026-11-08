@@ -674,7 +674,12 @@ fun EpisodeContextMenu(
             thumbnail = episode.thumbnail,
             primaryActions =
                 listOf(
-                    PlayerMenuAction(MetrolistIcons.Filled.PlayArrow, stringResource(Res.string.play), enabled = !isGuest) {
+                    PlayerMenuAction(
+                        MetrolistIcons.Filled.PlayArrow,
+                        stringResource(Res.string.play),
+                        enabled =
+                            !isGuest && !episode.isUnavailable,
+                    ) {
                         PlayerState.playTrack(song)
                         onDismiss()
                     },
@@ -691,18 +696,30 @@ fun EpisodeContextMenu(
                 listOf(
                     if (isGuest) {
                         listOf(
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(Res.string.suggest_to_host)) {
+                            PlayerMenuAction(
+                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                stringResource(Res.string.suggest_to_host),
+                                enabled = !episode.isUnavailable,
+                            ) {
                                 suggestToHost(song)
                                 onDismiss()
                             },
                         )
                     } else {
                         listOf(
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.play_next)) {
+                            PlayerMenuAction(
+                                MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                stringResource(Res.string.play_next),
+                                enabled = !episode.isUnavailable,
+                            ) {
                                 PlayerState.playNext(song)
                                 onDismiss()
                             },
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(Res.string.add_to_queue)) {
+                            PlayerMenuAction(
+                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                stringResource(Res.string.add_to_queue),
+                                enabled = !episode.isUnavailable,
+                            ) {
                                 PlayerState.addToQueue(song)
                                 onDismiss()
                             },
@@ -856,6 +873,7 @@ internal fun songDownloadAction(
                 MetrolistIcons.Outlined.Download,
                 stringResource(Res.string.action_download),
                 stringResource(Res.string.make_available_offline),
+                enabled = !song.isUnavailable,
             ) {
                 DownloadManager.download(song)
                 onDismiss()

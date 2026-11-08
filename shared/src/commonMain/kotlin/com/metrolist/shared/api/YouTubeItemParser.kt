@@ -189,6 +189,7 @@ internal object YouTubeItemParser {
                 durationText = durationDisplayText,
                 playbackProgressPercent = playbackProgress?.get("playbackProgressPercentage")?.jsonPrimitive?.intOrNull,
                 playbackPositionMs = watchEndpoint["startTimeSeconds"]?.jsonPrimitive?.longOrNull?.times(1000L),
+                isUnavailable = item.string("musicItemRendererDisplayPolicy") == "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",
             )
         } else {
             val isExplicit = flags.explicit
@@ -205,6 +206,7 @@ internal object YouTubeItemParser {
                 musicVideoType = item.musicVideoType() ?: title.inferredMusicVideoType(item.hasVideoThumbnail()),
                 playCountText = metadata.playCountText,
                 isNew = flags.newRelease,
+                isUnavailable = item.string("musicItemRendererDisplayPolicy") == "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",
             )
         }
     }
@@ -297,6 +299,7 @@ internal object YouTubeItemParser {
                 isNew = flags.newRelease,
                 countText = subtitleRuns.collectionCountText(),
                 duration = metadata.duration,
+                isUnavailable = item.string("musicItemRendererDisplayPolicy") == "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",
             )
         }
         return null
@@ -347,6 +350,7 @@ internal object YouTubeItemParser {
                 isNew = flags.newRelease,
                 countText = subtitleRuns.collectionCountText(),
                 duration = metadata.duration,
+                isUnavailable = item.string("musicItemRendererDisplayPolicy") == "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",
             )
         }
     }
@@ -370,6 +374,7 @@ internal object YouTubeItemParser {
                 thumbnail,
                 artists.firstOrNull(),
                 duration = duration,
+                isUnavailable = renderer.string("musicItemRendererDisplayPolicy") == "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",
                 playlistSetVideoId = playlistSetVideoId,
                 playbackPositionMs =
                     (renderer["onTap"]?.jsonObject ?: renderer["navigationEndpoint"]?.jsonObject)
@@ -421,6 +426,7 @@ internal object YouTubeItemParser {
         isNew: Boolean = false,
         countText: String? = null,
         duration: Long? = null,
+        isUnavailable: Boolean = false,
     ): YTItem =
         when {
             browseId.startsWith("MPED") ||
@@ -432,6 +438,7 @@ internal object YouTubeItemParser {
                     thumbnail = thumbnail,
                     author = artists.firstOrNull(),
                     duration = duration,
+                    isUnavailable = isUnavailable,
                 )
             }
 

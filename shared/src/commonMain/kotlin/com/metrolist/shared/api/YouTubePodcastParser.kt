@@ -269,4 +269,5 @@ internal fun SongItem.toEpisodeItem(
         playlistSetVideoId = playlistSetVideoId,
         playbackPositionMs = playbackPositionMs,
         playbackProgressPercent = playbackProgressPercent,
+        isUnavailable = isUnavailable,
     )

@@ -59,6 +59,7 @@ internal class IosDownloadQueue(
     ): Int {
         var added = 0
         for (song in songs) {
+            if (song.isUnavailable) continue
             val current = requests[song.id]
             if (current != observed[song.id] || song.id in downloaded) continue
             if (current?.state == AudioDownloadState.RUNNING || current?.state == AudioDownloadState.QUEUED) continue

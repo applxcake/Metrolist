@@ -29,10 +29,11 @@ fun songPrimaryActions(
     onAddToPlaylist: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
     onAltShare: (() -> Unit)? = null,
+    playbackEnabled: Boolean = true,
 ): List<PlayerMenuAction> =
     listOfNotNull(
         onStartRadio?.takeUnless { isGuest }?.let {
-            action(MetrolistIcons.Outlined.Sensors, stringResource(Res.string.start_radio), onDismiss, it)
+            action(MetrolistIcons.Outlined.Sensors, stringResource(Res.string.start_radio), onDismiss, it).copy(enabled = playbackEnabled)
         },
         onAddToPlaylist?.let {
             // Playlist pickers can keep the parent menu alive. The caller owns dismissal.

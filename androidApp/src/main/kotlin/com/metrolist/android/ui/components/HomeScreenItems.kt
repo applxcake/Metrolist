@@ -312,7 +312,11 @@ fun YtGridItem(
                 .artworkMenuActions(onMenuClick)
                 .then(
                     if (onClick != null || onMenuClick != null) {
-                        Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick ?: onMenuClick)
+                        Modifier.combinedClickable(
+                            onClick = { if (!item.isUnavailable) onClick?.invoke() },
+                            onLongClick =
+                                onLongClick ?: onMenuClick,
+                        )
                     } else {
                         Modifier
                     },
