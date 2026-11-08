@@ -604,6 +604,56 @@ class ExoPlaybackPlayerTest {
     }
 
     @Test
+    fun transientFocusLossPausesCrossfadeAndFocusGainResumesBothPlayers() {
+        player.release()
+        Dispatchers.resetMain()
+        player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
+        runBlocking {
+            player.prepareAndPlay(song(), downloadedResource(), resumePlayback = true)
+        }
+        val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("nextPlayer")
+            .apply { isAccessible = true }
+            .set(player, incoming)
+        assertTrue(player.startNextPlayback())
+        val primary = underlyingPlayer()
+        val audioManager = shadowOf(RuntimeEnvironment.getApplication().getSystemService(AudioManager::class.java))
+        val focusListener = checkNotNull(audioManager.lastAudioFocusRequest).listener
+        assertTrue(incoming.playWhenReady)
+
+        focusListener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        for (attempt in 0 until 500) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+            if (primary.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS) break
+            Thread.sleep(1)
+        }
+
+        assertTrue(primary.playWhenReady)
+        assertEquals(Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS, primary.playbackSuppressionReason)
+        assertFalse(incoming.playWhenReady)
+        player.resumeNextPlayback()
+        assertFalse(incoming.playWhenReady)
+        assertTrue(player.startNextPlayback())
+        assertFalse(incoming.playWhenReady)
+
+        focusListener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        for (attempt in 0 until 500) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+            if (primary.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE) break
+            Thread.sleep(1)
+        }
+        assertTrue(primary.playWhenReady)
+        assertEquals(Player.PLAYBACK_SUPPRESSION_REASON_NONE, primary.playbackSuppressionReason)
+        assertTrue(incoming.playWhenReady)
+        player.pause()
+        assertFalse(incoming.playWhenReady)
+        player.resume()
+        assertTrue(incoming.playWhenReady)
+        player.pause()
+    }
+
+    @Test
     fun pausedSurfaceAttachmentKeepsBothPlayersPausedAndExportsTheirIntent() {
         val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
         ExoPlaybackPlayer::class.java

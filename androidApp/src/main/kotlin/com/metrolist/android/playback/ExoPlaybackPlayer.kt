@@ -534,9 +534,14 @@ class ExoPlaybackPlayer(
             ) {
                 if (controllerClock != null) return
                 scheduleScreenOffFocusRecovery(_wantsPlayback.value, playWhenReady, reason)
-                nextPlayer?.playWhenReady = playWhenReady && nextStarted && !nextHeldAtStart
+                syncNextPlayback()
                 _wantsPlayback.value = playWhenReady
                 recordPlaybackState("Android playback intent changed.", mapOf("playWhenReadyReason" to reason.toString()))
+            }
+
+            override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+                if (controllerClock != null) return
+                syncNextPlayback()
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -851,7 +856,7 @@ class ExoPlaybackPlayer(
         }
         exo.play()
         exo.playerError?.let(::reportPlaybackFailure)
-        if (nextStarted && !nextHeldAtStart) nextPlayer?.play()
+        syncNextPlayback()
         maybeRecoverAudioOutput(userAction = AudioOutputUserAction.RESUME)
     }
 
@@ -1640,8 +1645,8 @@ class ExoPlaybackPlayer(
                 nextPlayerListener = listener
                 preparing = false
                 candidate.addListener(listener)
-                candidate.playWhenReady = !startPaused
                 nextStarted = !startPaused
+                syncNextPlayback()
                 token
             } catch (error: CancellationException) {
                 candidateAudioSource?.closePlaybackSource()
@@ -1796,7 +1801,7 @@ class ExoPlaybackPlayer(
         if (nextFailed || candidate.playerError != null || candidate.playbackState == Player.STATE_ENDED) return false
         nextStarted = true
         applyPlaybackGains()
-        candidate.playWhenReady = exo.playWhenReady
+        syncNextPlayback()
         return true
     }
 
@@ -1811,8 +1816,14 @@ class ExoPlaybackPlayer(
     override fun resumeNextPlayback() {
         if (nextStarted) {
             nextHeldAtStart = false
-            nextPlayer?.play()
+            syncNextPlayback()
         }
+    }
+
+    private fun syncNextPlayback() {
+        nextPlayer?.playWhenReady =
+            exo.playWhenReady && nextStarted && !nextHeldAtStart &&
+            exo.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS
     }
 
     override fun isPreloadedPlaybackActive(token: AndroidPlaybackPlayer.PlaybackPreloadToken): Boolean {
