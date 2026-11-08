@@ -1040,7 +1040,7 @@ class ListenTogetherManagerLifecycleTest {
                 withTimeout(5_000L.milliseconds) { actions.first { messages -> messages.any { it.action == PlaybackActions.PAUSE } } }
 
                 playback.positionMs.value = 45_000L
-                manager.publishHostPlaybackChange(trackChanged = false, seekPositionMs = 45_000L)
+                manager.sendSeek(45_000L)
                 withTimeout(5_000L.milliseconds) {
                     actions.first { messages ->
                         messages.any { it.action == PlaybackActions.SEEK && it.position == 45_000L }
