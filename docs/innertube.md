@@ -44,7 +44,7 @@ Offline loading checks use `PodcastPagerTest` and `PodcastContinuationTest`: fir
 
 Desktop keeps cached liked songs visible during refresh. With no cached likes, it displays page previews while loading; only a complete successful refresh replaces saved membership. Full-collection actions wait for completion. Partial likes cannot be reordered, and local votes made during loading are preserved.
 
-Desktop publishes the first page of an uncached playlist while completing it in the background. Full-playlist playback, shuffle and download actions wait for completion; the cache is replaced only after all pages succeed. Android completes paginated playlists before presenting a global sort.
+Desktop publishes the first page of an uncached playlist while completing it in the background. Full-playlist playback, shuffle and download actions wait for completion; the cache is replaced only after all pages succeed. Android publishes the first page of saved remote playlists without draining continuations. It keeps stored membership until the last page succeeds and completes paginated playlists before presenting a global sort.
 
 Liked-song refreshes retain pending likes and unlikes until a complete playlist response confirms membership or absence. HTTP success and row votes alone do not confirm the playlist change. Cached, downloaded and history songs use the same shared like state and video IDs as remote rows; liking does not require a song-table entry. Signed-out likes persist locally without sending votes.
 

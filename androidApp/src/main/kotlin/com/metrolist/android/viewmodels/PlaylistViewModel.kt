@@ -24,7 +24,6 @@ import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.toSongItem
-import com.metrolist.shared.db.loadAndCachePlaylistPage
 import com.metrolist.shared.db.refreshHistoryPlaylist
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.added_song
@@ -293,11 +292,7 @@ class PlaylistViewModel(
 
                         val page =
                             withContext(Dispatchers.IO) {
-                                if (localEntity?.browseId != null) {
-                                    database.loadAndCachePlaylistPage(repositoryProvider(), id)
-                                } else {
-                                    repositoryProvider().getPlaylistPageData(id, applyContentFilters = false)
-                                }
+                                repositoryProvider().getPlaylistPageData(localEntity?.browseId ?: id, applyContentFilters = false)
                             }
                         val data = page.sections
                         if (data.isEmpty()) {
@@ -321,7 +316,7 @@ class PlaylistViewModel(
                             _playlistTrackCount.intValue = songs.size
                         }
                         // Never replace a complete offline playlist with an unfinished page.
-                        if (localEntity?.browseId == null && !page.hasMore && !page.isOffline) cachePlaylist(id, playlistInfo, songs)
+                        if (!page.hasMore && !page.isOffline) cachePlaylist(id, playlistInfo, songs)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (t: Throwable) {
