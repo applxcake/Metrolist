@@ -28,22 +28,31 @@ class MusicRecognizerTileService : TileService() {
         statusJob =
             scope.launch {
                 MusicRecognitionService.status.collect { status ->
-                    qsTile?.apply {
-                        val busy = status is RecognitionStatus.Listening || status is RecognitionStatus.Processing
-                        label =
-                            getString(
-                                when (status) {
-                                    RecognitionStatus.Listening -> R.string.listening
-                                    RecognitionStatus.Processing -> R.string.processing
-                                    else -> R.string.recognize_music
-                                },
-                            )
-                        icon = Icon.createWithResource(this@MusicRecognizerTileService, R.drawable.ic_widget_mic)
-                        state = if (busy) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-                        updateTile()
-                    }
+                    updateState(status)
                 }
             }
+    }
+
+    override fun onTileAdded() {
+        super.onTileAdded()
+        updateState(MusicRecognitionService.status.value)
+    }
+
+    private fun updateState(status: RecognitionStatus) {
+        qsTile?.apply {
+            val busy = status is RecognitionStatus.Listening || status is RecognitionStatus.Processing
+            label =
+                getString(
+                    when (status) {
+                        RecognitionStatus.Listening -> R.string.listening
+                        RecognitionStatus.Processing -> R.string.processing
+                        else -> R.string.recognize_music
+                    },
+                )
+            icon = Icon.createWithResource(this@MusicRecognizerTileService, R.drawable.ic_widget_mic)
+            state = if (busy) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            updateTile()
+        }
     }
 
     override fun onStopListening() {

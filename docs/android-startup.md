@@ -170,7 +170,7 @@ Startup skips the legacy equalizer preferences file when portable profiles alrea
 
 Successful storage reconciliation is reused for a day and tracked-playlist reconciliation for an hour. Offline or failed checks do not advance their timestamps; storage changes and backup restore invalidate them. These are launch-triggered checks. Per-playback file validation still detects missing media between checks.
 
-Recognition widget status is observed in the application scope after database initialization, so in-app sessions refresh installed widgets too. Widget microphone taps pass through the recognition launch activity to recheck permission before starting the microphone foreground service. Identified songs are published before optional playback lookup; history is saved before the recognition service ends, and playback enrichment continues in the application scope. A failed history write leaves the match visible with a warning.
+Recognition status is observed in the application scope after database initialization. Independent observers refresh installed widgets and request state updates for the active Quick Settings tile, including terminal and cancellation states. The tile initializes its state when added; exposing an initialized tile does not require passive listening. Widget microphone taps pass through the recognition launch activity to recheck permission before starting the microphone foreground service. Identified songs are published before optional playback lookup; history is saved before the recognition service ends, and playback enrichment continues in the application scope. A failed history write leaves the match visible with a warning.
 
 ## Verification
 

@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
+import android.service.quicksettings.TileService
 import android.webkit.WebView
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.core.app.NotificationChannelCompat
@@ -32,6 +33,7 @@ import com.metrolist.android.playback.DownloadService
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.playlistimport.AndroidPlaylistImportNotifier
+import com.metrolist.android.quicksettings.MusicRecognizerTileService
 import com.metrolist.android.recognition.MusicRecognitionService
 import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
 import com.metrolist.android.update.AppUpdateManager
@@ -360,6 +362,11 @@ class App :
     }
 
     private fun startDatabaseDependentServices() {
+        get<CoroutineScope>().launch {
+            MusicRecognitionService.status.collect {
+                TileService.requestListeningState(this@App, ComponentName(this@App, MusicRecognizerTileService::class.java))
+            }
+        }
         get<CoroutineScope>().launch {
             MusicRecognitionService.status.collectLatest {
                 RecognizerWidgets.update(this@App)

@@ -292,7 +292,13 @@ fun RecognitionScreen(
 
     // Back from a result, error, or an active session returns to the "Tap to recognize" state first
     // (stopping the microphone if needed); only from that state does it leave the screen.
-    BackHandler(enabled = status !is RecognitionStatus.Ready) { MusicRecognitionService.reset() }
+    BackHandler(enabled = status !is RecognitionStatus.Ready) {
+        if (status is RecognitionStatus.Listening || status is RecognitionStatus.Processing) {
+            RecognitionWidgetService.stop(context)
+        } else {
+            MusicRecognitionService.reset()
+        }
+    }
 
     // The blob sits at the vertical center of the screen; the texts and buttons flow below it.
     val screenHeight =
@@ -330,7 +336,7 @@ fun RecognitionScreen(
                 kind = status.heroKind(hasMicrophone),
                 isListening = status is RecognitionStatus.Listening,
                 onCapture = {
-                    if (status is RecognitionStatus.Listening) MusicRecognitionService.reset() else startRecognition()
+                    if (status is RecognitionStatus.Listening) RecognitionWidgetService.stop(context) else startRecognition()
                 },
             )
             AnimatedContent(
@@ -362,7 +368,7 @@ fun RecognitionScreen(
                         if (hasMicrophone) {
                             RecognitionCaptureFooter(
                                 isListening = current is RecognitionStatus.Listening,
-                                onCancel = { MusicRecognitionService.reset() },
+                                onCancel = { RecognitionWidgetService.stop(context) },
                             )
                         } else {
                             RecognitionMessageContent(

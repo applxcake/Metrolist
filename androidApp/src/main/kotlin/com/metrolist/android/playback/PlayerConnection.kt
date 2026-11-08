@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.os.Build
 import android.os.IBinder
 import android.widget.Toast
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -57,6 +58,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.jetbrains.compose.resources.getString
@@ -917,6 +920,43 @@ class PlayerConnection(
             startPlaying = localSongChangeStartsPlayback(),
             startVideo = startVideo,
         )
+    }
+
+    private val widgetPlaybackMutex = Mutex()
+
+    suspend fun togglePlayPauseFromWidget() {
+        if (!_isConnected.value) {
+            togglePlayPause()
+            return
+        }
+        widgetPlaybackMutex.withLock {
+            val service = musicService ?: return@withLock
+            val requestId = service.player.latestQueuePlaybackRequestId
+            val commandGeneration = service.playbackCommandGeneration
+            val needsPromotion =
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM &&
+                    !AndroidListenTogetherManager.isGuestPlaybackLocked &&
+                    !_castState.value.isConnected &&
+                    !AndroidDeviceConnect.manager.remote.willStartRemotePlayback &&
+                    !service.player.wantsPlayback &&
+                    service.player.currentPlaybackResource.value != null &&
+                    service.player.playbackStateFlow.value != Player.STATE_IDLE
+            runWidgetPlaybackCommand(
+                needsPromotion = needsPromotion,
+                promote = service::promoteWidgetPlayback,
+                isCurrent = {
+                    musicService === service && service.player.latestQueuePlaybackRequestId == requestId &&
+                        service.playbackCommandGeneration == commandGeneration &&
+                        (
+                            !needsPromotion || (
+                                !service.player.wantsPlayback && !_castState.value.isConnected &&
+                                    !AndroidDeviceConnect.manager.remote.willStartRemotePlayback
+                            )
+                        )
+                },
+                command = ::togglePlayPause,
+            )
+        }
     }
 
     override fun togglePlayPause() {

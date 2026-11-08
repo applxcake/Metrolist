@@ -115,8 +115,8 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.player.MusicVideoSurface
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.constants.MiniPlayerHeight
-import com.metrolist.shared.constants.ModernMiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerHorizontalPadding
+import com.metrolist.shared.constants.modernMiniPlayerHeight
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error_occurred
@@ -338,7 +338,7 @@ fun MiniPlayer(
                     } else if (isExpressiveMiniPlayer) {
                         ExpressiveMiniPlayerHeight
                     } else if (isModern) {
-                        ModernMiniPlayerHeight
+                        modernMiniPlayerHeight(LocalDensity.current)
                     } else {
                         MiniPlayerHeight
                     },
@@ -614,7 +614,7 @@ internal fun MiniPlayerCard(
         if (useDesktopUi) {
             0.dp
         } else if (isModern) {
-            ModernMiniPlayerHeight / 2
+            modernMiniPlayerHeight(LocalDensity.current) / 2
         } else {
             16.dp
         }
@@ -627,7 +627,7 @@ internal fun MiniPlayerCard(
                     if (useDesktopUi) {
                         DesktopMiniPlayerHeight
                     } else if (isModern) {
-                        ModernMiniPlayerHeight
+                        modernMiniPlayerHeight(LocalDensity.current)
                     } else {
                         MiniPlayerHeight
                     },

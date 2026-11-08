@@ -145,6 +145,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -267,6 +268,8 @@ class MusicService :
     var media3Player: Player? = null
         private set
     private var mediaSession: MediaLibrarySession? = null
+    internal var playbackCommandGeneration = 0L
+        private set
     private lateinit var playbackRestoreJob: Job
     private lateinit var automotiveLibrary: AutomotiveMediaLibrary
     private val automotiveRootChildrenLimit = ConcurrentHashMap<MediaSession.ControllerInfo, Int>()
@@ -577,6 +580,7 @@ class MusicService :
     }
 
     internal fun onPlaybackCommand() {
+        playbackCommandGeneration++
         playbackBenchmark.cancel()
         pauseOnMute.cancelResume()
     }
@@ -2025,6 +2029,19 @@ class MusicService :
             .setEnabled(player.currentSong.value != null)
             .build()
 
+    internal suspend fun promoteWidgetPlayback(): Boolean {
+        val session = mediaSession ?: return false
+        return try {
+            onUpdateNotificationAsync(session, true).await()
+            isPlaybackOngoing
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Timber.w(error, "Widget playback foreground promotion failed")
+            false
+        }
+    }
+
     override fun onStartCommand(
         intent: Intent?,
         flags: Int,
@@ -2107,15 +2124,24 @@ class MusicService :
         currentSong: SongItem? = player.currentSong.value,
         isLiked: Boolean = currentSong?.let { SongLikeState.isLiked(it.id) } == true,
     ) {
-        val song = currentSong?.let(SongMetadataState::apply) ?: return
+        val state =
+            playbackWidgetState(
+                song = currentSong?.let(SongMetadataState::apply),
+                isPlaying = player.isPlaying.value,
+                isLiked = isLiked,
+                duration = player.duration.value,
+                currentPosition = player.currentPosition.value,
+                idleTitle = getString(R.string.not_playing),
+                idleArtist = getString(R.string.tap_to_play),
+            )
         widgetManager.updateWidgets(
-            title = song.title,
-            artist = song.artists.joinToString { it.displayName },
-            artworkUri = song.thumbnail,
-            isPlaying = player.isPlaying.value,
-            isLiked = isLiked,
-            duration = player.duration.value,
-            currentPosition = player.currentPosition.value,
+            title = state.title,
+            artist = state.artist,
+            artworkUri = state.artworkUri,
+            isPlaying = state.isPlaying,
+            isLiked = state.isLiked,
+            duration = state.duration,
+            currentPosition = state.currentPosition,
         )
     }
 

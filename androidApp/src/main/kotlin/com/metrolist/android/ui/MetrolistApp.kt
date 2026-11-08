@@ -233,13 +233,14 @@ import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.PlaybackViewModel
+import com.metrolist.android.widget.PlaylistWidgetReceiver
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
-import com.metrolist.shared.constants.ModernMiniPlayerHeight
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
+import com.metrolist.shared.constants.modernMiniPlayerHeight
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.isHistoryPlaylistId
@@ -807,7 +808,7 @@ fun MetrolistApp(
             } else if (isExpressiveMiniPlayer) {
                 ExpressiveMiniPlayerHeight
             } else if (isModernMiniPlayer) {
-                ModernMiniPlayerHeight
+                modernMiniPlayerHeight(LocalDensity.current)
             } else {
                 MiniPlayerHeight
             }
@@ -2261,10 +2262,26 @@ fun Intent.widgetTargetDestination(): IncomingDestination? {
     val id = getStringExtra(MainActivity.EXTRA_WIDGET_TARGET_ID) ?: return null
     return when (getStringExtra(MainActivity.EXTRA_WIDGET_TARGET_TYPE)) {
         "ALBUM" -> IncomingDestination.Album(id)
+
         "ARTIST" -> IncomingDestination.Artist(id)
+
         "PLAYLIST" -> IncomingDestination.Playlist(id)
+
         "AUTO_PLAYLIST" -> IncomingDestination.AutoPlaylist(id)
+
+        PlaylistWidgetReceiver.TARGET_TYPE_LOCAL,
+        PlaylistWidgetReceiver.TARGET_TYPE_ONLINE,
+        PlaylistWidgetReceiver.TARGET_TYPE_COLLECTION,
+        -> IncomingDestination.Playlist(id)
+
+        PlaylistWidgetReceiver.TARGET_TYPE_LIKED -> IncomingDestination.AutoPlaylist("liked")
+
+        PlaylistWidgetReceiver.TARGET_TYPE_DOWNLOADED -> IncomingDestination.AutoPlaylist("downloaded")
+
+        PlaylistWidgetReceiver.TARGET_TYPE_TOP -> IncomingDestination.AutoPlaylist("top100")
+
         "SONG" -> IncomingDestination.PlayVideo(id, null)
+
         else -> null
     }
 }

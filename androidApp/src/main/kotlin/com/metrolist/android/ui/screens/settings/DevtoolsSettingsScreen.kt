@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
-import com.metrolist.android.ui.screens.CrashActivity
 import com.metrolist.android.utils.CrashHandler
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientManifest
@@ -126,7 +125,7 @@ fun DevtoolsSettingsScreen(
     ) {
         TextButton(
             onClick = {
-                crashContext.startActivity(Intent(crashContext, CrashActivity::class.java).setAction(CrashHandler.ACTION_LOGS))
+                crashContext.startActivity(CrashHandler.logsIntent(crashContext))
             },
             shapes = ButtonDefaults.shapes(),
         ) {

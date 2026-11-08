@@ -29,6 +29,7 @@ import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.playback.mediaArtworkUri
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.ui.components.libraryArtwork
 import com.metrolist.shared.ui.components.libraryCover
 import kotlinx.coroutines.CancellationException
@@ -368,7 +369,20 @@ class PlaylistWidgetManager(
                 .filter { it.type == "PLAYLIST" || it.type == "LOCAL_PLAYLIST" }
                 .takeWhile { result.size < 8 }
                 .forEach { item ->
-                    if (item.type == "LOCAL_PLAYLIST") {
+                    val builtin = BuiltinPlaylist.fromId(item.id)
+                    if (builtin != null) {
+                        val target = widgetPlaylistTarget(item.id, item.type == "LOCAL_PLAYLIST")
+                        add(
+                            QuickPick(
+                                target.key,
+                                target.type,
+                                target.id,
+                                item.title,
+                                libraryArtwork(builtin.collectionType ?: builtin.id, item.thumbnailUrl),
+                                if (builtin == BuiltinPlaylist.LIKED) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_play,
+                            ),
+                        )
+                    } else if (item.type == "LOCAL_PLAYLIST") {
                         add(
                             savedPlaylists.firstOrNull { it.id == item.id }?.toQuickPick() ?: QuickPick(
                                 "local:${item.id}",
@@ -448,10 +462,11 @@ class PlaylistWidgetManager(
 
     private fun PlaylistSnapshot.toQuickPick(): QuickPick {
         val isOnline = browseId != null && !isLocal
+        val target = widgetPlaylistTarget(browseId ?: id, !isOnline)
         return QuickPick(
-            key = if (isOnline) "online:$browseId" else "local:$id",
-            targetType = if (isOnline) PlaylistWidgetReceiver.TARGET_TYPE_ONLINE else PlaylistWidgetReceiver.TARGET_TYPE_LOCAL,
-            targetId = browseId ?: id,
+            key = target.key,
+            targetType = target.type,
+            targetId = target.id,
             title = name,
             thumbnailUrl = thumbnailUrl,
             fallbackIconRes = R.drawable.ic_widget_play,
