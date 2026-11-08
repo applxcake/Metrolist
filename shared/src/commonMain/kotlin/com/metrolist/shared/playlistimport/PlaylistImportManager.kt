@@ -21,6 +21,7 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isVideoType
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -199,48 +200,50 @@ class PlaylistImportManager(
                         isLocal = true,
                     )
                 resumablePlaylist = playlist
-                val songsToLike =
-                    importSongs.filter {
-                        database
-                            .dao()
-                            .getSongById(it.id)
-                            ?.song
-                            ?.liked != true
-                    }
+                SongLikeState.activateCurrentAccount()
+                val account = Settings.shared.likedSongsOrderAccount
+                return SongLikeState.withImportVoteSync {
+                    SongLikeState.activateCurrentAccount()
+                    if (Settings.shared.likedSongsOrderAccount != account) throw CancellationException("YouTube account changed")
+                    val songsToLike = importSongs.filterNot { SongLikeState.isLiked(it.id) }
 
-                val persistedLikes = mutableListOf<SongItem>()
-                try {
-                    suspend fun persistLikedSong(song: SongItem) {
-                        val persisted =
+                    val persistedLikes = mutableListOf<SongItem>()
+                    try {
+                        suspend fun persistLikedSong(song: SongItem) {
                             database.useWriterConnection { connection ->
-                                connection.immediateTransaction { persistSongToFavorites(song, now) }
+                                connection.immediateTransaction { persistSongToFavorites(song, now, isNewLike = true) }
                             }
-                        if (persisted) {
                             importedSongCount++
                             persistedLikes += song
+                            onProgress(importedSongCount, importSongs.size, song)
                         }
-                        onProgress(importedSongCount, importSongs.size, song)
-                    }
 
-                    val pendingIds = songsToLike.mapTo(mutableSetOf(), SongItem::id)
-                    importSongs.filter { it.customTitle != null && it.id !in pendingIds }.forEach { persistLikedSong(it) }
-                    val remoteSongs = songsToLike.filterNot(SongItem::isLocal)
-                    val remoteById = remoteSongs.associateBy(SongItem::id)
-                    val voteResult =
-                        repository.likeVideos(remoteSongs.map(SongItem::id)) { id ->
-                            remoteById[id]?.let { persistLikedSong(it) }
+                        val pendingIds = songsToLike.mapTo(mutableSetOf(), SongItem::id)
+                        importSongs.filter { it.id !in pendingIds }.forEach { song ->
+                            database.useWriterConnection { connection ->
+                                connection.immediateTransaction { persistSongToFavorites(song, now, isNewLike = false) }
+                            }
                         }
-                    if (!voteResult.authenticated) remoteSongs.forEach { persistLikedSong(it) }
-                    songsToLike.filter(SongItem::isLocal).forEach { persistLikedSong(it) }
-                    val failedSongCount = if (voteResult.authenticated) remoteSongs.size - voteResult.succeededIds.size else 0
-                    if (failedSongCount > 0) {
-                        return Result.failure(
-                            IncompleteImportException(playlist, importedSongCount, failedSongCount, null),
-                        )
+                        val remoteSongs = songsToLike.filterNot(SongItem::isLocal)
+                        val remoteById = remoteSongs.associateBy(SongItem::id)
+                        SongLikeState.activateCurrentAccount()
+                        if (Settings.shared.likedSongsOrderAccount != account) throw CancellationException("YouTube account changed")
+                        val voteResult =
+                            repository.likeVideos(remoteSongs.map(SongItem::id)) { id ->
+                                remoteById[id]?.let { persistLikedSong(it) }
+                            }
+                        if (!voteResult.authenticated) remoteSongs.forEach { persistLikedSong(it) }
+                        songsToLike.filter(SongItem::isLocal).forEach { persistLikedSong(it) }
+                        val failedSongCount = if (voteResult.authenticated) remoteSongs.size - voteResult.succeededIds.size else 0
+                        if (failedSongCount > 0) {
+                            return@withImportVoteSync Result.failure(
+                                IncompleteImportException(playlist, importedSongCount, failedSongCount, null),
+                            )
+                        }
+                        Result.success(ImportResult(playlist, importedSongCount))
+                    } finally {
+                        SongLikeState.appendLikes(persistedLikes, account)
                     }
-                    return Result.success(ImportResult(playlist, importedSongCount))
-                } finally {
-                    SongLikeState.appendLikes(persistedLikes)
                 }
             }
 
@@ -527,10 +530,10 @@ class PlaylistImportManager(
     private suspend fun persistSongToFavorites(
         song: SongItem,
         now: LocalDateTime,
-    ): Boolean {
+        isNewLike: Boolean,
+    ) {
         val dao = database.dao()
         val existing = persistImportedTitle(song)
-        if (existing?.liked == true) return false
         val entity =
             existing?.copy(
                 title = song.canonicalTitle ?: song.title,
@@ -540,9 +543,9 @@ class PlaylistImportManager(
                 albumName = song.album?.name ?: existing.albumName,
                 explicit = song.isExplicit,
                 explicitness = song.artworkExplicitness,
-                inLibrary = now,
+                inLibrary = if (isNewLike) now else existing.inLibrary ?: now,
                 liked = true,
-                likedDate = now,
+                likedDate = if (isNewLike) now else existing.likedDate ?: now,
                 isLocal = song.isLocal,
             ) ?: song.toEntity().copy(
                 inLibrary = now,
@@ -559,7 +562,6 @@ class PlaylistImportManager(
             }
             dao.upsert(SongArtistMap(song.id, artistId, artistIndex))
         }
-        return true
     }
 
     sealed interface Destination {

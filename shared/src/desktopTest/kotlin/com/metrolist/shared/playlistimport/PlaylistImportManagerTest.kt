@@ -1,6 +1,7 @@
 package com.metrolist.shared.playlistimport
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.api.SongVote
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.constants.LikedSongsRecencyJsonKey
@@ -20,21 +21,67 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import com.russhwolf.settings.Settings as KmpSettings
 
 class PlaylistImportManagerTest {
+    @Test
+    fun favoritesImportCannotSwitchAccountsWhileWaitingForVotes() =
+        runBlocking {
+            val path = Files.createTempFile("favorites-account", ".db")
+            Files.delete(path)
+            val database = getDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("A cancelled import must not send votes") })
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            SongLikeState.refreshFromSettings()
+            Settings.shared.dataSyncId = "account-a"
+            try {
+                val release = CompletableDeferred<Unit>()
+                val syncing =
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        SongLikeState.withImportVoteSync { release.await() }
+                    }
+                val manager = PlaylistImportManager(database, YouTubeRepository(InnerTube(client)))
+                val song = SongItem("song", "Song", null, emptyList(), null)
+                val importing =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        manager.importVerbose("Favorites", listOf(song), PlaylistImportManager.Destination.Favorites)
+                    }
+                Settings.shared.dataSyncId = "account-b"
+                release.complete(Unit)
+                syncing.join()
+                val error = assertFailsWith<PlaylistImportManager.CancelledImportException> { importing.await() }
+                assertEquals(0, error.importedSongCount)
+                assertEquals(null, database.dao().getSongById(song.id))
+                assertEquals(false, SongLikeState.isLiked(song.id))
+            } finally {
+                SongLikeState.awaitPersistence()
+                Settings.replaceSharedForTest(null)
+                SongLikeState.refreshFromSettings()
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @Test
     fun fileTitlesSurviveResolutionPersistenceAndResumeWithoutReplacingLocalEdits() =
         runBlocking {
@@ -80,6 +127,7 @@ class PlaylistImportManagerTest {
                             },
                         ) { install(ContentNegotiation) { json() } }
                     Settings.replaceSharedForTest(Settings(MapSettings()))
+                    SongLikeState.refreshFromSettings()
                     try {
                         val innerTube =
                             InnerTube(client).apply {
@@ -561,7 +609,7 @@ Song Two,"Artist Two",
             Settings.replaceSharedForTest(Settings(backing))
             SongLikeState.replaceLikesFromRemote(emptyList())
             SongLikeState.awaitPersistence()
-            backing.stringWrites = 0
+            backing.stringWrites.set(0)
             val songs =
                 (1..3).map { index ->
                     SongItem("song-$index", "Song $index", null, listOf(ArtistTiny(null, "Artist")), null)
@@ -580,8 +628,8 @@ Song Two,"Artist Two",
 
                 SongLikeState.awaitPersistence()
                 assertEquals(listOf("song-1", "song-2"), SongLikeState.likedSongsFlow.value.map(SongItem::id))
-                // One snapshot writes song metadata, Date Added recency, and membership IDs.
-                assertEquals(3, backing.stringWrites)
+                // One snapshot writes metadata, recency and membership, plus one pending-vote batch.
+                assertEquals(4, backing.stringWrites.get())
                 assertEquals(
                     listOf("song-1", "song-2"),
                     Json.decodeFromString<List<String>>(backing.getString(LikedSongsRecencyJsonKey, "[]")),
@@ -627,6 +675,7 @@ Song Two,"Artist Two",
                     },
                 )
             Settings.replaceSharedForTest(Settings(MapSettings()))
+            SongLikeState.refreshFromSettings()
             try {
                 val manager = PlaylistImportManager(database, YouTubeRepository(InnerTube(client)))
                 val song = SongItem("abcdefghijk", "Song", null, listOf(ArtistTiny(null, "Artist")), null)
@@ -666,6 +715,159 @@ Song Two,"Artist Two",
                 client.close()
                 database.close()
                 Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun favoritesRemoteFailurePublishesOnlyAcknowledgedLikesAndCanResume() =
+        runBlocking {
+            val path = Files.createTempFile("favorites-partial", ".db")
+            Files.delete(path)
+            val database = getDatabaseBuilder(path.toFile()).build()
+            var rejectSecond = true
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val second = (request.body as TextContent).text.contains("second")
+                        respond(
+                            "{}",
+                            if (rejectSecond && second) HttpStatusCode.ServiceUnavailable else HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            SongLikeState.refreshFromSettings()
+            try {
+                val manager = PlaylistImportManager(database, YouTubeRepository(InnerTube(client).apply { cookie = "SAPISID=test" }))
+                val songs = listOf("first", "second").map { SongItem(it, it, null, emptyList(), null) }
+
+                suspend fun import() = manager.importVerbose("Favorites", songs, PlaylistImportManager.Destination.Favorites)
+                val failure = import().exceptionOrNull() as PlaylistImportManager.IncompleteImportException
+                assertEquals(1, failure.importedSongCount)
+                assertEquals(1, failure.failedSongCount)
+                assertEquals(listOf("first"), SongLikeState.likedSongs.map { it.id })
+                assertEquals(null, database.dao().getSongById("second"))
+                assertEquals(
+                    mapOf("first" to SongVote.LIKE),
+                    Json.decodeFromString<Map<String, SongVote>>(Settings.shared.pendingSongVotesJson),
+                )
+                rejectSecond = false
+                assertEquals(1, import().getOrThrow().importedSongCount)
+                assertEquals(listOf("first", "second"), SongLikeState.likedSongs.map { it.id })
+            } finally {
+                SongLikeState.awaitPersistence()
+                Settings.replaceSharedForTest(null)
+                SongLikeState.refreshFromSettings()
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun unchangedSharedLikesStillPersistImportMetadataWithoutNewVotes() =
+        runBlocking {
+            val path = Files.createTempFile("favorites-metadata", ".db")
+            Files.delete(path)
+            val database = getDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("An unchanged like must not request a vote") })
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            SongLikeState.refreshFromSettings()
+            try {
+                val song = SongItem("song", "Song", null, emptyList(), null, customTitle = "Imported title")
+                SongLikeState.replaceLikesLocally(listOf(song))
+                val manager = PlaylistImportManager(database, YouTubeRepository(InnerTube(client)))
+
+                suspend fun import() =
+                    manager
+                        .importVerbose("Favorites", listOf(song), PlaylistImportManager.Destination.Favorites)
+                        .getOrThrow()
+                        .importedSongCount
+                assertEquals(0, import())
+                val stored = requireNotNull(database.dao().getSongById(song.id)).song
+                assertEquals("Imported title", stored.customTitle)
+                assertEquals(true, stored.liked)
+                assertEquals(0, import())
+                assertEquals(
+                    stored.likedDate,
+                    database
+                        .dao()
+                        .getSongById(song.id)
+                        ?.song
+                        ?.likedDate,
+                )
+            } finally {
+                SongLikeState.awaitPersistence()
+                Settings.replaceSharedForTest(null)
+                SongLikeState.refreshFromSettings()
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun favoritesReimportRestoresAnUnlikedSongDespiteItsStoredLikedFlag() =
+        runBlocking {
+            for (authenticated in listOf(false, true)) {
+                val path = Files.createTempFile("favorites-reimport", ".db")
+                Files.delete(path)
+                val database = getDatabaseBuilder(path.toFile()).build()
+                val requests = mutableListOf<String>()
+                val client =
+                    HttpClient(
+                        MockEngine { request ->
+                            check(authenticated) { "Signed-out import must not request votes" }
+                            requests += request.url.encodedPath
+                            respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                        },
+                    ) { install(ContentNegotiation) { json() } }
+                Settings.replaceSharedForTest(Settings(MapSettings()))
+                SongLikeState.refreshFromSettings()
+                try {
+                    val repository = YouTubeRepository(InnerTube(client).apply { if (authenticated) cookie = "SAPISID=test" })
+                    val manager = PlaylistImportManager(database, repository)
+                    val song = SongItem("song", "Song", null, emptyList(), null)
+
+                    suspend fun import() =
+                        manager
+                            .importVerbose(
+                                "Favorites",
+                                listOf(song, song),
+                                PlaylistImportManager.Destination.Favorites,
+                            ).getOrThrow()
+                            .importedSongCount
+
+                    assertEquals(1, import())
+                    assertEquals(0, import())
+                    assertTrue(SongLikeState.removeLike(song.id))
+                    assertEquals(
+                        true,
+                        database
+                            .dao()
+                            .getSongById(song.id)
+                            ?.song
+                            ?.liked,
+                    )
+                    SongLikeState.syncPendingVotes(repository)
+                    assertEquals(1, import())
+                    assertTrue(SongLikeState.isLiked(song.id))
+                    assertEquals(
+                        mapOf(song.id to SongVote.LIKE),
+                        Json.decodeFromString<Map<String, SongVote>>(Settings.shared.pendingSongVotesJson),
+                    )
+                    assertEquals(0, import())
+                    assertEquals(if (authenticated) 2 else 0, requests.count { it.endsWith("/like/like") })
+                    assertEquals(if (authenticated) 1 else 0, requests.count { it.endsWith("/like/removelike") })
+                } finally {
+                    SongLikeState.awaitPersistence()
+                    Settings.replaceSharedForTest(null)
+                    SongLikeState.refreshFromSettings()
+                    client.close()
+                    database.close()
+                    Files.deleteIfExists(path)
+                }
             }
         }
 
@@ -745,13 +947,13 @@ Song Two,"Artist Two",
 private class CountingSettings(
     private val delegate: KmpSettings = MapSettings(),
 ) : KmpSettings by delegate {
-    var stringWrites = 0
+    val stringWrites = AtomicInteger()
 
     override fun putString(
         key: String,
         value: String,
     ) {
-        stringWrites++
+        stringWrites.incrementAndGet()
         delegate.putString(key, value)
     }
 }

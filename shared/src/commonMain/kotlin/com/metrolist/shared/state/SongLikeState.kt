@@ -90,6 +90,7 @@ object SongLikeState {
     var isRefreshing by mutableStateOf(false)
         private set
     private val voteSyncMutex = Mutex()
+    private var importVoteChanges: MutableSet<String>? = null
     private val voteRevision = atomic(0L)
     private val remoteSyncGate = LatestCallGate()
     private val persistenceGate = SynchronizedObject()
@@ -584,20 +585,37 @@ object SongLikeState {
             added.size
         }
 
-    fun appendLikes(songs: List<SongItem>) =
-        synchronized(remoteSyncGate) {
-            activateOrderAccount()
-            val currentList = _likedSongsFlow.value.toMutableList()
-            val existingIds = currentList.mapTo(HashSet()) { it.id }
-            val toAdd = songs.filter { existingIds.add(it.id) }
-            if (toAdd.isNotEmpty()) {
-                successfulRefresh = null
-                voteRevision.incrementAndGet()
-                currentList.addAll(toAdd)
-                updateLikedSongs(currentList, existingIds)
-                saveLikedSongs()
+    internal suspend fun <T> withImportVoteSync(block: suspend () -> T): T =
+        voteSyncMutex.withLock {
+            synchronized(remoteSyncGate) { importVoteChanges = mutableSetOf() }
+            try {
+                block()
+            } finally {
+                synchronized(remoteSyncGate) { importVoteChanges = null }
             }
         }
+
+    fun appendLikes(
+        songs: List<SongItem>,
+        account: String = Settings.shared.likedSongsOrderAccount,
+    ) = synchronized(remoteSyncGate) {
+        activateOrderAccount()
+        if (Settings.shared.likedSongsOrderAccount != account) return@synchronized
+        val acknowledged = songs.filterNot { importVoteChanges?.contains(it.id) == true }
+        val currentList = _likedSongsFlow.value.toMutableList()
+        val existingIds = currentList.mapTo(HashSet()) { it.id }
+        val toAdd = acknowledged.filter { existingIds.add(it.id) }
+        if (toAdd.isNotEmpty()) {
+            successfulRefresh = null
+            voteRevision.incrementAndGet()
+            currentList.addAll(toAdd)
+            updateLikedSongs(currentList, existingIds)
+            toAdd.forEach { removeDislike(it.id, sync = false) }
+            saveLikedSongs()
+        }
+        val votes = acknowledged.filterNot(SongItem::isLocal).associate { it.id to SongVote.LIKE }
+        if (votes.isNotEmpty()) queueVotes(votes, sync = false)
+    }
 
     fun removeLike(songId: String): Boolean = removeLikes(listOf(songId)) > 0
 
@@ -711,8 +729,12 @@ object SongLikeState {
         vote: SongVote,
     ) = queueVotes(mapOf(songId to vote))
 
-    private fun queueVotes(votes: Map<String, SongVote>) {
+    private fun queueVotes(
+        votes: Map<String, SongVote>,
+        sync: Boolean = true,
+    ) {
         synchronized(remoteSyncGate) {
+            importVoteChanges?.addAll(votes.keys)
             successfulRefresh = null
             voteRevision.incrementAndGet()
             activeRefresh?.let { refresh ->
@@ -729,7 +751,7 @@ object SongLikeState {
             remotePreview = remotePreview?.filterKeys { votes[it].let { vote -> vote == null || vote == SongVote.LIKE } }
             savePendingVotes(pendingVotes() + votes)
         }
-        scope.launch { syncPendingVotes() }
+        if (sync) scope.launch { syncPendingVotes() }
     }
 
     internal suspend fun syncPendingVotes(repository: YouTubeRepository = GlobalYouTubeRepository.instance) =

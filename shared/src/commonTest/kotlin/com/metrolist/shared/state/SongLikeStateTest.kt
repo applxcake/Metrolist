@@ -1,9 +1,11 @@
 package com.metrolist.shared.state
 
 import androidx.compose.runtime.snapshots.Snapshot
+import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.ContinuationBranch
 import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.SongVote
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.reconcileSongVotes
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
@@ -17,6 +19,11 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
 import com.russhwolf.settings.MapSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
@@ -820,6 +827,71 @@ class SongLikeStateTest {
     }
 
     private fun pendingVotes(): Map<String, SongVote> = Json.decodeFromString(Settings.shared.pendingSongVotesJson)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun pendingUnlikeCannotRunWhileAnImportRestoresTheLike() =
+        runTest {
+            SongLikeState.replaceLikesFromRemote(listOf(testSong))
+            SongLikeState.removeLike(testSong.id)
+            val requests = mutableListOf<String>()
+            HttpClient(
+                MockEngine { request ->
+                    requests += request.url.encodedPath
+                    respond("{}")
+                },
+            ) { install(ContentNegotiation) { json() } }.use { client ->
+                val repository = YouTubeRepository(InnerTube(client).apply { cookie = "SAPISID=test" })
+                val release = CompletableDeferred<Unit>()
+                val importing =
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        SongLikeState.withImportVoteSync {
+                            release.await()
+                            SongLikeState.appendLikes(listOf(testSong))
+                        }
+                    }
+                val syncing = async { SongLikeState.syncPendingVotes(repository) }
+                runCurrent()
+                assertTrue(requests.isEmpty())
+                release.complete(Unit)
+                importing.join()
+                syncing.await()
+                assertEquals(listOf("/youtubei/v1/like/like"), requests)
+                assertEquals(SongVote.LIKE, pendingVotes()[testSong.id])
+            }
+        }
+
+    @Test
+    fun importedLikesReplacePendingUnlikeVotes() {
+        SongLikeState.replaceLikesFromRemote(listOf(testSong))
+        SongLikeState.removeLike(testSong.id)
+        assertEquals(SongVote.INDIFFERENT, pendingVotes()[testSong.id])
+        SongLikeState.appendLikes(listOf(testSong))
+        assertTrue(SongLikeState.isLiked(testSong.id))
+        assertEquals(SongVote.LIKE, pendingVotes()[testSong.id])
+    }
+
+    @Test
+    fun importedLikesPreserveNewerUnlikeVotes() =
+        runTest {
+            SongLikeState.withImportVoteSync {
+                SongLikeState.addLike(testSong)
+                SongLikeState.removeLike(testSong.id)
+                SongLikeState.appendLikes(listOf(testSong))
+            }
+            assertFalse(SongLikeState.isLiked(testSong.id))
+            assertEquals(SongVote.INDIFFERENT, pendingVotes()[testSong.id])
+        }
+
+    @Test
+    fun importedLikesCannotCrossAccounts() {
+        SongLikeState.activateCurrentAccount()
+        val account = Settings.shared.likedSongsOrderAccount
+        Settings.shared.dataSyncId = "another-account"
+        SongLikeState.appendLikes(listOf(testSong), account)
+        assertTrue(SongLikeState.likedSongs.isEmpty())
+        assertTrue(pendingVotes().isEmpty())
+    }
 
     @Test
     fun importedLikesAppendWithoutReorderingExistingLikes() {
