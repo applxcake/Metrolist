@@ -31,6 +31,7 @@ internal class YouTubePlaylistEdits(
     private val invalidateExpiredSession: (InnerTube.SessionSnapshot) -> Unit,
     private val playlistContainsSong: suspend (String, String) -> Boolean,
     private val onPlaylistNotFound: suspend (String) -> Unit = {},
+    private val onSongAdded: (InnerTube.SessionSnapshot, String, String) -> Unit = { _, _, _ -> },
 ) {
     private companion object {
         const val PLAYLIST_EDIT_THROTTLE_MS = 500L
@@ -420,6 +421,8 @@ internal class YouTubePlaylistEdits(
                 if (response.status.value == 404) throw PlaylistNotFoundException(id)
                 check(response.status.isSuccess()) { "Add song failed with HTTP ${response.status.value}" }
                 check(response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED")
+                if (innerTube.sessionSnapshot() != requestSession) throw CancellationException("InnerTube session changed")
+                onSongAdded(requestSession, id, videoId)
             }
             Result.success(Unit)
         } catch (e: CancellationException) {

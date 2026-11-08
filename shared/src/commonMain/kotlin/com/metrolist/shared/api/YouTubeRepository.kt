@@ -314,10 +314,18 @@ class YouTubeRepository(
         internal val snapshot: InnerTube.SessionSnapshot,
     )
 
+    private val playlistMembership = YouTubePlaylistMembership(nowMs)
     private val playlistEdits =
-        YouTubePlaylistEdits(innerTube, { invalidateExpiredSession(it) }, ::playlistContainsSong, ::onPlaylistNotFound)
+        YouTubePlaylistEdits(
+            innerTube,
+            { invalidateExpiredSession(it) },
+            { playlistId, songId -> playlistContainsSong(playlistId, songId, allowOfflineFallback = false) },
+            ::onPlaylistNotFound,
+            playlistMembership::added,
+        )
 
     private suspend fun onPlaylistNotFound(id: String) {
+        playlistMembership.invalidate(innerTube.sessionSnapshot(), id)
         LibraryDeletionTracker.trackDeletedPlaylist(id)
         databaseProvider()?.removeUnavailableRemotePlaylist(id)
     }
@@ -791,6 +799,7 @@ class YouTubeRepository(
         val id = playlistId.toPlaylistBrowseId()
         val voteRevision = SongLikeState.voteObservationRevision()
         val requestSession = innerTube.sessionSnapshot()
+        val membershipSnapshot = if (applyContentFilters) null else playlistMembership.snapshot(requestSession, playlistId)
         if (!PlaybackNetworkStateStore.current.connected) {
             databaseProvider()
                 ?.loadOfflinePlaylist(playlistId, offlineSongAvailabilityProvider()?.songIds())
@@ -829,6 +838,7 @@ class YouTubeRepository(
                 parsed.continuationBranches.toList(),
                 emptySet(),
                 requestSession,
+                membershipSnapshot = membershipSnapshot,
             )
         } catch (e: CancellationException) {
             throw e
@@ -858,7 +868,7 @@ class YouTubeRepository(
         initial: PlaylistPage,
         applyContentFilters: Boolean = true,
     ): PlaylistPage {
-        if (!initial.hasMore) return initial
+        if (!initial.hasMore) return initial.also { rememberPlaylistMembership(it, applyContentFilters) }
         val sections = linkedMapOf<String, MutableList<YTItem>>()
         var last = initial
         playlistPages(initial, applyContentFilters).collect { page ->
@@ -870,6 +880,7 @@ class YouTubeRepository(
             .copy(sections = if (applyContentFilters) BlockedContent.filterItemSections(collected) else collected)
             .withAlbumMetadata()
             .also { page ->
+                rememberPlaylistMembership(page, applyContentFilters)
                 page.album?.let { databaseProvider()?.storeAlbumPage(AlbumPage(it, page.songs, playlistPage = page)) }
             }
     }
@@ -982,31 +993,55 @@ class YouTubeRepository(
     suspend fun playlistSongIds(
         playlistId: String,
         allowOfflineFallback: Boolean = true,
+        refresh: Boolean = false,
     ): Set<String> {
-        val initial = getPlaylistPageData(playlistId, applyContentFilters = false)
-        // An unavailable playlist can return HTTP 200 without a playlist header.
-        check(initial.sections["header"]?.firstOrNull() is PlaylistItem) { "Playlist is unavailable" }
-        val namedIds = mutableSetOf<String>()
-        val fallbackIds = mutableSetOf<String>()
-        playlistPages(initial, applyContentFilters = false).collect { page ->
-            check(!page.isOffline || allowOfflineFallback) { "Playlist is only available offline" }
-            val named = page.sections.filterKeys { it == "Tracks" || it == "Continuation" }.playlistSongs()
-            named.mapTo(namedIds) { it.id }
-            if (namedIds.isEmpty()) page.songs.mapTo(fallbackIds) { it.id }
-        }
-        return namedIds.ifEmpty { fallbackIds }
+        if (refresh) playlistMembership.invalidate(innerTube.sessionSnapshot(), playlistId)
+        return loadPlaylistMembership(playlistId, null, allowOfflineFallback).ids
     }
 
     suspend fun playlistContainsSong(
         playlistId: String,
         videoId: String,
-    ): Boolean {
-        var hasNamedTracks = false
-        return getPlaylistPages(playlistId, applyContentFilters = false).firstOrNull { page ->
-            val named = page.sections.filterKeys { it == "Tracks" || it == "Continuation" }.playlistSongs()
-            hasNamedTracks = hasNamedTracks || named.isNotEmpty()
-            (if (hasNamedTracks) named else page.songs).any { it.id == videoId }
-        } != null
+        allowOfflineFallback: Boolean = true,
+    ): Boolean = videoId in loadPlaylistMembership(playlistId, videoId, allowOfflineFallback).ids
+
+    private fun rememberPlaylistMembership(
+        page: PlaylistPage,
+        applyContentFilters: Boolean,
+    ) {
+        val snapshot = page.membershipSnapshot ?: return
+        if (applyContentFilters || page.isOffline || page.hasMore || page.sections["header"]?.firstOrNull() !is PlaylistItem) return
+        playlistMembership.remember(snapshot, PlaylistMembership(page.songs.mapTo(mutableSetOf()) { it.id }, true, true))
+    }
+
+    private suspend fun loadPlaylistMembership(
+        playlistId: String,
+        videoId: String?,
+        allowOfflineFallback: Boolean,
+    ): PlaylistMembership {
+        val session = innerTube.sessionSnapshot()
+        val membership =
+            playlistMembership.get(session, playlistId, videoId) {
+                val initial = getPlaylistPageData(playlistId, applyContentFilters = false)
+                // An unavailable playlist can return HTTP 200 without a playlist header.
+                val hasHeader = initial.sections["header"]?.firstOrNull() is PlaylistItem
+                check(videoId != null || hasHeader) { "Playlist is unavailable" }
+                check(!initial.isOffline || allowOfflineFallback) { "Playlist is only available offline" }
+                val namedIds = mutableSetOf<String>()
+                val fallbackIds = mutableSetOf<String>()
+                var complete = false
+                playlistPages(initial, applyContentFilters = false).firstOrNull { page ->
+                    val named = page.sections.filterKeys { it == "Tracks" || it == "Continuation" }.playlistSongs()
+                    named.mapTo(namedIds) { it.id }
+                    if (namedIds.isEmpty()) page.songs.mapTo(fallbackIds) { it.id }
+                    complete = !page.hasMore
+                    videoId != null && videoId in namedIds.ifEmpty { fallbackIds }
+                }
+                requireCurrentSession(session)
+                PlaylistMembership(namedIds.ifEmpty { fallbackIds }, complete, online = !initial.isOffline && hasHeader)
+            }
+        requireCurrentSession(session)
+        return membership
     }
 
     private val podcastCacheLock = SynchronizedObject()
@@ -2147,13 +2182,14 @@ class YouTubeRepository(
 
     suspend fun removePlaylistThumbnail(playlistId: String): Result<String?> = playlistEdits.removePlaylistThumbnail(playlistId)
 
-    suspend fun deletePlaylist(playlistId: String): Result<Unit> = playlistEdits.deletePlaylist(playlistId)
+    suspend fun deletePlaylist(playlistId: String): Result<Unit> =
+        editPlaylistMembership(playlistId) { playlistEdits.deletePlaylist(playlistId) }
 
     suspend fun addPlaylistToPlaylist(
         playlistId: String,
         sourcePlaylistId: String,
     ): Result<Unit> =
-        playlistEdits.addPlaylistToPlaylist(playlistId, sourcePlaylistId).also {
+        editPlaylistMembership(playlistId) { playlistEdits.addPlaylistToPlaylist(playlistId, sourcePlaylistId) }.also {
             if (it.isSuccess) PlaylistChanges.notifyChanged(playlistId)
         }
 
@@ -2163,8 +2199,16 @@ class YouTubeRepository(
         allowDuplicate: Boolean = true,
         notifyChange: Boolean = true,
     ): Result<Unit> =
-        playlistEdits.addToPlaylist(playlistId, videoId, allowDuplicate).also {
-            if (it.isSuccess && notifyChange) PlaylistChanges.notifyChanged(playlistId)
+        try {
+            playlistEdits.addToPlaylist(playlistId, videoId, allowDuplicate).also {
+                if (it.isFailure && it.exceptionOrNull() !is PlaylistSongAlreadyPresentException) {
+                    playlistMembership.invalidate(innerTube.sessionSnapshot(), playlistId)
+                }
+                if (it.isSuccess && notifyChange) PlaylistChanges.notifyChanged(playlistId)
+            }
+        } catch (error: CancellationException) {
+            playlistMembership.invalidate(innerTube.sessionSnapshot(), playlistId)
+            throw error
         }
 
     suspend fun movePlaylistSong(
@@ -2177,12 +2221,25 @@ class YouTubeRepository(
         playlistId: String,
         setVideoId: String,
         videoId: String,
-    ): Result<Unit> = playlistEdits.removePlaylistSong(playlistId, setVideoId, videoId)
+    ): Result<Unit> = editPlaylistMembership(playlistId) { playlistEdits.removePlaylistSong(playlistId, setVideoId, videoId) }
 
     suspend fun removePlaylistSongs(
         playlistId: String,
         songs: List<Pair<String, String>>,
-    ): Result<Unit> = playlistEdits.removePlaylistSongs(playlistId, songs)
+    ): Result<Unit> = editPlaylistMembership(playlistId) { playlistEdits.removePlaylistSongs(playlistId, songs) }
+
+    private suspend fun editPlaylistMembership(
+        playlistId: String,
+        edit: suspend () -> Result<Unit>,
+    ): Result<Unit> {
+        val session = innerTube.sessionSnapshot()
+        playlistMembership.invalidate(session, playlistId)
+        return try {
+            edit()
+        } finally {
+            playlistMembership.invalidate(session, playlistId)
+        }
+    }
 
     private data class NextRequestKey(
         val session: InnerTube.SessionSnapshot,

@@ -10,10 +10,39 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 class YouTubeItemParserTest {
+    @Test
+    fun greyedSongsWithWatchEndpointsRemainPlayableWithoutDurationOrArtwork() {
+        val watch = """{"watchEndpoint":{"videoId":"track"}}"""
+        val title = """"title":{"runs":[{"text":"Track"}]}"""
+        val flex = """"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Track"}]}}}]"""
+        for ((name, fields) in listOf(
+            "musicMultiRowListItemRenderer" to """$title,"onTap":$watch""",
+            "musicTwoRowItemRenderer" to """$title,"navigationEndpoint":$watch""",
+            "musicResponsiveListItemRenderer" to """$flex,"navigationEndpoint":$watch""",
+            "musicResponsiveListItemRenderer" to """$flex,"overlay":{"musicItemThumbnailOverlayRenderer":{"content":{
+              "musicPlayButtonRenderer":{"playNavigationEndpoint":$watch}
+            }}}""",
+            "musicResponsiveListItemRenderer" to """"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{
+              "text":{"runs":[{"text":"Track","navigationEndpoint":$watch}]}
+            }}]""",
+        )) {
+            val song =
+                assertIs<SongItem>(
+                    YouTubeItemParser.parseItem(
+                        renderer("""{"$name":{$fields,"musicItemRendererDisplayPolicy":"MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT"}}"""),
+                    ),
+                )
+            assertFalse(song.isUnavailable, name)
+            assertEquals("track", song.id)
+            assertNull(song.duration)
+        }
+    }
+
     @Test
     fun ordinaryRowsAndQueueBylinesKeepAnArtistNamedTitel() {
         val item =

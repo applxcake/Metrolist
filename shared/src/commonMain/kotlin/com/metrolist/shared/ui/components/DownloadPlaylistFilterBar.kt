@@ -51,7 +51,7 @@ fun rememberDownloadPlaylistFilter(database: MusicDatabase): DownloadPlaylistFil
         DownloadPlaylistFilter(
             scope,
             localMembership = { id -> database.dao().playlistSongs(id).map { rows -> rows.mapTo(mutableSetOf()) { it.song.id } } },
-            remoteMembership = { id -> GlobalYouTubeRepository.instance.playlistSongIds(id, allowOfflineFallback = false) },
+            remoteMembership = { id -> GlobalYouTubeRepository.instance.playlistSongIds(id, allowOfflineFallback = false, refresh = true) },
         )
     }
 }
