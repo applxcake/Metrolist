@@ -2,9 +2,13 @@ package com.metrolist.android.playback
 
 import android.app.Application
 import androidx.media3.common.Player
+import com.metrolist.android.ui.screens.applyPlaybackFloatSetting
 import com.metrolist.shared.playback.PauseOnMuteController
 import com.metrolist.shared.playback.SleepTimerController
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.settings.SettingsChangeEffect
+import com.metrolist.shared.ui.settings.SettingsPlatform
+import com.metrolist.shared.ui.settings.SharedSettingsHost
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +49,35 @@ class MusicServicePlaybackTest {
     fun restoreSettings() {
         Settings.replaceSharedForTest(null)
     }
+
+    @Test
+    fun varispeedSettingsCallbackAppliesLinkedPitchToConnectedPlayback() =
+        runTest {
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+            val service = Robolectric.buildService(MusicService::class.java).get()
+            val player = ExoPlaybackPlayer(service)
+            try {
+                ReflectionHelpers.setField(service, "player", player)
+                val connection = PlayerConnection(service, backgroundScope)
+                ReflectionHelpers.setField(connection, "musicService", service)
+                val host =
+                    SharedSettingsHost(
+                        SettingsPlatform.ANDROID,
+                        onClose = {},
+                        onFloatSettingChanged = { effect, value -> applyPlaybackFloatSetting(connection, effect, value) },
+                    )
+                connection.setPlaybackSpeed(1.5f)
+                connection.setPlaybackPitch(1f)
+                Settings.shared.varispeed = true
+                Settings.shared.playbackPitch = Settings.shared.playbackSpeed
+                host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_PITCH, Settings.shared.playbackPitch)
+                assertEquals(1.5f, player.playbackSpeed.value, 0f)
+                assertEquals(1.5f, player.playbackPitch.value, 0f)
+            } finally {
+                player.release()
+                Dispatchers.resetMain()
+            }
+        }
 
     @Test
     fun serviceRestoresSavedTempoBeforeUiAttachmentAndAttachmentPreservesActiveTempo() =
