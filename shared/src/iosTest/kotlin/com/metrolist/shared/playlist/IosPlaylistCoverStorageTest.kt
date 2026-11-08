@@ -129,6 +129,10 @@ class IosPlaylistCoverStorageTest {
                 val remote = PlaylistEntity(id = "remote", name = "Remote", customThumbnailUrl = "https://example.com/cover.jpg")
                 val foreign = playlist.copy(id = "foreign", customThumbnailUrl = "$root/other/${identifier.substringAfterLast('/')}")
                 listOf(playlist, remote, foreign).forEach { database.dao().upsert(it) }
+                // Compare against stored rows: the database keeps millisecond timestamps.
+                val storedPlaylist = assertNotNull(database.dao().findPlaylistEntity(playlist.id))
+                val storedRemote = assertNotNull(database.dao().findPlaylistEntity(remote.id))
+                val storedForeign = assertNotNull(database.dao().findPlaylistEntity(foreign.id))
                 assertTrue(
                     files.createDirectoryAtPath("$root/relocated", withIntermediateDirectories = true, attributes = null, error = null),
                 )
@@ -143,9 +147,9 @@ class IosPlaylistCoverStorageTest {
                 assertNull(resolveIosPlaylistCover("playlist_covers/../${identifier.substringAfterLast('/')}", newDirectory))
                 migrateIosPlaylistCovers(database, newDirectory)
                 migrateIosPlaylistCovers(database, newDirectory)
-                assertEquals(playlist.copy(customThumbnailUrl = identifier), database.dao().findPlaylistEntity(playlist.id))
-                assertEquals(remote, database.dao().findPlaylistEntity(remote.id))
-                assertEquals(foreign, database.dao().findPlaylistEntity(foreign.id))
+                assertEquals(storedPlaylist.copy(customThumbnailUrl = identifier), database.dao().findPlaylistEntity(playlist.id))
+                assertEquals(storedRemote, database.dao().findPlaylistEntity(remote.id))
+                assertEquals(storedForeign, database.dao().findPlaylistEntity(foreign.id))
                 storeIosPlaylistCover(byteArrayOf(2), oldPath, newDirectory) { saved = it }
                 assertFalse(files.fileExistsAtPath(currentPath))
                 val replacementPath = assertNotNull(resolveIosPlaylistCover(assertNotNull(saved), newDirectory))
