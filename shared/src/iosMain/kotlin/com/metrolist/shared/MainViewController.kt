@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.ImageLoader
+import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.annotation.ExperimentalCoilApi
 import coil3.network.DeDupeConcurrentRequestStrategy
@@ -121,6 +122,9 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSLocale
 import platform.Foundation.NSLocaleCountryCode
 import platform.Foundation.NSLocaleIdentifier
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSObjectProtocol
+import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
@@ -131,6 +135,7 @@ import platform.Foundation.currentLocale
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.localeIdentifier
 import platform.Foundation.preferredLanguages
+import platform.UIKit.UIApplicationDidReceiveMemoryWarningNotification
 import platform.UIKit.UIViewController
 import kotlin.coroutines.resume
 import kotlin.time.Clock
@@ -547,8 +552,20 @@ fun MainViewController(): UIViewController {
     return ComposeUIViewController { MetrolistIOSApp() }
 }
 
+private var imageMemoryWarningObserver: NSObjectProtocol? = null
+
 @OptIn(ExperimentalCoilApi::class)
-private fun configureIosImageLoader() {
+internal fun configureIosImageLoader() {
+    if (imageMemoryWarningObserver == null) {
+        imageMemoryWarningObserver =
+            NSNotificationCenter.defaultCenter.addObserverForName(
+                name = UIApplicationDidReceiveMemoryWarningNotification,
+                `object` = null,
+                queue = NSOperationQueue.mainQueue,
+            ) {
+                SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache?.clear()
+            }
+    }
     SingletonImageLoader.setSafe { context ->
         lateinit var imageLoader: ImageLoader
         imageLoader =
