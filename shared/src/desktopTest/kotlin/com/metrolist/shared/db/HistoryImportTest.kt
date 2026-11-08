@@ -29,6 +29,15 @@ class HistoryImportTest {
     }
 
     @Test
+    fun localizedYearDigitsPreserveMonthAndDateValidation() {
+        val locale = Locale.forLanguageTag("ar")
+        val expected = parseHistoryDate("سبتمبر 2026", now, locale, utc)
+        assertNotNull(expected)
+        assertEquals(expected, parseHistoryDate("سبتمبر ٢٠٢٦", now, locale, utc))
+        assertNull(parseHistoryDate("نوفمبر ٢٠٢٦", now, locale, utc))
+    }
+
+    @Test
     fun requestLocaleWinsOverAppLocaleAndTodayDoesNotMoveWithSyncTime() {
         val previous = Locale.getDefault()
         try {
