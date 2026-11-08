@@ -116,6 +116,7 @@ import kotlin.time.TimeSource
 @Composable
 internal fun MobileAlbumScreen(
     albumId: String,
+    loader: MobileDetailLoader<AlbumPage>,
     fallbackTitle: String? = null,
     playbackController: PlaybackController,
     onBack: () -> Unit,
@@ -131,10 +132,8 @@ internal fun MobileAlbumScreen(
     val isFavorite by remember(albumId) { AlbumLikeState.albumLiked(albumId) }.collectAsState(false)
     val favoriteErrorText = stringResource(Res.string.error_occurred)
     val selection = rememberSelectionState(albumId)
-    var albumPage by remember(albumId) { mutableStateOf<AlbumPage?>(null) }
-    var isLoading by remember(albumId) { mutableStateOf(true) }
-    var loadError by remember(albumId) { mutableStateOf<String?>(null) }
-    var reloadKey by remember(albumId) { mutableIntStateOf(0) }
+    val albumPage = loader.page
+    val isLoading = loader.isLoading
     val playbackState by remember(playbackController) {
         playbackController.listState
     }.collectAsState(playbackController.state.value.listState())
@@ -142,24 +141,7 @@ internal fun MobileAlbumScreen(
 
     val blockedVersion by BlockedContent.version.collectAsState()
 
-    LaunchedEffect(albumId, reloadKey) {
-        isLoading = true
-        loadError = null
-        try {
-            val page = GlobalYouTubeRepository.instance.getAlbum(albumId)
-            if (page != null) {
-                albumPage = page
-            } else {
-                loadError = errorText
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            loadError = errorText
-        } finally {
-            isLoading = false
-        }
-    }
+    val loadError = errorText.takeIf { loader.failed }
 
     when {
         isLoading -> {
@@ -173,14 +155,14 @@ internal fun MobileAlbumScreen(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(loadError ?: errorText)
-                Button(onClick = { reloadKey++ }, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) {
+                Button(onClick = loader::load, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.retry))
                 }
             }
         }
 
         else -> {
-            val loaded = albumPage!!
+            val loaded = albumPage
             val page = remember(loaded, blockedVersion) { BlockedContent.filterAlbumPage(loaded) }
             AlbumContent(
                 isTrackSelected = { selection.isSelected(it.id) },
@@ -262,6 +244,8 @@ internal fun MobileAlbumScreen(
 @Composable
 internal fun MobileArtistScreen(
     artistId: String,
+    loader: MobileDetailLoader<ArtistPageResult>,
+    subscription: ArtistSubscriptionState,
     fallbackTitle: String? = null,
     playbackController: PlaybackController,
     onBack: () -> Unit,
@@ -273,35 +257,17 @@ internal fun MobileArtistScreen(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val subscription = remember(artistId) { ArtistSubscriptionState() }
     val playbackState by remember(playbackController) {
         playbackController.listState
     }.collectAsState(playbackController.state.value.listState())
-    var artistPage by remember(artistId) { mutableStateOf<ArtistPageResult?>(null) }
-    var isLoading by remember(artistId) { mutableStateOf(true) }
-    var loadError by remember(artistId) { mutableStateOf<String?>(null) }
-    var reloadKey by remember(artistId) { mutableIntStateOf(0) }
+    val artistPage = loader.page
+    val isLoading = loader.isLoading
+    var operationError by remember(loader) { mutableStateOf<String?>(null) }
     val errorText = stringResource(Res.string.error)
 
     val blockedVersion by BlockedContent.version.collectAsState()
 
-    LaunchedEffect(artistId, reloadKey) {
-        val subscriptionRevision = subscription.revision
-        isLoading = true
-        loadError = null
-        try {
-            val result = GlobalYouTubeRepository.instance.getArtist(artistId)
-            check(result.sections.isNotEmpty()) { "Artist load failed" }
-            subscription.applyBrowse((result.sections["header"]?.firstOrNull() as? ArtistItem)?.isSubscribed == true, subscriptionRevision)
-            artistPage = result
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            loadError = errorText
-        } finally {
-            isLoading = false
-        }
-    }
+    val loadError = operationError ?: errorText.takeIf { loader.failed }
 
     when {
         isLoading && artistPage == null -> {
@@ -315,14 +281,14 @@ internal fun MobileArtistScreen(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(loadError ?: errorText)
-                Button(onClick = { reloadKey++ }, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) {
+                Button(onClick = loader::load, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.retry))
                 }
             }
         }
 
         else -> {
-            val loaded = artistPage!!
+            val loaded = artistPage
             val page = remember(loaded, blockedVersion) { BlockedContent.filterArtistPage(loaded) }
             val artist =
                 remember(page.sections, fallbackTitle) {
@@ -343,7 +309,7 @@ internal fun MobileArtistScreen(
 
             fun playArtistSongs(shuffle: Boolean) {
                 scope.launch {
-                    val songs = GlobalYouTubeRepository.instance.getArtistSongs(artistId, page) { loadError = errorText }
+                    val songs = GlobalYouTubeRepository.instance.getArtistSongs(artistId, page) { operationError = errorText }
                     val queue = if (shuffle) songs.shuffled() else songs
                     queue.firstOrNull()?.let {
                         if (!shuffle && playbackController.state.value.isShuffled) playbackController.toggleShuffle()
@@ -360,7 +326,10 @@ internal fun MobileArtistScreen(
                 sectionBrowseIds = page.sectionBrowseIds,
                 isLoading = isLoading,
                 errorMessage = loadError,
-                onRefresh = { reloadKey++ },
+                onRefresh = {
+                    operationError = null
+                    loader.load()
+                },
                 onItemClick = { item ->
                     if (item is SongItem) {
                         val songs = artistShelfQueue(item, page.sections)

@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import com.metrolist.shared.api.toPlaylistBrowseId
 import com.metrolist.shared.generated.resources.Res
@@ -49,13 +48,12 @@ internal fun YTItem.mobileBrowseDestination(): MobileBrowseDestination? {
 @Composable
 internal fun MobileBrowseScreen(
     destination: MobileBrowseDestination,
+    model: BrowseViewModel,
     onBack: () -> Unit,
     onItemClick: (YTItem, List<SongItem>) -> Unit,
     modifier: Modifier = Modifier,
     onSongMenu: ((YTItem) -> Unit)? = null,
 ) {
-    val scope = rememberCoroutineScope()
-    val model = remember(destination) { BrowseViewModel(destination.id, destination.params, destination.title, scope) }
     val blockedVersion by BlockedContent.version.collectAsState()
     val loadErrorText = stringResource(Res.string.error)
     val page = model.page
