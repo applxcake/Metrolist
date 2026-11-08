@@ -32,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.PlaylistNotFoundException
 import com.metrolist.shared.api.PlaylistPage
@@ -128,6 +129,7 @@ internal fun MobileAlbumScreen(
     onDownload: (List<SongItem>) -> Unit,
     onAddToPlaylist: (List<SongItem>) -> Unit,
     modifier: Modifier = Modifier,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     val isFavorite by remember(albumId) { AlbumLikeState.albumLiked(albumId) }.collectAsState(false)
     val favoriteErrorText = stringResource(Res.string.error_occurred)
@@ -234,7 +236,7 @@ internal fun MobileAlbumScreen(
                 isPlaying = playbackState.isPlaying,
                 description = page.description,
                 otherVersions = page.otherVersions,
-                contentPadding = PaddingValues(bottom = 88.dp),
+                contentPadding = PaddingValues(bottom = 88.dp + bottomContentPadding),
                 modifier = modifier.fillMaxSize(),
             )
         }
@@ -388,6 +390,7 @@ internal fun MobilePlaylistScreen(
     onAddToPlaylist: (List<SongItem>) -> Unit,
     onSwipeFeedback: (String) -> Unit,
     modifier: Modifier = Modifier,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     val scope = rememberCoroutineScope()
     val editMutex = remember(playlistId) { Mutex() }
@@ -841,7 +844,7 @@ internal fun MobilePlaylistScreen(
                 onArtistClick = onArtistClick,
                 currentSongId = playbackState.currentSongId,
                 isPlaying = playbackState.isPlaying,
-                contentPadding = PaddingValues(bottom = 88.dp),
+                contentPadding = PaddingValues(bottom = 88.dp + bottomContentPadding),
                 modifier = modifier.fillMaxSize(),
             )
         }
@@ -859,6 +862,7 @@ internal fun MobilePodcastScreen(
     onSongMenu: (YTItem) -> Unit,
     modifier: Modifier = Modifier,
     onChannelClick: (String) -> Unit = {},
+    bottomContentPadding: Dp = 0.dp,
 ) {
     val scope = rememberCoroutineScope()
     val errorText = stringResource(Res.string.unable_to_load_podcast)
@@ -957,7 +961,7 @@ internal fun MobilePodcastScreen(
         onShare = { episode ->
             onShare("https://music.youtube.com/watch?v=${episode.id}")
         },
-        contentPadding = PaddingValues(bottom = 88.dp),
+        contentPadding = PaddingValues(bottom = 88.dp + bottomContentPadding),
         modifier = modifier.fillMaxSize(),
     )
 }
@@ -966,6 +970,7 @@ internal fun MobilePodcastScreen(
 internal fun MobileAboutArtistScreen(
     route: MobileRoute.AboutArtist,
     onBack: () -> Unit,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     val scope = rememberCoroutineScope()
     val viewModel = remember(route.artist.id) { AboutArtistViewModel(route.artist.id, route.artist.title, scope) }
@@ -978,5 +983,6 @@ internal fun MobileAboutArtistScreen(
         info = route.artist,
         uiState = uiState,
         onBackClick = onBack,
+        bottomContentPadding = bottomContentPadding,
     )
 }

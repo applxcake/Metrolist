@@ -2,6 +2,7 @@
 
 package com.metrolist.shared.ui.mobile
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -11,6 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.StoredHistoryRow
 import com.metrolist.shared.db.deleteHistoryEntries
@@ -52,6 +55,7 @@ internal fun MobileHistoryScreen(
     formatMonth: (Long) -> String,
     onSongMenu: (SongItem) -> Unit,
     modifier: Modifier = Modifier,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     val scope = rememberCoroutineScope()
     val loader =
@@ -247,6 +251,7 @@ internal fun MobileHistoryScreen(
         onDeleteSelected = ::deleteEntries,
         onNavigateBack = onBack,
         formatMonth = formatMonth,
+        contentPadding = PaddingValues(bottom = bottomContentPadding),
         modifier = modifier,
         canRefresh = true,
     )
