@@ -229,6 +229,7 @@ class AudioCacheManager(
 ) {
     private val downloadedArtwork = DownloadedArtwork(context)
     private val activeDownloads = mutableSetOf<String>()
+    private val activeAudioFiles = mutableSetOf<File>()
     private val manuallyRemovedCacheSongs = ConcurrentHashMap<String, Long>()
     private val storageLock = AudioStorageLock()
     private val cacheGeneration = AtomicLong()
@@ -421,8 +422,9 @@ class AudioCacheManager(
         withContext(Dispatchers.IO) {
             storageLock.all {
                 val failed = database.dao().cachedAudioByLastAccessed(kind).filterNot { deleteEntry(it) }
+                val swept = sweepInternalAudio(kind)
                 if (kind == KIND_DOWNLOAD) pruneDownloadedArtwork()
-                failed.isEmpty()
+                failed.isEmpty() && swept
             }
         }
 
@@ -492,8 +494,36 @@ class AudioCacheManager(
             }
             migrateSharedCacheWebm()
             migrateDownloadsToConfiguredLocation()
-            storageLock.all { pruneDownloadedArtwork() }
+            storageLock.all {
+                listOf(KIND_CACHE, KIND_DOWNLOAD).forEach { sweepInternalAudio(it) }
+                pruneDownloadedArtwork()
+            }
         }
+
+    private suspend fun sweepInternalAudio(kind: String): Boolean {
+        val indexed =
+            database.dao().cachedAudio().first().mapNotNullTo(mutableSetOf()) {
+                if (isContentUri(it.filePath)) null else runCatching { File(it.filePath).canonicalFile }.getOrNull()
+            }
+        val exportName = if (kind == KIND_DOWNLOAD) "download-export" else "cache-export"
+        val directories = listOf(internalDirectory(kind), File(context.cacheDir, exportName))
+        return synchronized(activeAudioFiles) {
+            directories
+                .flatMap { it.listFiles().orEmpty().toList() }
+                .map { file ->
+                    if (!file.isFile || file.name == ".nomedia" || file.canonicalFile in indexed ||
+                        file.canonicalFile in activeAudioFiles
+                    ) {
+                        true
+                    } else {
+                        // Export directories contain only our temporary files; shared user folders are never swept.
+                        val deleted = file.delete()
+                        if (!deleted) Timber.tag(TAG).w("Could not remove abandoned audio file %s", file.name)
+                        deleted
+                    }
+                }.all { it }
+        }
+    }
 
     internal suspend fun discardUnmanagedAudioReferences() {
         storageLock.all {
@@ -744,6 +774,8 @@ class AudioCacheManager(
             }
         tempDir.mkdirs()
         val tempFile = File(tempDir, "$safeId.tmp")
+        val temporaryFiles = listOf(tempFile, File(tempDir, "$safeId.opus.tmp"), File(tempDir, "$safeId.m4a.tmp")).map { it.canonicalFile }
+        synchronized(activeAudioFiles) { activeAudioFiles.addAll(temporaryFiles) }
 
         try {
             val mimeType =
@@ -899,9 +931,10 @@ class AudioCacheManager(
                 }
             }
         } finally {
-            tempFile.delete()
-            File(tempFile.parentFile, "$safeId.opus.tmp").delete()
-            File(tempFile.parentFile, "$safeId.m4a.tmp").delete()
+            synchronized(activeAudioFiles) {
+                temporaryFiles.forEach { it.delete() }
+                activeAudioFiles.removeAll(temporaryFiles.toSet())
+            }
         }
     }
 

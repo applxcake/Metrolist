@@ -78,6 +78,10 @@ When downloads exist, shared library refresh also repairs missing or incomplete 
 
 Downloading a whole remote or local playlist, or the liked-songs collection, remembers that collection across restarts on Android, desktop and iOS. Stored membership changes and liked-song refreshes enqueue missing songs; remote playlist edits also trigger reconciliation. Startup retries tracked collections (Android retains its network and interval gate). Downloading selected songs does not enable collection tracking. Removing a collection's downloads stops tracking it; removing a song does not remove it from its playlist. Automatic reconciliation preserves Android/iOS paused and cancelled queue entries and skips local device files.
 
+On Android, removing a song's download saves its cancellation before deleting the file, so tracked collections do not download it again. An explicit download can queue it again. Clear all downloads stops collection tracking before cancellation and deletion. Cancel batch still preserves completed downloads and tracking. Selected removal confirms and deletes only the visible selection captured when the dialog opens.
+
+Android and desktop Downloads reuse stored song metadata, including podcast identity and resume progress, while retaining local artwork. Legacy downloads without a song row use their catalog metadata without a network request.
+
 Album download badges and menus use the stored album track list once it covers the album's song count. Other songs carrying the same album ID, such as music-video versions encountered during playback, do not require extra downloads. Partial track lists still include known songs from their album metadata and require the full song count before showing a downloaded badge.
 
 Promote a cache entry to a download only after resolving the requested quality and matching known itag, MIME type, codecs, length and actual file size. Legacy desktop entries lacking representation metadata cannot be promoted. Preserve desktop's tagged M4A transcoding and Android's configured storage destination. A failed export must leave the cache source intact. iOS also promotes a complete matching cached representation by copying it into download storage; a quality mismatch or invalid file retains the validated download path.
@@ -87,6 +91,10 @@ Paused Android downloads retain a separate Resume notification after the foregro
 Android manual downloads can proceed without notification permission; the foreground service still supplies its required notification. Download progress covers the whole batch, and successful completion opens the downloaded library. Cancelling a batch preserves completed requests.
 
 Android downloads require known-length agreement; a 206 response must cover the full requested file. Cancellation must cancel blocked OkHttp calls as well as coroutine work. Keep validated fallback handling for servers without usable range support.
+
+Android retries transport failures within the affected range up to three attempts. Retried prefixes do not increase completed-byte progress. Unsupported or malformed ranges retain the whole-file fallback.
+
+Android removes abandoned temporary and unindexed files from its internal audio and export directories during reconciliation and clearing. Indexed files and active transfer destinations remain protected. Deletion and backup restore check canonical audio roots, locally approved document trees and app-owned MediaStore audio. Foreign restored references lose their catalog rows without deleting the referenced files. Download-folder settings do not establish ownership and stay local during portable backup export and import.
 
 Publish or remove related Android database rows in one transaction. Keep the old file until new metadata commits, and delete the new file if that commit fails. Once publication begins, finish file and metadata changes together despite coroutine cancellation. Log failed cleanup without removing the committed replacement. If the download queue was explicitly cancelled during publication, remove that completed download before releasing the cancelled task.
 
