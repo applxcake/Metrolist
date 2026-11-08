@@ -998,7 +998,10 @@ fun MobileApp(
                                                 onShuffleSongs = { songs ->
                                                     songs.firstOrNull()?.let { playbackController.play(it, songs) }
                                                 },
-                                                onLibraryClick = { selectTab(MobileRoute.Library) },
+                                                onLibraryClick = { filter ->
+                                                    filter?.let { Settings.shared.libraryFilter = it }
+                                                    selectTab(MobileRoute.Library)
+                                                },
                                                 onArtistClick = { open(MobileRoute.Artist(it, "")) },
                                                 onAlbumClick = { open(MobileRoute.Album(it, "")) },
                                                 onPlayAlbum = ::playAlbum,

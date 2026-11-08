@@ -1496,7 +1496,7 @@ internal fun HomeViewModel.HomeUiState.withoutBlockedContent(): HomeViewModel.Ho
                     recommendation.copy(items = items)
                 }
             },
-        sections = BlockedContent.filterSections(sections, snapshot),
+        sections = BlockedContent.filterSections(sections.withLibraryAlbumsOnly(), snapshot),
     )
 }
 
@@ -1588,8 +1588,18 @@ internal fun isFilteredHome(
 private fun HomeSection.isMoodAndGenresSection(): Boolean =
     browseId?.startsWith("FEmusic_moods_and_genres") == true && items.any { it is BrowseItem }
 
+private fun List<HomeSection>.withLibraryAlbumsOnly(): List<HomeSection> =
+    mapNotNull { section ->
+        if (section.browseId?.startsWith("FEmusic_library") == true) {
+            val albums = section.items.filterIsInstance<AlbumItem>()
+            section.copy(items = albums).takeIf { albums.isNotEmpty() }
+        } else {
+            section
+        }
+    }
+
 fun uncategorizedHomeSections(sections: List<HomeSection>): List<HomeSection> =
-    sections.mapNotNull { section ->
+    sections.withLibraryAlbumsOnly().mapNotNull { section ->
         val remainingItems =
             when {
                 section.browseId?.startsWith("FEmusic_charts") == true -> {
