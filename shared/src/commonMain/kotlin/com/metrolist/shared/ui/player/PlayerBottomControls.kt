@@ -45,11 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -73,10 +70,9 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.SleepTimerState
-import com.metrolist.shared.settings.PlayerBackgroundStyle
-import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.formatSleepTimerRemaining
+import com.metrolist.shared.ui.components.playerControlBlend
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -127,8 +123,6 @@ internal fun PlayerBottomControls(
     val playerConnection = LocalPlayerSession.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
-    val playerBackground = Settings.shared.playerBackgroundStyle
-    val darkTheme = Settings.shared.getCurrentThemeIsDark()
 
     LaunchedEffect(volume) {
         if (volume > 0.01f) lastAudibleVolume = volume
@@ -273,17 +267,7 @@ internal fun PlayerBottomControls(
                             .size(touchTarget)
                             .focusedPlayerBorder(CircleShape)
                             .navigationPopupSource()
-                            .graphicsLayer {
-                                blendMode =
-                                    if (playerBackground != PlayerBackgroundStyle.SOLID &&
-                                        darkTheme
-                                    ) {
-                                        BlendMode.Screen
-                                    } else {
-                                        BlendMode.SrcOver
-                                    }
-                                compositingStrategy = CompositingStrategy.Offscreen
-                            },
+                            .playerControlBlend(),
                     colors =
                         IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),

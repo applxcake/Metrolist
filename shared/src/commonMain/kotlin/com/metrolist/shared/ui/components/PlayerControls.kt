@@ -107,6 +107,16 @@ data class PlayerControlAction(
 )
 
 @Composable
+internal fun Modifier.playerControlBlend(): Modifier {
+    val playerBackground = Settings.shared.playerBackgroundStyle
+    val darkTheme = Settings.shared.getCurrentThemeIsDark()
+    return graphicsLayer {
+        blendMode = if (playerBackground != PlayerBackgroundStyle.SOLID && darkTheme) BlendMode.Screen else BlendMode.SrcOver
+        compositingStrategy = CompositingStrategy.Offscreen
+    }
+}
+
+@Composable
 fun PlayerPrimaryControls(
     isPlaying: Boolean,
     isLoading: Boolean,
@@ -129,7 +139,6 @@ fun PlayerPrimaryControls(
     nextText: String = stringResource(Res.string.next),
     showLoadingIndicator: Boolean = true,
 ) {
-    val darkTheme = Settings.shared.getCurrentThemeIsDark()
     val haptics = rememberMetrolistHaptics()
     val prevInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }
@@ -228,10 +237,7 @@ fun PlayerPrimaryControls(
                     .height(effectiveSideButtonHeight)
                     .weight(backButtonWeight)
                     .tvFocusHighlight(sideShape, scale = 1f)
-                    .graphicsLayer {
-                        blendMode = if (darkTheme) BlendMode.Screen else BlendMode.SrcOver
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    },
+                    .playerControlBlend(),
         ) {
             Icon(MetrolistIcons.Rounded.SkipPrevious, previousText, modifier = Modifier.size(iconSize))
         }
@@ -357,10 +363,7 @@ fun PlayerPrimaryControls(
                     .height(effectiveSideButtonHeight)
                     .weight(nextButtonWeight)
                     .tvFocusHighlight(sideShape, scale = 1f)
-                    .graphicsLayer {
-                        blendMode = if (darkTheme) BlendMode.Screen else BlendMode.SrcOver
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    },
+                    .playerControlBlend(),
         ) {
             Icon(MetrolistIcons.Rounded.SkipNext, nextText, modifier = Modifier.size(iconSize))
         }
@@ -380,7 +383,6 @@ fun PlayerLikeShareButtons(
     isMoreActive: Boolean = false,
     onAltShareClick: (() -> Unit)? = null,
 ) {
-    val playerBackground = Settings.shared.playerBackgroundStyle
     val darkTheme = Settings.shared.getCurrentThemeIsDark()
 
     var isCopied by remember { mutableStateOf(false) }
@@ -452,11 +454,7 @@ fun PlayerLikeShareButtons(
             modifier =
                 Modifier
                     .height(groupHeight)
-                    .graphicsLayer {
-                        blendMode =
-                            if (playerBackground != PlayerBackgroundStyle.SOLID && darkTheme) BlendMode.Screen else BlendMode.SrcOver
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    },
+                    .playerControlBlend(),
         ) {
             customItem(
                 buttonGroupContent = {
