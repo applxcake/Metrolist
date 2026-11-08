@@ -1010,6 +1010,12 @@ class Settings(
                     it.key in excludedKeys || it.key in retiredPortableSettingTypes
                 }.associateBy { it.key }
                 .toMutableMap()
+        if ("keepScreenOnMode" !in entries) {
+            backup.entries.firstOrNull { it.key == "keepScreenOn" }?.let { legacy ->
+                val mode = if (legacy.value.toBooleanStrict()) KeepScreenOnMode.PLAYER_AND_LYRICS else KeepScreenOnMode.NEVER
+                entries["keepScreenOnMode"] = PortableSetting("keepScreenOnMode", SettingType.INT, mode.ordinal.toString())
+            }
+        }
         val legacyCanvasLimit =
             backup.entries
                 .firstOrNull { it.key == CanvasCacheSizeKey }
@@ -1075,6 +1081,12 @@ class Settings(
                 values
                     .toMutableMap()
                     .also { legacy ->
+                        if ("keepScreenOnMode" !in legacy) {
+                            legacy.remove("keepScreenOn")?.let(::legacyBoolean)?.let { enabled ->
+                                val mode = if (enabled) KeepScreenOnMode.PLAYER_AND_LYRICS else KeepScreenOnMode.NEVER
+                                legacy["keepScreenOnMode"] = mode.ordinal
+                            }
+                        }
                         val canvasLimit = legacy.remove(CanvasCacheSizeKey)?.toString()?.toIntOrNull()
                         val coverLimit = legacy.remove(AnimatedCoverCacheSizeKey)?.toString()?.toIntOrNull()
                         if (AnimatedArtworkCacheSizeKey !in legacy && (canvasLimit != null || coverLimit != null)) {
@@ -1230,6 +1242,7 @@ class Settings(
                     "aiSlopBlocklistCache",
                     "aiSlopBlocklistUpdatedAt",
                     SpeedDialArtworkRefreshTimesKey,
+                    "customDownloadPath",
                     "knownUploadIdsJson",
                     "hasNewUploads",
                     "desktopOnboardingComplete",
@@ -1302,6 +1315,18 @@ internal val retiredPortableSettingTypes =
     mapOf(
         CanvasCacheSizeKey to SettingType.INT,
         AnimatedCoverCacheSizeKey to SettingType.INT,
+        "keepScreenOn" to SettingType.BOOLEAN,
+        "useLoginForBrowse" to SettingType.BOOLEAN,
+        "enableAppleMusicArtwork" to SettingType.BOOLEAN,
+        "appleMusicArtworkCacheJson" to SettingType.STRING,
+        "showArtistPhotos" to SettingType.BOOLEAN,
+        "lastFmPhotoAutoCycle" to SettingType.BOOLEAN,
+        "lastFmPhotoCycleInterval" to SettingType.FLOAT,
+        "artistLastFmPhotosJson" to SettingType.STRING,
+        "showArtistSubscriberCount" to SettingType.BOOLEAN,
+        "showMonthlyListeners" to SettingType.BOOLEAN,
+        "lastFmShowOnHome" to SettingType.BOOLEAN,
+        "lastFmArtistAvatarsJson" to SettingType.STRING,
         "enableMusicVideos" to SettingType.BOOLEAN,
         "autoPlayMusicVideos" to SettingType.BOOLEAN,
         "resumeOnBluetoothConnect" to SettingType.BOOLEAN,

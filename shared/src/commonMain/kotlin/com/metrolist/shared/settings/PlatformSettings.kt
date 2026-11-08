@@ -10,7 +10,14 @@ import com.russhwolf.settings.Settings as KmpSettings
 internal expect fun defaultKmpSettings(): KmpSettings
 
 internal val largeSettingKeys =
-    setOf("aiSlopBlocklistCache", "lastHomePageJson", "persistentPlaybackState", "persistentPlaybackPosition", "playbackClientHealthJson")
+    setOf(
+        "aiSlopBlocklistCache",
+        "lastHomePageJson",
+        "persistentPlaybackState",
+        "persistentPlaybackPosition",
+        "playbackClientHealthJson",
+        "likedSongsJson",
+    )
 
 internal interface FlushableSettings {
     fun flush()

@@ -54,7 +54,9 @@ import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.collectionPlayCounts
+import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.db.entities.withStoredDownloadMetadata
 import com.metrolist.shared.db.refreshUploadedSongs
 import com.metrolist.shared.db.synchronizeUploadedSongs
 import com.metrolist.shared.generated.resources.Res
@@ -196,9 +198,14 @@ private fun TopPlaylistScreen() {
 
 @Composable
 private fun DownloadedPlaylistScreen() {
+    val database = remember { GlobalContext.get().get<MusicDatabase>() }
     val files = LibraryState.downloadedFiles
     val snapshot by produceState(emptyList<SongItem>() to emptyMap<String, CollectionMeta>(), files) {
-        value = withContext(Dispatchers.IO) { downloadedCollectionSnapshot(files) }
+        value =
+            withContext(Dispatchers.IO) {
+                val storedSongs = database.dao().getSongsByIds(files.map { it.songId })
+                downloadedCollectionSnapshot(files, storedSongs)
+            }
     }
     LocalPlaylistLayout(
         type = "downloaded",
@@ -462,8 +469,12 @@ private fun LocalPlaylistLayout(
     }
 }
 
-internal fun downloadedCollectionSnapshot(files: List<DownloadedFile>): Pair<List<SongItem>, Map<String, CollectionMeta>> =
-    files.map { it.toSongItem() } to
+internal fun downloadedCollectionSnapshot(
+    files: List<DownloadedFile>,
+    storedSongs: List<Song> = emptyList(),
+): Pair<List<SongItem>, Map<String, CollectionMeta>> {
+    val storedById = storedSongs.associateBy { it.id }
+    return files.map { it.toSongItem().withStoredDownloadMetadata(storedById[it.songId]) } to
         files.associate {
             it.songId to
                 CollectionMeta(
@@ -471,6 +482,7 @@ internal fun downloadedCollectionSnapshot(files: List<DownloadedFile>): Pair<Lis
                     fileSize = File(it.audioFilePath).length() + (it.thumbnailFilePath?.let(::File)?.length() ?: 0L),
                 )
         }
+}
 
 private fun launchCollectionMutation(action: suspend () -> Unit) {
     AppState.scope.launch {

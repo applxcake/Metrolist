@@ -47,3 +47,6 @@ fun Song.toSongItem(): SongItem {
         explicitness = song.explicitness ?: song.explicit.takeIf { it },
     )
 }
+
+fun SongItem.withStoredDownloadMetadata(stored: Song?): SongItem =
+    stored?.toSongItem()?.copy(thumbnail = thumbnail ?: stored.thumbnailUrl) ?: this

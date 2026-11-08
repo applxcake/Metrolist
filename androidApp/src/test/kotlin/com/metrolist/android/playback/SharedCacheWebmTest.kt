@@ -1,5 +1,6 @@
 package com.metrolist.android.playback
 
+import android.os.Environment
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.metrolist.android.db.executeTestSql
@@ -85,7 +86,11 @@ class SharedCacheWebmTest {
             // Previously shared entries must migrate even if the current setting is private.
             Settings.replaceSharedForTest(Settings(MapSettings()).apply { audioCacheLocation = AudioCacheManager.LOCATION_INTERNAL })
             val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
-            val directory = File(context.cacheDir, "old-shared-cache").apply { mkdirs() }
+            val directory =
+                File(
+                    checkNotNull(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)),
+                    "Metrolist/Cache",
+                ).apply { mkdirs() }
             val original = File(directory, "track.webm").apply { writeBytes(ByteArray(4096)) }
             val collision = File(directory, "track.opus").apply { writeText("another recording") }
             val entry =
@@ -149,7 +154,11 @@ class SharedCacheWebmTest {
             val context = RuntimeEnvironment.getApplication()
             Settings.replaceSharedForTest(Settings(MapSettings()))
             val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
-            val directory = File(context.cacheDir, "migration-failures").apply { mkdirs() }
+            val directory =
+                File(
+                    checkNotNull(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)),
+                    "Metrolist/Cache",
+                ).apply { mkdirs() }
             val entries =
                 listOf("conversion-fails", "too-small", "commit-fails", "success", "private", "download", "m4a").mapIndexed { index, id ->
                     val source =

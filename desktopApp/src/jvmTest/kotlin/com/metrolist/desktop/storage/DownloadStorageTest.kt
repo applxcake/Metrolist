@@ -3,14 +3,18 @@ package com.metrolist.desktop.storage
 import com.metrolist.desktop.ui.screens.downloadedCollectionSnapshot
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
+import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.db.searchOfflineMedia
 import com.metrolist.shared.db.upsertHistorySong
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.PodcastLibrary
+import com.metrolist.shared.state.PodcastPlaybackProgress
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.PropertiesSettings
 import io.ktor.client.HttpClient
@@ -34,6 +38,52 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DownloadStorageTest {
+    @Test
+    fun downloadedCollectionRestoresPodcastResumeAndSavesLaterProgressOffline() =
+        runBlocking {
+            val root = Files.createTempDirectory("downloaded-podcast")
+            val database = getDatabaseBuilder(root.resolve("music.db").toFile()).build()
+            try {
+                database.dao().upsert(
+                    SongEntity(
+                        "episode",
+                        "Stored episode",
+                        duration = 7200,
+                        albumId = "podcast",
+                        isEpisode = true,
+                        playbackPosition = 120_000L,
+                    ),
+                )
+                val files =
+                    listOf(
+                        DownloadedFile("episode", "Episode", "Author", null, "/audio", null, 7200, 1234),
+                        DownloadedFile("legacy", "Legacy", "Artist", null, "/legacy", null, 60, 1234),
+                    )
+                val stored = database.dao().getSongsByIds(files.map { it.songId })
+                val (songs, _) = downloadedCollectionSnapshot(files, stored)
+                val episode = songs.first()
+                assertTrue(episode.isPodcast)
+                assertEquals("podcast", episode.podcastId)
+                assertEquals("Stored episode", episode.title)
+                assertEquals(120_000L, PodcastLibrary.resumePosition(database, episode))
+                assertEquals(files.last().toSongItem(), songs.last())
+                val progress =
+                    PodcastPlaybackProgress(
+                        this,
+                        { song, position, duration, metadata ->
+                            PodcastLibrary.updatePlaybackPosition(database, song, position, duration, metadata)
+                        },
+                        { throw it },
+                    )
+                progress.update(episode, 180_000L, 7_200_000L, playing = false)
+                progress.flush()?.join()
+                assertEquals(180_000L, PodcastLibrary.resumePosition(database, episode))
+            } finally {
+                database.close()
+                root.toFile().deleteRecursively()
+            }
+        }
+
     @Test
     fun downloadSnapshotIncludesAudioAndArtworkSizesAndRefreshesAfterRemoval() {
         val root = Files.createTempDirectory("download-snapshot").toFile()

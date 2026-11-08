@@ -15,6 +15,7 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.util.AtomicFile
 import androidx.core.net.toUri
 import coil3.annotation.ExperimentalCoilApi
 import coil3.decode.BlackholeDecoder
@@ -67,9 +68,14 @@ import timber.log.Timber
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.io.RandomAccessFile
+import java.net.ProtocolException
+import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -228,9 +234,14 @@ class AudioCacheManager(
 ) {
     private val downloadedArtwork = DownloadedArtwork(context)
     private val activeDownloads = mutableSetOf<String>()
+    private val activeAudioFiles = mutableSetOf<File>()
     private val manuallyRemovedCacheSongs = ConcurrentHashMap<String, Long>()
     private val storageLock = AudioStorageLock()
     private val cacheGeneration = AtomicLong()
+    private val documentOwnership = AtomicFile(File(context.noBackupFilesDir, "audio-document-trees"))
+    private val approvedDocumentTrees by lazy {
+        runCatching { documentOwnership.openRead().bufferedReader().use { it.readLines().toMutableSet() } }.getOrDefault(mutableSetOf())
+    }
     internal val sabrPlaybackCache = SabrPlaybackCache()
 
     suspend fun isDownloaded(songId: String): Boolean =
@@ -416,8 +427,9 @@ class AudioCacheManager(
         withContext(Dispatchers.IO) {
             storageLock.all {
                 val failed = database.dao().cachedAudioByLastAccessed(kind).filterNot { deleteEntry(it) }
+                val swept = sweepInternalAudio(kind)
                 if (kind == KIND_DOWNLOAD) pruneDownloadedArtwork()
-                failed.isEmpty()
+                failed.isEmpty() && swept
             }
         }
 
@@ -448,6 +460,10 @@ class AudioCacheManager(
         }
 
     private suspend fun deleteEntry(entry: CachedAudioEntity): Boolean {
+        if (ownsAudio(entry.filePath) == false) {
+            removeEntry(entry)
+            return true
+        }
         if (!deleteAudio(entry.filePath)) {
             Timber.tag(TAG).w("Could not delete audio songId=%s", entry.songId)
             return false
@@ -469,6 +485,7 @@ class AudioCacheManager(
 
     suspend fun reconcileStorage() =
         withContext(Dispatchers.IO) {
+            discardUnmanagedAudioReferences()
             DirectPlaybackCache.reconcileDirectory(playbackCaptureDirectory(context))
             listOf(KIND_CACHE, KIND_DOWNLOAD).forEach { kind ->
                 database.dao().cachedAudioByLastAccessed(kind).forEach { candidate ->
@@ -482,8 +499,48 @@ class AudioCacheManager(
             }
             migrateSharedCacheWebm()
             migrateDownloadsToConfiguredLocation()
-            storageLock.all { pruneDownloadedArtwork() }
+            storageLock.all {
+                listOf(KIND_CACHE, KIND_DOWNLOAD).forEach { sweepInternalAudio(it) }
+                pruneDownloadedArtwork()
+            }
         }
+
+    private suspend fun sweepInternalAudio(kind: String): Boolean {
+        val indexed =
+            database.dao().cachedAudio().first().mapNotNullTo(mutableSetOf()) {
+                if (isContentUri(it.filePath)) null else runCatching { File(it.filePath).canonicalFile }.getOrNull()
+            }
+        val exportName = if (kind == KIND_DOWNLOAD) "download-export" else "cache-export"
+        val directories = listOf(internalDirectory(kind), File(context.cacheDir, exportName))
+        return synchronized(activeAudioFiles) {
+            directories
+                .flatMap { it.listFiles().orEmpty().toList() }
+                .map { file ->
+                    if (!file.isFile || file.name == ".nomedia" || file.canonicalFile in indexed ||
+                        file.canonicalFile in activeAudioFiles
+                    ) {
+                        true
+                    } else {
+                        // Export directories contain only our temporary files; shared user folders are never swept.
+                        val deleted = file.delete()
+                        if (!deleted) Timber.tag(TAG).w("Could not remove abandoned audio file %s", file.name)
+                        deleted
+                    }
+                }.all { it }
+        }
+    }
+
+    internal suspend fun discardUnmanagedAudioReferences() {
+        storageLock.all {
+            listOf(KIND_CACHE, KIND_DOWNLOAD).forEach { kind ->
+                database
+                    .dao()
+                    .cachedAudioByLastAccessed(kind)
+                    .filter { ownsAudio(it.filePath) == false }
+                    .forEach { removeEntry(it) }
+            }
+        }
+    }
 
     private suspend fun pruneDownloadedArtwork() {
         downloadedArtwork.prune(database.dao().cachedAudioByLastAccessed(KIND_DOWNLOAD).mapNotNull { it.thumbnailUrl })
@@ -722,6 +779,8 @@ class AudioCacheManager(
             }
         tempDir.mkdirs()
         val tempFile = File(tempDir, "$safeId.tmp")
+        val temporaryFiles = listOf(tempFile, File(tempDir, "$safeId.opus.tmp"), File(tempDir, "$safeId.m4a.tmp")).map { it.canonicalFile }
+        synchronized(activeAudioFiles) { activeAudioFiles.addAll(temporaryFiles) }
 
         try {
             val mimeType =
@@ -877,9 +936,10 @@ class AudioCacheManager(
                 }
             }
         } finally {
-            tempFile.delete()
-            File(tempFile.parentFile, "$safeId.opus.tmp").delete()
-            File(tempFile.parentFile, "$safeId.m4a.tmp").delete()
+            synchronized(activeAudioFiles) {
+                temporaryFiles.forEach { it.delete() }
+                activeAudioFiles.removeAll(temporaryFiles.toSet())
+            }
         }
     }
 
@@ -1080,44 +1140,71 @@ class AudioCacheManager(
         spaceBudget: DownloadSpaceBudget,
         control: AudioDownloadControl?,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
-    ): String? =
-        withCancellableAudioCall(client.newCall(buildRequest(resource, "bytes=$start-$end")), control) { response ->
-            if (response.code != 206) error("HTTP ${response.code}")
-            val body = response.body
-            val expectedBytes = end - start + 1
-            val contentRange = response.header("Content-Range") ?: error("Missing Content-Range")
-            val rangeMatch = CONTENT_RANGE.matchEntire(contentRange) ?: error("Invalid Content-Range")
-            check(rangeMatch.groupValues[1].toLong() == start)
-            check(rangeMatch.groupValues[2].toLong() == end)
-            check(rangeMatch.groupValues[3].toLong() == totalBytes)
-            check(body.contentLength().let { it < 0L || it <= expectedBytes }) { "Range response exceeded requested size" }
-            RandomAccessFile(tempFile, "rw").use { output ->
-                output.seek(start)
-                body.byteStream().use { input ->
-                    val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
-                    var lastProgressBytes = downloadedBytes.get()
-                    var chunkBytes = 0L
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        control?.awaitIfPaused()
-                        if (control?.isCancelled == true) error("Download cancelled")
-                        val read = input.read(buffer)
-                        if (read == -1) break
-                        check(chunkBytes + read <= expectedBytes) { "Range response exceeded requested size" }
-                        spaceBudget.beforeWrite(read)
-                        output.write(buffer, 0, read)
-                        chunkBytes += read
-                        val currentBytes = downloadedBytes.addAndGet(read.toLong())
-                        if (currentBytes - lastProgressBytes >= PROGRESS_STEP_BYTES) {
-                            lastProgressBytes = currentBytes
-                            onProgress(currentBytes.coerceAtMost(totalBytes), totalBytes)
+    ): String? {
+        var attempts = 0
+        var chunkProgress = 0L
+        while (true) {
+            attempts++
+            var transportFailure = true
+            try {
+                return withCancellableAudioCall(client.newCall(buildRequest(resource, "bytes=$start-$end")), control) { response ->
+                    transportFailure = false
+                    if (response.code != 206) error("HTTP ${response.code}")
+                    val body = response.body
+                    val expectedBytes = end - start + 1
+                    val contentRange = response.header("Content-Range") ?: error("Missing Content-Range")
+                    val rangeMatch = CONTENT_RANGE.matchEntire(contentRange) ?: error("Invalid Content-Range")
+                    check(rangeMatch.groupValues[1].toLong() == start)
+                    check(rangeMatch.groupValues[2].toLong() == end)
+                    check(rangeMatch.groupValues[3].toLong() == totalBytes)
+                    check(body.contentLength().let { it < 0L || it <= expectedBytes }) { "Range response exceeded requested size" }
+                    RandomAccessFile(tempFile, "rw").use { output ->
+                        output.seek(start)
+                        body.byteStream().use { input ->
+                            val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
+                            var lastProgressBytes = downloadedBytes.get()
+                            var chunkBytes = 0L
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                control?.awaitIfPaused()
+                                if (control?.isCancelled == true) error("Download cancelled")
+                                val read =
+                                    try {
+                                        input.read(buffer)
+                                    } catch (error: IOException) {
+                                        transportFailure = true
+                                        throw error
+                                    }
+                                if (read == -1) break
+                                check(chunkBytes + read <= expectedBytes) { "Range response exceeded requested size" }
+                                spaceBudget.beforeWrite(read)
+                                output.write(buffer, 0, read)
+                                chunkBytes += read
+                                // Retried prefixes overwrite bytes already counted by this chunk.
+                                val newBytes = (chunkBytes - chunkProgress).coerceAtLeast(0L)
+                                chunkProgress = maxOf(chunkProgress, chunkBytes)
+                                val currentBytes = downloadedBytes.addAndGet(newBytes)
+                                if (currentBytes - lastProgressBytes >= PROGRESS_STEP_BYTES) {
+                                    lastProgressBytes = currentBytes
+                                    onProgress(currentBytes.coerceAtMost(totalBytes), totalBytes)
+                                }
+                            }
+                            check(chunkBytes == expectedBytes) { "Incomplete range response" }
                         }
                     }
-                    check(chunkBytes == expectedBytes) { "Incomplete range response" }
+                    body.contentType()?.toString()?.substringBefore(';')
+                }
+            } catch (error: IOException) {
+                currentCoroutineContext().ensureActive()
+                if (!transportFailure || control?.isCancelled == true || attempts >= MAX_RANGE_ATTEMPTS ||
+                    error is ProtocolException || error is SSLHandshakeException || error is SSLPeerUnverifiedException ||
+                    (error is InterruptedIOException && error !is SocketTimeoutException)
+                ) {
+                    throw error
                 }
             }
-            body.contentType()?.toString()?.substringBefore(';')
         }
+    }
 
     private data class RangeProbe(
         val totalBytes: Long,
@@ -1245,6 +1332,7 @@ class AudioCacheManager(
             ) ?: error("Could not create audio file in custom folder")
 
         try {
+            check(ownsAudio(targetUri.toString()) == true) { "Custom audio folder has no local approval" }
             context.contentResolver.openOutputStream(targetUri, "w")?.use { output ->
                 source.inputStream().use { input -> input.copyTo(output) }
             } ?: error("Could not write audio to custom folder")
@@ -1356,19 +1444,79 @@ class AudioCacheManager(
     }
 
     private fun deleteAudio(path: String): Boolean =
+        ownsAudio(path) == true && (
+            runCatching {
+                if (isContentUri(path)) {
+                    val uri = path.toUri()
+                    if (DocumentsContract.isDocumentUri(context, uri)) {
+                        DocumentsContract.deleteDocument(context.contentResolver, uri)
+                    } else {
+                        context.contentResolver.delete(uri, null, null) > 0
+                    }
+                } else {
+                    val file = File(path)
+                    !file.exists() || file.delete()
+                }
+            }.getOrDefault(false) || audioAbsent(path)
+        )
+
+    // Unknown ownership retains the row while storage or its provider is unavailable.
+    private fun ownsAudio(path: String): Boolean? =
         runCatching {
-            if (isContentUri(path)) {
+            if (!isContentUri(path)) {
+                val file = File(path).canonicalFile
+                val roots =
+                    listOf(
+                        internalDirectory(KIND_CACHE),
+                        internalDirectory(KIND_DOWNLOAD),
+                        sharedMediaDirectory(KIND_CACHE),
+                        sharedMediaDirectory(KIND_DOWNLOAD),
+                    ) +
+                        (context.externalMediaDirs.toList() + context.getExternalFilesDirs(Environment.DIRECTORY_MUSIC).toList())
+                            .filterNotNull()
+                            .map { File(it, "Metrolist/Cache") }
+                roots.any { root -> file.path.startsWith(root.canonicalPath + File.separator) }
+            } else {
                 val uri = path.toUri()
                 if (DocumentsContract.isDocumentUri(context, uri)) {
-                    DocumentsContract.deleteDocument(context.contentResolver, uri)
+                    synchronized(documentOwnership) {
+                        // Keep local approval after permission revocation so the entry can recover when access returns.
+                        val granted =
+                            context.contentResolver.persistedUriPermissions
+                                .filter { it.isWritePermission }
+                                .map { it.uri.toString() }
+                        val approved = approvedDocumentTrees + granted
+                        if (approved != approvedDocumentTrees) {
+                            val output = documentOwnership.startWrite()
+                            try {
+                                output.write(approved.joinToString("\n").toByteArray())
+                                documentOwnership.finishWrite(output)
+                                approvedDocumentTrees.addAll(granted)
+                            } catch (error: Exception) {
+                                documentOwnership.failWrite(output)
+                                throw error
+                            }
+                        }
+                        approvedDocumentTrees.any { tree -> audioBelongsToTree(path, tree) }
+                    }
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.authority == MediaStore.AUTHORITY) {
+                    context.contentResolver
+                        .query(
+                            uri,
+                            arrayOf(MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.OWNER_PACKAGE_NAME),
+                            null,
+                            null,
+                            null,
+                        )?.use { cursor ->
+                            cursor.moveToFirst() &&
+                                cursor.getString(0) == "${Environment.DIRECTORY_MUSIC}/$SHARED_DOWNLOAD_RELATIVE_DIR/" &&
+                                cursor.getString(1) == context.packageName
+                        }
                 } else {
-                    context.contentResolver.delete(uri, null, null) > 0
+                    false
                 }
-            } else {
-                val file = File(path)
-                !file.exists() || file.delete()
             }
-        }.getOrDefault(false) || audioAbsent(path)
+        }.getOrNull()
 
     private fun audioAbsent(path: String): Boolean =
         runCatching {
@@ -1448,6 +1596,7 @@ class AudioCacheManager(
         private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
         private const val MIN_RANGE_CHUNK_BYTES = 1024 * 1024L
         private const val PARALLEL_RANGE_DOWNLOADS = 4
+        private const val MAX_RANGE_ATTEMPTS = 3
         private const val PROGRESS_STEP_BYTES = 256 * 1024L
         private const val MIN_AUDIO_BYTES = 1024L
         private const val MAX_AUDIO_BYTES = 512L * 1024 * 1024

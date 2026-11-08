@@ -173,9 +173,18 @@ object AppUpdateManager {
         withContext(Dispatchers.IO) {
             operationMutex.withLock {
                 when (val active = mutableState.value) {
-                    is AppUpdateState.Downloading -> return@withLock active.release
-                    is AppUpdateState.Downloaded -> return@withLock active.release
-                    else -> Unit
+                    is AppUpdateState.Downloading -> {
+                        return@withLock active.release
+                    }
+
+                    is AppUpdateState.Downloaded -> {
+                        if (!active.file.isFile) mutableState.value = AppUpdateState.Available(active.release)
+                        return@withLock active.release
+                    }
+
+                    else -> {
+                        Unit
+                    }
                 }
                 mutableState.value = AppUpdateState.Checking
                 if (!crashRecovery) Settings.shared.lastUpdateCheckAttemptTimestamp = System.currentTimeMillis()
@@ -223,7 +232,7 @@ object AppUpdateManager {
         operationMutex.withLock {
             when (val active = mutableState.value) {
                 is AppUpdateState.Downloading -> if (active.release.version == release.version) return@withLock
-                is AppUpdateState.Downloaded -> if (active.release.version == release.version) return@withLock
+                is AppUpdateState.Downloaded -> if (active.release.version == release.version && active.file.isFile) return@withLock
                 else -> Unit
             }
             val asset = release.apk
@@ -310,13 +319,14 @@ object AppUpdateManager {
     ): Boolean =
         withContext(Dispatchers.IO) {
             mutableState.value = downloaded.copy(installing = true)
+            if (!downloaded.file.isFile || !verifyApkIdentity(context, downloaded.file)) {
+                downloaded.file.delete()
+                mutableState.value = AppUpdateState.Available(downloaded.release)
+                return@withContext false
+            }
             val installer = context.packageManager.packageInstaller
             var sessionId = -1
             runCatching {
-                if (!verifyApkIdentity(context, downloaded.file)) {
-                    downloaded.file.delete()
-                    error("Update package identity does not match the installed app")
-                }
                 val params =
                     PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                         setAppPackageName(context.packageName)
@@ -348,7 +358,8 @@ object AppUpdateManager {
                 if (sessionId >= 0) {
                     runCatching { installer.abandonSession(sessionId) }
                 }
-                mutableState.value = downloaded.copy(installing = false)
+                mutableState.value =
+                    if (downloaded.file.isFile) downloaded.copy(installing = false) else AppUpdateState.Available(downloaded.release)
             }.isSuccess
         }
 

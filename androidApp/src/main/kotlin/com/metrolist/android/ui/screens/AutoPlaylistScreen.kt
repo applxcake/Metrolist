@@ -98,6 +98,7 @@ import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.db.entities.withStoredDownloadMetadata
 import com.metrolist.shared.db.refreshUploadedSongs
 import com.metrolist.shared.db.synchronizeUploadedSongs
 import com.metrolist.shared.generated.resources.Res
@@ -313,7 +314,7 @@ fun AutoPlaylistScreen(
     val downloadFilterState by downloadFilter.state.collectAsState()
     LaunchedEffect(currentType) { downloadFilter.select(null) }
     LaunchedEffect(downloadFilterState) { selection.exit() }
-    var showSelectedRemovalConfirmation by remember { mutableStateOf(false) }
+    var pendingRemovalIds by remember(currentType) { mutableStateOf<Set<String>?>(null) }
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
     val downloadedSongIds by remember(
         database,
@@ -461,6 +462,10 @@ fun AutoPlaylistScreen(
 
             "downloaded" -> {
                 database.dao().cachedAudioByKind(KIND_DOWNLOAD).collectLatest { downloadedSongs ->
+                    val storedSongs =
+                        withContext(Dispatchers.IO) {
+                            database.dao().getSongsByIds(downloadedSongs.map { it.songId }).associateBy { it.id }
+                        }
                     collectionEntries = downloadedSongs
                     songs =
                         withContext(Dispatchers.Default) {
@@ -480,7 +485,7 @@ fun AutoPlaylistScreen(
                                                 }
                                             },
                                         album = entry.album?.let { AlbumTiny(id = null, name = it) },
-                                    )
+                                    ).withStoredDownloadMetadata(storedSongs[entry.songId])
                                 },
                             )
                         }
@@ -613,7 +618,7 @@ fun AutoPlaylistScreen(
                     }
 
                     currentType == "downloaded" || currentType == "cached" -> {
-                        { showSelectedRemovalConfirmation = true }
+                        { pendingRemovalIds = selectedSongs.mapTo(mutableSetOf()) { it.id } }
                     }
 
                     else -> {
@@ -1001,8 +1006,7 @@ fun AutoPlaylistScreen(
                         scope.launch {
                             val removed =
                                 if (currentType == "downloaded") {
-                                    songDownloadManager.cancelAll().join()
-                                    audioCacheManager.clearDownloads()
+                                    songDownloadManager.clearDownloads()
                                 } else {
                                     audioCacheManager.clearCache()
                                 }
@@ -1022,24 +1026,24 @@ fun AutoPlaylistScreen(
         )
     }
 
-    PopupVisibility(visible = showSelectedRemovalConfirmation) {
+    PopupContent(pendingRemovalIds) { removalIds ->
         AlertDialog(
-            onDismissRequest = { showSelectedRemovalConfirmation = false },
+            onDismissRequest = { pendingRemovalIds = null },
             title = {
-                Text(pluralStringResource(Res.plurals.stored_remove_selected_title, selection.count, selection.count))
+                val count = removalIds.size
+                Text(pluralStringResource(Res.plurals.stored_remove_selected_title, count, count))
             },
             text = { Text(stringResource(Res.string.stored_remove_selected_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val ids = selection.selectedIds
-                        showSelectedRemovalConfirmation = false
+                        val ids = removalIds
+                        pendingRemovalIds = null
                         scope.launch {
                             val failed =
                                 ids.filterNot { id ->
                                     if (currentType == "downloaded") {
-                                        songs.firstOrNull { it.id == id }?.let { songDownloadManager.cancel(it).join() }
-                                        audioCacheManager.removeDownload(id)
+                                        songs.firstOrNull { it.id == id }?.let { songDownloadManager.removeDownload(it) } == true
                                     } else {
                                         audioCacheManager.removeCache(id, playerConnection?.playbackInstanceId() ?: 0L)
                                     }
@@ -1053,7 +1057,7 @@ fun AutoPlaylistScreen(
             },
             dismissButton = {
                 TextButton(
-                    onClick = { showSelectedRemovalConfirmation = false },
+                    onClick = { pendingRemovalIds = null },
                     shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.cancel)) }
             },

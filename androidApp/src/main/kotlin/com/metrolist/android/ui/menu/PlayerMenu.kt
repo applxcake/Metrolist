@@ -455,7 +455,7 @@ fun PlayerMenu(
                                                         if (song != null) {
                                                             if (isDownloaded) {
                                                                 coroutineScope.launch {
-                                                                    val removed = audioCacheManager.removeDownload(song.id)
+                                                                    val removed = downloadManager.removeDownload(song)
                                                                     Toast
                                                                         .makeText(
                                                                             context,

@@ -157,7 +157,7 @@ class AudioCachePromotionTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             val context = RuntimeEnvironment.getApplication()
             val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
-            val source = File(context.cacheDir, "promotion-source.cache")
+            val source = File(File(context.filesDir, "audio_cache").apply { mkdirs() }, "promotion-source.cache")
             val bytes = ByteArray(4096) { (it % 251).toByte() }
             source.writeBytes(bytes)
             var destination: File? = null
