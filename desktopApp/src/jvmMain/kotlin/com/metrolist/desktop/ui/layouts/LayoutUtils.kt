@@ -177,7 +177,7 @@ object LayoutUtils {
             }
 
             is Screen.Album -> {
-                if (PlaylistAlbumState.selectedAlbumId != route.id) {
+                if (!PlaylistAlbumState.restoreAlbum(route.id) && PlaylistAlbumState.selectedAlbumId != route.id) {
                     PlaylistAlbumState.fetchAlbumData(route.id, addToHistory = false)
                 }
             }
