@@ -103,7 +103,7 @@ import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
-import com.metrolist.shared.constants.ModernMiniPlayerHeight
+import com.metrolist.shared.constants.modernMiniPlayerHeight
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.generated.resources.Res
@@ -723,7 +723,7 @@ fun MobileApp(
     var miniPlayerBounds by remember { mutableStateOf<Rect?>(null) }
     val miniPlayerHeight =
         when (Settings.shared.miniPlayerType) {
-            MiniPlayerType.MODERN -> ModernMiniPlayerHeight
+            MiniPlayerType.MODERN -> modernMiniPlayerHeight(LocalDensity.current)
             MiniPlayerType.EXPRESSIVE -> ExpressiveMiniPlayerHeight
             else -> MiniPlayerHeight
         }

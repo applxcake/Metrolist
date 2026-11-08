@@ -18,6 +18,12 @@ import com.metrolist.shared.settings.Settings
 
 val MiniPlayerHeight = 64.dp
 val ModernMiniPlayerHeight = 66.dp
+
+fun modernMiniPlayerHeight(density: Density): Dp =
+    with(density) {
+        maxOf(ModernMiniPlayerHeight, 16.sp.toDp() + 14.sp.toDp() + 2.dp + 16.dp)
+    }
+
 val ModernMiniPlayerHorizontalPadding = 12.dp
 val ModernMiniPlayerBottomSpacing = 6.dp
 val QueuePeekHeight = 64.dp

@@ -239,8 +239,8 @@ import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
-import com.metrolist.shared.constants.ModernMiniPlayerHeight
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
+import com.metrolist.shared.constants.modernMiniPlayerHeight
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.isHistoryPlaylistId
@@ -808,7 +808,7 @@ fun MetrolistApp(
             } else if (isExpressiveMiniPlayer) {
                 ExpressiveMiniPlayerHeight
             } else if (isModernMiniPlayer) {
-                ModernMiniPlayerHeight
+                modernMiniPlayerHeight(LocalDensity.current)
             } else {
                 MiniPlayerHeight
             }
