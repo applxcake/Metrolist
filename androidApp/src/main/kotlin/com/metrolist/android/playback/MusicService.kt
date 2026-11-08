@@ -396,7 +396,7 @@ class MusicService :
         player =
             ExoPlaybackPlayer(
                 this,
-                onPlaybackCommand = playbackBenchmark::cancel,
+                onPlaybackCommand = ::onPlaybackCommand,
                 isVideoTransitionPending = { ::videoMode.isInitialized && videoMode.isVideoModeResolving.value },
                 isCasting = { castManager.state.value.isConnected },
                 sabrPlaybackCache = audioCacheManager.sabrPlaybackCache,
@@ -550,6 +550,11 @@ class MusicService :
                 }
             }
         }
+    }
+
+    internal fun onPlaybackCommand() {
+        playbackBenchmark.cancel()
+        pauseOnMute.cancelResume()
     }
 
     private fun registerVolumeMuteObserver() {
