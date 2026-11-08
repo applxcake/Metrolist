@@ -1,311 +1,204 @@
 #!/usr/bin/env python3
-"""
-generate_material_symbols.py — fetch EXACT Material Symbols icons from Google Fonts
-and emit Kotlin ImageVector definitions for Metrolist.
+"""Refresh shared icon paths from a pinned Google Material Symbols SVG revision.
 
-The icons on https://fonts.google.com/icons are Material Symbols, distributed as
-variable fonts (960-unit design grid) in Google's material-design-icons repository.
-This script downloads those fonts (cached in scripts/.fonts/), converts glyph
-outlines into the same `materialSymbol(name, pathData)` format used by the generated
-files in shared/.../ui/icons/, and can verify existing files against the font.
-
-Usage
------
-Regenerate every icon in a generated file from the current fonts:
-
-    python3 scripts/generate_material_symbols.py regen
-
-Add one or more icons:
-
-    python3 scripts/generate_material_symbols.py add LightMode DarkMode --style filled
-
-Verify every icon in the generated files matches the font:
-
-    python3 scripts/generate_material_symbols.py verify
+Run `python3 scripts/generate_material_symbols.py regen` to refresh existing
+entries, or `verify` to check them without writing. Both include mirrored icons
+and song-status badges. Use `--revision <commit-sha>` to check a newer revision,
+then update UPSTREAM_REVISION and record that SHA in the refresh commit.
 """
 
 from __future__ import annotations
 
 import argparse
-import re
-import sys
-import urllib.parse
-import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from pathlib import Path
-
-try:
-    from fontTools.pens.basePen import BasePen
-    from fontTools.ttLib import TTFont
-except ImportError:  # pragma: no cover
-    sys.exit("This script needs fonttools. Install it with: pip install fonttools")
+import re
+import subprocess
+import tempfile
+import urllib.request
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent.parent
 ICON_DIR = ROOT / "shared/src/commonMain/kotlin/com/metrolist/shared/ui/icons"
-FONT_DIR = Path(__file__).resolve().parent / ".fonts"
-
-REPO = "https://github.com/google/material-design-icons/raw/master/variablefont"
-
-STYLE_FONTS = {
-    "filled": "MaterialSymbolsOutlined[FILL,GRAD,opsz,wght].ttf",
-    "outlined": "MaterialSymbolsOutlined[FILL,GRAD,opsz,wght].ttf",
-    "rounded": "MaterialSymbolsRounded[FILL,GRAD,opsz,wght].ttf",
-    "sharp": "MaterialSymbolsSharp[FILL,GRAD,opsz,wght].ttf",
-}
-
-OUTPUT_FILES = {
-    "filled": "MetrolistIconsFilled.kt",
-    "outlined": "MetrolistIconsOutlined.kt",
-    "rounded": "MetrolistIconsRounded.kt",
-}
-
-OBJECT_NAMES = {
-    "filled": "MetrolistIconsFilled",
-    "outlined": "MetrolistIconsOutlined",
-    "rounded": "MetrolistIconsRounded",
-}
-
-DEFAULT_FILL = {
-    "filled": 1.0,
-}
-
-LEGACY_GLYPHS = {
+UPSTREAM_REVISION = "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7"
+ICON_FILES = (
+    "MetrolistIconsOutlined.kt",
+    "MetrolistIconsFilled.kt",
+    "MetrolistIconsRounded.kt",
+    "MetrolistIcons.kt",
+    "SongStatusIcons.kt",
+)
+ALIASES = {
     "Clear": "close",
     "FavoriteBorder": "favorite",
+    "Movie": "smart_display",
     "NewReleases": "release_alert",
     "NotificationsNone": "notifications",
     "PeopleOutline": "group",
+    "PictureInPicture": "picture_in_picture_alt",
+    "Explicit": "explicit",
+    "Saved": "library_music",
+    "Liked": "favorite",
+    "Downloaded": "download_for_offline",
 }
-
-# Official SVGs checked into the generated file because the current variable font omits them.
-STATIC_SVG_ICONS = {"DeviceUnknown", "PhoneAndroid", "PhoneIphone"}
-
-AUTO_MIRRORED = {
-    "arrow_back", "arrow_back_ios", "arrow_back_ios_new", "arrow_forward",
-    "arrow_forward_ios", "arrow_left", "arrow_right", "arrow_right_alt",
-    "arrow_upward", "arrow_downward", "backspace", "chevron_left", "chevron_right",
-    "format_list_bulleted", "keyboard_arrow_left", "keyboard_arrow_right",
-    "keyboard_backspace", "keyboard_return", "list", "login", "logout", "menu_open",
-    "navigate_before", "navigate_next", "open_in_new", "playlist_add",
-    "playlist_add_check", "queue_music", "reply", "send", "start", "trending_up",
-    "undo", "volume_down", "volume_mute", "volume_off", "volume_up",
-}
+# These Rounded entries already use solid glyphs, despite the family name.
+ROUNDED_FILLED = {"Favorite", "Lock", "LockOpen", "Mic", "Pause", "PlayArrow", "SkipNext", "SkipPrevious"}
+ENTRY_RE = re.compile(r'name = "([^"]+)",\s*pathData = "([^"]+)"')
+TASKBAR_ICONS = {"previous": "skip_previous", "play": "play_arrow", "pause": "pause", "next": "skip_next"}
 
 
-def icon_to_glyph(name: str) -> str:
-    s = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name)
-    s = re.sub(r"(?<=[A-Z])(?=[A-Z][a-z])", "_", s)
-    s = re.sub(r"(?<=[a-z])(?=[0-9])", "_", s)
-    return s.lower()
+def symbol_for(name: str, fill_override: int | None = None) -> tuple[str, str, int]:
+    style, prop = name.split(".")[-2:]
+    glyph = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", prop)
+    glyph = re.sub(r"(?<=[A-Z])(?=[A-Z][a-z])", "_", glyph)
+    glyph = re.sub(r"(?<=[a-z])(?=[0-9])", "_", glyph).lower()
+    glyph = ALIASES.get(prop, glyph)
+    family = "rounded" if style == "Rounded" else "outlined"
+    fill = int(style == "Filled" or (style == "Rounded" and prop in ROUNDED_FILLED))
+    if style == "SongStatus":
+        fill = int(prop != "Explicit")
+    if prop == "FavoriteBorder":
+        fill = 0
+    return glyph, family, fill if fill_override is None else fill_override
 
 
-def glyph_for(name: str) -> str:
-    return LEGACY_GLYPHS.get(name, icon_to_glyph(name))
+def svg_path(svg: bytes) -> str:
+    root = ET.fromstring(svg)
+    paths = root.findall("{http://www.w3.org/2000/svg}path")
+    if not paths or len(paths) != len(root) or any("transform" in node.attrib for node in (root, *paths)):
+        raise ValueError("Expected SVG paths without transforms")
+    data = " ".join(path.attrib["d"] for path in paths)
+    if root.get("viewBox") == "0 -960 960 960":
+        return data
+    # Google's auto_awesome and push_pin SVGs still use a 24-unit grid.
+    if root.get("viewBox") in (None, "0 0 24 24") and root.get("width") == root.get("height") == "24":
+        from fontTools.pens.svgPathPen import SVGPathPen
+        from fontTools.pens.transformPen import TransformPen
+        from fontTools.svgLib.path import parse_path
+
+        pen = SVGPathPen(None, ntos=lambda value: f"{value:.6f}".rstrip("0").rstrip("."))
+        parse_path(data, TransformPen(pen, (40, 0, 0, 40, 0, -960)))
+        return pen.getCommands()
+    raise ValueError(f"Unexpected SVG viewport: {root.attrib}")
 
 
-class CompactPen(BasePen):
-    def __init__(self, glyphSet):
-        super().__init__(glyphSet)
-        self.commands: list[str] = []
-        self._pos = (0.0, 0.0)
-
-    @staticmethod
-    def _num(value: float) -> str:
-        text = f"{value:.3f}".rstrip("0").rstrip(".")
-        return text if text not in ("", "-0") else "0"
-
-    def _moveTo(self, pt):
-        self.commands.append(f"M{self._num(pt[0])}{self._num(-pt[1])}")
-        self._pos = pt
-
-    def _lineTo(self, pt):
-        x, y = pt
-        px, py = self._pos
-        if x == px:
-            self.commands.append(f"V{self._num(-y)}")
-        elif y == py:
-            self.commands.append(f"H{self._num(x)}")
-        else:
-            self.commands.append(f"L{self._num(x)}{self._num(-y)}")
-        self._pos = pt
-
-    def _curveToOne(self, p1, p2, p3):
-        self.commands.append(
-            f"C{self._num(p1[0])}{self._num(-p1[1])} {self._num(p2[0])}{self._num(-p2[1])} "
-            f"{self._num(p3[0])}{self._num(-p3[1])}"
-        )
-        self._pos = p3
-
-    def _qCurveToOne(self, p1, p2):
-        self.commands.append(
-            f"Q{self._num(p1[0])}{self._num(-p1[1])} {self._num(p2[0])}{self._num(-p2[1])}"
-        )
-        self._pos = p2
-
-    def _closePath(self):
-        self.commands.append("Z")
-
-    def path(self) -> str:
-        return "".join(self.commands)
+@lru_cache(maxsize=None)
+def fetch_path(revision: str, glyph: str, family: str, fill: int) -> str:
+    filename = f"{glyph}{'_fill1' if fill else ''}_24px.svg"
+    relative = f"symbols/web/{glyph}/materialsymbols{family}/{filename}"
+    cache = Path(tempfile.gettempdir()) / "metrolist-material-symbols" / revision / relative
+    if cache.exists():
+        return svg_path(cache.read_bytes())
+    request = urllib.request.Request(
+        f"https://raw.githubusercontent.com/google/material-design-icons/{revision}/{relative}",
+        headers={"User-Agent": "metrolist-icon-generator"},
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        svg = response.read()
+    data = svg_path(svg)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_bytes(svg)
+    return data
 
 
-_font_cache: dict[tuple[str, float | None], TTFont] = {}
+def refresh(revision: str, verify: bool, styles: list[str] | None = None, fill: int | None = None) -> int:
+    sources = {ICON_DIR / filename: (ICON_DIR / filename).read_text() for filename in ICON_FILES}
+    names = [match[0] for source in sources.values() for match in ENTRY_RE.findall(source)]
+    if len(names) != len(set(names)):
+        raise ValueError("Duplicate icon names")
+    names = {name for name in names if styles is None or name.split(".")[-2].lower() in styles}
+    symbols = sorted({symbol_for(name, fill) for name in names})
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        paths = dict(zip(symbols, pool.map(lambda symbol: fetch_path(revision, *symbol), symbols)))
+    changed = 0
+    for path, source in sources.items():
+        def replace(match: re.Match[str]) -> str:
+            nonlocal changed
+            name, old = match.groups()
+            if name not in names:
+                return match[0]
+            new = paths[symbol_for(name, fill)]
+            if old != new:
+                changed += 1
+                if verify:
+                    print(f"Mismatch: {name}")
+            start, end = match.span(2)
+            return match[0][:start - match.start()] + new + match[0][end - match.start():]
+
+        updated = ENTRY_RE.sub(replace, source)
+        if not verify and source != updated:
+            path.write_text(updated)
+    print(f"{len(names)} shared icons checked; {changed} {'mismatched' if verify else 'paths refreshed'} at {revision}")
+    return int(verify and changed != 0)
 
 
-def get_font(style: str, fill: float | None, glyphs: set[str] | None = None) -> TTFont:
-    key = (style, fill)
-    if key in _font_cache:
-        return _font_cache[key]
-    FONT_DIR.mkdir(parents=True, exist_ok=True)
-    filename = STYLE_FONTS[style]
-    path = FONT_DIR / filename
-    if not path.exists():
-        url = f"{REPO}/{urllib.parse.quote(filename)}"
-        print(f"[*] Downloading {filename} ...")
-        request = urllib.request.Request(url, headers={"User-Agent": "metrolist-icon-generator"})
-        with urllib.request.urlopen(request, timeout=180) as response, open(path, "wb") as out:
-            out.write(response.read())
-    font = TTFont(path)
-    if fill:
-        from fontTools.subset import Options, Subsetter
-        from fontTools.varLib.instancer import instantiateVariableFont
-        if glyphs:
-            available = set(font.getGlyphOrder())
-            wanted = sorted(glyphs & available)
-            if wanted:
-                opt = Options()
-                opt.notdef_outline = True
-                opt.recalc_bounds = True
-                subsetter = Subsetter(options=opt)
-                subsetter.populate(glyphs=wanted)
-                subsetter.subset(font)
-        font = instantiateVariableFont(font, {"FILL": float(fill)}, inplace=True)
-    _font_cache[key] = font
-    return font
+def add_icons(revision: str, style: str, names: list[str], fill: int | None = None) -> None:
+    path = ICON_DIR / f"MetrolistIcons{style.capitalize()}.kt"
+    source = path.read_text()
+    entries = {}
+    for prop in names:
+        name = f"{style.capitalize()}.{prop}"
+        entries[name] = fetch_path(revision, *symbol_for(name, fill))
+    source = ENTRY_RE.sub(
+        lambda match: match[0].replace(match[2], entries.get(match[1], match[2])), source,
+    )
+    existing = {name for name, _ in ENTRY_RE.findall(source)}
+    for name, data in entries.items():
+        if name not in existing:
+            entry = (
+                f"    val {name.split('.')[-1]}: ImageVector by lazy {{\n"
+                "        materialSymbol(\n"
+                f'            name = "{name}",\n'
+                f'            pathData = "{data}",\n'
+                "        )\n    }\n"
+            )
+            source = source.rstrip().removesuffix("}").rstrip() + "\n\n" + entry + "}\n"
+    path.write_text(source)
 
 
-def extract_glyph(font: TTFont, glyph: str) -> str:
-    pen = CompactPen(font.getGlyphSet())
-    font.getGlyphSet()[glyph].draw(pen)
-    return pen.path()
+def refresh_taskbar(revision: str) -> None:
+    from PIL import Image
+
+    with tempfile.TemporaryDirectory(prefix="metrolist-taskbar-") as directory:
+        for filename, glyph in TASKBAR_ICONS.items():
+            solid = fetch_path(revision, glyph, "outlined", 1)
+            outline = fetch_path(revision, glyph, "outlined", 0)
+            # Keep the existing black outline, white interior and 75px canvas.
+            svg = (
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960">'
+                f'<path fill="white" d="{solid}"/><path d="{outline}"/></svg>'
+            )
+            png = Path(directory) / f"{filename}.png"
+            subprocess.run(["rsvg-convert", "-w", "75", "-h", "75", "-o", str(png)], input=svg.encode(), check=True)
+            with Image.open(png) as image:
+                image.save(ROOT / f"desktopApp/src/jvmMain/resources/{filename}.ico", sizes=[(75, 75)])
+    print("4 Windows taskbar glyphs refreshed")
 
 
-_ENTRY_RE = re.compile(
-    r"val (\w+): ImageVector by lazy \{\s+materialSymbol\(\s+name = \"[^\"]+\",\s+pathData = \"([^\"]+)\",\s+\)\s+\}",
-    re.MULTILINE
-)
-
-
-def parse_existing(path: Path) -> dict[str, str]:
-    if not path.exists():
-        return {}
-    text = path.read_text()
-    return dict(_ENTRY_RE.findall(text))
-
-
-def write_file(style: str, entries: dict[str, str]) -> None:
-    out_path = ICON_DIR / OUTPUT_FILES[style]
-    obj = OBJECT_NAMES[style]
-    lines = [
-        '@file:Suppress("ktlint:standard:max-line-length")',
-        "",
-        "package com.metrolist.shared.ui.icons",
-        "",
-        "import androidx.compose.ui.graphics.vector.ImageVector",
-        "",
-        "// Generated by scripts/generate_material_symbols.py from Google Material Symbols.",
-        f"object {obj} {{",
-    ]
-    for name, path_data in entries.items():
-        lines.append(f"    val {name}: ImageVector by lazy {{")
-        lines.append("        materialSymbol(")
-        lines.append(f'            name = "{style.capitalize()}.{name}",')
-        lines.append(f'            pathData = "{path_data}",')
-        lines.append("        )")
-        lines.append("    }")
-        lines.append("")
-    lines.append("}")
-    out_path.write_text("\n".join(lines) + "\n")
-    print(f"[*] Wrote {out_path.relative_to(ROOT)} ({len(entries)} icons)")
-
-
-def verify(styles: list[str], fill: float | None) -> int:
-    mismatches = missing = 0
-    for style in styles:
-        if style not in OUTPUT_FILES: continue
-        path = ICON_DIR / OUTPUT_FILES[style]
-        entries = parse_existing(path)
-        if not entries: continue
-        resolved = _resolve_fill(style, fill)
-        glyphs = {glyph_for(name) for name in entries}
-        font = get_font(style, resolved, glyphs)
-        for name, existing in entries.items():
-            glyph = glyph_for(name)
-            try:
-                generated = extract_glyph(font, glyph)
-            except KeyError:
-                if name not in LEGACY_GLYPHS and name not in STATIC_SVG_ICONS:
-                    missing += 1
-                continue
-            if existing != generated:
-                mismatches += 1
-        print(f"[*] {style}: {len(entries) - mismatches - missing}/{len(entries)} icons matched")
-    return mismatches + missing
-
-
-def regen(styles: list[str], fill: float | None) -> int:
-    for style in styles:
-        if style not in OUTPUT_FILES: continue
-        out_path = ICON_DIR / OUTPUT_FILES[style]
-        entries = parse_existing(out_path)
-        if not entries: continue
-        resolved = _resolve_fill(style, fill)
-        glyphs = {glyph_for(name) for name in entries}
-        font = get_font(style, resolved, glyphs)
-        new_entries = {name: extract_glyph(font, glyph_for(name)) for name in entries if glyph_for(name) in font.getGlyphOrder()}
-        # Merge missing
-        for name in entries:
-            if name not in new_entries: new_entries[name] = entries[name]
-        write_file(style, dict(sorted(new_entries.items())))
-    return 0
-
-
-def add_icons(style: str, names: list[str], fill: float | None) -> int:
-    out_path = ICON_DIR / OUTPUT_FILES[style]
-    entries = parse_existing(out_path)
-    resolved = _resolve_fill(style, fill)
-    glyphs = {glyph_for(n) for n in names}
-    font = get_font(style, resolved, glyphs)
-    for name in names:
-        glyph = glyph_for(name)
-        if glyph in font.getGlyphOrder():
-            entries[name] = extract_glyph(font, glyph)
-            print(f"[+] Added {style}.{name}")
-    write_file(style, dict(sorted(entries.items())))
-    return len(names)
-
-
-def _resolve_fill(style: str, fill: float | None) -> float | None:
-    return fill if fill is not None else DEFAULT_FILL.get(style)
-
-
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    sub = parser.add_subparsers(dest="command", required=True)
-    add = sub.add_parser("add")
-    add.add_argument("names", nargs="+")
-    add.add_argument("--style", choices=STYLE_FONTS, default="filled")
-    add.add_argument("--fill", type=float, default=None)
-    ver = sub.add_parser("verify")
-    ver.add_argument("--style", choices=STYLE_FONTS, nargs="+", default=["filled", "outlined", "rounded"])
-    ver.add_argument("--fill", type=float, default=None)
-    re = sub.add_parser("regen")
-    re.add_argument("--style", choices=STYLE_FONTS, nargs="+", default=["filled", "outlined", "rounded"])
-    re.add_argument("--fill", type=float, default=None)
+    parser.add_argument("command", choices=("regen", "verify", "add", "taskbar"))
+    parser.add_argument("names", nargs="*")
+    parser.add_argument("--style", choices=("filled", "outlined", "rounded"), nargs="+")
+    parser.add_argument("--fill", type=int, choices=(0, 1))
+    parser.add_argument("--revision", default=UPSTREAM_REVISION)
     args = parser.parse_args()
-    if args.command == "add": add_icons(args.style, args.names, args.fill)
-    elif args.command == "regen": regen(args.style, args.fill)
-    else: verify(args.style, args.fill)
+    if not re.fullmatch(r"[0-9a-f]{40}", args.revision):
+        parser.error("--revision must be a full commit SHA")
+    if args.command == "add":
+        if not args.names or any(not re.fullmatch(r"[A-Z]\w*", name) for name in args.names):
+            parser.error("add needs Kotlin icon property names")
+        styles = args.style or ["filled"]
+        if len(styles) != 1:
+            parser.error("add needs one --style")
+        add_icons(args.revision, styles[0], args.names, args.fill)
+        return 0
+    if args.command == "taskbar":
+        refresh_taskbar(args.revision)
+        return 0
+    return refresh(args.revision, verify=args.command == "verify", styles=args.style, fill=args.fill)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
