@@ -72,7 +72,7 @@ internal fun rememberPodcastSearchActions(podcast: PodcastItem): PodcastSearchAc
                 isSaving = true
                 scope.launch {
                     try {
-                        val _ = PodcastLibrary.setPodcastSaved(database, podcast, true).getOrThrow()
+                        PodcastLibrary.setPodcastSaved(database, podcast, true).getOrThrow()
                         snackbar.showSnackbar(getString(Res.string.saved_to_library))
                     } catch (cancelled: CancellationException) {
                         throw cancelled

@@ -228,7 +228,7 @@ class HttpRangeInputStreamTest {
         val readFinished = CountDownLatch(1)
         val reader =
             thread(isDaemon = true) {
-                val _ = runCatching { input.read(ByteArray(1)) }
+                runCatching { input.read(ByteArray(1)) }
                 readFinished.countDown()
             }
 

@@ -599,7 +599,7 @@ fun LoginScreen(
                 if (isTv) {
                     LaunchedEffect(tvWarningAccepted) {
                         delay(100.milliseconds)
-                        val _ = runCatching { tvWebViewFocusRequester.requestFocus() }
+                        runCatching { tvWebViewFocusRequester.requestFocus() }
                         webViewRef?.post { webViewRef?.requestFocus(View.FOCUS_DOWN) }
                     }
                 }

@@ -811,7 +811,7 @@ class ListenTogetherManager(
         ++connectionGeneration
         cleanupRoom(clearSession = false)
         _connectionState.value = ListenTogetherConnectionState.DISCONNECTED
-        val _ = runCatching { session?.cancel() }
+        runCatching { session?.cancel() }
         outgoing.close()
         managerJob.cancel()
         if (restorePlaybackSpeed) {
@@ -1402,10 +1402,9 @@ class ListenTogetherManager(
                     clearRoomRequest()
                     _connectionState.value = ListenTogetherConnectionState.ERROR
                     emitFailure(ListenTogetherText.CONNECTION_FAILED)
-                    val _ =
-                        runCatching {
-                            session?.close(CloseReason(CloseReason.Codes.PROTOCOL_ERROR, "Protobuf support required"))
-                        }
+                    runCatching {
+                        session?.close(CloseReason(CloseReason.Codes.PROTOCOL_ERROR, "Protobuf support required"))
+                    }
                 }
             }
         }

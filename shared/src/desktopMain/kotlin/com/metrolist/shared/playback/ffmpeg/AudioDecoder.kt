@@ -56,8 +56,8 @@ class AudioDecoder private constructor(
             frameGrabber.pixelFormat = AV_PIX_FMT_RGBA
             frameGrabber.start()
         } catch (error: Throwable) {
-            val _ = runCatching { frameGrabber.stop() }
-            val _ = runCatching { frameGrabber.release() }
+            runCatching { frameGrabber.stop() }
+            runCatching { frameGrabber.release() }
             throw error
         }
     }
@@ -142,7 +142,7 @@ class AudioDecoder private constructor(
         get() = (frameGrabberInputStream() as? PlaybackPositionInput)?.streamFailure
 
     fun cancelPendingReads() {
-        frameGrabberInputStream()?.takeIf { it is PlaybackPositionInput }?.let { val _ = runCatching { it.close() } }
+        frameGrabberInputStream()?.takeIf { it is PlaybackPositionInput }?.let { runCatching { it.close() } }
     }
 
     fun close() {

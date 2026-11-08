@@ -1760,7 +1760,7 @@ private fun DeviceConnectManager.State.isConnectedTo(peerId: String): Boolean =
     peers.any { it.id == peerId && it.state == DeviceConnectManager.PeerState.CONNECTED }
 
 private suspend fun release(vararg managers: DeviceConnectManager) {
-    managers.forEach { manager -> val _ = runCatching { manager.release() } }
+    managers.forEach { manager -> runCatching { manager.release() } }
 }
 
 private fun anonymousIdentity() =

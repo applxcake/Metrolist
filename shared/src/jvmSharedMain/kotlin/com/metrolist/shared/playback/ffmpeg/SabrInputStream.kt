@@ -470,11 +470,10 @@ class SabrInputStream(
             check(remaining >= 0)
             if (remaining != 0) return
             synchronized(this) {
-                val _ =
-                    cache?.let { (file, data) ->
-                        val _ = runCatching { data.close() }
-                        runCatching { file.delete() }
-                    }
+                cache?.let { (file, data) ->
+                    runCatching { data.close() }
+                    runCatching { file.delete() }
+                }
                 cache = null
             }
         }
@@ -577,10 +576,10 @@ class SabrInputStream(
             return try {
                 val data = RandomAccessFile(file, "rw")
                 // Unlink the spool where supported; release deletes it on other platforms.
-                val _ = runCatching { file.delete() }
+                runCatching { file.delete() }
                 file to data
             } catch (error: Throwable) {
-                val _ = runCatching { file.delete() }
+                runCatching { file.delete() }
                 throw error
             }
         }

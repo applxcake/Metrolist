@@ -129,7 +129,7 @@ internal class CastProxyServer(
             while (!closed) {
                 val socket = runCatching { server.accept() }.getOrNull() ?: break
                 if (!isAllowedClient(socket.inetAddress)) {
-                    val _ = runCatching { socket.close() }
+                    runCatching { socket.close() }
                     continue
                 }
                 sockets.add(socket)
@@ -315,18 +315,17 @@ internal class CastProxyServer(
     }
 
     private fun closeClient(socket: Socket) {
-        val _ = runCatching { socket.close() }
+        runCatching { socket.close() }
         sockets.remove(socket)
     }
 
     override fun close() {
         closed = true
-        val _ =
-            runCatching {
-                server.close()
-                // The JDK can defer closing the listener until the blocked accept call exits.
-                if (Thread.currentThread() !== acceptThread) acceptThread.join(ACCEPT_THREAD_JOIN_TIMEOUT_MS)
-            }
+        runCatching {
+            server.close()
+            // The JDK can defer closing the listener until the blocked accept call exits.
+            if (Thread.currentThread() !== acceptThread) acceptThread.join(ACCEPT_THREAD_JOIN_TIMEOUT_MS)
+        }
         workers.shutdownNow()
         sockets.forEach(::closeClient)
         calls.forEach(Call::cancel)

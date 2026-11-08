@@ -53,7 +53,7 @@ class HttpFailureLogTest {
                 client.get("https://example.test/failure?token=secret")
                 assertEquals(1, PlaybackEventLog.events.value.size)
 
-                val _ = runCatching { client.get("https://example.test/transport?token=secret") }
+                runCatching { client.get("https://example.test/transport?token=secret") }
                 val events = PlaybackEventLog.events.value
                 assertEquals(2, events.size)
                 assertTrue(events.all { it.kind == PlaybackEventKind.NETWORK })
@@ -73,7 +73,7 @@ class HttpFailureLogTest {
                     install(HttpFailureLog)
                 }
             try {
-                val _ = runCatching { client.get("https://example.test/cancel") }
+                runCatching { client.get("https://example.test/cancel") }
                 assertTrue(PlaybackEventLog.events.value.isEmpty())
             } finally {
                 client.close()
@@ -96,7 +96,7 @@ class HttpFailureLogTest {
                     install(HttpFailureLog)
                 }
             try {
-                val _ = runCatching { client.get("https://example.test/path?token=secret") }
+                runCatching { client.get("https://example.test/path?token=secret") }
                 val events = PlaybackEventLog.events.value
                 assertEquals(1, events.size)
                 assertTrue(events.single().message.contains("request timed out"))

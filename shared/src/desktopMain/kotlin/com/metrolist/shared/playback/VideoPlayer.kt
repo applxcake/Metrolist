@@ -470,7 +470,7 @@ actual class VideoPlayer actual constructor(
             val currentLoadJobId =
                 synchronized(lifecycleLock) {
                     if (disposed) {
-                        val _ = runCatching { source?.close() }
+                        runCatching { source?.close() }
                         return false
                     }
                     retirement = closeAsync()
@@ -575,7 +575,7 @@ actual class VideoPlayer actual constructor(
                 }
                 false
             } finally {
-                val _ = runCatching { preparedGrabber?.release() }
+                runCatching { preparedGrabber?.release() }
             }
         }
 
@@ -862,7 +862,7 @@ actual class VideoPlayer actual constructor(
             cleanupScope
                 .launch {
                     previousTeardown?.join()
-                    val _ = runCatching { activeSource?.close() }
+                    runCatching { activeSource?.close() }
                     var interrupted = false
                     while (activeDecodeThread?.isAlive == true) {
                         try {
@@ -872,7 +872,7 @@ actual class VideoPlayer actual constructor(
                         }
                     }
                     // A decoder or an in-progress draw may still own these pixels until the join completes.
-                    val _ = runCatching { activeGrabber?.release() }
+                    runCatching { activeGrabber?.release() }
                     frameHolders.forEach { it.reset() }
                     nextFrameHolderIndex = 0
                     cachedW = 0

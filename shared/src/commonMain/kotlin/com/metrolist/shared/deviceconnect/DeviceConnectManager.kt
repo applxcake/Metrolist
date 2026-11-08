@@ -519,7 +519,7 @@ class DeviceConnectManager
                     }.exceptionOrNull()
                 closeMatchingSessions()
                 if (finalDeleteFailure != null) {
-                    val _ = runCatching { refreshPairedDevices() }
+                    runCatching { refreshPairedDevices() }
                     logError(
                         "Could not revoke local Device Connect grant for $deviceId: ${finalDeleteFailure.message}",
                         finalDeleteFailure,
@@ -577,7 +577,7 @@ class DeviceConnectManager
                         onChannel = { channel -> handleIncomingChannel(channel) },
                     )
                 } catch (e: Exception) {
-                    val _ = runCatching { srv.stop() }
+                    runCatching { srv.stop() }
                     logError("Server error: ${e.message}", e)
                     return -1
                 }
@@ -2327,7 +2327,7 @@ class DeviceConnectManager
             }
 
             private suspend fun rejectAndClose(reason: String) {
-                val _ = runCatching { sendEncrypted(DcMessageTypes.AUTH_RESULT, AuthResultPayload(false, reason)) }
+                runCatching { sendEncrypted(DcMessageTypes.AUTH_RESULT, AuthResultPayload(false, reason)) }
                 clearPairingRequest()
                 close()
             }
@@ -2359,7 +2359,7 @@ class DeviceConnectManager
                         channel.close()
                     } catch (_: Exception) {
                         collectJob?.cancel()
-                        val _ = runCatching { channel.close() }
+                        runCatching { channel.close() }
                     }
                 }
             }

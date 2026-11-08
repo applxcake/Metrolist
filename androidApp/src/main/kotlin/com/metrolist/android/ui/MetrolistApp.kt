@@ -413,7 +413,7 @@ fun MetrolistApp(
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            val _ = runCatching { UploadNotificationState.refreshOnAppOpen(GlobalYouTubeRepository.instance) }
+            runCatching { UploadNotificationState.refreshOnAppOpen(GlobalYouTubeRepository.instance) }
         }
     }
 
@@ -750,7 +750,7 @@ fun MetrolistApp(
         LaunchedEffect(usesDirectionalNavigation, useNavigationRail, shouldShowNavigationBar) {
             if (usesDirectionalNavigation && useNavigationRail && shouldShowNavigationBar) {
                 withFrameNanos { }
-                val _ = runCatching { selectedRailFocusRequester.requestFocus() }
+                runCatching { selectedRailFocusRequester.requestFocus() }
             }
         }
 
@@ -1789,7 +1789,7 @@ fun MetrolistApp(
                                     if (usesDirectionalNavigation) {
                                         coroutineScope.launch {
                                             delay(250.milliseconds)
-                                            val _ = runCatching { miniPlayerFocusRequester.requestFocus() }
+                                            runCatching { miniPlayerFocusRequester.requestFocus() }
                                         }
                                     }
                                 },

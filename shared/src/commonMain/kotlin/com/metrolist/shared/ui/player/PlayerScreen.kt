@@ -689,7 +689,7 @@ fun PlayerScreen(
 
     LaunchedEffect(bottomSheetState.isExpanded, requestPlayPauseFocus, currentSong?.id, controlsVisible) {
         if (bottomSheetState.isExpanded && requestPlayPauseFocus && controlsVisible) {
-            val _ = runCatching { playPauseFocusRequester.requestFocus() }
+            runCatching { playPauseFocusRequester.requestFocus() }
             onPlayPauseFocusRequested()
         }
     }

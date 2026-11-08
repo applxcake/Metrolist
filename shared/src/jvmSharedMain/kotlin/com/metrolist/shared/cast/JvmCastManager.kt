@@ -368,8 +368,8 @@ class JvmCastManager(
         session = null
         proxy = null
         thread(name = "cast-close", isDaemon = true) {
-            val _ = runCatching { oldSession?.close() }
-            val _ = runCatching { oldProxy?.close() }
+            runCatching { oldSession?.close() }
+            runCatching { oldProxy?.close() }
         }
         mdnsDiscovery?.close()
         _state.value = CastState()
@@ -460,10 +460,10 @@ class JvmCastManager(
             closeResources = {
                 withContext(NonCancellable + Dispatchers.IO) {
                     if (oldSession != null && stopRemote) {
-                        val _ = runCatching { oldSession.stop() }
+                        runCatching { oldSession.stop() }
                     }
-                    val _ = runCatching { oldSession?.close() }
-                    val _ = runCatching { oldProxy?.close() }
+                    runCatching { oldSession?.close() }
+                    runCatching { oldProxy?.close() }
                 }
             },
             publish = { _state.value = it },
