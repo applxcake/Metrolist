@@ -83,6 +83,51 @@ class AndroidBatchSettingsTest {
     }
 
     @Test
+    fun migratedLikedSongsStayOutOfOrdinaryPreferenceCommits() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val store = PreferenceDataStoreFactory.create(scope = scope) { temporary.root.resolve("settings.preferences_pb") }
+        val catalog = "[" + " ".repeat(100_000) + "]"
+        val likedSongsKey = stringPreferencesKey("likedSongsJson")
+        runBlocking { store.updateData { it.toMutablePreferences().apply { this[likedSongsKey] = catalog } } }
+        val writes = mutableListOf<Preferences>()
+        val counted =
+            object : DataStore<Preferences> by store {
+                override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                    store.updateData {
+                        transform(it).also(writes::add)
+                    }
+            }
+        try {
+            val context = RuntimeEnvironment.getApplication()
+            val backing = AndroidFileSettings(context, AndroidBatchSettings(counted))
+            val settings = Settings(backing)
+            settings.flush()
+            assertEquals(catalog, settings.likedSongsJson)
+            assertFalse(runBlocking { store.data.first() }.contains(likedSongsKey))
+            writes.clear()
+
+            repeat(3) { index ->
+                settings.equalizerProfilesJson = "profile-$index"
+                settings.flush()
+            }
+
+            assertEquals(3, writes.size)
+            assertTrue(writes.all { !it.contains(likedSongsKey) })
+            assertTrue(temporary.root.resolve("settings.preferences_pb").length() < catalog.length)
+            val snapshot = settings.exportBackupSettings()
+            assertEquals(catalog, snapshot.entries.single { it.key == "likedSongsJson" }.value)
+            settings.likedSongsJson = "[]"
+            settings.flush()
+            settings.importBackupSettings(snapshot)
+            assertEquals(catalog, settings.likedSongsJson)
+            assertEquals(catalog, Settings(AndroidFileSettings(context, AndroidBatchSettings(counted))).likedSongsJson)
+            assertFalse(runBlocking { store.data.first() }.contains(likedSongsKey))
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun wrappedImportAndRollbackEachCommitPreferencesOnce() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val store = PreferenceDataStoreFactory.create(scope = scope) { temporary.root.resolve("settings.preferences_pb") }
