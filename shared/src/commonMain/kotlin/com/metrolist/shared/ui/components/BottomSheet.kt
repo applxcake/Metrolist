@@ -260,22 +260,19 @@ fun BottomSheet(
                             .toPx()
                             .coerceAtLeast(0f)
                     translationY = y
+                    // The sheet is full height; clipping to the collapsed header keeps it off the navigation bar.
                     shape =
-                        if (playerMotion) {
-                            RectangleShape
-                        } else {
-                            BottomSheetClipShape(
-                                progress = state.progress,
-                                cornerRadius =
-                                    if (state.isSettledExpanded) {
-                                        0f
-                                    } else {
-                                        16.dp.toPx() *
-                                            uiEnhanced(1f, 1f - state.progress.coerceIn(0f, 1f))
-                                    },
-                                collapsedHeaderHeightPx = collapsedHeaderHeight.toPx(),
-                            )
-                        }
+                        BottomSheetClipShape(
+                            progress = state.progress,
+                            cornerRadius =
+                                if (playerMotion || state.isSettledExpanded) {
+                                    0f
+                                } else {
+                                    16.dp.toPx() *
+                                        uiEnhanced(1f, 1f - state.progress.coerceIn(0f, 1f))
+                                },
+                            collapsedHeaderHeightPx = collapsedHeaderHeight.toPx(),
+                        )
                     clip = true
                 }.then(if (state.isCollapsed && !isDraggableWhenCollapsed) Modifier else dragGestureModifier)
                 .onPreviewKeyEvent { playerMotion && !state.acceptsPlayerActions },
