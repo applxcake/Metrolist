@@ -637,6 +637,9 @@ object PlayerState {
         }
 
     suspend fun release() {
+        runCatching { finalizeHistory(close = true) }.exceptionOrNull()?.let {
+            Logger.e("PlayerState", "Failed to record final listening session", it)
+        }
         runCatching { flushPlaybackState() }.exceptionOrNull()?.let {
             Logger.e("PlayerState", "Failed to persist final playback state", it)
         }
@@ -1726,9 +1729,7 @@ object PlayerState {
             player.currentSong.collectLatest { song ->
                 coroutineScope {
                     val previousSongId = history.currentSongId
-                    val previousSong = history.currentSong ?: currentTrack
                     val previousTrack = currentTrack
-                    val previousSongPlayTime = history.elapsedMs()
 
                     updateCurrentTrack(song, startArtworkFetch = true)
                     DiscordRpcState.updateDiscordRpc()
@@ -1782,9 +1783,7 @@ object PlayerState {
                     if (song != null) {
                         maybePrefetchRecommendationsForCurrentQueue(song)
                         // Sync previous song to YouTube if it was played long enough
-                        if (previousSongId != null && previousSongId != song.id && previousSongPlayTime != null) {
-                            recordPreviousSong(previousSong, previousSongPlayTime)
-                        }
+                        if (previousSongId != song.id) finalizeHistory(nextSong = song)
                         DiscordRpcState.onTrackChanged(song, scope)
                         if (previousSongId != song.id || previousTrack?.id != song.id || LyricsState.currentLyricsSongId != song.id) {
                             if (LyricsState.currentLyricsSongId != song.id) {
@@ -1812,17 +1811,10 @@ object PlayerState {
                             }
                         }
                         refreshHistory()
-                        if (previousSongId != song.id) {
-                            resetPlaybackTimeTracking(song)
-                        } else {
-                            history.updateMetadata(song)
-                        }
+                        if (previousSongId == song.id) history.updateMetadata(song)
                     } else {
                         // Sync previous song when playback stops
-                        if (previousSongId != null && previousSongPlayTime != null) {
-                            recordPreviousSong(previousSong, previousSongPlayTime)
-                        }
-                        history.reset(null, null)
+                        finalizeHistory()
                         LyricsState.clearLyrics()
                         DiscordRpcState.onTrackChanged(null, scope)
                     }
@@ -3075,8 +3067,7 @@ object PlayerState {
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
                         withContext(Dispatchers.IO) { player.play(replaySong, resource, startPaused = !startPlaying) }
                         onTrackPlaybackStarted(replaySong, resource, generation)
-                        val completedListen = history.restart(replaySong, player.isPlaying.value)
-                        completedListen?.let { (completedSong, elapsed) -> recordPreviousSong(completedSong, elapsed) }
+                        finalizeHistory(nextSong = replaySong)
                         scrobbleManager.onPlaybackInstanceStart(replaySong)
                         return@launch
                     }
@@ -3889,16 +3880,17 @@ object PlayerState {
     private fun automaticCachingEnabled(): Boolean =
         Settings.shared.songCacheEnabled && Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.AUTOMATIC_ID
 
-    private suspend fun recordPreviousSong(
-        song: SongItem?,
-        playTimeMs: Long,
+    private suspend fun finalizeHistory(
+        nextSong: SongItem? = null,
+        close: Boolean = false,
     ) {
-        history.recordPreviousSong(
-            song,
-            playTimeMs,
-            externalReportingEnabled,
-            (Settings.shared.historyDuration * 1000).toLong(),
-            Settings.shared.pauseListenHistory,
+        history.finalizeSession(
+            nextSong = nextSong,
+            isPlaying = nextSong != null && player.isPlaying.value,
+            reportingEnabled = externalReportingEnabled,
+            minDurationMs = (Settings.shared.historyDuration * 1000).toLong(),
+            pauseHistory = Settings.shared.pauseListenHistory,
+            close = close,
         )
     }
 

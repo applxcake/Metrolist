@@ -2,12 +2,63 @@ package com.metrolist.desktop.state
 
 import com.metrolist.desktop.state.playback.DesktopPlaybackHistory
 import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class DesktopPlaybackHistoryTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun releaseWaitsForAnInFlightRecordAndConsumesPausedSessionOnce() =
+        runTest {
+            var now = 0L
+            val recording = CompletableDeferred<Unit>()
+            val finish = CompletableDeferred<Unit>()
+            val records = mutableListOf<Pair<SongItem, Long>>()
+            val history =
+                DesktopPlaybackHistory({ now }, { song, time ->
+                    recording.complete(Unit)
+                    finish.await()
+                    records += song to time
+                })
+            history.restart(song, true)
+            now = 40_000L
+            history.onPlayingChanged(false)
+            now = 100_000L
+            val transition = launch { history.finalizeSession(reportingEnabled = true, minDurationMs = 30_000L, pauseHistory = false) }
+            recording.await()
+            val release =
+                launch { history.finalizeSession(reportingEnabled = true, minDurationMs = 30_000L, pauseHistory = false, close = true) }
+            runCurrent()
+            assertFalse(release.isCompleted)
+            finish.complete(Unit)
+            transition.join()
+            release.join()
+            history.finalizeSession(reportingEnabled = true, minDurationMs = 30_000L, pauseHistory = false, close = true)
+            assertEquals(listOf(song to 40_000L), records)
+            assertNull(history.elapsedMs())
+        }
+
+    @Test
+    fun releaseHonorsPrivacyAndQualificationGates() =
+        runTest {
+            for ((enabled, paused, threshold) in listOf(Triple(false, false, 0L), Triple(true, true, 0L), Triple(true, false, 60_000L))) {
+                var now = 0L
+                val history = DesktopPlaybackHistory({ now }, { _, _ -> error("must not record") })
+                history.restart(song, true)
+                now = 40_000L
+                history.finalizeSession(reportingEnabled = enabled, minDurationMs = threshold, pauseHistory = paused, close = true)
+                assertNull(history.elapsedMs())
+            }
+        }
+
     @Test
     fun metadataUpdatesPreserveListeningAndRepeatCreatesSeparateCompletedSessions() =
         runBlocking {
