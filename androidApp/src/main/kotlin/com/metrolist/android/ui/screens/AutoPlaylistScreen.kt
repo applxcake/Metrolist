@@ -313,7 +313,7 @@ fun AutoPlaylistScreen(
     val downloadFilterState by downloadFilter.state.collectAsState()
     LaunchedEffect(currentType) { downloadFilter.select(null) }
     LaunchedEffect(downloadFilterState) { selection.exit() }
-    var showSelectedRemovalConfirmation by remember { mutableStateOf(false) }
+    var pendingRemovalIds by remember(currentType) { mutableStateOf<Set<String>?>(null) }
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
     val downloadedSongIds by remember(
         database,
@@ -613,7 +613,7 @@ fun AutoPlaylistScreen(
                     }
 
                     currentType == "downloaded" || currentType == "cached" -> {
-                        { showSelectedRemovalConfirmation = true }
+                        { pendingRemovalIds = selectedSongs.mapTo(mutableSetOf()) { it.id } }
                     }
 
                     else -> {
@@ -1021,18 +1021,19 @@ fun AutoPlaylistScreen(
         )
     }
 
-    PopupVisibility(visible = showSelectedRemovalConfirmation) {
+    PopupContent(pendingRemovalIds) { removalIds ->
         AlertDialog(
-            onDismissRequest = { showSelectedRemovalConfirmation = false },
+            onDismissRequest = { pendingRemovalIds = null },
             title = {
-                Text(pluralStringResource(Res.plurals.stored_remove_selected_title, selection.count, selection.count))
+                val count = removalIds.size
+                Text(pluralStringResource(Res.plurals.stored_remove_selected_title, count, count))
             },
             text = { Text(stringResource(Res.string.stored_remove_selected_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val ids = selection.selectedIds
-                        showSelectedRemovalConfirmation = false
+                        val ids = removalIds
+                        pendingRemovalIds = null
                         scope.launch {
                             val failed =
                                 ids.filterNot { id ->
@@ -1051,7 +1052,7 @@ fun AutoPlaylistScreen(
             },
             dismissButton = {
                 TextButton(
-                    onClick = { showSelectedRemovalConfirmation = false },
+                    onClick = { pendingRemovalIds = null },
                     shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.cancel)) }
             },
