@@ -108,6 +108,7 @@ internal fun DesktopSpotifyImportFlow(
     var destinationName by remember { mutableStateOf("") }
     var destination by remember { mutableStateOf<Destination>(Destination.NewSynced) }
     var operationJob by remember { mutableStateOf<Job?>(null) }
+    var authenticationFailed by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(spotifyManager) {
@@ -118,6 +119,8 @@ internal fun DesktopSpotifyImportFlow(
     }
 
     fun authenticate(cookie: String) {
+        if (operationJob?.isActive == true) return
+        authenticationFailed = false
         operationJob =
             scope.launch {
                 val statusId =
@@ -149,6 +152,7 @@ internal fun DesktopSpotifyImportFlow(
                     stage = SpotifyImportStage.PICKER
                 } catch (_: CancellationException) {
                     PlaylistImportStatusManager.cancel(statusId)
+                    authenticationFailed = true
                     stage = SpotifyImportStage.LOGIN
                 } catch (error: Exception) {
                     logger.warning("Spotify authentication failed: ${error.message}")
@@ -157,6 +161,7 @@ internal fun DesktopSpotifyImportFlow(
                         ImportProgressState.Failed(error.message ?: signInFailed),
                     )
                     stage = SpotifyImportStage.LOGIN
+                    authenticationFailed = true
                     errorMessage = error.message ?: signInFailed
                 } finally {
                     operationJob = null
@@ -257,6 +262,8 @@ internal fun DesktopSpotifyImportFlow(
     when (stage) {
         SpotifyImportStage.LOGIN -> {
             SpotifyLoginDialog(
+                isAuthenticating = operationJob != null,
+                authenticationFailed = authenticationFailed,
                 onDismissRequest = onDismissRequest,
                 onSessionCookie = ::authenticate,
             )
