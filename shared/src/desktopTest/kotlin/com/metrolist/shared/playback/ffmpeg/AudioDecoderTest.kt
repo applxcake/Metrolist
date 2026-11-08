@@ -6,12 +6,58 @@ import java.net.InetSocketAddress
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.sqrt
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AudioDecoderTest {
+    @Test(timeout = 30_000)
+    fun releaseWaitsForTheGrabbedFrameConsumer() {
+        val grabbed = CountDownLatch(1)
+        val finishCopy = CountDownLatch(1)
+        val releaseStarted = CountDownLatch(1)
+        val released = CountDownLatch(1)
+        val pcm = AtomicReference<ByteArray?>()
+        val failure = AtomicReference<Throwable?>()
+        lateinit var decoder: AudioDecoder
+        decoder =
+            AudioDecoder(javaClass.getResourceAsStream("/ffmpeg/opus-251.webm")!!, 0) { samples ->
+                grabbed.countDown()
+                check(finishCopy.await(5, TimeUnit.SECONDS))
+                check(decoder.frameGrabber.started)
+                copyPcmSamples(samples)
+            }
+        val reader =
+            thread {
+                runCatching { pcm.set(decoder.readPCMFrame()) }.onFailure(failure::set)
+            }
+        var closer: Thread? = null
+        try {
+            assertTrue(grabbed.await(5, TimeUnit.SECONDS))
+            closer =
+                thread {
+                    releaseStarted.countDown()
+                    decoder.close()
+                    released.countDown()
+                }
+            assertTrue(releaseStarted.await(5, TimeUnit.SECONDS))
+            assertFalse(released.await(100, TimeUnit.MILLISECONDS))
+        } finally {
+            finishCopy.countDown()
+            reader.join(5_000)
+            closer?.join(5_000) ?: decoder.close()
+        }
+        assertEquals(null, failure.get())
+        assertTrue(pcm.get()!!.isNotEmpty())
+        assertEquals(0L, released.count)
+    }
+
     @Test(timeout = 30_000)
     fun decodesYoutubeAudioContainersThroughStreamInput() {
         for ((name, sampleRate) in listOf("opus-251.webm" to 48_000, "aac-140.m4a" to 44_100)) {

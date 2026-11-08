@@ -3,6 +3,7 @@ package com.metrolist.shared.playback.ffmpeg
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_RGBA
 import org.bytedeco.ffmpeg.global.avutil.AV_SAMPLE_FMT_S16
 import java.io.InputStream
+import java.nio.Buffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.ShortBuffer
@@ -10,6 +11,7 @@ import java.nio.ShortBuffer
 class AudioDecoder private constructor(
     val frameGrabber: FFmpegFrameGrabber,
     internal val inputStream: InputStream? = null,
+    private val copySamples: (Buffer?) -> ByteArray? = ::copyPcmSamples,
 ) {
     var wantVideo: Boolean = false
         set(value) {
@@ -47,7 +49,8 @@ class AudioDecoder private constructor(
     internal constructor(
         inputStream: InputStream,
         maximumSize: Int,
-    ) : this(FFmpegFrameGrabber(inputStream, maximumSize), inputStream)
+        copySamples: (Buffer?) -> ByteArray? = ::copyPcmSamples,
+    ) : this(FFmpegFrameGrabber(inputStream, maximumSize), inputStream, copySamples)
 
     init {
         try {
@@ -75,42 +78,28 @@ class AudioDecoder private constructor(
 
     fun readFrame(videoEnabled: Boolean): Frame? = frameGrabber.grabFrame(true, videoEnabled, true, false, false)
 
-    fun readPCMFrame(videoListener: ((Frame) -> Unit)? = null): ByteArray? {
-        while (true) {
-            val frame = readFrame(videoListener != null) ?: return null
-            if (frame.image != null) {
-                videoFrameCount++
-                videoListener?.invoke(frame)
-            }
-
-            val samples = frame.samples ?: continue
-            if (samples.isEmpty()) continue
-
-            val ptsMs = (frame.timestamp / 1000L).takeIf { it > 0L }
-            if (ptsMs != null) {
-                lastDecodedPtsMs = ptsMs
-            }
-
-            return when (val buffer = samples[0]) {
-                is ShortBuffer -> {
-                    val byteArray = ByteArray(buffer.remaining() * 2)
-                    val resultByteBuffer = ByteBuffer.wrap(byteArray).order(ByteOrder.LITTLE_ENDIAN)
-                    resultByteBuffer.asShortBuffer().put(buffer)
-                    byteArray
+    fun readPCMFrame(videoListener: ((Frame) -> Unit)? = null): ByteArray? =
+        synchronized(frameGrabber) {
+            // FFmpeg owns frame buffers until the next grab or release, including during prebuffering.
+            while (true) {
+                val frame = readFrame(videoListener != null) ?: return null
+                if (frame.image != null) {
+                    videoFrameCount++
+                    videoListener?.invoke(frame)
                 }
 
-                is ByteBuffer -> {
-                    val byteArray = ByteArray(buffer.remaining())
-                    buffer.get(byteArray)
-                    byteArray
+                val samples = frame.samples ?: continue
+                if (samples.isEmpty()) continue
+
+                val ptsMs = (frame.timestamp / 1000L).takeIf { it > 0L }
+                if (ptsMs != null) {
+                    lastDecodedPtsMs = ptsMs
                 }
 
-                else -> {
-                    null
-                }
+                return copySamples(samples[0])
             }
+            null
         }
-    }
 
     fun seekTo(
         position: Long,
@@ -155,3 +144,23 @@ class AudioDecoder private constructor(
 
     private fun frameGrabberInputStream(): InputStream? = frameGrabber.mediaInputStream
 }
+
+internal fun copyPcmSamples(buffer: Buffer?): ByteArray? =
+    when (buffer) {
+        is ShortBuffer -> {
+            val byteArray = ByteArray(buffer.remaining() * 2)
+            val resultByteBuffer = ByteBuffer.wrap(byteArray).order(ByteOrder.LITTLE_ENDIAN)
+            resultByteBuffer.asShortBuffer().put(buffer)
+            byteArray
+        }
+
+        is ByteBuffer -> {
+            val byteArray = ByteArray(buffer.remaining())
+            buffer.get(byteArray)
+            byteArray
+        }
+
+        else -> {
+            null
+        }
+    }
