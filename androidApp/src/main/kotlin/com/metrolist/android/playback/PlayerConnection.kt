@@ -924,25 +924,6 @@ class PlayerConnection(
         )
     }
 
-    private fun playQueueInternal(
-        songs: List<SongItem>,
-        startIndex: Int,
-        queueTitle: String?,
-        finite: Boolean,
-        shuffleModeEnabled: Boolean? = null,
-    ) {
-        if (deferUntilConnected { playQueueInternal(songs, startIndex, queueTitle, finite, shuffleModeEnabled) }) return
-        cancelPlaylistRequest()
-        musicService?.playQueue(
-            songs,
-            startIndex,
-            queueTitle = queueTitle,
-            finite = finite,
-            fromRemote = true,
-            shuffleModeEnabled = shuffleModeEnabled,
-        )
-    }
-
     override fun togglePlayPause() {
         if (deferUntilConnected { togglePlayPause() }) return
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
@@ -1515,12 +1496,14 @@ class PlayerConnection(
 
     fun playbackInstanceId(): Long? = musicService?.player?.currentPlaybackInstanceId?.takeIf { it > 0L }
 
-    fun playQueueFromRemote(
+    suspend fun playQueueFromRemote(
         songs: List<SongItem>,
         startIndex: Int,
         title: String?,
-    ) {
-        playQueueInternal(songs, startIndex, title, finite = true)
+    ): Boolean {
+        awaitConnected()
+        cancelPlaylistRequest()
+        return musicService?.playQueueFromRemote(songs, startIndex, title) == true
     }
 
     fun setQueueTitleFromRemote(title: String?) {

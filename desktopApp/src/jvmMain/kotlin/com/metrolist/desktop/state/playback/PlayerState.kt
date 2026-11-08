@@ -2865,29 +2865,32 @@ object PlayerState {
         if (!shouldCommit()) return false
         val generation = withContext(Dispatchers.Main) { beginPlaybackTransition(allowAutomaticCache = false) }
 
-        fun isCurrent(): Boolean = shouldCommit() && isCurrentPlaybackTransition(generation)
+        val loadContext = currentCoroutineContext()
+
+        fun isCurrent(): Boolean = loadContext.isActive && shouldCommit() && isCurrentPlaybackTransition(generation)
         return withTrackedPlaybackTransition(generation) {
-            val playableTrack =
+            val stagedQueue =
                 withContext(Dispatchers.Main) {
                     if (!isCurrent()) return@withContext null
-                    // Set up queue if list is provided (like Android app)
-                    if (!list.isNullOrEmpty()) {
-                        val queueIndex = startIndex ?: list.indexOfPlaylistOccurrence(track).takeIf { it >= 0 } ?: 0
-                        replaceQueue(list, queueIndex)
-                        Logger.i("PlayerState", "Set up queue with ${list.size} songs, starting at index $queueIndex (suspend)")
-                        queue
-                            .currentItem()
-                            ?.takeIf { current -> !isSongBlocked(current) && list.any { it.id == current.id } }
-                    } else if (list == null) {
-                        if (isSongBlocked(track)) return@withContext null
-                        // Playing a single song - set up a queue with just that song
-                        replaceQueue(listOf(track), 0)
-                        Logger.i("PlayerState", "Set up single-song queue (suspend)")
-                        queue.currentItem()?.takeIf { !isSongBlocked(it) }
-                    } else {
-                        track.takeIf { !isSongBlocked(it) }
+                    val songs = list ?: listOf(track)
+                    if (songs.isEmpty()) return@withContext null
+                    val index = startIndex ?: songs.indexOfPlaylistOccurrence(track).takeIf { it >= 0 } ?: 0
+                    val selected = songs.getOrNull(index)
+                    val blocked = BlockedContent.snapshot()
+                    val playable = BlockedContent.filterPlayableSongs(songs, blocked)
+                    val adjustedIndex =
+                        if (selected != null && !selected.isUnavailable && !blocked.isBlocked(selected)) {
+                            songs.take(index).count { !it.isUnavailable && !blocked.isBlocked(it) }
+                        } else {
+                            index.coerceIn(0, playable.lastIndex.coerceAtLeast(0))
+                        }
+                    MusicQueue().apply { setQueue(playable, adjustedIndex) }.also {
+                        if (it.currentItem() != null) player.pause()
                     }
-                } ?: return@withTrackedPlaybackTransition false
+                }
+            val playableTrack =
+                if (list?.isEmpty() == true) track.takeIf { !isSongBlocked(it) } else stagedQueue?.currentItem()
+            if (playableTrack == null) return@withTrackedPlaybackTransition false
 
             val forcedClientId = forcedPlaybackClientId()
             val localResource =
@@ -2906,25 +2909,36 @@ object PlayerState {
             val pendingTransitionId =
                 withContext(Dispatchers.Main) {
                     if (!isCurrent()) return@withContext null
-                    val pendingTransitionId = player.beginPendingPlayback(playableTrack)
-                    if (currentTrack?.id != playableTrack.id || history.currentSongId != playableTrack.id) {
-                        LyricsState.clearLyrics()
-                        val shouldFetchLyrics =
-                            UiState.showLyricsDrawer ||
-                                (UiState.showVideoFullscreen && UiState.showVideoFullscreenLyrics) ||
-                                isSubtitleActive
-                        if (shouldFetchLyrics) {
-                            LyricsState.fetchLyrics(playableTrack)
+                    val pendingTransitionId = if (stagedQueue == null) player.beginPendingPlayback(playableTrack) else null
+                    if (pendingTransitionId != null) {
+                        if (currentTrack?.id != playableTrack.id || history.currentSongId != playableTrack.id) {
+                            LyricsState.clearLyrics()
+                            val shouldFetchLyrics =
+                                UiState.showLyricsDrawer ||
+                                    (UiState.showVideoFullscreen && UiState.showVideoFullscreenLyrics) ||
+                                    isSubtitleActive
+                            if (shouldFetchLyrics) LyricsState.fetchLyrics(playableTrack)
                         }
+                        updateCurrentTrack(playableTrack, startArtworkFetch = true)
+                        markVideoUnavailable()
                     }
-                    updateCurrentTrack(playableTrack, startArtworkFetch = true)
-                    markVideoUnavailable()
                     video.setResolving(true)
                     pendingTransitionId
-                } ?: return@withTrackedPlaybackTransition false
+                }
+            if (!isCurrent()) return@withTrackedPlaybackTransition false
+
+            suspend fun prepareTrack(
+                song: SongItem,
+                resource: PlaybackResource,
+            ): Boolean =
+                if (pendingTransitionId != null) {
+                    player.playPending(song, resource, pendingTransitionId, startPaused, ::isCurrent)
+                } else {
+                    player.prepareAndPlay(song, resource, resumePlayback = !startPaused, shouldCommit = ::isCurrent)
+                }
             if (localResource != null) {
                 if (!isCurrent()) return@withTrackedPlaybackTransition false
-                if (!player.playPending(playableTrack, localResource, pendingTransitionId, startPaused, ::isCurrent)) {
+                if (!prepareTrack(playableTrack, localResource)) {
                     withContext(Dispatchers.Main) {
                         if (isCurrent()) video.setResolving(false)
                     }
@@ -2934,7 +2948,7 @@ object PlayerState {
                 Logger.i("PlayerState", "Started local playback (suspend)")
             } else if (cachedResource != null) {
                 if (!isCurrent()) return@withTrackedPlaybackTransition false
-                if (!player.playPending(playableTrack, cachedResource, pendingTransitionId, startPaused, ::isCurrent)) {
+                if (!prepareTrack(playableTrack, cachedResource)) {
                     withContext(Dispatchers.Main) {
                         if (isCurrent()) video.setResolving(false)
                     }
@@ -2948,15 +2962,12 @@ object PlayerState {
                     val liveTrack =
                         if (resource.isLive && !playableTrack.isLive) {
                             val updated = playableTrack.copy(musicVideoType = MUSIC_VIDEO_TYPE_LIVE)
-                            queue.replaceCurrent(updated)
-                            withContext(Dispatchers.Main) {
-                                updateCurrentTrack(updated, startArtworkFetch = false)
-                            }
+                            (stagedQueue ?: queue).replaceCurrent(updated)
                             updated
                         } else {
                             playableTrack
                         }
-                    if (!player.playPending(liveTrack, resource, pendingTransitionId, startPaused, ::isCurrent)) {
+                    if (!prepareTrack(liveTrack, resource)) {
                         withContext(Dispatchers.Main) {
                             if (isCurrent()) video.setResolving(false)
                         }
@@ -2994,7 +3005,11 @@ object PlayerState {
                 delay(50.milliseconds)
                 waited += 50
             }
-            isCurrent() && currentTrack?.id == playableTrack.id
+            withContext(Dispatchers.Main) {
+                if (!isCurrent() || currentTrack?.id != playableTrack.id) return@withContext false
+                if (stagedQueue != null) replaceQueue(stagedQueue.items.value, stagedQueue.currentIndex.value)
+                true
+            }
         }
     }
 

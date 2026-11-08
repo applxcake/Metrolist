@@ -1413,7 +1413,10 @@ class MusicService :
         }
     }
 
-    private suspend fun playQueueRequest(request: QueuePlaybackRequest) {
+    private suspend fun playQueueRequest(
+        request: QueuePlaybackRequest,
+        stagedShouldCommit: (() -> Boolean)? = null,
+    ): Boolean {
         playbackBenchmark.cancel()
         (media3Player as? MediaSessionPlayer)?.setTerminalError(null)
         transitions.cancelAndroidCrossfade()
@@ -1421,8 +1424,28 @@ class MusicService :
         val remoteState = castManager.state.value.takeIf { it.isConnected }
         videoMode.clearVideoMode(resetViewerPreference = false)
         val sessionId = queueCoordinator.queueSessionId
+
+        fun isCurrentRequest(
+            queueSongId: String = request.song.id,
+            expectedWantVideo: Boolean? = null,
+        ): Boolean =
+            if (stagedShouldCommit == null) {
+                isCurrentQueueRequest(sessionId, request, queueSongId, expectedWantVideo)
+            } else {
+                stagedShouldCommit() &&
+                    (
+                        expectedWantVideo == null ||
+                            isQueuePlaybackModeCurrent(
+                                song = request.song,
+                                requestedWantVideo = expectedWantVideo,
+                                currentVideoViewerVisible = Settings.shared.videoViewerVisible,
+                                videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
+                            )
+                    )
+            }
         podcastProgress.flush()?.join()
-        val requestedPosition = queueCoordinator.takeRestorePosition(request.song, request.positionMs)
+        val requestedPosition =
+            if (stagedShouldCommit == null) queueCoordinator.takeRestorePosition(request.song, request.positionMs) else request.positionMs
         val targetPosition =
             withContext(Dispatchers.IO) {
                 PodcastLibrary.resumePosition(
@@ -1433,16 +1456,16 @@ class MusicService :
                     },
                 )
             }
-        if (!isCurrentQueueRequest(sessionId, request)) return
+        if (!isCurrentRequest()) return false
         if (remoteState != null) {
             val resource = withQueueLoading(isPlaybackLoading = true) { resolveCastResource(request.song, remoteState.device?.protocol) }
-            if (!isCurrentQueueRequest(sessionId, request)) return
+            if (!isCurrentRequest()) return false
             if (resource == null) castManager.showError(CastError.UNSUPPORTED_STREAM)
             val remoteAutoplay = remoteState.isPlaying || remoteState.hasEnded
             when (
                 routeCastQueueReplacement(
                     suppression = castDisconnectSuppression,
-                    isCurrentRequest = { isCurrentQueueRequest(sessionId, request) },
+                    isCurrentRequest = { isCurrentRequest() },
                     isConnected = { castManager.state.value.isConnected },
                     replace = {
                         resource != null &&
@@ -1474,11 +1497,11 @@ class MusicService :
                     ) {
                         bootstrapRecommendations(queueCoordinator.recommendationSeedSongId ?: request.song.id)
                     }
-                    return
+                    return true
                 }
 
                 CastQueueReplacementResult.STALE -> {
-                    return
+                    return false
                 }
 
                 CastQueueReplacementResult.LOCAL -> {
@@ -1490,8 +1513,8 @@ class MusicService :
         if (!PlaybackNetworkStateStore.current.connected && !request.song.isLocal &&
             !request.song.id.startsWith("local_") && audioCacheManager.getCachedPlaybackResource(request.song, touch = false) == null
         ) {
-            skipUnavailableOfflineSong(sessionId, request)
-            return
+            if (stagedShouldCommit == null) skipUnavailableOfflineSong(sessionId, request)
+            return false
         }
         val wantVideo =
             shouldRequestQueueVideo(
@@ -1524,7 +1547,7 @@ class MusicService :
         var requestHandledBySync = false
 
         fun canCommitSelection(): Boolean =
-            isCurrentQueueRequest(sessionId, request, expectedWantVideo = wantVideo) &&
+            isCurrentRequest(expectedWantVideo = wantVideo) &&
                 canCommitAudioTrackSelection(
                     sourceSongId = sourceSong.id,
                     selectedSongId = playbackSong.id,
@@ -1554,7 +1577,7 @@ class MusicService :
                     )
                 playbackSong = selection.song
                 playbackPosition = selection.positionMs
-                if (!isCurrentQueueRequest(sessionId, request, expectedWantVideo = wantVideo)) return@withQueueLoading false
+                if (!isCurrentRequest(expectedWantVideo = wantVideo)) return@withQueueLoading false
                 if (sync.isActive && playbackSong.id != sourceSong.id) {
                     requestHandledBySync = true
                     return@withQueueLoading sync.intercept(
@@ -1687,7 +1710,9 @@ class MusicService :
                             positionMs = playbackPosition,
                             resumePlayback = request.resumePlayback,
                             shouldCommit = ::canCommitSelection,
-                            playWhenReadyProvider = { player.wantsPlayback },
+                            playWhenReadyProvider = { if (stagedShouldCommit == null) player.wantsPlayback else false },
+                            positionMsProvider = if (stagedShouldCommit == null) null else ({ playbackPosition }),
+                            stageQueueReplacement = stagedShouldCommit != null,
                             onPrepareFailure = { prepareFailure = it },
                             replaceCurrentQueueItem = playbackSong.id != request.song.id,
                         )
@@ -1769,9 +1794,10 @@ class MusicService :
                 false
             }
 
-        if (requestHandledBySync) return
-        if (!isCurrentQueueRequest(sessionId, request, playbackSong.id, expectedWantVideo = wantVideo)) return
+        if (requestHandledBySync) return false
+        if (!isCurrentRequest(playbackSong.id, expectedWantVideo = wantVideo)) return false
         if (!started) {
+            if (stagedShouldCommit != null) return false
             if (!PlaybackNetworkStateStore.current.connected) {
                 if (!playbackSong.isLocal && !playbackSong.id.startsWith("local_") &&
                     audioCacheManager.getCachedPlaybackResource(playbackSong, touch = false) == null
@@ -1780,7 +1806,7 @@ class MusicService :
                 } else {
                     player.pause()
                 }
-                return
+                return false
             }
             playbackFailure?.let { error ->
                 PlaybackErrorReporter.report(
@@ -1813,7 +1839,7 @@ class MusicService :
             } else {
                 publishTerminalPlaybackError(playbackFailure)
             }
-            return
+            return false
         }
 
         streamRecoveryVideoId = null
@@ -1824,11 +1850,13 @@ class MusicService :
                 resolvedResourceHasVideo = player.currentPlaybackResource.value?.hasVideo == true,
             )
         videoMode.onQueuePlaybackStarted(playbackSong, hasVideo)
+        if (stagedShouldCommit != null) return true
         syncPlayback.onLocalTrackLoaded()
         AndroidDeviceConnect.manager.remote.localStateChanged(trackChanged = true)
         if ((!queueCoordinator.isFiniteQueue || Settings.shared.autoLoadMore) && queueCoordinator.recommendationBootstrapJob == null) {
             bootstrapRecommendations(queueCoordinator.recommendationSeedSongId ?: request.song.id)
         }
+        return true
     }
 
     private suspend fun offlineAvailability(): suspend (String) -> Boolean {
@@ -2289,6 +2317,33 @@ class MusicService :
             startPlaying,
             startVideo,
         )
+    }
+
+    suspend fun playQueueFromRemote(
+        songs: List<SongItem>,
+        startIndex: Int,
+        title: String?,
+    ): Boolean {
+        if (castManager.state.value.isConnected) {
+            playQueue(songs, startIndex, queueTitle = title, fromRemote = true, startPlaying = false)
+            return true
+        }
+        player.pause()
+        player.cancelPendingQueuePlayback()
+        val requestId = player.latestQueuePlaybackRequestId
+        val loaded =
+            queueCoordinator.playQueueFromRemote(songs, startIndex, title) { song, isCurrent ->
+                playQueueRequest(QueuePlaybackRequest(requestId, song, resumePlayback = false)) {
+                    isCurrent() && requestId == player.latestQueuePlaybackRequestId && !castManager.state.value.isConnected
+                }
+            }
+        if (loaded) {
+            syncPlayback.onLocalTrackLoaded()
+            if (Settings.shared.autoLoadMore && queueCoordinator.recommendationBootstrapJob == null) {
+                bootstrapRecommendations(queueCoordinator.recommendationSeedSongId ?: songs.getOrNull(startIndex)?.id ?: return true)
+            }
+        }
+        return loaded
     }
 
     fun extendPlaylistBeforeSkip(resumePlayback: Boolean? = null): Boolean = queueCoordinator.extendPlaylistBeforeSkip(resumePlayback)

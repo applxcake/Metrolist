@@ -1038,6 +1038,14 @@ class ExoPlaybackPlayer(
         queueTrackChangePending = queueTrackChangePending || currentTrackChanged
     }
 
+    override fun cancelPendingQueuePlayback() {
+        cancelScreenOffFocusRecovery()
+        requestCounter++
+        outputRecoveryState = outputRecoveryState.cancelUserRecovery()
+        playbackTransitions.clear()
+        queueTrackChangePending = true
+    }
+
     override val playbackState: Int
         get() = if (controllerClock != null) _playbackState.value else exo.playbackState
 
@@ -2059,6 +2067,7 @@ class ExoPlaybackPlayer(
         playWhenReadyProvider: (() -> Boolean)?,
         replaceInForeground: Boolean,
         freshAudioSession: Boolean,
+        stageQueueReplacement: Boolean,
     ): Boolean =
         withContext(Dispatchers.Main.immediate) {
             Timber.tag(MUSIC_VIDEO_TAG).d(
@@ -2112,7 +2121,8 @@ class ExoPlaybackPlayer(
             val previousInstance = currentInstance
             val previousPosition = previousPlayer.currentPosition.coerceAtLeast(0L)
             // A queue selection starts a new timeline and must not wait for a same-track warm swap.
-            val prepareInBackground = previousInstance > 0L && (freshAudioSession || !replaceInForeground) && !queueTrackChangePending
+            val prepareInBackground =
+                stageQueueReplacement || (previousInstance > 0L && (freshAudioSession || !replaceInForeground) && !queueTrackChangePending)
             val initialTargetPosition = if (recoveryPlaybackInstanceId != null) getRealtimePositionMs() else positionMs.coerceAtLeast(0L)
 
             val targetPlaying =
@@ -2528,7 +2538,9 @@ class ExoPlaybackPlayer(
                 }
                 val currentQueueSong = queue.currentSong()?.let(SongMetadataState::apply)
                 val baseSong =
-                    if (replaceCurrentQueueItem && queueSongAtPreparation != null && currentQueueSong?.id == queueSongAtPreparation.id) {
+                    if (!stageQueueReplacement && replaceCurrentQueueItem && queueSongAtPreparation != null &&
+                        currentQueueSong?.id == queueSongAtPreparation.id
+                    ) {
                         mergeSelectedQueueSong(song, queueSongAtPreparation, currentQueueSong)
                     } else {
                         song
@@ -2602,7 +2614,7 @@ class ExoPlaybackPlayer(
                 }
                 eofInstance = currentInstance
                 lastEofInstance = 0L
-                if (replaceCurrentQueueItem || (preparedResource.isLive && currentQueueSong?.isLive != true)) {
+                if (!stageQueueReplacement && (replaceCurrentQueueItem || (preparedResource.isLive && currentQueueSong?.isLive != true))) {
                     queue.replaceCurrent(committedSong)
                 }
                 Timber.tag(MUSIC_VIDEO_TAG).d(
