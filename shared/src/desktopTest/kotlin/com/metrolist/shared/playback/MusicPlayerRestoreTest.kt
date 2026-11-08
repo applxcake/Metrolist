@@ -807,7 +807,7 @@ class MusicPlayerRestoreTest {
             assertFalse(
                 player.playRecovered(
                     song,
-                    original.copy(profileId = "TVHTML5_SAMSUNG__nopo"),
+                    original.copy(profileId = "WEB_REMIX__po"),
                     positionMs = 0L,
                     resumePlayback = true,
                     handoffPosition = {
@@ -886,7 +886,7 @@ class MusicPlayerRestoreTest {
             val original = resource(song.id, file.toString())
             player.play(song, original)
             output.awaitBuffered()
-            val fresh = original.copy(profileId = "TVHTML5_SAMSUNG__nopo")
+            val fresh = original.copy(profileId = "WEB_REMIX__po")
             assertTrue(
                 player.playRecovered(
                     song,
@@ -917,7 +917,7 @@ class MusicPlayerRestoreTest {
             val original = resource(song.id, file.toString())
             assertTrue(player.playPaused(song, original))
             renderer.resetPosition(250L)
-            val fresh = original.copy(profileId = "TVHTML5_SAMSUNG__nopo")
+            val fresh = original.copy(profileId = "WEB_REMIX__po")
             assertTrue(
                 player.playRecovered(
                     song,

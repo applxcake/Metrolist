@@ -20,14 +20,11 @@ object TokenlessStreamRenewal {
     const val RENEW_AFTER_MEDIA_MS = 45_000L
     internal const val BACKGROUND_RENEW_AFTER_MEDIA_MS = 20_000L
     internal const val RESOLVE_TIMEOUT_MS = 6_000L
-    internal const val SAMSUNG_RESOLVE_TIMEOUT_MS = 40_000L
-    internal const val SAMSUNG_CLIENT_ID = "TVHTML5_SAMSUNG"
-    internal const val SAMSUNG_PROFILE_ID = "${SAMSUNG_CLIENT_ID}__nopo"
     internal const val RETRY_DELAY_MS = 5_000L
     internal const val MAX_ATTEMPTS = 3
 
     fun needsRenewal(resource: PlaybackResource): Boolean =
-        resource.profileId.endsWith("__nopo") && resource.profileId != SAMSUNG_PROFILE_ID &&
+        resource.profileId.endsWith("__nopo") &&
             resource.clientName != "local" && !resource.isLive
 
     private val tokenlessProfiles = PlaybackClientCatalog.manifests.map { "${it.id}__nopo" }.toSet()
@@ -58,7 +55,7 @@ object TokenlessStreamRenewal {
                     mediaProgress += (position - previousPosition).coerceAtLeast(0L)
                     previousPosition = position
                     val nearEnd = resource.durationSeconds?.takeIf { it > 0L }?.let { it * 1_000L - position <= 15_000L } == true
-                    // Leave time for the token attempt, Samsung's pre-roll wait and replacement preparation.
+                    // Leave time for token resolution and replacement preparation.
                     isActive() && !nearEnd &&
                         (mediaProgress >= BACKGROUND_RENEW_AFTER_MEDIA_MS || position >= BACKGROUND_RENEW_AFTER_MEDIA_MS)
                 }
@@ -68,34 +65,11 @@ object TokenlessStreamRenewal {
         }
     }
 
-    suspend fun resolveForPreload(
-        resource: PlaybackResource,
-        resolve: suspend (String, Set<String>) -> PlaybackResource,
-    ): PlaybackResource {
-        // A late token can carry this stream; Samsung is for streams with no token path.
-        if (!needsRenewal(resource) || resource.sabrTokenSupplier != null) return resource
-        return resolveSamsung(resource, resolve) ?: resource
-    }
-
-    private suspend fun resolveSamsung(
-        current: PlaybackResource,
-        resolve: suspend (String, Set<String>) -> PlaybackResource,
-    ): PlaybackResource? =
-        try {
-            withTimeoutOrNull(SAMSUNG_RESOLVE_TIMEOUT_MS) {
-                resolve(SAMSUNG_CLIENT_ID, tokenlessProfiles - SAMSUNG_PROFILE_ID + current.profileId)
-            }?.takeIf { it.videoId == current.videoId && it.profileId == SAMSUNG_PROFILE_ID }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
-        }
-
     suspend fun renew(
         current: PlaybackResource,
         positionMs: () -> Long,
         isCurrent: () -> Boolean,
-        resolve: suspend (String?, Set<String>) -> PlaybackResource,
+        resolve: suspend (Set<String>) -> PlaybackResource,
         replace: suspend (PlaybackResource) -> Boolean,
     ): Boolean {
         // A fresh tokenless URL may have the same absolute cutoff.
@@ -116,20 +90,13 @@ object TokenlessStreamRenewal {
                         async {
                             val tokenResource =
                                 try {
-                                    withTimeoutOrNull(RESOLVE_TIMEOUT_MS) { resolve(null, excluded) }
+                                    withTimeoutOrNull(RESOLVE_TIMEOUT_MS) { resolve(excluded) }
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (_: Exception) {
                                     null
                                 }
                             tokenResource?.takeIf { it.videoId == current.videoId && !needsRenewal(it) }
-                                ?: if (isCurrent()) {
-                                    resolveSamsung(
-                                        current,
-                                    ) { override, exclusions -> resolve(override, exclusions) }
-                                } else {
-                                    null
-                                }
                         }
                     val cancellation =
                         launch {

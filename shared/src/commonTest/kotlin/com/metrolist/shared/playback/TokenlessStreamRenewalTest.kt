@@ -31,116 +31,50 @@ class TokenlessStreamRenewalTest {
             profileId = "VISIONOS_0_1__nopo",
         )
 
-    private val samsung = tokenless.copy(clientName = "TVHTML5", profileId = "TVHTML5_SAMSUNG__nopo")
-
     @Test
-    fun samsungUsesTheCatalogProfileAndNeverRenewsItself() {
-        val manifest = PlaybackClientCatalog.findManifest("TVHTML5_SAMSUNG")!!
-        assertTrue(samsung.profileId in PlaybackClientCatalog.profileIds(manifest, usedPoToken = false))
-        assertFalse(TokenlessStreamRenewal.needsRenewal(samsung))
-        assertTrue(TokenlessStreamRenewal.recoveryExclusions(samsung, 90_000L).isEmpty())
+    fun remoteTokenlessCatalogProfilesUseRenewalAndRecoveryExclusions() {
+        for (manifest in PlaybackClientCatalog.manifests) {
+            val resource = tokenless.copy(profileId = "${manifest.id}__nopo")
+            assertTrue(TokenlessStreamRenewal.needsRenewal(resource))
+            assertTrue(resource.profileId in TokenlessStreamRenewal.recoveryExclusions(resource, 90_000L))
+        }
     }
 
     @Test
-    fun samsungWaitFinishesBeforeTheCutoffAndKeepsTheCurrentPosition() =
-        runTest {
-            val resources = MutableStateFlow<PlaybackResource?>(tokenless)
-            val positions = MutableStateFlow(0L)
-            var replacements = 0
-            val job =
-                launch {
-                    TokenlessStreamRenewal.observe(resources, positions, { true }) { current ->
-                        TokenlessStreamRenewal.renew(current, { positions.value }, { true }, resolve = { override, excluded ->
-                            if (override == null) {
-                                assertTrue(samsung.profileId in excluded)
-                                delay(TokenlessStreamRenewal.RESOLVE_TIMEOUT_MS + 1L)
-                                error("Token resolution must time out")
-                            }
-                            assertEquals("TVHTML5_SAMSUNG", override)
-                            assertFalse(samsung.profileId in excluded)
-                            assertTrue(tokenless.profileId in excluded)
-                            assertTrue("VISIONOS_SABR__nopo" in excluded)
-                            delay(30_000L)
-                            samsung
-                        }, replace = { fresh ->
-                            assertEquals(56_000L, positions.value)
-                            replacements++
-                            resources.value = fresh
-                            true
-                        })
-                    }
-                }
-            runCurrent()
-            for (second in 1L..90L) {
-                positions.value = second * 1_000L
-                runCurrent()
-                advanceTimeBy(1_000L)
-            }
-            runCurrent()
-            assertSame(samsung, resources.value)
-            assertEquals(1, replacements)
-            assertEquals(90_000L, positions.value)
-            job.cancelAndJoin()
-        }
-
-    @Test
-    fun failedTokenResolutionFallsBackButATokenSuccessNeverCallsSamsung() =
+    fun failedTokenResolutionRetainsPlaybackAndTokenSuccessReplacesIt() =
         runTest {
             for (tokenAvailable in listOf(true, false)) {
-                val overrides = mutableListOf<String?>()
-                val replacement = if (tokenAvailable) tokenless.copy(profileId = "WEB_REMIX__po") else samsung
-                assertTrue(
-                    TokenlessStreamRenewal.renew(tokenless, { 20_000L }, { true }, resolve = { override, _ ->
-                        overrides += override
-                        if (override == null && !tokenAvailable) error("No token path")
+                var resolutions = 0
+                var replacements = 0
+                val replacement = tokenless.copy(profileId = "WEB_REMIX__po")
+                assertEquals(
+                    tokenAvailable,
+                    TokenlessStreamRenewal.renew(tokenless, { 20_000L }, { true }, resolve = { excluded ->
+                        resolutions++
+                        assertTrue(tokenless.profileId in excluded)
+                        assertTrue("VISIONOS_SABR__nopo" in excluded)
+                        if (!tokenAvailable) error("No token path")
                         replacement
                     }, replace = {
+                        replacements++
                         assertSame(replacement, it)
                         true
                     }),
                 )
-                assertEquals(if (tokenAvailable) listOf(null) else listOf(null, "TVHTML5_SAMSUNG"), overrides)
+                assertEquals(1, resolutions)
+                assertEquals(if (tokenAvailable) 1 else 0, replacements)
             }
         }
 
     @Test
-    fun preloadKeepsTokenAndSamsungResourcesAndRetainsTheOriginalOnFailure() =
-        runTest {
-            val lateToken = tokenless.copy(sabrTokenSupplier = { null })
-            for (resource in listOf(samsung, tokenless.copy(profileId = "WEB_REMIX__po"), lateToken)) {
-                assertSame(resource, TokenlessStreamRenewal.resolveForPreload(resource) { _, _ -> error("Already full length") })
-            }
-            assertSame(
-                samsung,
-                TokenlessStreamRenewal.resolveForPreload(tokenless) { override, excluded ->
-                    assertEquals("TVHTML5_SAMSUNG", override)
-                    assertFalse(samsung.profileId in excluded)
-                    delay(30_000L)
-                    samsung
-                },
-            )
-            assertSame(tokenless, TokenlessStreamRenewal.resolveForPreload(tokenless) { _, _ -> error("Unavailable") })
-            assertSame(
-                tokenless,
-                TokenlessStreamRenewal.resolveForPreload(tokenless) { _, _ ->
-                    delay(TokenlessStreamRenewal.SAMSUNG_RESOLVE_TIMEOUT_MS + 1L)
-                    samsung
-                },
-            )
-            assertSame(tokenless, TokenlessStreamRenewal.resolveForPreload(tokenless) { _, _ -> tokenless })
-            assertSame(tokenless, TokenlessStreamRenewal.resolveForPreload(tokenless) { _, _ -> samsung.copy(videoId = "other") })
-        }
-
-    @Test
-    fun trackChangeCancelsSamsungEvenBeforeTheResourceChanges() =
+    fun trackChangeCancelsResolutionEvenBeforeTheResourceChanges() =
         runTest {
             var current = true
             var cancelled = false
             val job =
                 launch {
                     assertFalse(
-                        TokenlessStreamRenewal.renew(tokenless, { 20_000L }, { current }, resolve = { override, _ ->
-                            if (override == null) error("No token path")
+                        TokenlessStreamRenewal.renew(tokenless, { 20_000L }, { current }, resolve = { _ ->
                             try {
                                 awaitCancellation()
                             } finally {
@@ -254,7 +188,7 @@ class TokenlessStreamRenewalTest {
                         tokenless,
                         { 45_000L },
                         { true },
-                        resolve = { _, _ ->
+                        resolve = { _ ->
                             resolves++
                             tokenless.copy(clientName = "WEB_REMIX", profileId = "WEB_REMIX__po")
                         },
@@ -330,8 +264,7 @@ class TokenlessStreamRenewalTest {
             val job =
                 launch {
                     TokenlessStreamRenewal.observe(resources, positions, { true }) { current ->
-                        TokenlessStreamRenewal.renew(current, { positions.value }, { true }, resolve = { override, excluded ->
-                            if (override != null) error("Samsung unavailable")
+                        TokenlessStreamRenewal.renew(current, { positions.value }, { true }, resolve = { excluded ->
                             assertTrue("VISIONOS_0_1__nopo" in excluded)
                             assertTrue("VISIONOS_SABR__nopo" in excluded)
                             resolutions++
@@ -367,8 +300,7 @@ class TokenlessStreamRenewalTest {
             val job =
                 launch {
                     TokenlessStreamRenewal.observe(resources, positions, { true }) { current ->
-                        TokenlessStreamRenewal.renew(current, { positions.value }, { true }, resolve = { override, excluded ->
-                            if (override != null) error("Samsung unavailable")
+                        TokenlessStreamRenewal.renew(current, { positions.value }, { true }, resolve = { excluded ->
                             assertTrue(current.profileId in excluded)
                             attempts++
                             if (attempts == 1) {
@@ -409,21 +341,14 @@ class TokenlessStreamRenewalTest {
         runTest {
             var calls = 0
             assertFalse(
-                TokenlessStreamRenewal.renew(tokenless, { 45_000L }, { true }, resolve = { override, _ ->
+                TokenlessStreamRenewal.renew(tokenless, { 45_000L }, { true }, resolve = { _ ->
                     calls++
-                    delay(
-                        if (override ==
-                            null
-                        ) {
-                            TokenlessStreamRenewal.RESOLVE_TIMEOUT_MS + 1
-                        } else {
-                            TokenlessStreamRenewal.SAMSUNG_RESOLVE_TIMEOUT_MS + 1
-                        },
-                    )
+                    delay(TokenlessStreamRenewal.RESOLVE_TIMEOUT_MS + 1)
                     error("must time out")
                 }, replace = { error("unresolved") }),
             )
-            assertEquals(2, calls)
+            assertEquals(1, calls)
+            assertEquals(TokenlessStreamRenewal.RESOLVE_TIMEOUT_MS, testScheduler.currentTime)
         }
 
     @Test
@@ -436,7 +361,7 @@ class TokenlessStreamRenewalTest {
                     tokenless,
                     { 45_000L },
                     { current },
-                    resolve = { _, _ ->
+                    resolve = { _ ->
                         current = false
                         tokenless
                     },
@@ -449,7 +374,7 @@ class TokenlessStreamRenewalTest {
             assertFalse(replaced)
             var calls = 0
             try {
-                TokenlessStreamRenewal.renew(tokenless, { 45_000L }, { true }, resolve = { _, _ ->
+                TokenlessStreamRenewal.renew(tokenless, { 45_000L }, { true }, resolve = { _ ->
                     calls++
                     throw CancellationException()
                 }, replace = { error("cancelled") })

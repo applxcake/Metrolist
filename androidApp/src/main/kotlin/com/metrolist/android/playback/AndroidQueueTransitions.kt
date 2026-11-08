@@ -49,7 +49,6 @@ internal class AndroidQueueTransitions(
     private val onPreloadFailure: suspend (PlaybackResource, SongItem, Boolean, Throwable) -> Unit,
     private val onAdvance: suspend () -> Unit,
     private val episodeResumePosition: suspend (SongItem, Long) -> Long,
-    private val fetchPreloadResource: suspend (SongItem, Boolean) -> PlaybackResource? = fetchPlaybackResource,
 ) {
     companion object {
         private const val TAG = "MusicService"
@@ -270,11 +269,11 @@ internal class AndroidQueueTransitions(
                     )
                 var playbackSong = selection.song
                 var playbackPositionMs = selection.positionMs
-                var resource = selection.cachedAudio ?: fetchPreloadResource(playbackSong, wantNextVideo)
+                var resource = selection.cachedAudio ?: fetchPlaybackResource(playbackSong, wantNextVideo)
                 if (resource == null && playbackSong.id != nextSong.id) {
                     playbackSong = sourceSong
                     playbackPositionMs = 0L
-                    resource = cachedAudio ?: fetchPreloadResource(playbackSong, wantNextVideo)
+                    resource = cachedAudio ?: fetchPlaybackResource(playbackSong, wantNextVideo)
                 }
                 if (resource == null || !isCurrentPreloadTarget(sessionId, trigger, currentVideoId, nextSong, wantNextVideo)) {
                     return@launch
@@ -298,7 +297,7 @@ internal class AndroidQueueTransitions(
                 if (token == null && playbackSong.id != nextSong.id) {
                     playbackSong = sourceSong
                     playbackPositionMs = 0L
-                    resource = cachedAudio ?: fetchPreloadResource(playbackSong, wantNextVideo) ?: return@launch
+                    resource = cachedAudio ?: fetchPlaybackResource(playbackSong, wantNextVideo) ?: return@launch
                     token =
                         withContext(Dispatchers.IO) {
                             player.prepareNextTrack(

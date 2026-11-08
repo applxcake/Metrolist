@@ -743,7 +743,7 @@ object PlayerState {
             player,
             queue,
             video,
-            fetch = { fetchNextTrackResource(it) },
+            fetch = { fetchPlaybackResource(it) },
             onSongChanged = { song, resource, previousSongId ->
                 if (previousSongId == song.id && externalReportingEnabled) {
                     scrobbleManager.onPlayerStateChanged(player.isPlaying.value, song, newPlayback = true)
@@ -1377,10 +1377,10 @@ object PlayerState {
                     resource,
                     player::currentPlaybackPositionMs,
                     isCurrent,
-                    resolve = { override, excluded ->
+                    resolve = { excluded ->
                         resolver.resolveRemote(
                             song.id,
-                            song.toContentHints().copy(playbackClientOverrideId = override),
+                            song.toContentHints().copy(playbackClientOverrideId = null),
                             playbackAudioQuality(),
                             song,
                             refresh = true,
@@ -1956,7 +1956,7 @@ object PlayerState {
                 }
                 preCacheJob =
                     scope.launch {
-                        val resource = fetchNextTrackResource(next) ?: return@launch
+                        val resource = fetchPlaybackResource(next) ?: return@launch
                         if (currentTrack?.id != selection.currentSongId || queue.peekNext()?.id != next.id) return@launch
                         withContext(Dispatchers.IO) { SongCacheManager.prefetchPlayback(resource) }
                     }
@@ -2638,21 +2638,6 @@ object PlayerState {
             startPaused = !localSongChangeStartsPlayback(),
             songsOnly = songsOnly || (list === queue.items.value && queue.recommendationsSongsOnly),
         )
-    }
-
-    private suspend fun fetchNextTrackResource(song: SongItem): PlaybackResource? {
-        val resource = fetchPlaybackResource(song) ?: return null
-        if (forcedPlaybackClientId() != null) return resource
-        val resolver = GlobalYouTubeRepository.streamResolver ?: return resource
-        return TokenlessStreamRenewal.resolveForPreload(resource) { override, excluded ->
-            resolver.resolveRemote(
-                song.id,
-                song.toContentHints().copy(wantVideo = resource.hasVideo, playbackClientOverrideId = override),
-                playbackAudioQuality(),
-                song,
-                excludedProfiles = excluded,
-            )
-        }
     }
 
     internal suspend fun fetchPlaybackResource(

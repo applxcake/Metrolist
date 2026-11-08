@@ -196,6 +196,23 @@ class DefaultStreamResolverTest {
         }
 
     @Test
+    fun manualSamsungOverrideReachesTheExtractorAndKeepsItsSelectedResource() =
+        runBlocking {
+            val profileId = "TVHTML5_SAMSUNG__nopo"
+            val extractor = RecordingStreamExtractor(profiles = listOf("TVHTML5" to profileId))
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
+            try {
+                val hints = ContentHints(playbackClientOverrideId = "TVHTML5_SAMSUNG")
+                val resource = resolver.resolve("manual", hints)
+                assertEquals(hints, extractor.lastHints)
+                assertEquals(emptySet(), extractor.lastExcludedClients)
+                assertEquals(profileId, resource.profileId)
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
     fun coolingClientsRemainAvailableWhenHealthyClientsCannotPlayTheTrack() =
         runBlocking {
             val health = ClientHealthTracker(nowMs = { 1_000L }, persistenceEnabled = false)

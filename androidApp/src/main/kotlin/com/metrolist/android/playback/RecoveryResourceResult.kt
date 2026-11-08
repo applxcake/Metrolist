@@ -3,7 +3,6 @@ package com.metrolist.android.playback
 import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.ExoPlaybackException
 import com.metrolist.innertubex.extraction.ContentHints
-import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
@@ -22,24 +21,6 @@ internal data class RecoveryResourceResult(
     val budget: PlaybackRecoveryBudget,
     val failure: Throwable? = null,
 )
-
-internal suspend fun resolveNextTrackResource(
-    streamResolver: StreamResolver,
-    resource: PlaybackResource,
-    sourceSong: SongItem,
-    hints: ContentHints,
-): PlaybackResource {
-    if (hints.playbackClientOverrideId != null && hints.playbackClientOverrideId != PlaybackClientCatalog.SABR_FIRST_ID) return resource
-    return TokenlessStreamRenewal.resolveForPreload(resource) { override, excluded ->
-        streamResolver.resolveRemote(
-            sourceSong.id,
-            hints.copy(playbackClientOverrideId = override),
-            playbackAudioQuality(),
-            sourceSong,
-            excludedProfiles = excluded,
-        )
-    }
-}
 
 internal suspend fun recoverPlaybackResource(
     streamResolver: StreamResolver,

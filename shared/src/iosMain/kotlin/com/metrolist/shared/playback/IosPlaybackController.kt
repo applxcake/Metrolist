@@ -435,7 +435,7 @@ internal class IosPlaybackController(
                     resource,
                     player::currentPositionMs,
                     isCurrent = isCurrent,
-                    resolve = { override, excluded ->
+                    resolve = { excluded ->
                         resolveIosAudioResource(
                             iosPlaybackAudioQuality(Settings.shared.audioQuality),
                             refresh = true,
@@ -446,7 +446,7 @@ internal class IosPlaybackController(
                                 song
                                     .toContentHints(wantVideo = false)
                                     .withIosAudioCapabilities(allowHls)
-                                    .copy(playbackClientOverrideId = override),
+                                    .copy(playbackClientOverrideId = null),
                                 quality,
                                 song,
                                 refresh = true,
@@ -676,7 +676,7 @@ internal class IosPlaybackController(
                                 val expectedIndex = player.currentMediaItemIndex.value
                                 val preparedQueueIndex = if (nextIndex <= state.value.queue.lastIndex) nextIndex else 0
                                 try {
-                                    val resource = resolveAudioResource(nextSong, forPreload = true)
+                                    val resource = resolveAudioResource(nextSong)
                                     currentCoroutineContext().ensureActive()
                                     if (nextQueuedSong == null) return@launch
                                     // Resumed episodes use requestPlayback instead of preload promotion.
@@ -1723,7 +1723,6 @@ internal class IosPlaybackController(
     private suspend fun resolveAudioResource(
         song: SongItem,
         skipCachedAudio: Boolean = false,
-        forPreload: Boolean = false,
     ): PlaybackResource {
         val excludedProfiles = audioRecovery.excludedProfiles(song.id)
         if (!skipCachedAudio && excludedProfiles.isEmpty()) {
@@ -1740,31 +1739,17 @@ internal class IosPlaybackController(
         return resolveIosAudioResource(quality, forceAac = audioRecovery.forceAac(song.id)) { requestedQuality, _, allowHls ->
             val hints =
                 song.toContentHints(wantVideo = false).withIosAudioCapabilities(allowHls)
-            val resource =
-                if (excludedProfiles.isEmpty()) {
-                    resolver.resolve(song.id, hints, requestedQuality, song)
-                } else {
-                    resolver.resolveRemote(
-                        song.id,
-                        hints.copy(playbackClientOverrideId = null),
-                        requestedQuality,
-                        song,
-                        refresh = true,
-                        excludedProfiles = excludedProfiles,
-                    )
-                }
-            if (forPreload && hints.playbackClientOverrideId == null) {
-                TokenlessStreamRenewal.resolveForPreload(resource) { override, excluded ->
-                    resolver.resolveRemote(
-                        song.id,
-                        hints.copy(playbackClientOverrideId = override),
-                        requestedQuality,
-                        song,
-                        excludedProfiles = excluded + excludedProfiles,
-                    )
-                }
+            if (excludedProfiles.isEmpty()) {
+                resolver.resolve(song.id, hints, requestedQuality, song)
             } else {
-                resource
+                resolver.resolveRemote(
+                    song.id,
+                    hints.copy(playbackClientOverrideId = null),
+                    requestedQuality,
+                    song,
+                    refresh = true,
+                    excludedProfiles = excludedProfiles,
+                )
             }
         }
     }
