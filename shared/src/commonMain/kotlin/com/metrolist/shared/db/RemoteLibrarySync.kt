@@ -21,6 +21,7 @@ import kotlinx.datetime.LocalDateTime
 internal suspend fun MusicDatabase.syncRemoteLibraryItems(
     items: List<YTItem>,
     now: LocalDateTime,
+    preserveBookmarkKeys: Set<String> = emptySet(),
 ) {
     useWriterConnection { connection ->
         connection.immediateTransaction {
@@ -122,6 +123,7 @@ internal suspend fun MusicDatabase.syncRemoteLibraryItems(
 
                     is AlbumItem -> {
                         val old = albums[item.id]
+                        val bookmark = if ("album:${item.id}" in preserveBookmarkKeys) old?.bookmarkedAt else old?.bookmarkedAt ?: now
                         albums[item.id] =
                             old?.copy(
                                 playlistId = item.playlistId,
@@ -129,7 +131,7 @@ internal suspend fun MusicDatabase.syncRemoteLibraryItems(
                                 year = item.year?.toIntOrNull(),
                                 thumbnailUrl = item.thumbnail ?: old.thumbnailUrl,
                                 explicit = item.isExplicit,
-                                bookmarkedAt = old.bookmarkedAt ?: now,
+                                bookmarkedAt = bookmark,
                             ) ?: AlbumEntity(
                                 id = item.id,
                                 playlistId = item.playlistId,
@@ -139,7 +141,7 @@ internal suspend fun MusicDatabase.syncRemoteLibraryItems(
                                 songCount = 0,
                                 duration = 0,
                                 explicit = item.isExplicit,
-                                bookmarkedAt = now,
+                                bookmarkedAt = bookmark,
                             )
                         item.artists.forEachIndexed { index, artist ->
                             val artistId = artist.id?.takeIf(String::isNotBlank) ?: "LA:${item.id}:$index"

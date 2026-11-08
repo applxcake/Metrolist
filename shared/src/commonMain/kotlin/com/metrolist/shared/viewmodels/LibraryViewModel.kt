@@ -23,6 +23,8 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.librarySearchKey
 import com.metrolist.shared.model.parseDisplayCount
+import com.metrolist.shared.playlist.LibraryBookmarkMutations
+import com.metrolist.shared.playlist.LibraryBookmarkSnapshot
 import com.metrolist.shared.playlist.LibraryDeletionTracker
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -174,6 +176,7 @@ class LibraryViewModel(
     private var cachedRemoteItems: List<YTItem> = emptyList()
     private var cachedRemoteAccountKey: String? = null
     private var observedAccountKey = currentLibraryAccountKey()
+    private var cachedBookmarkSnapshot = LibraryBookmarkMutations.capture()
 
     fun setActive(active: Boolean) {
         localActive.value = active
@@ -354,6 +357,7 @@ class LibraryViewModel(
         countResolutionJob?.cancel()
         val deletionVersion = playlistDeletionVersion
         val scanStartedAt = Clock.System.now().toEpochMilliseconds()
+        val bookmarkSnapshot = LibraryBookmarkMutations.capture()
         scope.launch {
             _uiState.update { it.copy(isLoading = it.items.isEmpty(), isRefreshing = it.items.isNotEmpty(), error = null) }
             try {
@@ -398,6 +402,7 @@ class LibraryViewModel(
                         episodes,
                         reconcile = canReconcile && completeRefresh,
                         uploadedSongs = musicResult.uploadedSongs.takeIf { canReconcile },
+                        bookmarkSnapshot = bookmarkSnapshot,
                     )
                 }
                 if (generation != refreshGeneration || currentLibraryAccountKey() != accountKey) {
@@ -413,13 +418,20 @@ class LibraryViewModel(
                 }
                 cachedRemoteItems = hydratedRemote.let(LibraryDeletionTracker::filterDeleted)
                 cachedRemoteAccountKey = accountKey
+                cachedBookmarkSnapshot = bookmarkSnapshot
                 if (canReconcile && completeRefresh) {
                     val trackedKeys =
                         runCatching {
                             Json.decodeFromString<Set<String>>(Settings.shared.lastRemoteLibraryItemKeysJson)
                         }.getOrDefault(emptySet())
                     reconciliationFilter =
-                        LibraryReconciliationFilter(accountKey, trackedKeys, remote.mapTo(mutableSetOf(), ::libraryItemKey), scanStartedAt)
+                        LibraryReconciliationFilter(
+                            accountKey,
+                            trackedKeys,
+                            remote.mapTo(mutableSetOf(), ::libraryItemKey),
+                            scanStartedAt,
+                            bookmarkSnapshot,
+                        )
                 }
                 _uiState.update { it.copy(isRefreshing = false) }
                 Settings.shared.lastLibraryRefreshEpoch = Clock.System.now().toEpochMilliseconds()
@@ -513,10 +525,16 @@ class LibraryViewModel(
     private suspend fun loadLocal() {
         val deletionVersion = playlistDeletionVersion
         val accountKey = currentLibraryAccountKey()
+        val localReadSnapshot = LibraryBookmarkMutations.capture()
         val loadedLocal = database?.let { loadLocalItemsWithHistory(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
         if (deletionVersion != playlistDeletionVersion || currentLibraryAccountKey() != accountKey) return
-        val accountRemoteItems = cachedRemoteItems.takeIf { cachedRemoteAccountKey == accountKey }.orEmpty()
-        val local = reconciliationFilter?.filter(loadedLocal, accountKey) ?: loadedLocal
+        val accountRemoteItems =
+            LibraryBookmarkMutations.filterRemoved(
+                cachedRemoteItems.takeIf { cachedRemoteAccountKey == accountKey }.orEmpty(),
+                cachedBookmarkSnapshot,
+            )
+        val currentLocal = LibraryBookmarkMutations.filterRemoved(loadedLocal, localReadSnapshot)
+        val local = reconciliationFilter?.filter(currentLocal, accountKey) ?: currentLocal
         val localKeys = local.mapTo(mutableSetOf(), ::libraryItemKey)
         val remote =
             accountRemoteItems.filterNot {
@@ -690,72 +708,84 @@ class LibraryViewModel(
         episodes: List<EpisodeItem>,
         reconcile: Boolean,
         uploadedSongs: List<SongItem>? = null,
-    ) {
-        val dao = database.dao()
-        val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
-        PodcastLibrary.synchronize(database, podcasts, episodes)
-        database.syncRemotePlaylists(items.filterIsInstance<PlaylistItem>())
-        database.syncRemoteLibraryItems(items, now)
-        uploadedSongs?.let { database.synchronizeUploadedSongs(it) }
-        if (reconcile) {
-            val librarySongs = dao.songsByCreateDateAsc().first()
-            // Older syncs forgot absent upload keys without clearing their library membership.
-            val uploadedKeys = librarySongs.filter { it.song.isUploaded && !it.song.isLocal }.map { "song:${it.song.id}" }
-            val previousRemoteKeys =
-                runCatching {
-                    Json.decodeFromString<Set<String>>(Settings.shared.lastRemoteLibraryItemKeysJson)
-                }.getOrDefault(emptySet()) + uploadedKeys
-            val previousPendingRemovals =
-                runCatching {
-                    Json.decodeFromString<Set<String>>(Settings.shared.pendingRemoteLibraryRemovalKeysJson)
-                }.getOrDefault(emptySet())
-            val currentRemoteKeys = items.mapTo(mutableSetOf(), ::libraryItemKey)
-            val absentRemoteKeys = previousRemoteKeys - currentRemoteKeys
-            val confirmedRemovals = absentRemoteKeys intersect previousPendingRemovals
-            val remotePlaylistIds = items.filterIsInstance<PlaylistItem>().mapTo(mutableSetOf()) { it.id.removePrefix("VL") }
-            dao.allPlaylists().first().forEach { playlist ->
-                val remoteId = playlist.browseId?.removePrefix("VL")
-                if (!playlist.isLocal && playlist.bookmarkedAt != null && remoteId != null &&
-                    remoteId !in remotePlaylistIds
-                ) {
-                    dao.update(playlist.copy(bookmarkedAt = null))
+        bookmarkSnapshot: LibraryBookmarkSnapshot = LibraryBookmarkMutations.capture(),
+    ): Unit =
+        LibraryBookmarkMutations.withLock {
+            val newerChoices = LibraryBookmarkMutations.newerChoices(bookmarkSnapshot)
+            val dao = database.dao()
+            val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+            PodcastLibrary.synchronize(database, podcasts, episodes)
+            database.syncRemotePlaylists(items.filterIsInstance<PlaylistItem>(), newerChoices.keys)
+            database.syncRemoteLibraryItems(items, now, newerChoices.keys)
+            uploadedSongs?.let { database.synchronizeUploadedSongs(it) }
+            if (reconcile) {
+                val librarySongs = dao.songsByCreateDateAsc().first()
+                // Older syncs forgot absent upload keys without clearing their library membership.
+                val uploadedKeys = librarySongs.filter { it.song.isUploaded && !it.song.isLocal }.map { "song:${it.song.id}" }
+                val previousRemoteKeys =
+                    runCatching {
+                        Json.decodeFromString<Set<String>>(Settings.shared.lastRemoteLibraryItemKeysJson)
+                    }.getOrDefault(emptySet()) + uploadedKeys
+                val previousPendingRemovals =
+                    runCatching {
+                        Json.decodeFromString<Set<String>>(Settings.shared.pendingRemoteLibraryRemovalKeysJson)
+                    }.getOrDefault(emptySet())
+                val currentRemoteKeys =
+                    items.mapTo(mutableSetOf(), ::libraryItemKey).apply {
+                        removeAll(newerChoices.filterValues { !it }.keys)
+                        addAll(newerChoices.filterValues { it }.keys)
+                    }
+                val absentRemoteKeys = previousRemoteKeys - currentRemoteKeys
+                val confirmedRemovals = absentRemoteKeys intersect previousPendingRemovals
+                val remotePlaylistIds = items.filterIsInstance<PlaylistItem>().mapTo(mutableSetOf()) { it.id.removePrefix("VL") }
+                dao.allPlaylists().first().forEach { playlist ->
+                    val remoteId = playlist.browseId?.removePrefix("VL")
+                    if (!playlist.isLocal && playlist.bookmarkedAt != null && remoteId != null &&
+                        remoteId !in remotePlaylistIds && "playlist:$remoteId" !in newerChoices
+                    ) {
+                        dao.update(playlist.copy(bookmarkedAt = null))
+                    }
                 }
-            }
 
-            val remoteSongIds = items.filterIsInstance<SongItem>().mapTo(mutableSetOf()) { it.id }
-            remoteSongIds += episodes.map { it.id }
-            librarySongs.forEach { song ->
-                val key = if (song.song.isEpisode) "episode:${song.song.id}" else "song:${song.song.id}"
-                if (!song.song.isLocal && key in confirmedRemovals && song.song.id !in remoteSongIds) {
-                    dao.inLibrary(song.song.id, null)
+                val remoteSongIds = items.filterIsInstance<SongItem>().mapTo(mutableSetOf()) { it.id }
+                remoteSongIds += episodes.map { it.id }
+                librarySongs.forEach { song ->
+                    val key = if (song.song.isEpisode) "episode:${song.song.id}" else "song:${song.song.id}"
+                    if (!song.song.isLocal && key in confirmedRemovals && song.song.id !in remoteSongIds) {
+                        dao.inLibrary(song.song.id, null)
+                    }
                 }
-            }
 
-            val remoteArtistIds = items.filterIsInstance<ArtistItem>().mapTo(mutableSetOf()) { it.id }
-            dao.artistsBookmarkedByCreateDateAsc().first().forEach { artist ->
-                if (!artist.artist.isLocal && "artist:${artist.artist.id}" in confirmedRemovals && artist.artist.id !in remoteArtistIds) {
-                    dao.upsert(artist.artist.copy(bookmarkedAt = null))
+                val remoteArtistIds = items.filterIsInstance<ArtistItem>().mapTo(mutableSetOf()) { it.id }
+                dao.artistsBookmarkedByCreateDateAsc().first().forEach { artist ->
+                    if (!artist.artist.isLocal && "artist:${artist.artist.id}" in confirmedRemovals &&
+                        artist.artist.id !in remoteArtistIds
+                    ) {
+                        dao.upsert(artist.artist.copy(bookmarkedAt = null))
+                    }
                 }
-            }
 
-            val remoteAlbumIds = items.filterIsInstance<AlbumItem>().mapTo(mutableSetOf()) { it.id }
-            dao.albumsLikedByCreateDateAsc().first().forEach { album ->
-                if (!album.album.isLocal && "album:${album.album.id}" in confirmedRemovals && album.album.id !in remoteAlbumIds) {
-                    dao.upsert(album.album.copy(bookmarkedAt = null))
+                val remoteAlbumIds = items.filterIsInstance<AlbumItem>().mapTo(mutableSetOf()) { it.id }
+                dao.albumsLikedByCreateDateAsc().first().forEach { album ->
+                    if (!album.album.isLocal && "album:${album.album.id}" in confirmedRemovals &&
+                        album.album.id !in remoteAlbumIds &&
+                        "album:${album.album.id}" !in newerChoices
+                    ) {
+                        dao.upsert(album.album.copy(bookmarkedAt = null))
+                    }
                 }
-            }
 
-            val remotePodcastIds = podcasts.mapTo(mutableSetOf()) { it.id }
-            dao.subscribedPodcasts().first().forEach { podcast ->
-                if ("podcast:${podcast.id}" in confirmedRemovals && podcast.id !in remotePodcastIds) {
-                    dao.upsert(podcast.copy(bookmarkedAt = null))
+                val remotePodcastIds = podcasts.mapTo(mutableSetOf()) { it.id }
+                dao.subscribedPodcasts().first().forEach { podcast ->
+                    if ("podcast:${podcast.id}" in confirmedRemovals && podcast.id !in remotePodcastIds) {
+                        dao.upsert(podcast.copy(bookmarkedAt = null))
+                    }
                 }
+                Settings.shared.lastRemoteLibraryItemKeysJson =
+                    Json.encodeToString((previousRemoteKeys - confirmedRemovals) + currentRemoteKeys)
+                Settings.shared.pendingRemoteLibraryRemovalKeysJson = Json.encodeToString(absentRemoteKeys - confirmedRemovals)
             }
-            Settings.shared.lastRemoteLibraryItemKeysJson =
-                Json.encodeToString((previousRemoteKeys - confirmedRemovals) + currentRemoteKeys)
-            Settings.shared.pendingRemoteLibraryRemovalKeysJson = Json.encodeToString(absentRemoteKeys - confirmedRemovals)
         }
-    }
 
     data class LibraryUiState(
         val items: List<YTItem> = emptyList(),
@@ -799,7 +829,7 @@ internal fun libraryAccountKey(
     authUser: String,
 ): String = "${dataSyncId.ifBlank { accountEmail.ifBlank { "signed-out" } }}|$authUser"
 
-private fun currentLibraryAccountKey(): String =
+internal fun currentLibraryAccountKey(): String =
     libraryAccountKey(
         Settings.shared.dataSyncId,
         Settings.shared.accountEmail,
@@ -811,15 +841,18 @@ internal class LibraryReconciliationFilter(
     private val trackedRemoteKeys: Set<String>,
     private val currentRemoteKeys: Set<String>,
     private val scanStartedAt: Long,
+    private val bookmarkSnapshot: LibraryBookmarkSnapshot = LibraryBookmarkMutations.capture(),
 ) {
     fun filter(
         local: List<YTItem>,
         currentAccountKey: String,
     ): List<YTItem> {
         if (accountKey != currentAccountKey) return local
+        val newerChoices = LibraryBookmarkMutations.newerChoices(bookmarkSnapshot)
         return local.filter { item ->
             val key = libraryItemKey(item)
-            key !in trackedRemoteKeys || key in currentRemoteKeys || (item.libraryAddedAt ?: Long.MIN_VALUE) > scanStartedAt
+            newerChoices[key]
+                ?: (key !in trackedRemoteKeys || key in currentRemoteKeys || (item.libraryAddedAt ?: Long.MIN_VALUE) > scanStartedAt)
         }
     }
 }

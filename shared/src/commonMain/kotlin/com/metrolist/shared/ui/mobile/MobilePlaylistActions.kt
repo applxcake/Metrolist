@@ -48,6 +48,7 @@ import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.skip
 import com.metrolist.shared.generated.resources.song_already_in_named_playlist
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.playlist.LibraryBookmarkMutations
 import com.metrolist.shared.playlist.storedPlaylistMembership
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AlertDialog
@@ -86,12 +87,15 @@ internal fun MobilePlaylistActions(
     LaunchedEffect(workflow.song != null, signedIn) {
         if (workflow.song != null && signedIn && GlobalYouTubeRepository.instance.canManagePlaylists()) {
             try {
+                val bookmarkSnapshot = LibraryBookmarkMutations.capture()
                 val result = GlobalYouTubeRepository.instance.getUserPlaylistsResult()
                 val playlists =
                     database
                         .preserveKnownPlaylistEditability(result.items, result.unresolvedPlaylistEditabilityIds)
                         .filterIsInstance<PlaylistItem>()
-                database.syncRemotePlaylists(playlists)
+                LibraryBookmarkMutations.withLock {
+                    database.syncRemotePlaylists(playlists, LibraryBookmarkMutations.newerChoices(bookmarkSnapshot).keys)
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
