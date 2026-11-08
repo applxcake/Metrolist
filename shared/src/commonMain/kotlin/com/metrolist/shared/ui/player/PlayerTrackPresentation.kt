@@ -63,6 +63,7 @@ internal fun Flow<SongUiModel?>.withPlayerTrackArtwork(
     initialArtwork: PlayerTrackArtwork = PlayerTrackArtwork(null),
     load: suspend (String) -> PlayerTrackArtwork,
 ): Flow<PlayerTrackPresentation> {
+    var fallback: PlayerTrackArtwork? = initialArtwork
     val artwork =
         map { it?.displayThumbnail }.distinctUntilChanged().mapLatest { url ->
             if (url.isNullOrBlank()) {
@@ -77,10 +78,12 @@ internal fun Flow<SongUiModel?>.withPlayerTrackArtwork(
                 }
             }
         }
-    return combine(this, artwork.onStart { emit(initialArtwork) }) { song, loaded ->
+    return combine(this, artwork.onStart { emit(PlayerTrackArtwork(fallback?.url)) }) { song, loaded ->
+        val replacement = loaded.takeIf { it.url == song?.displayThumbnail && (it.image != null || it.bitmap != null) }
+        if (replacement != null || fallback?.url != song?.displayThumbnail) fallback = null
         val matchingArtwork =
-            loaded.takeIf { it.url == song?.displayThumbnail && (it.image != null || it.bitmap != null) }
-                ?: initialArtwork.takeIf { it.url == song?.displayThumbnail }
+            replacement
+                ?: fallback
                 ?: PlayerTrackArtwork(song?.displayThumbnail)
         PlayerTrackPresentation(song, matchingArtwork)
     }.distinctUntilChanged()
