@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.settings.settingsRowContainerColor
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 
 @Composable
@@ -110,12 +111,7 @@ private fun Material3SettingsItemRow(
     val isFocused by interactionSource.collectIsFocusedAsState()
     val shape = segmentedGroupShape(isFirst, isLast, isPressed)
     val backgroundColor by animateColorAsState(
-        targetValue =
-            if (isPressed) {
-                MaterialTheme.colorScheme.surfaceContainerHighest
-            } else {
-                MaterialTheme.colorScheme.surfaceContainer
-            },
+        targetValue = MaterialTheme.colorScheme.settingsRowContainerColor(isPressed),
         label = "backgroundColor",
     )
 

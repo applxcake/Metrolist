@@ -1050,17 +1050,11 @@ private fun SettingsItemRow(
         )
         return
     }
-    val needsOutline = MaterialTheme.colorScheme.surfaceContainer == MaterialTheme.colorScheme.background
     if (item.control == SettingsControl.CUSTOM) {
         Surface(
-            modifier =
-                Modifier.fillMaxWidth().border(
-                    width = if (needsOutline) 1.dp else 0.dp,
-                    color = if (needsOutline) MaterialTheme.colorScheme.outlineVariant else Color.Transparent,
-                    shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp),
-                ),
+            modifier = Modifier.fillMaxWidth(),
             shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = MaterialTheme.colorScheme.settingsRowContainerColor(),
         ) {
             Box(Modifier.alpha(if (item.enabled) 1f else 0.38f)) {
                 item.customContent?.invoke(onSettingValueChanged)
@@ -1074,11 +1068,7 @@ private fun SettingsItemRow(
     val shape = segmentedGroupShape(first, last, pressed)
     val background by animateColorAsState(
         targetValue =
-            when {
-                highlighted -> MaterialTheme.colorScheme.primaryContainer
-                pressed -> MaterialTheme.colorScheme.surfaceContainerHighest
-                else -> MaterialTheme.colorScheme.surfaceContainer
-            },
+            if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.settingsRowContainerColor(pressed),
         label = "settingsItemRow",
     )
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -1101,22 +1091,8 @@ private fun SettingsItemRow(
                     .clip(shape)
                     .background(background)
                     .border(
-                        width =
-                            if (focused) {
-                                3.dp
-                            } else if (needsOutline) {
-                                1.dp
-                            } else {
-                                0.dp
-                            },
-                        color =
-                            if (focused) {
-                                MaterialTheme.colorScheme.primary
-                            } else if (needsOutline) {
-                                MaterialTheme.colorScheme.outlineVariant
-                            } else {
-                                Color.Transparent
-                            },
+                        width = if (focused) 3.dp else 0.dp,
+                        color = if (focused) MaterialTheme.colorScheme.primary else Color.Transparent,
                         shape = shape,
                     ).then(
                         if (item.control == SettingsControl.SWITCH && item.checked != null) {

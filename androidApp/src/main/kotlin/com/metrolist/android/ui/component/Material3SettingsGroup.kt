@@ -60,6 +60,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.update_available_title
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
+import com.metrolist.shared.ui.settings.settingsRowContainerColor
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import org.jetbrains.compose.resources.stringResource
 import timber.log.Timber
@@ -151,12 +152,7 @@ private fun Material3SettingsItemRow(
     }
 
     val backgroundColor by animateColorAsState(
-        targetValue =
-            if (isPressed) {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            } else {
-                MaterialTheme.colorScheme.surfaceContainer
-            },
+        targetValue = MaterialTheme.colorScheme.settingsRowContainerColor(isPressed),
         label = "backgroundColor",
     )
     val badgeDescription = item.badgeDescription ?: stringResource(Res.string.update_available_title)
