@@ -1,6 +1,7 @@
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +19,9 @@ import com.metrolist.shared.ui.listentogether.ListenTogetherScreen as SharedList
 @Composable
 fun ListenTogetherScreen(manager: ListenTogetherManager) {
     var showSettings by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        onDispose { DesktopNavigation.listenTogetherRoomCode = null }
+    }
 
     if (!Settings.shared.listenTogetherEnabled && !showSettings) {
         LaunchedEffect(Unit) { DesktopNavigation.navigate(Screen.Home) }
@@ -32,6 +36,7 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
     } else {
         SharedListenTogetherScreen(
             manager = manager,
+            initialRoomCode = DesktopNavigation.listenTogetherRoomCode,
             onNavigateBack = null,
             onNavigateToSettings = { showSettings = true },
             onCopyText = { _, text -> AppState.copyToClipboard(text) },
