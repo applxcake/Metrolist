@@ -17,7 +17,6 @@ import androidx.room3.exclusiveTransaction
 import androidx.room3.useReaderConnection
 import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
-import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
 import com.metrolist.shared.backup.BACKUP_SETTINGS_ENTRY
@@ -509,7 +508,6 @@ class BackupRestoreManager(
             return try {
                 runBlocking {
                     restored.dao().eventCount().first()
-                    AudioCacheManager(context, restored).discardUnmanagedAudioReferences()
                     restored
                         .dao()
                         .likedSongsByCreateDateAsc()
