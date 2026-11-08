@@ -324,6 +324,7 @@ class PlaylistImportManager(
                 }
             } else {
                 database.dao().upsert(playlist)
+                val originalRemoteCounts = remoteCounts.toMap()
                 val selectedIds = importSongs.map { it.id }
                 if (sourceYouTubePlaylistId != null && selectedIds.none { it in remoteCounts }) {
                     // Copy only an unchanged, complete selection.
@@ -352,17 +353,16 @@ class PlaylistImportManager(
                 var firstFailure: Throwable? = null
                 importSongs.forEach { song ->
                     val occurrence = nextOccurrence(song)
-                    if (database.dao().checkInPlaylist(playlist.id, song.id) < occurrence) {
-                        if (remoteCounts.getOrElse(song.id) { 0 } < occurrence) {
-                            val addResult = addRemoteSong(remoteId, song.id, occurrence)
-                            if (addResult.isFailure) {
-                                failedSongCount++
-                                if (firstFailure == null) firstFailure = addResult.exceptionOrNull()
-                                onProgress(importedSongCount, importSongs.size, song)
-                                return@forEach
-                            }
-                            remoteCounts[song.id] = occurrence
+                    val addedRemotely = remoteCounts.getOrElse(song.id) { 0 } < occurrence
+                    if (addedRemotely) {
+                        val addResult = addRemoteSong(remoteId, song.id, occurrence)
+                        if (addResult.isFailure) {
+                            failedSongCount++
+                            if (firstFailure == null) firstFailure = addResult.exceptionOrNull()
+                            onProgress(importedSongCount, importSongs.size, song)
+                            return@forEach
                         }
+                        remoteCounts[song.id] = occurrence
                     }
                     val persisted =
                         database.useWriterConnection { connection ->
@@ -374,7 +374,7 @@ class PlaylistImportManager(
                                 )
                             }
                         }
-                    if (persisted) importedSongCount++
+                    if (persisted || originalRemoteCounts.getOrElse(song.id) { 0 } < occurrence) importedSongCount++
                     onProgress(importedSongCount, importSongs.size, song)
                 }
                 if (failedSongCount > 0) {

@@ -97,6 +97,7 @@ class PlaylistImportManagerTest {
                     Files.delete(path)
                     val database = getDatabaseBuilder(path.toFile()).build()
                     var metadataRequests = 0
+                    var remoteContainsSong = false
                     val client =
                         HttpClient(
                             MockEngine { request ->
@@ -112,11 +113,18 @@ class PlaylistImportManagerTest {
                                         }
 
                                         request.url.encodedPath.endsWith("/browse/edit_playlist") -> {
+                                            remoteContainsSong = true
                                             """{"status":"STATUS_SUCCEEDED"}"""
                                         }
 
                                         request.url.encodedPath.endsWith("/browse") -> {
-                                            "{}"
+                                            val songs =
+                                                if (remoteContainsSong) {
+                                                    """{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Canonical title"}]}}}],"playlistItemData":{"videoId":"abcdefghijk","playlistSetVideoId":"set-song"}}}"""
+                                                } else {
+                                                    ""
+                                                }
+                                            """{"contents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[$songs]}}]}}}"""
                                         }
 
                                         else -> {
@@ -297,6 +305,73 @@ class PlaylistImportManagerTest {
                     database.close()
                     Files.deleteIfExists(path)
                 }
+            }
+        }
+
+    @Test
+    fun staleLocalOccurrencesDoNotSuppressRemoteRepairs() =
+        runBlocking {
+            val path = Files.createTempFile("playlist-remote-repair", ".db")
+            Files.delete(path)
+            val database = getDatabaseBuilder(path.toFile()).build()
+            var remoteCopies = 0
+            var additions = 0
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val response =
+                            when {
+                                request.url.encodedPath.endsWith("/playlist/create") -> {
+                                    """{"playlistId":"PLcreated"}"""
+                                }
+
+                                request.url.encodedPath.endsWith("/browse/edit_playlist") -> {
+                                    additions++
+                                    remoteCopies += if ((request.body as TextContent).text.contains("ACTION_ADD_PLAYLIST")) 2 else 1
+                                    if (additions == 3) """{"status":"STATUS_FAILED"}""" else """{"status":"STATUS_SUCCEEDED"}"""
+                                }
+
+                                request.url.encodedPath.endsWith("/browse") -> {
+                                    val copies = if ((request.body as TextContent).text.contains("PLsource")) 2 else remoteCopies
+                                    val items =
+                                        (1..copies).joinToString(",") { occurrence ->
+                                            """{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song"}]}}}],"playlistItemData":{"videoId":"song","playlistSetVideoId":"set-$occurrence"}}}"""
+                                        }
+                                    """{"contents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[$items]}}]}}}"""
+                                }
+
+                                else -> {
+                                    error("Unexpected endpoint: ${request.url.encodedPath}")
+                                }
+                            }
+                        respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                val manager = PlaylistImportManager(database, YouTubeRepository(InnerTube(client).apply { cookie = "SAPISID=test" }))
+                val song = SongItem("song", "Song", null, emptyList(), null)
+                val songs = listOf(song, song)
+                val first = manager.importVerbose("List", songs, PlaylistImportManager.Destination.NewSynced).getOrThrow()
+                remoteCopies = 0
+                val destination = PlaylistImportManager.Destination.EXISTING(first.playlist)
+                assertEquals(2, manager.importVerbose("List", songs, destination).getOrThrow().importedSongCount)
+                assertEquals(2, remoteCopies)
+                assertEquals(4, additions)
+                assertEquals(2, database.dao().checkInPlaylist(first.playlist.id, song.id))
+                assertEquals(0, manager.importVerbose("List", songs, destination).getOrThrow().importedSongCount)
+                assertEquals(4, additions)
+                remoteCopies = 0
+                val copied = manager.importVerbose("List", songs, destination, sourceYouTubePlaylistId = "PLsource").getOrThrow()
+                assertEquals(2, copied.importedSongCount)
+                assertEquals(2, remoteCopies)
+                assertEquals(5, additions)
+                assertEquals(2, database.dao().checkInPlaylist(first.playlist.id, song.id))
+            } finally {
+                Settings.replaceSharedForTest(null)
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
             }
         }
 
