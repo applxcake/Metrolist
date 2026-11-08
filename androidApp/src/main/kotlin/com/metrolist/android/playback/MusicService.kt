@@ -163,7 +163,6 @@ import java.util.concurrent.TimeoutException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import android.provider.Settings as AndroidSettings
-import androidx.media3.session.R as MediaSessionRes
 import com.metrolist.shared.generated.resources.Res as SharedRes
 import com.metrolist.shared.generated.resources.shuffle as sharedShuffle
 import com.metrolist.shared.generated.resources.start_radio as sharedStartRadio
@@ -848,14 +847,21 @@ class MusicService :
                     listOf(
                         CommandButton
                             .Builder(CommandButton.ICON_QUEUE_ADD)
+                            .setCustomIconResId(R.drawable.ic_notification_queue_add)
                             .setDisplayName(getString(R.string.add_to_queue))
                             .setSessionCommand(MediaSessionConstants.CommandAddToQueue)
-                            .setIconUri(Uri.parse("android.resource://$packageName/${MediaSessionRes.drawable.media3_icon_queue_add}"))
+                            .setIconUri(Uri.parse("android.resource://$packageName/${R.drawable.ic_notification_queue_add}"))
                             .build(),
                     ),
                 ).setSessionActivity(sessionActivityPendingIntent)
                 .setMediaButtonPreferences(
-                    ImmutableList.of(createPreviousButton(), createLikeButton(), createRepeatButton(), createShuffleButton()),
+                    ImmutableList.of(
+                        createPreviousButton(),
+                        createNextButton(),
+                        createLikeButton(),
+                        createRepeatButton(),
+                        createShuffleButton(),
+                    ),
                 ).build()
                 .also(::addSession)
 
@@ -874,6 +880,7 @@ class MusicService :
                 mediaSession?.setMediaButtonPreferences(
                     ImmutableList.of(
                         createPreviousButton(),
+                        createNextButton(),
                         createLikeButton(),
                         createRepeatButton(),
                         createShuffleButton(),
@@ -1979,9 +1986,19 @@ class MusicService :
     private fun createPreviousButton(): CommandButton =
         CommandButton
             .Builder(CommandButton.ICON_PREVIOUS)
+            .setCustomIconResId(R.drawable.ic_notification_skip_previous)
             .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS)
             .setDisplayName(getString(R.string.previous))
             .setSlots(CommandButton.SLOT_BACK)
+            .build()
+
+    private fun createNextButton(): CommandButton =
+        CommandButton
+            .Builder(CommandButton.ICON_NEXT)
+            .setCustomIconResId(R.drawable.ic_notification_skip_next)
+            .setPlayerCommand(Player.COMMAND_SEEK_TO_NEXT)
+            .setDisplayName(getString(R.string.next))
+            .setSlots(CommandButton.SLOT_FORWARD)
             .build()
 
     private fun createLikeButton(): CommandButton {
@@ -1989,6 +2006,7 @@ class MusicService :
         val isLiked = song?.id?.let(SongLikeState::isLiked) == true
         return CommandButton
             .Builder(if (isLiked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+            .setCustomIconResId(if (isLiked) R.drawable.ic_notification_heart else R.drawable.ic_notification_heart_outline)
             .setDisplayName(getString(if (isLiked) R.string.remove_from_favorites else R.string.add_to_favorites))
             .setSessionCommand(MediaSessionConstants.CommandToggleLike)
             .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
@@ -1999,6 +2017,7 @@ class MusicService :
     private fun createShuffleButton(): CommandButton =
         CommandButton
             .Builder(if (_shuffleModeEnabled.value) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
+            .setCustomIconResId(if (_shuffleModeEnabled.value) R.drawable.ic_notification_shuffle_on else R.drawable.shuffle)
             .setDisplayName(getString(R.string.shuffle))
             .setSessionCommand(MediaSessionConstants.CommandToggleShuffle)
             .setSlots(CommandButton.SLOT_OVERFLOW)
@@ -2019,8 +2038,15 @@ class MusicService :
                 Player.REPEAT_MODE_ONE -> R.string.repeat_mode_one
                 else -> R.string.repeat_mode_off
             }
+        val iconRes =
+            when (mode) {
+                Player.REPEAT_MODE_ALL -> R.drawable.ic_notification_repeat_on
+                Player.REPEAT_MODE_ONE -> R.drawable.ic_notification_repeat_one_on
+                else -> R.drawable.ic_notification_repeat
+            }
         return CommandButton
             .Builder(icon)
+            .setCustomIconResId(iconRes)
             .setDisplayName(getString(label))
             .setSessionCommand(MediaSessionConstants.CommandToggleRepeat)
             // Legacy system controls take Like and Repeat from overflow in preference order.
@@ -2032,6 +2058,7 @@ class MusicService :
     private fun createAddToPlaylistButton(): CommandButton =
         CommandButton
             .Builder(CommandButton.ICON_PLAYLIST_ADD)
+            .setCustomIconResId(R.drawable.ic_notification_playlist_add)
             .setDisplayName(getString(R.string.add_to_playlist))
             .setSessionCommand(MediaSessionConstants.CommandAddToTargetPlaylist)
             .setEnabled(player.currentSong.value != null)
@@ -2040,6 +2067,7 @@ class MusicService :
     private fun createRadioButton(label: String): CommandButton =
         CommandButton
             .Builder(CommandButton.ICON_RADIO)
+            .setCustomIconResId(R.drawable.ic_notification_radio)
             .setDisplayName(label)
             .setSessionCommand(MediaSessionConstants.CommandToggleStartRadio)
             .setEnabled(player.currentSong.value != null)
