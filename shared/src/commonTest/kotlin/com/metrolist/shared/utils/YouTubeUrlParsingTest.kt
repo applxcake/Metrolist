@@ -24,6 +24,26 @@ class YouTubeUrlParsingTest {
     fun tearDown() = Settings.replaceSharedForTest(previousSettings)
 
     @Test
+    fun podcastBrowseLinksUseValidatedHostsAndDistinctIds() {
+        listOf(
+            "https://music.youtube.com/browse/MPSP_show?si=shared",
+            "metrolist://browse/MPSP_show",
+            "https://metrolist.cc/browse/MPSP_show",
+        ).forEach {
+            assertEquals("MPSP_show", parseYouTubePodcastId(it))
+        }
+        listOf(
+            "https://youtube.com.example/browse/MPSP_show",
+            "https://example.com/browse/MPSP_show",
+            "https://music.youtube.com/browse/MPRE_album",
+            "https://music.youtube.com/browse/MPSP_show/extra",
+            "https://music.youtube.com/browse/MPSP",
+        ).forEach {
+            assertNull(parseYouTubePodcastId(it))
+        }
+    }
+
+    @Test
     fun parsesWatchUrlWithTimestamp() {
         val parsed = parseYouTubeUrl("https://www.youtube.com/watch?v=R93xV3v718s&t=143s")
 

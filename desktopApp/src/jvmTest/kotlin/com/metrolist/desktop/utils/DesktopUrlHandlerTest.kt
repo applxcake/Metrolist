@@ -49,6 +49,8 @@ class DesktopUrlHandlerTest {
 
     @Test
     fun canHandleIdentifiesValidMusicUrls() {
+        assertTrue(DesktopUrlHandler.canHandle("https://music.youtube.com/browse/MPSP_show?si=shared"))
+        assertFalse(DesktopUrlHandler.canHandle("https://youtube.com.example/browse/MPSP_show"))
         assertTrue(DesktopUrlHandler.canHandle("https://music.youtube.com/watch?v=R93xV3v718s"))
         assertTrue(DesktopUrlHandler.canHandle("https://music.youtube.com/playlist?list=PL1234567890abcdef"))
         assertTrue(DesktopUrlHandler.canHandle("https://music.youtube.com/browse/MPREb_1234567890"))

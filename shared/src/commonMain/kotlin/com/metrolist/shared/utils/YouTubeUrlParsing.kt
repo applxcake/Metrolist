@@ -159,6 +159,16 @@ fun extractListenTogetherRoomCode(value: String?): String? {
 
 fun isListenTogetherUrl(value: String?): Boolean = extractListenTogetherRoomCode(value) != null
 
+fun parseYouTubePodcastId(value: String): String? {
+    val normalized = normalizeMetrolistShareUrl(value)
+    val url = runCatching { Url(if (normalized.contains("://")) normalized else "https://$normalized") }.getOrNull() ?: return null
+    val host = url.host.lowercase().removeSuffix(".")
+    if (url.protocol.name !in setOf("http", "https") || (host != "youtube.com" && !host.endsWith(".youtube.com"))) return null
+    val path = url.encodedPath.removeSuffix("/")
+    if (!path.startsWith("/browse/")) return null
+    return path.removePrefix("/browse/").takeIf { it.startsWith("MPSP") && it.length > 4 && it.matches(youtubeVideoId) }
+}
+
 fun parseYouTubeUrl(value: String): YouTubeUrlParser.ParsedUrl? {
     val text = value.trim()
     val normalized = normalizeMetrolistShareUrl(text)
