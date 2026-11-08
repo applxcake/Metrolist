@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
 
@@ -97,9 +98,10 @@ internal fun rememberPlayerTrackPresentation(
     isScreenVisible: Boolean,
 ): PlayerTrackPresentation {
     val context = LocalPlatformContext.current
+    val handoff = LocalPlayerArtworkHandoff.current
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val active = isScreenVisible && lifecycleState == Lifecycle.State.RESUMED
-    val presentation by produceState(PlayerTrackPresentation(), songs, context, size, active) {
+    val presentation by produceState(PlayerTrackPresentation(), songs, context, size, active, handoff) {
         if (active) {
             songs
                 .withPlayerTrackArtwork(initialArtwork = value.artwork) { url ->
@@ -115,7 +117,9 @@ internal fun rememberPlayerTrackPresentation(
                         val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image
                         PlayerTrackArtwork(url, image, image?.toImageBitmap())
                     }
-                }.collect { value = it }
+                }.onEach { handoff?.expect(it.song?.displayThumbnail) }
+                .let { presentations -> if (handoff != null) presentations.withMiniPlayerArtwork(handoff.artwork) else presentations }
+                .collect { value = it }
         }
     }
     val request =

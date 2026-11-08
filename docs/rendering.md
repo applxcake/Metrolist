@@ -12,7 +12,7 @@ The shared full player uses 12 dp artwork corners in portrait, landscape, overla
 
 Android publishes the current system dark-theme state to shared settings before resolving its palette. Shared player controls and the palette therefore agree in Auto mode, including after a system theme change. Previous/next, like/share, overflow and connected action groups use Screen blending over non-solid backgrounds in dark mode and SrcOver in light mode or with a solid background. Android and iOS connected groups use the desktop group's translucent unchecked containers. Classic and Vintage keep their own transport controls.
 
-Compare these controls over bright and dark artwork with blurred, gradient and solid backgrounds in Auto, explicit Dark and Light modes. Check portrait, landscape and tablet players, all player styles, active and overflowing bottom actions, and system theme changes while the player is open. Sheet morphing, predictive Back, lyrics fades, artwork transitions and button press animations must retain their motion. The maintainer verifies Android devices; iOS compilation and rendering need macOS.
+Compare these controls over bright and dark artwork with blurred, gradient and solid backgrounds in Auto, explicit Dark and Light modes. Check portrait, landscape and tablet players, all player styles, active and overflowing bottom actions, and system theme changes while the player is open. Player opening and closing, predictive Back, lyrics fades, artwork transitions and button press animations must retain their motion. The maintainer verifies Android devices; iOS compilation and rendering need macOS.
 
 On Android, prepared full-player artwork and its matching prefetch requests decode into software bitmaps so the image and Compose bitmap can share one pixel buffer. The conversion helper still copies hardware images for software-only export canvases.
 
@@ -33,7 +33,7 @@ Android, desktop and the shared mobile host use one `NavSharedTransitionLayout` 
 | A. All page pushes, pops and top-level switches except Artist About | Simultaneous scale from/to 0.96 and fade, using the theme's fast spatial and effects specs. |
 | Album artwork outside Library, including Home, Artist, Search and other album versions | Expressive shared artwork while the source card is visible. The page keeps pattern A. |
 | B. Artist About card to the same artist's About page | The same Expressive page motion and shared photo helper. |
-| Mini player to full player | Android's existing sheet container and clipping; shared bounds on desktop and shared mobile. |
+| Mini player to full player | Android and shared mobile slide the full player at its final size while the intact mini player moves and fades. Desktop retains shared bounds. |
 | Bottom sheets, including queue and song menus opened from buttons | Material sheet slide from the bottom, without a source morph or content fade. Android modal sheets scale during predictive Back. |
 | Dialogs, account menu and FAB overlays opened from a tapped control | Container transform from the measured control. Backend-opened overlays retain their fallback motion. |
 | Standard dropdown menus | Stock Material motion. |

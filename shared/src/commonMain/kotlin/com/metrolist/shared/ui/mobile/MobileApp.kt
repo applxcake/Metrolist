@@ -260,6 +260,7 @@ import com.metrolist.shared.viewmodels.SearchViewModel
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -1919,7 +1920,7 @@ fun MobileApp(
                             collapsedHeaderHeight = miniPlayerHeight,
                             isCollapsedContentClickable = false,
                             preserveContentWhenCollapsed = true,
-                            morphCollapsedContainer = true,
+                            playerMotion = true,
                             collapsedContent = {
                                 val miniPlayerActive = !sheetState.isExpanded
                                 val positionMs = playerSession.currentPosition.collectWhilePlayerActive(miniPlayerActive)
