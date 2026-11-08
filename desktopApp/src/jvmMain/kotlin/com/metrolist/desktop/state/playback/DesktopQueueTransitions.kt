@@ -42,6 +42,7 @@ internal class DesktopQueueTransitions(
         }
     private var attemptedPreload: Pair<Long, Long>? = null
     private var targetKey: Long? = null
+    private var targetSongId: String? = null
     private var originalSong: SongItem? = null
     private var originalResource: PlaybackResource? = null
     private var originalInstanceId = 0L
@@ -55,6 +56,7 @@ internal class DesktopQueueTransitions(
         crossfadeJob?.cancel()
         attemptedPreload = null
         targetKey = null
+        targetSongId = null
         preloadJob?.cancel()
         preloadJob = null
         preloadToken = null
@@ -90,10 +92,28 @@ internal class DesktopQueueTransitions(
             pendingEof = true
             return true
         }
+        return promotePreparedNext(instanceId)
+    }
+
+    fun promoteNext(
+        startPlaying: Boolean,
+        beforePromotion: () -> Unit,
+    ): Boolean {
+        if (isCrossfading || !allowed() || !hasCurrentTarget() || queue.peekNext()?.isPodcast == true) return false
+        return promotePreparedNext(player.currentPlaybackInstanceId, startPlaying, beforePromotion)
+    }
+
+    private fun promotePreparedNext(
+        instanceId: Long,
+        startPlaying: Boolean? = null,
+        beforePromotion: () -> Unit = {},
+    ): Boolean {
         val token = preloadToken
         val song = preloadSong
         val resource = preloadResource
         if (token != null && song != null && resource != null && preloadInstanceId == instanceId) {
+            if (!player.isPreloadedNextActive(token)) return false
+            beforePromotion()
             crossfadeJob?.cancel()
             preloadToken = null
             preloadSong = null
@@ -104,6 +124,7 @@ internal class DesktopQueueTransitions(
                 player.swapToNext(
                     token,
                     resource,
+                    startPlaying = startPlaying,
                     beforeResume = {
                         queue.getNext()
                         player.setCurrentSong(song, resource)
@@ -111,6 +132,7 @@ internal class DesktopQueueTransitions(
                 )
             ) {
                 targetKey = null
+                targetSongId = null
                 onSongChanged(song, resource)
                 return true
             }
@@ -128,7 +150,11 @@ internal class DesktopQueueTransitions(
     }
 
     private fun hasCurrentTarget(): Boolean =
-        targetKey != null && queue.state.value.let { it.entries.getOrNull(it.currentIndex + 1)?.key } == targetKey
+        targetKey != null &&
+            queue.state.value.let {
+                val target = it.entries.getOrNull(it.currentIndex + 1)
+                target != null && target.key == targetKey && target.song.id == targetSongId
+            }
 
     fun nearEnd(
         next: SongItem,
@@ -144,6 +170,7 @@ internal class DesktopQueueTransitions(
         if (attemptedPreload == attempt) return
         attemptedPreload = attempt
         targetKey = target.key
+        targetSongId = target.song.id
         val videoId = player.currentPlaybackResource.value?.videoId ?: player.currentSong.value?.id
         preloadInstanceId = instanceId
         preloadJob =
@@ -230,6 +257,7 @@ internal class DesktopQueueTransitions(
                     preloadSong = null
                     preloadResource = null
                     targetKey = null
+                    targetSongId = null
                     onSongChanged(next, resource)
                     originalSong = null
                     originalResource = null

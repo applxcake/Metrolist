@@ -102,6 +102,8 @@ Album Play all, Shuffle, selection controls and album menus use the same queue i
 
 Player and audio settings offer **Keep paused when changing songs**, off by default. When enabled, local skips and song selections keep an existing pause. A first song still starts playing. End-of-track transitions, Cast and received remote commands retain their existing behavior.
 
+Desktop manual Next can promote an already prepared successor with the chosen play/pause intent. Active crossfades and podcasts retain ordinary advancement so cancellation and episode resume positions still apply.
+
 Queue rows fill missing durations from the song database and refresh when stored durations become available. This includes Cache and Downloaded items and incomplete restored or transferred queues. Known durations on incoming items are preserved; songs without a positive duration in either source remain unknown.
 
 On Android TV, long-press a queue track and choose **Move**. Up/Down moves the grabbed queue occurrence; OK places it, and OK on another row picks it up without leaving movement mode. Back places a grabbed track, then exits movement mode. **Multi-select** enables row selection; Right or a long press opens a side menu with playlist, remove, download and like actions. Sleep timer, shuffle and repeat remain available in the queue menu as well as the main player. Classic uses the queue for shuffle. Both locations control the same playback session. The queue menu retains its track options. TV uses these menus instead of the touch queue lock and floating toolbars. Validate long queues, duplicate songs, the first/last rows, switching grabbed tracks, returning from menus and all bulk actions with a TV remote.
