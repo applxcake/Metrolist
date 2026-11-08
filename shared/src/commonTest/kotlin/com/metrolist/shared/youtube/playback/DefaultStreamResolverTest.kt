@@ -25,6 +25,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -414,6 +415,38 @@ class DefaultStreamResolverTest {
                 val fallback = resolver.resolveRemote("video", hints, AudioQuality.HIGH, refresh = true)
                 assertEquals("WEB_REMIX__po", fallback.profileId)
                 assertTrue(extractor.lastExcludedClients.orEmpty().contains("WEB_SABR__po"))
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
+    fun failedAutomaticDirectProfileKeepsSabrFallbackAndExplicitContentHints() =
+        runBlocking {
+            val extractor =
+                RecordingStreamExtractor(
+                    listOf(
+                        "WEB_REMIX" to "WEB_REMIX__po",
+                        "WEB" to "WEB_SABR__po",
+                    ),
+                )
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
+            try {
+                val song = SongItem(id = "video", title = "Song", thumbnail = null, artists = emptyList(), album = null, isExplicit = true)
+                val hints = song.toContentHints(wantVideo = false)
+                assertFalse(hints.sabrFirst)
+                val first = resolver.resolve(song.id, hints)
+                assertEquals("WEB_REMIX__po", first.profileId)
+                assertTrue(extractor.lastExcludedClients.orEmpty().containsAll(cutoffProfiles))
+
+                resolver.reportPlaybackFailure(song.id, first.clientName, 403, first.profileId, hints)
+
+                val fallback = resolver.resolveRemote(song.id, hints, AudioQuality.AUTO, refresh = true)
+                assertEquals("WEB_SABR__po", fallback.profileId)
+                assertEquals(hints, extractor.lastHints)
+                assertTrue(extractor.lastHints!!.allowSabr)
+                assertTrue(extractor.lastExcludedClients.orEmpty().contains("WEB_REMIX__po"))
+                assertTrue(extractor.lastExcludedClients.orEmpty().containsAll(cutoffProfiles))
             } finally {
                 resolver.close()
             }

@@ -19,12 +19,19 @@ class ContentHintsTest {
     private val previousNetwork = PlaybackNetworkStateStore.current
 
     @Test
-    fun automaticPlaybackPrefersSabrAndManualDirectOverridesRemainDirect() {
+    fun automaticAudioPrefersDirectAndManualOverridesKeepTheirSelection() {
         val previousSettings = Settings.sharedOverrideForTest()
         Settings.replaceSharedForTest(Settings(MapSettings()))
         try {
             val song = SongItem(id = "song", title = "Song", thumbnail = null, artists = emptyList(), album = null)
-            assertTrue(song.toContentHints().sabrFirst)
+            for (explicit in listOf(false, true)) {
+                val hints = song.copy(isExplicit = explicit).toContentHints(wantVideo = false)
+                assertFalse(hints.sabrFirst)
+                assertFalse(hints.wantVideo)
+                assertTrue(hints.allowSabr)
+                assertEquals(explicit, hints.isExplicit)
+                assertEquals(null, hints.playbackClientOverrideId)
+            }
             Settings.shared.devtoolsPlaybackClient = PlaybackClientCatalog.SABR_FIRST_ID
             assertTrue(song.toContentHints().sabrFirst)
             Settings.shared.devtoolsPlaybackClient =
@@ -55,6 +62,7 @@ class ContentHintsTest {
                     )
                 val defaultHints = song.toContentHints()
                 assertTrue(defaultHints.wantVideo)
+                assertTrue(defaultHints.allowSabr)
                 assertEquals(defaultHints.copy(wantVideo = false), song.toContentHints(wantVideo = false))
                 assertEquals(defaultHints, song.toContentHints(wantVideo = true))
             }
