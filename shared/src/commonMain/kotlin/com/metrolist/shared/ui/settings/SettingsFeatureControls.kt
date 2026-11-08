@@ -215,7 +215,7 @@ internal fun LyricsProviderOrderSetting() {
         key(provider) {
             val label = lyricsProviderLabel(provider)
             ReorderableItem {
-                Column(Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.background(MaterialTheme.colorScheme.settingsRowContainerColor())) {
                     Row(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -583,7 +583,7 @@ fun SettingsMainSwitch(
                 .fillMaxWidth()
                 .height(height)
                 .clip(CircleShape)
-                .background(if (checked) colors.primaryContainer else colors.surfaceContainerHighest)
+                .background(if (checked) colors.primaryContainer else colors.settingsRowContainerColor())
                 .border(if (focused) 3.dp else 0.dp, if (focused) colors.primary else Color.Transparent, CircleShape)
                 .toggleable(
                     value = checked,

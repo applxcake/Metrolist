@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.utils.AppLogger
@@ -13,6 +14,9 @@ import com.metrolist.shared.generated.resources.devtools_playback_log_cleared
 import com.metrolist.shared.generated.resources.devtools_playback_log_export_failed
 import com.metrolist.shared.generated.resources.export_saved
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import java.io.File
 import java.time.Instant
@@ -23,6 +27,7 @@ import com.metrolist.shared.ui.settings.PlaybackEventLogSection as SharedPlaybac
 
 @Composable
 fun PlaybackEventLogSection() {
+    val scope = rememberCoroutineScope()
     var statusMessage by remember { mutableStateOf<String?>(null) }
     val copiedMessage = stringResource(Res.string.copied)
     val clearedMessage = stringResource(Res.string.devtools_playback_log_cleared)
@@ -32,11 +37,16 @@ fun PlaybackEventLogSection() {
     SharedPlaybackEventLogSection(
         formatTimestamp = ::formatPlaybackTimestamp,
         onExport = {
-            statusMessage = if (exportPlaybackLog()) exportedMessage else exportFailedMessage
+            scope.launch {
+                statusMessage = if (withContext(Dispatchers.IO) { exportPlaybackLog() }) exportedMessage else exportFailedMessage
+            }
         },
         onCopy = {
-            AppState.copyToClipboard(PlaybackEventLog.exportText())
-            statusMessage = copiedMessage
+            scope.launch {
+                val text = withContext(Dispatchers.IO) { PlaybackEventLog.exportText() }
+                AppState.copyToClipboard(text)
+                statusMessage = copiedMessage
+            }
         },
         onClear = {
             PlaybackEventLog.clear()

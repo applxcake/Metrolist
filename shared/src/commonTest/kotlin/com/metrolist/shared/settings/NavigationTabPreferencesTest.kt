@@ -9,6 +9,11 @@ import kotlin.test.assertTrue
 
 class NavigationTabPreferencesTest {
     @Test
+    fun floatingNavigationBarIsOffByDefault() {
+        assertFalse(Settings(MapSettings()).floatingNavBar)
+    }
+
+    @Test
     fun launchSelectionPersistsAndResetsThePreviousLibraryFilter() {
         val backing = MapSettings()
         val settings = Settings(backing)
