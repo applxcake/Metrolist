@@ -2107,15 +2107,24 @@ class MusicService :
         currentSong: SongItem? = player.currentSong.value,
         isLiked: Boolean = currentSong?.let { SongLikeState.isLiked(it.id) } == true,
     ) {
-        val song = currentSong?.let(SongMetadataState::apply) ?: return
+        val state =
+            playbackWidgetState(
+                song = currentSong?.let(SongMetadataState::apply),
+                isPlaying = player.isPlaying.value,
+                isLiked = isLiked,
+                duration = player.duration.value,
+                currentPosition = player.currentPosition.value,
+                idleTitle = getString(R.string.not_playing),
+                idleArtist = getString(R.string.tap_to_play),
+            )
         widgetManager.updateWidgets(
-            title = song.title,
-            artist = song.artists.joinToString { it.displayName },
-            artworkUri = song.thumbnail,
-            isPlaying = player.isPlaying.value,
-            isLiked = isLiked,
-            duration = player.duration.value,
-            currentPosition = player.currentPosition.value,
+            title = state.title,
+            artist = state.artist,
+            artworkUri = state.artworkUri,
+            isPlaying = state.isPlaying,
+            isLiked = state.isLiked,
+            duration = state.duration,
+            currentPosition = state.currentPosition,
         )
     }
 
