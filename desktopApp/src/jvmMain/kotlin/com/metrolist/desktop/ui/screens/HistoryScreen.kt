@@ -49,6 +49,9 @@ fun HistoryScreen() {
     }
     LaunchedEffect(
         state.refreshKey,
+        state.debouncedQuery,
+        state.sortMode,
+        state.sortDirection,
         Settings.shared.innerTubeCookie,
         Settings.shared.dataSyncId,
         Settings.shared.innerTubeAuthUser,
@@ -56,7 +59,8 @@ fun HistoryScreen() {
         Settings.shared.pauseListenHistory,
     ) { state.loadHistory(scope) }
 
-    LaunchedEffect(state.entries, state.debouncedQuery, state.sortMode, state.sortDirection) { state.preparePresentation() }
+    LaunchedEffect(state.entries) { state.preparePresentation() }
+    LaunchedEffect(state.selectedIds, state.entries) { state.prepareSelection() }
 
     HistoryContent(
         headerActions = { BuiltinPlaylistMenuButton(BuiltinPlaylist.HISTORY, GlobalContext.get().get<MusicDatabase>()) },
@@ -78,6 +82,7 @@ fun HistoryScreen() {
                 else -> null
             },
         canDeleteRemote = state.canDeleteRemote,
+        selectedHasRemoteEntries = state.selectedHasRemoteEntries,
         onQueryChange = { state.query = it },
         onSortChange = {
             state.sortMode = it

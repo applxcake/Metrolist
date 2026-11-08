@@ -5,8 +5,9 @@ import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
-import androidx.core.content.edit
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.youtube.playback.AndroidContextProvider
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import java.util.UUID
@@ -27,36 +28,38 @@ actual object DiscordTokenStore {
     @Volatile
     private var prefs: SharedPreferences? = null
 
+    private fun legacyPreferences(context: Context): SharedPreferences =
+        prefs ?: context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).also { prefs = it }
+
     fun init(context: Context) {
-        if (prefs != null) return
-        synchronized(this) {
-            if (prefs != null) return
-            try {
-                prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            } catch (e: Exception) {
-                Logger.e(TAG, "DiscordTokenStore init failed", e)
-            }
+        try {
+            migrateLegacyCredentials(context)
+        } catch (error: Exception) {
+            Logger.e(TAG, "Discord credential migration failed", error)
         }
     }
 
-    private fun encrypt(value: String?): String? {
-        if (value == null) return null
-        return try {
-            AesKeystore.encrypt(value)
-        } catch (e: Exception) {
-            Logger.e(TAG, "DiscordTokenStore: encrypt failed", e)
-            null
-        }
+    fun migrateLegacyCredentials(context: Context) {
+        synchronized(this) { migrateLegacyCredentials(legacyPreferences(context)) }
     }
 
-    private fun decrypt(value: String?): String? {
-        if (value == null) return null
-        return try {
-            AesKeystore.decrypt(value)
-        } catch (e: Exception) {
-            Logger.e(TAG, "DiscordTokenStore: decrypt failed", e)
-            null
+    internal fun migrateLegacyCredentials(
+        legacy: SharedPreferences,
+        decrypt: (String) -> String = AesKeystore::decrypt,
+    ) {
+        val settings = Settings.shared
+        val encrypted = legacy.getString(TOKEN_KEY, null)
+        if (encrypted != null && settings.discordAccessToken.isEmpty()) {
+            val access = decrypt(encrypted)
+            val refresh = legacy.getString(REFRESH_TOKEN_KEY, null)?.let(decrypt).orEmpty()
+            settings.discordRefreshToken = refresh
+            settings.discordExpiresAt = legacy.getLong(EXPIRES_AT_KEY, 0L)
+            settings.discordDeviceVendorId = legacy.getString(DEVICE_VENDOR_ID_KEY, null).orEmpty()
+            settings.discordClientUuid = legacy.getString(CLIENT_UUID_KEY, null).orEmpty()
+            settings.discordAccessToken = access
+            settings.flush()
         }
+        check(legacy.edit().clear().commit()) { "Could not remove migrated Discord credentials" }
     }
 
     actual fun storeFull(
@@ -64,90 +67,43 @@ actual object DiscordTokenStore {
         refreshToken: String,
         expiresInSec: Long,
     ) {
-        val encryptedToken =
-            encrypt(accessToken) ?: run {
-                Logger.w(TAG, "tokenStore: encryption failed, not persisting access token")
-                return
-            }
-        prefs?.edit {
-            putString(TOKEN_KEY, encryptedToken)
-            if (refreshToken.isNotEmpty()) {
-                val encryptedRefresh = encrypt(refreshToken)
-                if (encryptedRefresh != null) {
-                    putString(REFRESH_TOKEN_KEY, encryptedRefresh)
-                } else {
-                    Logger.w(TAG, "tokenStore: refresh token encryption failed, skipping")
-                }
-            }
-            if (expiresInSec > 0L) {
-                val expiresAt = (System.currentTimeMillis() / 1000L) + expiresInSec
-                putLong(EXPIRES_AT_KEY, expiresAt)
-            }
-        }
-        Logger.d(
-            TAG,
-            "tokenStore: stored (accessToken length=${accessToken.length}, refreshToken present=${refreshToken.isNotEmpty()}, expiresIn=$expiresInSec)",
-        )
+        val settings = Settings.shared
+        settings.discordRefreshToken = refreshToken
+        settings.discordExpiresAt = if (expiresInSec > 0) System.currentTimeMillis() / 1000L + expiresInSec else 0L
+        settings.discordAccessToken = accessToken
     }
 
     actual fun storeAccessToken(accessToken: String) {
-        val encryptedToken =
-            encrypt(accessToken) ?: run {
-                Logger.w(TAG, "tokenStore: encryption failed, not persisting access token")
-                return
-            }
-        prefs?.edit {
-            putString(TOKEN_KEY, encryptedToken)
-        }
-        Logger.d(TAG, "tokenStore: access token updated (length=${accessToken.length})")
+        Settings.shared.discordAccessToken = accessToken
     }
 
-    actual fun retrieve(): String? {
-        val encrypted = prefs?.getString(TOKEN_KEY, null)
-        val token = decrypt(encrypted)
-        Logger.d(TAG, "tokenStore: retrieve (found=${!token.isNullOrEmpty()})")
-        return token
-    }
+    actual fun retrieve(): String? = Settings.shared.discordAccessToken.takeIf(String::isNotEmpty)
 
-    actual fun getRefreshToken(): String? {
-        val encrypted = prefs?.getString(REFRESH_TOKEN_KEY, null)
-        val token = decrypt(encrypted)
-        Logger.d(TAG, "tokenStore: getRefreshToken (found=${!token.isNullOrEmpty()})")
-        return token
-    }
+    actual fun getRefreshToken(): String? = Settings.shared.discordRefreshToken.takeIf(String::isNotEmpty)
 
-    actual fun getExpiresAt(): Long {
-        val expiresAt = prefs?.getLong(EXPIRES_AT_KEY, 0L) ?: 0L
-        Logger.d(TAG, "tokenStore: getExpiresAt (value=$expiresAt)")
-        return expiresAt
-    }
+    actual fun getExpiresAt(): Long = Settings.shared.discordExpiresAt
 
-    actual fun getDeviceVendorId(): String? = getOrCreateId(DEVICE_VENDOR_ID_KEY, "device_vendor_id")
-
-    actual fun getClientUuid(): String? = getOrCreateId(CLIENT_UUID_KEY, "client_uuid")
-
-    private fun getOrCreateId(
-        key: String,
-        logName: String,
-    ): String? =
+    actual fun getDeviceVendorId(): String? =
         synchronized(this) {
-            val p = prefs ?: return null
-            val existing = p.getString(key, null)
-            if (existing != null) return@synchronized existing
-            val newId = UUID.randomUUID().toString()
-            p.edit { putString(key, newId) }
-            Logger.d(TAG, "tokenStore: generated new $logName")
-            newId
+            Settings.shared.discordDeviceVendorId.ifEmpty {
+                UUID.randomUUID().toString().also { Settings.shared.discordDeviceVendorId = it }
+            }
+        }
+
+    actual fun getClientUuid(): String? =
+        synchronized(this) {
+            Settings.shared.discordClientUuid.ifEmpty { UUID.randomUUID().toString().also { Settings.shared.discordClientUuid = it } }
         }
 
     actual fun clear() {
-        prefs?.edit {
-            remove(TOKEN_KEY)
-            remove(REFRESH_TOKEN_KEY)
-            remove(EXPIRES_AT_KEY)
-            remove(DEVICE_VENDOR_ID_KEY)
-            remove(CLIENT_UUID_KEY)
+        check(legacyPreferences(AndroidContextProvider.applicationContext).edit().clear().commit()) {
+            "Could not remove legacy Discord credentials"
         }
+        Settings.shared.discordAccessToken = ""
+        Settings.shared.discordRefreshToken = ""
+        Settings.shared.discordExpiresAt = 0L
+        Settings.shared.discordDeviceVendorId = ""
+        Settings.shared.discordClientUuid = ""
         Logger.d(TAG, "tokenStore: cleared")
     }
 

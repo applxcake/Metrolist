@@ -10,7 +10,7 @@ class PcmSilenceSkipperTest {
     @Test
     fun batchedNoisePreservesPcmAndSkipClockAcrossChunkBoundaries() {
         val noise = ByteArray(1_000 * 4) { if (it % 2 == 1) 16 else 7 }
-        val input = noise + ByteArray(150 * 4) + noise + ByteArray(250 * 4) + noise
+        val input = noise + ByteArray(550 * 4) + noise + ByteArray(1_250 * 4) + noise
 
         fun process(chunkBytes: Int): Pair<ByteArray, List<Pair<Long, Long>>> {
             val skipper = PcmSilenceSkipper(1_000, 2)
@@ -30,16 +30,32 @@ class PcmSilenceSkipperTest {
         val split = process(124)
         assertContentEquals(whole.first, split.first)
         assertEquals(whole.second, split.second)
-        assertEquals(listOf(1_020L to 80L, 2_090L to 80L, 2_110L to 80L), whole.second)
+        assertEquals(listOf(1_100L to 400L, 2_250L to 400L, 2_350L to 400L), whole.second)
     }
 
     @Test fun preservesShortGapsAndNoiseInEitherChannelAcrossBuffers() {
         val skipper = PcmSilenceSkipper(1_000, 2)
-        val silence = ByteArray(99 * 4)
+        val silence = ByteArray(499 * 4)
         val rightNoise = byteArrayOf(0, 0, 0, 8)
         assertEquals(0, skipper.process(silence, true, true) { _, _ -> error("Short silence skipped") }.size)
         assertContentEquals(silence + rightNoise, skipper.process(rightNoise, true, true) { _, _ -> error("Noise skipped") })
         assertFalse(skipper.isLongSilence)
+    }
+
+    @Test
+    fun preservesSustainedQuietMusicInEitherChannel() {
+        for (channel in 0..1) {
+            val skipper = PcmSilenceSkipper(1_000, 2)
+            val quiet = ByteArray(2_000 * 4)
+            repeat(2_000) { frame ->
+                val sample = if (frame % 2 == 0) 512 else -512
+                val offset = frame * 4 + channel * 2
+                quiet[offset] = sample.toByte()
+                quiet[offset + 1] = (sample shr 8).toByte()
+            }
+            assertContentEquals(quiet, skipper.process(quiet, true, false) { _, _ -> error("Quiet music skipped") })
+            assertEquals(2_000L, skipper.outputFrames)
+        }
     }
 
     @Test fun compressesAcrossBuffersAndCapsRetainedSilenceAtTwoSeconds() {
@@ -54,7 +70,7 @@ class PcmSilenceSkipperTest {
         assertTrue(skipper.isLongSilence)
         skipper.reset()
         assertFalse(skipper.isLongSilence)
-        assertEquals(40, skipper.process(ByteArray(200), true, false) { _, _ -> }.size)
+        assertEquals(200, skipper.process(ByteArray(1_000), true, false) { _, _ -> }.size)
     }
 
     @Test fun disableAndEofKeepBufferedAudioAndDoNotDetectInstantWhenDisabled() {

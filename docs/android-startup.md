@@ -32,6 +32,8 @@ The splash and post-splash window use the same background resource. Compose repl
 
 Verify cached and cleared-cache cold launches, slow/offline avatar requests, light/dark/pure-black themes, both grid sizes and portrait/landscape layouts. Check onboarding, non-Home default tabs, incoming links, backup restore and the startup recovery handoff. Compare a recorded launch before and after, including the first visible Home frame, to confirm the grey window and empty shell no longer appear.
 
+MusicService restores normalized saved speed and pitch as soon as it creates its backend, including service-only Android Auto startup. A later phone UI connection observes active parameters without restoring preferences over temporary session parameters.
+
 ## Android Auto discovery
 
 For an app missing from the car launcher, first check the [Android Auto installation steps](install/android.md#android-auto). `App.setPlaybackServicesEnabled` disables `MusicService` and `DownloadService` until onboarding completes, then enables both. Open the phone app after installation or a force stop before testing discovery.
@@ -54,6 +56,8 @@ Use `adb -s <serial>` when multiple devices are connected. The query should retu
 Android playback uses Media3's network wake mode for primary, preloaded and replacement players. Media3 holds the CPU and Wi-Fi locks while playback is requested and the player is ready or buffering, then releases them on pause, stop or release. Audio offload may release the CPU lock while retaining the Wi-Fi lock. The playback foreground service does not replace these locks.
 
 Progress sampling continues in the background once per second, with finer updates near crossfades. Ready PCM output and offloaded playback enter the existing bounded renderer recovery after 12 seconds without position changes. Pause, focus suppression and pending transitions reset that deadline. PCM network buffering keeps its source timeouts. Failure logs include screen interactivity, power-save mode and playback suppression to distinguish output stalls from interruptions.
+
+The delayed screen-off focus recovery checks `AudioManager.isMusicActive` after the interruption and yields when another music session is active. It retains the interrupted-player, instance and queue-request guards. During crossfade, the secondary follows the primary's transient focus suppression and focus-gain resume without owning focus itself; ordinary buffering does not pause the overlap. Playback commands also cancel pending unmute resume, including a sleep-timer pause after an automatic mute pause.
 
 Playback event exports include foreground changes, primary and preloaded playback intent, published playing state, surface attachment and Media3 audio underruns. For freezes on downloaded tracks or audio heard while the UI shows paused, export the log immediately after reproduction. These records distinguish output starvation, focus suppression and state disagreement without restarting playback on foreground entry.
 

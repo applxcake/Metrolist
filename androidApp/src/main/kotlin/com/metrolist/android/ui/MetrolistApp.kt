@@ -348,6 +348,7 @@ import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.extractListenTogetherRoomCode
+import com.metrolist.shared.utils.parseYouTubePodcastId
 import com.metrolist.shared.utils.parseYouTubeStartPositionMs
 import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -1178,6 +1179,10 @@ fun MetrolistApp(
 
                             is IncomingDestination.Artist -> {
                                 navigator.navigate(Screen.Artist(destination.id))
+                            }
+
+                            is IncomingDestination.Podcast -> {
+                                navigator.navigate(Screen.Podcast(destination.id))
                             }
 
                             is IncomingDestination.Playlist -> {
@@ -2101,6 +2106,10 @@ private fun GitHubRelease.changelogSnippet(): String {
 val navTabMetadata: Map<String, Any> = mapOf("nav_tab" to true)
 
 sealed class IncomingDestination {
+    data class Podcast(
+        val id: String,
+    ) : IncomingDestination()
+
     object Home : IncomingDestination()
 
     object Library : IncomingDestination()
@@ -2211,6 +2220,7 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
 }
 
 private fun incomingUrlDestination(rawUri: String): IncomingDestination? {
+    parseYouTubePodcastId(rawUri)?.let { return IncomingDestination.Podcast(it) }
     parseListenTogetherInvitation(rawUri)?.let { return IncomingDestination.ListenTogether(it) }
     extractListenTogetherRoomCode(rawUri)?.let { return IncomingDestination.ListenTogether(it) }
     when (val parsed = parseYouTubeUrl(rawUri)) {

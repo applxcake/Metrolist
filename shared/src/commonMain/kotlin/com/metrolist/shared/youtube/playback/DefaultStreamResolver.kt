@@ -15,6 +15,7 @@ import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.response.PlayerResponse
 import com.metrolist.shared.api.PLAYER_NEXT_RESPONSE_LIMIT
 import com.metrolist.shared.api.bodyLimited
+import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.deviceconnect.DeviceCrypto
@@ -639,6 +640,7 @@ class DefaultStreamResolver(
         // For ATV audio tracks in video mode, find the counterpart music video and extract from it.
         val extractVideoId: String
         var counterpartSource: String? = null
+        var counterpartPositionMap: CounterpartPositionMap? = null
         var extractWantVideo: Boolean = hints.wantVideo
         val shouldLookupMv =
             hints.wantVideo &&
@@ -663,6 +665,7 @@ class DefaultStreamResolver(
                     YtLogger.d(TAG, "resolved music video counterpart source=${mvResult.source}")
                     extractVideoId = mvResult.videoId
                     counterpartSource = mvResult.source.displayName
+                    counterpartPositionMap = mvResult.positionMap
                 }
 
                 is MusicVideoResult.NotFound, is MusicVideoResult.Error -> {
@@ -695,7 +698,15 @@ class DefaultStreamResolver(
 
         val isLive = hints.isLive == true || sourceSong?.isLive == true
         if (isLive) {
-            val liveResource = resolveLiveStream(videoId, extractVideoId, extractWantVideo, counterpartSource, hints.maxVideoHeight)
+            val liveResource =
+                resolveLiveStream(
+                    videoId,
+                    extractVideoId,
+                    extractWantVideo,
+                    counterpartSource,
+                    hints.maxVideoHeight,
+                    counterpartPositionMap,
+                )
             if (liveResource != null) {
                 val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
                 YtLogger.d(TAG, "resolve live stream success client=${liveResource.clientName} elapsed=${elapsed}ms")
@@ -774,7 +785,15 @@ class DefaultStreamResolver(
                 }
             )
                 ?: run {
-                    val liveResource = resolveLiveStream(videoId, extractVideoId, extractWantVideo, counterpartSource, hints.maxVideoHeight)
+                    val liveResource =
+                        resolveLiveStream(
+                            videoId,
+                            extractVideoId,
+                            extractWantVideo,
+                            counterpartSource,
+                            hints.maxVideoHeight,
+                            counterpartPositionMap,
+                        )
                     if (liveResource != null) {
                         val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
                         YtLogger.d(
@@ -807,7 +826,15 @@ class DefaultStreamResolver(
                     )
                 }
         if (isLiveStreamUrl(stream.audioUrl)) {
-            val liveResource = resolveLiveStream(videoId, extractVideoId, extractWantVideo, counterpartSource, hints.maxVideoHeight)
+            val liveResource =
+                resolveLiveStream(
+                    videoId,
+                    extractVideoId,
+                    extractWantVideo,
+                    counterpartSource,
+                    hints.maxVideoHeight,
+                    counterpartPositionMap,
+                )
             if (liveResource != null) {
                 val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
                 YtLogger.d(TAG, "resolve live stream fallback success client=${liveResource.clientName} elapsed=${elapsed}ms")
@@ -847,6 +874,7 @@ class DefaultStreamResolver(
             stream.toPlaybackResource(videoId).copy(
                 counterpartSource = counterpartSource,
                 musicVideoId = if (extractVideoId != videoId) extractVideoId else null,
+                musicVideoPositionMap = counterpartPositionMap.takeIf { extractVideoId != videoId },
             )
 
         PlaybackEventLog.info(
@@ -914,6 +942,7 @@ class DefaultStreamResolver(
         extractWantVideo: Boolean,
         counterpartSource: String?,
         maxVideoHeight: Int?,
+        counterpartPositionMap: CounterpartPositionMap?,
     ): PlaybackResource? =
         try {
             val response =
@@ -992,6 +1021,7 @@ class DefaultStreamResolver(
                     videoBitrate = resolvedBitrate?.toInt(),
                     counterpartSource = counterpartSource,
                     musicVideoId = if (extractVideoId != videoId) extractVideoId else null,
+                    musicVideoPositionMap = counterpartPositionMap.takeIf { extractVideoId != videoId },
                 )
             } else {
                 null

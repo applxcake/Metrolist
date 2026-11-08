@@ -13,6 +13,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.filterAndSortHistory
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
@@ -38,6 +39,54 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class HistoryQueryTest {
+    @Test
+    fun bulkSelectionFindsRemoteTokensOutsideTheLoadedPage() =
+        databaseTest { db ->
+            val local = requireNotNull(db.recordHistoryPlay(SongItem("local", "Local", null, emptyList(), null), 2))
+            val remote = requireNotNull(db.recordHistoryPlay(SongItem("remote", "Remote", null, emptyList(), null), 1, token = "feedback"))
+            assertFalse(db.historyHasRemoteTokens(setOf(local)))
+            assertTrue(db.historyHasRemoteTokens(db.visibleHistoryIds("")))
+            assertTrue(db.historyHasRemoteTokens(setOf(remote)))
+        }
+
+    @Test
+    fun pagedPresentationPreservesUnicodeSearchAndStableTieOrdering() =
+        databaseTest { db ->
+            val names = listOf("Ä", "ä", "z", "İ", "ı", "I", "i", "same", "same", "same")
+            names.forEachIndexed { index, name ->
+                db.recordHistoryPlay(
+                    SongItem("song-$index", name, null, listOf(ArtistTiny(null, name)), null),
+                    (index / 2).toLong(),
+                    playTimeMs = (index % 3).toLong(),
+                )
+            }
+            val rows = db.recentVisibleHistory(100)
+            for (mode in HistorySortMode.entries) {
+                for (direction in SortDirection.entries) {
+                    for (query in listOf("", "i", "ä", "same")) {
+                        val expected =
+                            rows.filterAndSortHistory(
+                                query,
+                                mode,
+                                StoredHistoryRow::title,
+                                StoredHistoryRow::artists,
+                                StoredHistoryRow::album,
+                                StoredHistoryRow::playedAt,
+                                StoredHistoryRow::playTimeMs,
+                                direction = direction,
+                                extractRemoteOrder = StoredHistoryRow::remoteOrder,
+                            )
+                        val actual =
+                            (0..names.size step 3).flatMap {
+                                db.visibleHistoryPage(3, it, query, mode, direction, preserveUnicodeOrder = true)
+                            }
+                        assertEquals(expected.map { it.id }, actual.map { it.id }, "$mode $direction $query")
+                        assertEquals(expected.mapTo(mutableSetOf()) { it.id }, db.visibleHistoryIds(query, preserveUnicodeOrder = true))
+                    }
+                }
+            }
+        }
+
     @Test
     fun filteredSortedHistoryPagesUseSnapshotsAndSelectionOnlyReturnsMatchingIds() =
         databaseTest { db ->

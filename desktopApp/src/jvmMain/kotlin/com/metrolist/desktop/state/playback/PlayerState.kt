@@ -741,7 +741,10 @@ object PlayerState {
             queue,
             video,
             fetch = { fetchNextTrackResource(it) },
-            onSongChanged = { song, resource ->
+            onSongChanged = { song, resource, previousSongId ->
+                if (previousSongId == song.id && externalReportingEnabled) {
+                    scrobbleManager.onPlayerStateChanged(player.isPlaying.value, song, newPlayback = true)
+                }
                 updateCurrentTrack(song, startArtworkFetch = true)
                 if (!resource.hasVideo) attachBackgroundVideoResource(song, playbackTransitionGeneration)
             },
@@ -1724,6 +1727,9 @@ object PlayerState {
             combine(player.playbackSpeed, player.duration) { _, _ -> Unit }.collect {
                 DiscordRpcState.updateDiscordRpc()
             }
+        }
+        scope.launch {
+            snapshotFlow { Settings.shared.pauseListenHistory }.collect(history::onHistoryPausedChanged)
         }
         scope.launch {
             player.isPlaying.collectLatest {
@@ -3028,6 +3034,7 @@ object PlayerState {
         generation: Long,
         startPlaying: Boolean,
     ) {
+        val previousSongId = player.currentSong.value?.id
         val position = podcastResumePosition(song, (song.duration ?: resource.durationSeconds)?.times(1000L) ?: 0L)
         if (!isCurrentPlaybackTransition(generation)) return
         pendingResumePosition = position?.let { song.id to it }
@@ -3043,6 +3050,9 @@ object PlayerState {
             )
         ) {
             pendingResumePosition = null
+        }
+        if (previousSongId == song.id && externalReportingEnabled) {
+            scrobbleManager.onPlayerStateChanged(startPlaying, song, newPlayback = true)
         }
         onTrackPlaybackStarted(song, resource, generation)
     }

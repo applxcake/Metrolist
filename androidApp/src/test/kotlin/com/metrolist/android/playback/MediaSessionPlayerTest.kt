@@ -76,6 +76,26 @@ class MediaSessionPlayerTest {
     }
 
     @Test
+    fun scrobbleObserverPublishesResolvedDurationWithoutStartingAnotherListen() {
+        val track = song("unknown")
+        val backend = RecordingPlaybackPlayer(listOf(track))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val events = mutableListOf<Pair<SongItem?, Boolean>>()
+        scope.launch { observeAndroidScrobbles(backend.player) { song, _, newPlayback -> events += song to newPlayback } }
+        backend.isPlaying.value = true
+        backend.duration.value = 180_000L
+        assertEquals(180L, events.last().first?.duration)
+        assertFalse(events.last().second)
+        backend.duration.value = 0L
+        assertEquals(null, events.last().first?.duration)
+        backend.currentSong.value = track.copy(duration = 0L)
+        backend.duration.value = 180_000L
+        assertEquals(180L, events.last().first?.duration)
+        assertFalse(events.last().second)
+        scope.cancel()
+    }
+
+    @Test
     fun queueVideoAndFailedModeSwitchesPreserveViewerPreferenceAndForgetOldCounterparts() {
         Settings.shared.musicVideoPlaybackEnabled = true
         Settings.shared.videoViewerVisible = false
@@ -126,6 +146,27 @@ class MediaSessionPlayerTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun resumingHistoryDoesNotCreditThePrivateInterval() =
+        runBlocking {
+            Settings.shared.historyDuration = 30f
+            Settings.shared.pauseListenHistory = true
+            val track = song("private")
+            val backend = RecordingPlaybackPlayer(listOf(track))
+            val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+            val writes = mutableListOf<Long>()
+            var now = 0L
+            val history = AndroidListeningHistory(backend.player, scope, { _, time -> writes += time }, nowMs = { now })
+            history.onPlaybackState(track, true, false)
+            now += 60_000
+            Settings.shared.pauseListenHistory = false
+            history.onHistoryPausedChanged(false)
+            now += 1_000
+            history.flush()?.join()
+            assertTrue(writes.isEmpty())
+            scope.cancel()
+        }
 
     @Test
     fun historyCountsReplaysAndFlushesTheLastPlayAfterServiceCancellation() =

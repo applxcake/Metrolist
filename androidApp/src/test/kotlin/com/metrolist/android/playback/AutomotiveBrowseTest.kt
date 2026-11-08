@@ -1076,6 +1076,54 @@ class AutomotiveBrowseTest {
         }
 
     @Test
+    fun voicePlaylistSkipsUnavailableFirstTrackAndKeepsDuplicateOccurrences() = verifyVoicePlaylistUnavailableTracks(false)
+
+    @Test
+    fun voicePlaylistContinuesPastUnavailablePage() = verifyVoicePlaylistUnavailableTracks(true)
+
+    private fun verifyVoicePlaylistUnavailableTracks(unavailablePage: Boolean) =
+        runBlocking {
+            Settings.shared.blockedSongIds = "blocked"
+            client.close()
+            var requests = 0
+            client =
+                HttpClient(
+                    MockEngine { request ->
+                        requests++
+                        val body = (request.body as TextContent).text
+                        val continued = body.contains("continuation")
+                        respond(
+                            if (continued) {
+                                if (body.contains("\"after\"")) {
+                                    playlistResponse(listOf("last"), continuationPage = true, occurrencePrefix = "after")
+                                } else {
+                                    playlistResponse(listOf("same", "same"), continuation = "after", continuationPage = true)
+                                }
+                            } else {
+                                playlistResponse(
+                                    if (unavailablePage) listOf("unavailable") else listOf("unavailable", "blocked", "same", "same"),
+                                    continuation = "next",
+                                    unavailable = setOf("unavailable"),
+                                )
+                            },
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            repository = YouTubeRepository(InnerTube(client))
+            val result = library().resolveVoiceSearch(VoiceSearchRequest("Remote", VoiceSearchFocus.PLAYLIST))
+            assertEquals(if (unavailablePage) 2 else 1, requests)
+            assertEquals(listOf("same", "same"), result.songs.map { it.id })
+            assertTrue(result.playlistPage!!.hasMore)
+            assertEquals(!unavailablePage, result.playlistPage.songs.any { it.isUnavailable })
+            val completed = repository.continuePlaylistPage(result.playlistPage, applyContentFilters = false)
+            val prefix = if (unavailablePage) emptyList() else listOf("unavailable", "blocked")
+            val expected = if (unavailablePage) listOf("same", "same", "last") else prefix + listOf("same", "same", "same", "same")
+            assertEquals(expected, completed.songs.map { it.id })
+            assertEquals(!unavailablePage, completed.hasMore)
+        }
+
+    @Test
     fun remotePagesKeepAbsoluteOccurrenceIndicesAndRefreshEarlierQueueContexts() =
         runBlocking {
             client.close()
@@ -1507,11 +1555,21 @@ class AutomotiveBrowseTest {
         ids: List<String>,
         continuation: String? = null,
         continuationPage: Boolean = false,
+        unavailable: Set<String> = emptySet(),
+        occurrencePrefix: String = continuationPage.toString(),
     ): String {
         val items =
             ids
                 .mapIndexed { index, id ->
-                    """{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$id"}]}}}],"playlistItemData":{"videoId":"$id","playlistSetVideoId":"$continuationPage-$index"}}}"""
+                    val policy =
+                        if (id in
+                            unavailable
+                        ) {
+                            "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT"
+                        } else {
+                            "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_DEFAULT"
+                        }
+                    """{"musicResponsiveListItemRenderer":{"musicItemRendererDisplayPolicy":"$policy","flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$id"}]}}}],"playlistItemData":{"videoId":"$id","playlistSetVideoId":"$occurrencePrefix-$index"}}}"""
                 }.joinToString(",")
         val next = continuation?.let { """, "continuations":[{"nextContinuationData":{"continuation":"$it"}}]""" }.orEmpty()
         return if (continuationPage) {

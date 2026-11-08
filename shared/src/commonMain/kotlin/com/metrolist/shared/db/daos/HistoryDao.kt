@@ -11,6 +11,7 @@ import androidx.room3.Transaction
 import com.metrolist.shared.db.HistoryArtistCredit
 import com.metrolist.shared.db.HistoryBucket
 import com.metrolist.shared.db.HistoryCatalogNames
+import com.metrolist.shared.db.HistoryOrderRow
 import com.metrolist.shared.db.HistorySnapshotCredit
 import com.metrolist.shared.db.HistorySongCount
 import com.metrolist.shared.db.HistoryStatGroup
@@ -28,6 +29,9 @@ import kotlinx.datetime.LocalDateTime
 
 @Dao
 interface HistoryDao {
+    @Query("SELECT encodedValue FROM history_stat_exclusion WHERE kind = 'prepared' AND value = 'scope'")
+    suspend fun historyExclusionScope(): String?
+
     @Query("DELETE FROM history_stat_exclusion")
     suspend fun clearHistoryStatExclusions()
 
@@ -196,6 +200,9 @@ interface HistoryDao {
 
     @RawQuery
     suspend fun historyRowsPage(query: RoomRawQuery): List<HistoryRow>
+
+    @RawQuery
+    suspend fun historyOrderRows(query: RoomRawQuery): List<HistoryOrderRow>
 
     @RawQuery
     suspend fun historyIds(query: RoomRawQuery): List<Long>

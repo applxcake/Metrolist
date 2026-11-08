@@ -1,7 +1,9 @@
 package com.metrolist.android.playback
 
 import android.os.SystemClock
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.ListeningHistoryClock
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
@@ -25,8 +27,7 @@ internal class AndroidListeningHistory(
     private var pendingWrite: Job? = null
     private var listeningSongId: String? = null
     private var lastListeningSong: SongItem? = null
-    private var listeningPlayStartMs: Long = 0L
-    private var listeningAccumulatedMs: Long = 0L
+    private val listeningClock = ListeningHistoryClock(nowMs)
     private var listeningIsPlaying: Boolean = false
 
     private val reportingEnabledState = MutableStateFlow(true)
@@ -43,19 +44,22 @@ internal class AndroidListeningHistory(
         if (!value) {
             listeningSongId = null
             lastListeningSong = null
-            listeningAccumulatedMs = 0L
+            listeningClock.reset()
             listeningIsPlaying = false
         } else {
             val song = player.currentSong.value
             listeningSongId = song?.id
             lastListeningSong = song
-            listeningPlayStartMs = nowMs()
-            listeningAccumulatedMs = 0L
+            listeningClock.reset()
             listeningIsPlaying = player.isPlaying.value
+            listeningClock.update(listeningIsPlaying, Settings.shared.pauseListenHistory)
         }
     }
 
     fun start() {
+        scope.launch {
+            snapshotFlow { Settings.shared.pauseListenHistory }.collect(::onHistoryPausedChanged)
+        }
         scope.launch {
             observeAndroidScrobbles(player, ::onPlaybackState)
         }
@@ -72,22 +76,20 @@ internal class AndroidListeningHistory(
             lastListeningSong = song
             listeningSongId = song?.id
         }
-        if (playing && !listeningIsPlaying) {
-            listeningPlayStartMs = nowMs()
-        } else if (!playing && listeningIsPlaying) {
-            listeningAccumulatedMs += (nowMs() - listeningPlayStartMs).coerceAtLeast(0L)
-        }
         listeningIsPlaying = playing
+        listeningClock.update(playing, Settings.shared.pauseListenHistory)
+    }
+
+    internal fun onHistoryPausedChanged(paused: Boolean) {
+        listeningClock.update(enabled && listeningIsPlaying, paused)
     }
 
     private fun finishSession() {
         val song = lastListeningSong
-        val playTime =
-            listeningAccumulatedMs +
-                if (listeningIsPlaying) (nowMs() - listeningPlayStartMs).coerceAtLeast(0L) else 0L
+        val playTime = listeningClock.elapsedMs()
         lastListeningSong = null
         listeningSongId = null
-        listeningAccumulatedMs = 0L
+        listeningClock.reset()
         listeningIsPlaying = false
         if (song != null && enabled && !Settings.shared.pauseListenHistory && playTime >= Settings.shared.historyDuration * 1000L) {
             val previousWrite = pendingWrite

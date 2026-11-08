@@ -3,6 +3,7 @@ package com.metrolist.shared.youtube.playback
 import com.metrolist.innertubex.extraction.PlaybackTrackingData
 import com.metrolist.innertubex.extraction.StreamDiagnostics
 import com.metrolist.innertubex.sabr.SabrBootstrap
+import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import kotlin.time.Instant
 
 data class PlaybackResource(
@@ -39,6 +40,7 @@ data class PlaybackResource(
     val availableVideoHeights: List<Int> = emptyList(),
     val counterpartSource: String? = null,
     val musicVideoId: String? = null,
+    val musicVideoPositionMap: CounterpartPositionMap? = null,
     val allowPlaybackTrackingFallback: Boolean = false,
     val sabrTokenSupplier: (suspend () -> ByteArray?)? = null,
 ) {

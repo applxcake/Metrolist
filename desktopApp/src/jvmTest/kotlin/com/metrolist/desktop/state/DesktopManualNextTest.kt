@@ -66,7 +66,7 @@ class DesktopManualNextTest {
                                 queue,
                                 video,
                                 fetch = { resource },
-                                onSongChanged = { song, resolved ->
+                                onSongChanged = { song, resolved, _ ->
                                     assertEquals(next, song)
                                     assertEquals(resource, resolved)
                                     publications++

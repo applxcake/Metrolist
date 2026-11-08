@@ -48,6 +48,7 @@ fun parseHistoryDate(
             .replace('\u00a0', ' ')
             .replace('\u202f', ' ')
     val text = normalize(playedText)
+    val monthText = text.map { char -> char.digitToIntOrNull()?.let { '0' + it } ?: char }.joinToString("")
     if (text.isEmpty()) return null
     val format = historyRelativeDateFormatter(locale)
     val headings =
@@ -119,7 +120,7 @@ fun parseHistoryDate(
                     .mapNotNull { pattern ->
                         runCatching {
                             YearMonth.parse(
-                                text,
+                                monthText,
                                 DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern).toFormatter(locale),
                             )
                         }.getOrNull()

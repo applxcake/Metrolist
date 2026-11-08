@@ -16,7 +16,9 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
+import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.playbackCrossfadeGains
 import com.metrolist.shared.settings.Settings
@@ -26,6 +28,7 @@ import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -186,6 +189,91 @@ class ExoPlaybackPlayerTest {
                 AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED,
                 current.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
             )
+        }
+    }
+
+    @Test
+    fun committedPreloadUpdatesVideoModeBeforeSongCollectorsForNextEofAndCrossfade() {
+        player.release()
+        Dispatchers.resetMain()
+        val audio = downloadedResource()
+        for (advance in listOf("next", "eof", "crossfade", "hidden-video")) {
+            player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
+            Settings.shared.videoViewerVisible = advance != "hidden-video"
+            val collectorScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+            try {
+                runBlocking {
+                    val first = song().copy(musicVideoType = "MUSIC_VIDEO_TYPE_OMV")
+                    val second = first.copy(id = "second")
+                    player.setQueue(listOf(first, second), preparePlayback = false)
+                    val resource = audio.copy(videoUrl = audio.url)
+                    val nextResource = resource.copy(videoId = second.id)
+                    assertTrue(player.prepareAndPlay(first, resource, resumePlayback = false))
+                    val controller =
+                        AndroidVideoModeController(
+                            RuntimeEnvironment.getApplication(),
+                            player,
+                            collectorScope,
+                            MusicVideoResolver(counterpartLookup = { null }, search = { _, _ -> SearchResultPage(emptyList()) }),
+                            { it() },
+                            { _, _ -> null },
+                            { error(it) },
+                        )
+                    controller.onQueuePlaybackStarted(first, Settings.shared.videoViewerVisible, resource)
+                    val collector = collectorScope.launch { player.currentSong.collect(controller::onSongChanged) }
+                    var commits = 0
+                    player.onPreloadedPlaybackCommitted = { song, committedResource ->
+                        assertEquals(first.id, player.currentSong.value?.id)
+                        assertSame(nextResource, committedResource)
+                        controller.onPreloadedPlaybackCommitted(song, committedResource)
+                        commits++
+                    }
+                    val preparation =
+                        async(Dispatchers.Main.immediate) {
+                            player.prepareNextTrack(nextResource, startPaused = true, queueSongId = second.id)
+                        }
+                    for (attempt in 0 until 500) {
+                        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+                        if (preparation.isCompleted) break
+                        Thread.sleep(1)
+                    }
+                    assertTrue(preparation.isCompleted)
+                    val token = checkNotNull(preparation.await())
+                    assertFalse(player.swapToPreloadedQueueNext(token.copy(generation = token.generation + 1), nextResource, second))
+                    assertEquals(0, commits)
+                    player.resume()
+                    when (advance) {
+                        "next", "hidden-video" -> {
+                            player.consumePreloadedNext = { player.swapToPreloadedQueueNext(token, nextResource, second) }
+                            player.skipToNext()
+                        }
+
+                        "eof" -> {
+                            player.startPreloadedNextAtEof = { player.swapToPreloadedQueueNext(token, nextResource, second) }
+                            ExoPlaybackPlayer::class.java
+                                .getDeclaredMethod(
+                                    "completePlaybackAtEof",
+                                ).apply { isAccessible = true }
+                                .invoke(player)
+                        }
+
+                        else -> {
+                            assertTrue(player.startNextPlayback())
+                            player.setCrossfadeVolumes(50f, 50f)
+                            assertTrue(player.swapToPreloadedQueueNext(token, nextResource, second))
+                        }
+                    }
+                    shadowOf(Looper.getMainLooper()).idle()
+                    assertEquals(1, commits)
+                    assertEquals(second.id, player.currentSong.value?.id)
+                    assertEquals(advance != "hidden-video", controller.isVideoModeActive.value)
+                    assertEquals(advance != "hidden-video", controller.isVideoViewerVisible.value)
+                    collector.cancel()
+                }
+            } finally {
+                collectorScope.cancel()
+                player.release()
+            }
         }
     }
 
@@ -519,12 +607,12 @@ class ExoPlaybackPlayerTest {
 
     @Test
     fun screenOffFocusRecoveryRequiresScreenOffNoCallAndLocalPlayback() {
-        assertTrue(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_NORMAL, false))
-        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(true, AudioManager.MODE_NORMAL, false))
-        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_IN_CALL, false))
-        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_IN_COMMUNICATION, false))
-        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_RINGTONE, false))
-        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_NORMAL, true))
+        assertTrue(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_NORMAL, false, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(true, AudioManager.MODE_NORMAL, false, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_IN_CALL, false, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_IN_COMMUNICATION, false, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_RINGTONE, false, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_NORMAL, true, false))
     }
 
     @Test
@@ -604,6 +692,56 @@ class ExoPlaybackPlayerTest {
     }
 
     @Test
+    fun transientFocusLossPausesCrossfadeAndFocusGainResumesBothPlayers() {
+        player.release()
+        Dispatchers.resetMain()
+        player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
+        runBlocking {
+            player.prepareAndPlay(song(), downloadedResource(), resumePlayback = true)
+        }
+        val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("nextPlayer")
+            .apply { isAccessible = true }
+            .set(player, incoming)
+        assertTrue(player.startNextPlayback())
+        val primary = underlyingPlayer()
+        val audioManager = shadowOf(RuntimeEnvironment.getApplication().getSystemService(AudioManager::class.java))
+        val focusListener = checkNotNull(audioManager.lastAudioFocusRequest).listener
+        assertTrue(incoming.playWhenReady)
+
+        focusListener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        for (attempt in 0 until 500) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+            if (primary.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS) break
+            Thread.sleep(1)
+        }
+
+        assertTrue(primary.playWhenReady)
+        assertEquals(Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS, primary.playbackSuppressionReason)
+        assertFalse(incoming.playWhenReady)
+        player.resumeNextPlayback()
+        assertFalse(incoming.playWhenReady)
+        assertTrue(player.startNextPlayback())
+        assertFalse(incoming.playWhenReady)
+
+        focusListener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        for (attempt in 0 until 500) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+            if (primary.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE) break
+            Thread.sleep(1)
+        }
+        assertTrue(primary.playWhenReady)
+        assertEquals(Player.PLAYBACK_SUPPRESSION_REASON_NONE, primary.playbackSuppressionReason)
+        assertTrue(incoming.playWhenReady)
+        player.pause()
+        assertFalse(incoming.playWhenReady)
+        player.resume()
+        assertTrue(incoming.playWhenReady)
+        player.pause()
+    }
+
+    @Test
     fun pausedSurfaceAttachmentKeepsBothPlayersPausedAndExportsTheirIntent() {
         val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
         ExoPlaybackPlayer::class.java
@@ -658,6 +796,38 @@ class ExoPlaybackPlayerTest {
         assertFalse(underlyingPlayer().playWhenReady)
         assertFalse(incoming.playWhenReady)
         assertEquals(null, focusRecovery.get(player))
+    }
+
+    @Test
+    fun screenOffFocusRecoveryDoesNotInterruptAnotherMusicApp() = verifyScreenOffFocusRecovery(otherMusicActive = true)
+
+    @Test
+    fun screenOffFocusRecoveryRetainsRecoveryWithoutCompetingMusic() = verifyScreenOffFocusRecovery(otherMusicActive = false)
+
+    private fun verifyScreenOffFocusRecovery(otherMusicActive: Boolean) {
+        shadowOf(RuntimeEnvironment.getApplication().getSystemService(PowerManager::class.java)).setIsInteractive(false)
+        val primary = underlyingPlayer()
+        primary.pause()
+        shadowOf(Looper.getMainLooper()).idle()
+        ExoPlaybackPlayer::class.java.getDeclaredField("_wantsPlayback").let {
+            it.isAccessible = true
+            @Suppress("UNCHECKED_CAST")
+            (it.get(player) as MutableStateFlow<Boolean>).value = true
+        }
+        val listener =
+            ExoPlaybackPlayer::class.java.getDeclaredField("playbackListener").let {
+                it.isAccessible = true
+                it.get(player) as Player.Listener
+            }
+        listener.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)
+        val recovery = ExoPlaybackPlayer::class.java.getDeclaredField("pendingFocusRecovery").apply { isAccessible = true }
+        assertNotNull(recovery.get(player))
+        shadowOf(RuntimeEnvironment.getApplication().getSystemService(AudioManager::class.java)).setIsMusicActive(otherMusicActive)
+
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+        assertEquals(!otherMusicActive, primary.playWhenReady)
+        player.pause()
     }
 
     @Test

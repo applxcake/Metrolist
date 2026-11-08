@@ -943,8 +943,8 @@ internal class AutomotiveMediaLibrary(
 
     private suspend fun remoteVoicePlaylist(id: String): AutomotiveVoiceQueue {
         if (!isNetworkConnected()) return AutomotiveVoiceQueue(playlistSongs(id, null).let(::filterSongs))
-        val page = repository.getPlaylistPages(id).first { it.songs.isNotEmpty() || !it.hasMore }
-        return AutomotiveVoiceQueue(page.songs, page)
+        val page = repository.getPlaylistPages(id, applyContentFilters = false).first { filterSongs(it.songs).isNotEmpty() || !it.hasMore }
+        return AutomotiveVoiceQueue(filterSongs(page.songs), page)
     }
 
     suspend fun resolvePinnedPlaylist(mediaItem: MediaItem): AutomotivePinnedPlaylistQueue? {

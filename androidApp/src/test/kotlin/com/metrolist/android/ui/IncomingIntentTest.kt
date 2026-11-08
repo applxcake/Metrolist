@@ -15,6 +15,15 @@ import org.robolectric.annotation.Config
 @Config(manifest = Config.NONE, sdk = [33])
 class IncomingIntentTest {
     @Test
+    fun sharedPodcastShowOpensFromViewAndSend() {
+        val url = "https://music.youtube.com/browse/MPSP_show?si=shared"
+        val expected = IncomingDestination.Podcast("MPSP_show")
+        assertEquals(expected, Intent(Intent.ACTION_VIEW, url.toUri()).toIncomingDestination())
+        assertEquals(expected, Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url).toIncomingDestination())
+        assertNull(Intent(Intent.ACTION_VIEW, "https://youtube.com.example/browse/MPSP_show".toUri()).toIncomingDestination())
+    }
+
+    @Test
     fun sharedTextAndNfcUseTheSameVideoRouteAsView() {
         val url = "https://www.youtube.com/watch?v=R93xV3v718s"
         val expected = IncomingDestination.PlayVideo("R93xV3v718s", null)

@@ -297,8 +297,10 @@ internal fun shouldRecoverPlaybackAfterScreenOffFocusLoss(
     isInteractive: Boolean,
     audioMode: Int,
     isCasting: Boolean,
+    isMusicActive: Boolean,
 ): Boolean =
-    !isInteractive &&
+    !isMusicActive &&
+        !isInteractive &&
         audioMode != AudioManager.MODE_IN_CALL &&
         audioMode != AudioManager.MODE_IN_COMMUNICATION &&
         audioMode != AudioManager.MODE_RINGTONE &&
@@ -532,9 +534,14 @@ class ExoPlaybackPlayer(
             ) {
                 if (controllerClock != null) return
                 scheduleScreenOffFocusRecovery(_wantsPlayback.value, playWhenReady, reason)
-                nextPlayer?.playWhenReady = playWhenReady && nextStarted && !nextHeldAtStart
+                syncNextPlayback()
                 _wantsPlayback.value = playWhenReady
                 recordPlaybackState("Android playback intent changed.", mapOf("playWhenReadyReason" to reason.toString()))
+            }
+
+            override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+                if (controllerClock != null) return
+                syncNextPlayback()
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -849,7 +856,7 @@ class ExoPlaybackPlayer(
         }
         exo.play()
         exo.playerError?.let(::reportPlaybackFailure)
-        if (nextStarted && !nextHeldAtStart) nextPlayer?.play()
+        syncNextPlayback()
         maybeRecoverAudioOutput(userAction = AudioOutputUserAction.RESUME)
     }
 
@@ -1139,6 +1146,7 @@ class ExoPlaybackPlayer(
         cancelNextIfQueueTargetChanged()
     }
 
+    override var onPreloadedPlaybackCommitted: ((SongItem, PlaybackResource) -> Unit)? = null
     override var consumePreloadedNext: (() -> Boolean)? = null
     override var startPreloadedNextAtEof: ((Long) -> Unit)? = null
 
@@ -1288,8 +1296,14 @@ class ExoPlaybackPlayer(
                     return@Runnable
                 }
                 if (interruptedPlayer.playWhenReady) return@Runnable
-                val audioMode = context.getSystemService(AudioManager::class.java).mode
-                if (shouldRecoverPlaybackAfterScreenOffFocusLoss(powerManager.isInteractive, audioMode, isCasting())) {
+                val audioManager = context.getSystemService(AudioManager::class.java)
+                if (shouldRecoverPlaybackAfterScreenOffFocusLoss(
+                        powerManager.isInteractive,
+                        audioManager.mode,
+                        isCasting(),
+                        audioManager.isMusicActive,
+                    )
+                ) {
                     recordPlaybackState("Android screen-off audio focus recovery requested.")
                     interruptedPlayer.play()
                 }
@@ -1632,8 +1646,8 @@ class ExoPlaybackPlayer(
                 nextPlayerListener = listener
                 preparing = false
                 candidate.addListener(listener)
-                candidate.playWhenReady = !startPaused
                 nextStarted = !startPaused
+                syncNextPlayback()
                 token
             } catch (error: CancellationException) {
                 candidateAudioSource?.closePlaybackSource()
@@ -1788,7 +1802,7 @@ class ExoPlaybackPlayer(
         if (nextFailed || candidate.playerError != null || candidate.playbackState == Player.STATE_ENDED) return false
         nextStarted = true
         applyPlaybackGains()
-        candidate.playWhenReady = exo.playWhenReady
+        syncNextPlayback()
         return true
     }
 
@@ -1803,8 +1817,14 @@ class ExoPlaybackPlayer(
     override fun resumeNextPlayback() {
         if (nextStarted) {
             nextHeldAtStart = false
-            nextPlayer?.play()
+            syncNextPlayback()
         }
+    }
+
+    private fun syncNextPlayback() {
+        nextPlayer?.playWhenReady =
+            exo.playWhenReady && nextStarted && !nextHeldAtStart &&
+            exo.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS
     }
 
     override fun isPreloadedPlaybackActive(token: AndroidPlaybackPlayer.PlaybackPreloadToken): Boolean {
@@ -1982,6 +2002,7 @@ class ExoPlaybackPlayer(
         queue.next()
         if (effectiveSong.id != queueSong.id || (effectiveSong.isLive && !queueSong.isLive)) queue.replaceCurrent(effectiveSong)
         sabrPlaybackCache.start(effectiveSong.id, resource, activeAudioSource, candidate.isPlaying, newPlayback = true)
+        onPreloadedPlaybackCommitted?.invoke(effectiveSong, resource)
         currentSongValue = effectiveSong
         _currentSong.value = effectiveSong
         _loadError.value = null

@@ -199,12 +199,24 @@ internal class AndroidVideoModeController(
         setVideoViewerVisible(true)
     }
 
+    fun onPreloadedPlaybackCommitted(
+        song: SongItem,
+        resource: PlaybackResource,
+    ) {
+        val hasVideo = shouldActivateQueueVideoMode(_isVideoViewerVisible.value, resource.hasVideo)
+        onQueuePlaybackStarted(song, hasVideo, resource)
+    }
+
     fun onQueuePlaybackStarted(
         song: SongItem,
         hasVideo: Boolean,
+        resource: PlaybackResource? = null,
     ) {
         markQueueTarget(song.id)
-        if (!hasVideo) {
+        if (hasVideo && resource?.videoId == song.id && resource.musicVideoId != null) {
+            videoModeOriginalAudioSong = null
+            videoModePositionMap = resource.musicVideoPositionMap
+        } else if (!hasVideo || !song.isVideoSong) {
             videoModeOriginalAudioSong = null
             videoModePositionMap = null
         }

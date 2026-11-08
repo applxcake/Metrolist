@@ -47,6 +47,7 @@ import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.locale.rememberAppLanguageChoices
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.spotifyimport.SpotifyLoginScreen
 import com.metrolist.android.spotifyimport.androidSpotifyImportManager
 import com.metrolist.android.ui.component.rememberMetroEqProfilePicker
@@ -547,6 +548,7 @@ fun SettingsScreen(
                             }
                         }
                     },
+                    onFloatSettingChanged = { effect, value -> applyPlaybackFloatSetting(playerConnection, effect, value) },
                     onSettingChanged = { effect, value ->
                         when (effect) {
                             SettingsChangeEffect.AUDIO -> {
@@ -624,3 +626,15 @@ private fun activeFontId(): String =
             else -> QuickFontManager.SYSTEM_ID
         }
     }
+
+internal fun applyPlaybackFloatSetting(
+    playerConnection: PlayerConnection?,
+    effect: SettingsChangeEffect,
+    value: Float,
+) {
+    when (effect) {
+        SettingsChangeEffect.PLAYBACK_SPEED -> playerConnection?.setPlaybackSpeed(value)
+        SettingsChangeEffect.PLAYBACK_PITCH -> playerConnection?.setPlaybackPitch(value)
+        else -> Unit
+    }
+}

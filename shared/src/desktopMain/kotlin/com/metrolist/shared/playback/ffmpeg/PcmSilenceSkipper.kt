@@ -3,14 +3,16 @@ package com.metrolist.shared.playback.ffmpeg
 import com.metrolist.shared.playback.InstantSilenceDetector
 import java.io.ByteArrayOutputStream
 import kotlin.math.abs
+import kotlin.math.pow
 
-/** Streaming PCM16 compression with Media3's 100ms / 20% / 2s silence defaults. */
+/** Streaming PCM16 compression with music-safe detection and 20% / 2s retention. */
 internal class PcmSilenceSkipper(
     private val sampleRate: Int,
     private val channels: Int,
 ) {
     private val frameBytes = channels * 2
-    private val pending = ByteArray((sampleRate / 10).coerceAtLeast(1) * frameBytes)
+    private val pending = ByteArray((sampleRate / 2).coerceAtLeast(1) * frameBytes)
+    private val silenceThreshold = (Short.MAX_VALUE * 10.0.pow(-50.0 / 20.0)).toInt()
     private val output = ByteArrayOutputStream()
     private var pendingBytes = 0
     private var retainedFrames = 0
@@ -54,7 +56,7 @@ internal class PcmSilenceSkipper(
                 peak = maxOf(peak, abs(sample))
             }
             if (instant) instantDetector.frame(peak) else instantDetector.reset()
-            if (peak <= 1024) {
+            if (peak <= silenceThreshold) {
                 if (audibleStart >= 0) {
                     emit(data, offset - audibleStart, audibleStart)
                     audibleStart = -1

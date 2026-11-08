@@ -22,6 +22,24 @@ import kotlin.test.assertTrue
 
 class HistorySyncTest {
     @Test
+    fun localizedMonthDigitsImportIntoHistory() =
+        runBlocking {
+            val path = Files.createTempFile("history-localized-year-", ".db")
+            Files.delete(path)
+            val db = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val now = Instant.parse("2026-10-04T12:00:00Z").toEpochMilli()
+                val entry = YouTubeHistoryEntry(SongItem("song", "Title", null, emptyList(), null), "سبتمبر ٢٠٢٦", "month")
+                val date = assertNotNull(parseHistoryDate(entry.playedText, now, Locale.forLanguageTag("ar"), ZoneId.of("UTC")))
+                assertTrue(db.applyYouTubeHistoryEntry(entry, date))
+                assertEquals(Instant.parse("2026-09-01T00:00:00Z").toEpochMilli(), db.history().single().playedAt)
+            } finally {
+                db.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
     fun repeatedTodayImportsRepairBucketsWithoutInventingFreshPlaysOrHourlyStatistics() =
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()))

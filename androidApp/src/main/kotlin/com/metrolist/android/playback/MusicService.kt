@@ -118,6 +118,7 @@ import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.PodcastPlaybackProgress
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
@@ -179,13 +180,26 @@ internal suspend fun observeAndroidScrobbles(
             .lastOrNull()
             ?.requestId
     merge(
-        combine(player.currentSong, player.isPlaying, player.queueState, player.playbackInstanceId) { _, _, _, _ -> Unit },
+        combine(
+            player.currentSong,
+            player.isPlaying,
+            player.queueState,
+            player.playbackInstanceId,
+            player.duration,
+        ) { _, _, _, _, _ -> Unit },
         player.queuePlaybackRequests.map { Unit },
     ).map {
         val queue = player.queueState.value
         val queueKey = queue.entries.getOrNull(queue.currentIndex)?.key
         Triple(
-            player.currentSong.value?.id to player.isPlaying.value,
+            player.currentSong.value?.let { song ->
+                val duration =
+                    player.duration.value
+                        .takeIf { it > 0L }
+                        ?.div(1000L)
+                        ?.takeIf { it > 0L }
+                if (!song.isLive && song.duration?.takeIf { it > 0L } == null && duration != null) song.copy(duration = duration) else song
+            } to player.isPlaying.value,
             Triple(queueKey, queue.currentIndex, player.currentPlaybackInstanceId),
             player.queuePlaybackRequests.replayCache
                 .lastOrNull()
@@ -193,11 +207,11 @@ internal suspend fun observeAndroidScrobbles(
         )
     }.distinctUntilChanged()
         .collect { (songAndPlaying, queueAndInstance, requestId) ->
-            val (songId, playing) = songAndPlaying
+            val (song, playing) = songAndPlaying
             val (queueKey, queueIndex, instance) = queueAndInstance
             val queueOccurrenceChanged = queueIndex != previousQueueIndex && queueKey != previousQueueKey
             val newPlayback = requestId != previousRequestId || (queueOccurrenceChanged && instance != previousInstance)
-            onState(player.currentSong.value?.takeIf { it.id == songId }, playing, newPlayback)
+            onState(song, playing, newPlayback)
             // Queue and instance flows may arrive in either order; retain the old occurrence until both change.
             if (!queueOccurrenceChanged || newPlayback) {
                 if (queueKey != previousQueueKey || queueIndex != previousQueueIndex || requestId != previousRequestId) {
@@ -396,11 +410,12 @@ class MusicService :
         player =
             ExoPlaybackPlayer(
                 this,
-                onPlaybackCommand = playbackBenchmark::cancel,
+                onPlaybackCommand = ::onPlaybackCommand,
                 isVideoTransitionPending = { ::videoMode.isInitialized && videoMode.isVideoModeResolving.value },
                 isCasting = { castManager.state.value.isConnected },
                 sabrPlaybackCache = audioCacheManager.sabrPlaybackCache,
             )
+        restorePlaybackParameters()
         queueCoordinator =
             AndroidQueueCoordinator(
                 context = this,
@@ -455,6 +470,7 @@ class MusicService :
                 fetchPlaybackResource = { song, wantVideo -> fetchPlaybackResource(song, wantVideo).resource },
                 onError = ::showPlaybackErrorToast,
             )
+        player.onPreloadedPlaybackCommitted = videoMode::onPreloadedPlaybackCommitted
         automotiveLibrary = AutomotiveMediaLibrary(this, database)
         media3Player =
             MediaSessionPlayer(
@@ -550,6 +566,19 @@ class MusicService :
                 }
             }
         }
+    }
+
+    internal fun restorePlaybackParameters() {
+        val speed = normalizePlaybackTempo(Settings.shared.playbackSpeed) ?: 1f
+        val pitch = normalizePlaybackTempo(Settings.shared.playbackPitch) ?: 1f
+        Settings.shared.playbackSpeed = speed
+        Settings.shared.playbackPitch = pitch
+        player.setTempoPitch(speed, pitch)
+    }
+
+    internal fun onPlaybackCommand() {
+        playbackBenchmark.cancel()
+        pauseOnMute.cancelResume()
     }
 
     private fun registerVolumeMuteObserver() {
@@ -882,8 +911,7 @@ class MusicService :
         }
         serviceScope.launch {
             observeAndroidScrobbles(player) { song, playing, newPlayback ->
-                if (newPlayback && song != null && scrobbleManager.session()?.songId == song.id) scrobbleManager.onSongStop()
-                scrobbleManager.onPlayerStateChanged(playing, song)
+                scrobbleManager.onPlayerStateChanged(playing, song, newPlayback)
             }
         }
         serviceScope.launch {
@@ -1281,7 +1309,7 @@ class MusicService :
                     recoveryPlaybackInstanceId = failedPlaybackInstanceId,
                 )
             if (recovered) {
-                videoMode.onQueuePlaybackStarted(song, freshResource.hasVideo)
+                videoMode.onQueuePlaybackStarted(song, freshResource.hasVideo, freshResource)
                 PlaybackEventLog.info(
                     kind = PlaybackEventKind.RECOVERY,
                     message = "Android playback recovered.",
@@ -1849,7 +1877,7 @@ class MusicService :
                 videoRequested = wantVideo,
                 resolvedResourceHasVideo = player.currentPlaybackResource.value?.hasVideo == true,
             )
-        videoMode.onQueuePlaybackStarted(playbackSong, hasVideo)
+        videoMode.onQueuePlaybackStarted(playbackSong, hasVideo, player.currentPlaybackResource.value)
         if (stagedShouldCommit != null) return true
         syncPlayback.onLocalTrackLoaded()
         AndroidDeviceConnect.manager.remote.localStateChanged(trackChanged = true)

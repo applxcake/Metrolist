@@ -9,6 +9,7 @@ import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
+import com.metrolist.desktop.state.content.PodcastState
 import com.metrolist.desktop.state.content.SearchState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
@@ -16,6 +17,7 @@ import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.extractListenTogetherRoomCode
 import com.metrolist.shared.utils.isListenTogetherUrl
+import com.metrolist.shared.utils.parseYouTubePodcastId
 import com.metrolist.shared.utils.parseYouTubeUrl
 import java.awt.Desktop
 import java.awt.EventQueue
@@ -57,7 +59,7 @@ object DesktopUrlHandler {
         if (rawInput.isNullOrBlank()) return false
         val normalized = normalizeUrl(rawInput) ?: return false
         if (isListenTogetherUrl(normalized)) return true
-        return parseYouTubeUrl(normalized) != null
+        return parseYouTubePodcastId(normalized) != null || parseYouTubeUrl(normalized) != null
     }
 
     fun handleUrl(rawInput: String?): Boolean {
@@ -119,7 +121,9 @@ object DesktopUrlHandler {
             return
         }
 
-        val parsed = parseYouTubeUrl(url) ?: return
+        val podcastId = parseYouTubePodcastId(url)
+        val parsed = parseYouTubeUrl(url)
+        if (podcastId == null && parsed == null) return
 
         UiState.showSettings = false
         UiState.showSignIn = false
@@ -127,11 +131,28 @@ object DesktopUrlHandler {
         PlaylistAlbumState.selectedLocalPlaylist = null
         SearchState.reset()
 
+        if (podcastId != null) {
+            PodcastState.fetch(podcastId)
+            return
+        }
         when (parsed) {
-            is YouTubeUrlParser.ParsedUrl.Video -> PlayerState.playFromId(parsed.id)
-            is YouTubeUrlParser.ParsedUrl.Playlist -> PlaylistAlbumState.fetchPlaylistData(parsed.id)
-            is YouTubeUrlParser.ParsedUrl.Album -> PlaylistAlbumState.fetchAlbumData(parsed.id)
-            is YouTubeUrlParser.ParsedUrl.Artist -> ArtistState.fetchArtistData(parsed.id)
+            is YouTubeUrlParser.ParsedUrl.Video -> {
+                PlayerState.playFromId(parsed.id)
+            }
+
+            is YouTubeUrlParser.ParsedUrl.Playlist -> {
+                PlaylistAlbumState.fetchPlaylistData(parsed.id)
+            }
+
+            is YouTubeUrlParser.ParsedUrl.Album -> {
+                PlaylistAlbumState.fetchAlbumData(parsed.id)
+            }
+
+            is YouTubeUrlParser.ParsedUrl.Artist -> {
+                ArtistState.fetchArtistData(parsed.id)
+            }
+
+            null -> {}
         }
     }
 }

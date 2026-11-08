@@ -296,6 +296,8 @@ Lyrics activation and completion follow source timestamps on Android and desktop
 
 The Add to playlist pickers on Android, iOS and desktop share a saved sort preference independent of library sorting. They offer name, date added, last updated and song count in either direction, and reapply the selected order after database or remote refreshes. Playlists with unavailable date or count metadata sort last in either direction.
 
+Android voice playlist requests skip unavailable or blocked songs and continue through pages until a playable occurrence is found or the cursor ends. The queue retains duplicate occurrences and the unfiltered continuation cursor.
+
 Android Auto's YouTube playlists folder reads saved remote playlists without a network request while offline. If an online listing fails before returning any playlists, it falls back to those stored playlists; a successful empty listing stays empty. Stored entries keep their remote browse IDs so opening them uses saved song membership offline.
 
 The Android/iOS Add-to-playlist chooser shades and labels playlists containing all selected songs. It checks stored membership first, then remote membership when the cache is incomplete. Lookup failures leave the playlist selectable, and tapping a marked playlist still uses the duplicate-confirmation flow.
@@ -339,6 +341,10 @@ Room schema 60 stores the lookup identity and expiry of confirmed lyrics misses.
 
 The database uses [Room 3](https://developer.android.com/jetpack/androidx/releases/room3) with the Android system SQLite driver, the desktop JDBC driver and the iOS bundled driver. All platforms share the migration chain and transaction implementation. Schema 62 and the historical Room 2 schema exports retain their identities. Migration tests generate their fixtures from those exports, including the original identity hashes, for Android, desktop and iOS. Do not replace old exports when updating Room.
 
+Android Discord credentials use encrypted shared settings, so app backup, restore and rollback use the active login. Startup, backup and restore migrate the old `discord_token` preferences before use. Successful migration removes that store; restored credentials take precedence, and logout removes legacy credentials even before initialization.
+
 Android backup snapshots use Room's writer connection. API 30 and newer use `VACUUM INTO`. Older systems copy the main file and WAL while holding an exclusive transaction, then checkpoint the copied WAL into the staged database. The live database keeps its journal mode. Legacy-install migration retains its separate framework snapshot and rollback path.
 
 Room schema 63 adds indexes for playlist position allocation and saved-song date ordering without rebuilding tables. Local Add to playlist batches commit at most 100 songs at a time and report each committed prefix before cancellation or a duplicate prompt. Appending still uses the highest stored position, so gaps remain valid.
+
+Android video preload promotion updates video mode before publishing the new song, including manual Next, EOF and crossfade. Queue and recovery resources retain the audio-to-video counterpart map so switching back to Song uses the matching audio timestamp. Viewer visibility stays unchanged on promotion.
