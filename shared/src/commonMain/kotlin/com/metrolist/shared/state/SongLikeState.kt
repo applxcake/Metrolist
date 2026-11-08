@@ -8,6 +8,7 @@ package com.metrolist.shared.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.SongVote
@@ -106,6 +107,8 @@ object SongLikeState {
 
     var likedSongIds: Set<String> by mutableStateOf(_likedSongsFlow.value.mapTo(hashSetOf(), SongItem::id))
         private set
+
+    val likedSongIdsForDisplay: Flow<Set<String>> = snapshotFlow { likedSongIds + remotePreview.orEmpty().keys }
 
     var dislikedSongIds by mutableStateOf(loadDislikedSongIds())
         private set

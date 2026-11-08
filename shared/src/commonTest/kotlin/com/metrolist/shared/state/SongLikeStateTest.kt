@@ -1,5 +1,6 @@
 package com.metrolist.shared.state
 
+import androidx.compose.runtime.snapshots.Snapshot
 import com.metrolist.shared.api.ContinuationBranch
 import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.SongVote
@@ -27,6 +28,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -180,9 +183,15 @@ class SongLikeStateTest {
             assertEquals(listOf(testSong), SongLikeState.likedSongs)
         }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun uncachedLikesPublishPagesBeforeSavingCompleteMembership() =
         runTest {
+            var displayedIds = emptySet<String>()
+            SongLikeState.likedSongIdsForDisplay
+                .onEach { displayedIds = it }
+                .launchIn(backgroundScope)
+            runCurrent()
             val remote = (1..1500).map { testSong.copy(id = "song-$it") }
             val firstPageLoaded = CompletableDeferred<Unit>()
             val continueLoading = CompletableDeferred<Unit>()
@@ -201,6 +210,8 @@ class SongLikeStateTest {
                     }
                 }
             firstPageLoaded.await()
+            Snapshot.sendApplyNotifications()
+            runCurrent()
             assertTrue(SongLikeState.isRefreshing)
             assertTrue(SongLikeState.hasPartialLikes)
             assertEquals(remote.take(100), SongLikeState.likedSongsForDisplay)
@@ -208,6 +219,7 @@ class SongLikeStateTest {
             assertTrue(SongLikeState.likedSongs.isEmpty())
             assertTrue(SongLikeState.likedSongsFlow.value.isEmpty())
             assertTrue(SongLikeState.likedSongIds.isEmpty())
+            assertEquals(remote.take(100).mapTo(hashSetOf(), SongItem::id), displayedIds)
             SongLikeState.awaitPersistence()
             assertEquals("[]", Settings.shared.likedSongsJson)
 
@@ -215,6 +227,9 @@ class SongLikeStateTest {
             assertFalse(completeSongs.isCompleted)
             continueLoading.complete(Unit)
             assertTrue(refresh.await())
+            Snapshot.sendApplyNotifications()
+            runCurrent()
+            assertEquals(remote.mapTo(hashSetOf(), SongItem::id), displayedIds)
             assertEquals(remote, completeSongs.await())
             assertEquals(remote, SongLikeState.likedSongsForDisplay)
             assertEquals(remote, SongLikeState.likedSongsFlow.value)
