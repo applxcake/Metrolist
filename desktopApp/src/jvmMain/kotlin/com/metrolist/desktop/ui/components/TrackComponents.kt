@@ -255,7 +255,7 @@ fun YTListItem(
     onDeletePlaylist: ((PlaylistItem) -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val enabled = (item as? SongItem)?.isUnavailable != true
+    val enabled = !item.isUnavailable
     val contextMenu = rememberCursorContextMenuState()
     val hoverIS = remember { MutableInteractionSource() }
     val isHovered by hoverIS.collectIsHoveredAsState()

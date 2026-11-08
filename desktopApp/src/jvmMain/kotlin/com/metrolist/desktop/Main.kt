@@ -923,8 +923,7 @@ private fun runDesktopApp(args: Array<String>) {
     }
     val useSystemWindowFrame = Settings.shared.enableSystemWindowFrame
 
-    // Initialize system theme detection for auto dark/light mode
-    ThemeUtils.getCurrentThemeIsDark()
+    applicationScope.launch(Dispatchers.IO) { ThemeUtils.observeSystemTheme() }
 
     application {
         if (!uiVisible) {

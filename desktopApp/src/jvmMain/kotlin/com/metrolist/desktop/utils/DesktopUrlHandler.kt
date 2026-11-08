@@ -14,7 +14,6 @@ import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.utils.extractListenTogetherRoomCode
 import com.metrolist.shared.utils.isListenTogetherUrl
 import com.metrolist.shared.utils.parseYouTubeUrl
@@ -116,8 +115,7 @@ object DesktopUrlHandler {
         val roomCode = extractListenTogetherRoomCode(url)
         if (roomCode != null) {
             if (!Settings.shared.listenTogetherEnabled) return
-            DesktopNavigation.navigate(Screen.ListenTogether)
-            ListenTogetherState.listenTogetherManager.joinRoom(roomCode)
+            DesktopNavigation.openListenTogetherInvitation(roomCode) { ListenTogetherState.listenTogetherManager.joinRoom(it) }
             return
         }
 

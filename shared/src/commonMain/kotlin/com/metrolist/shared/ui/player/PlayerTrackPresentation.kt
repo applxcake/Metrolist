@@ -18,6 +18,7 @@ import coil3.request.SuccessResult
 import coil3.size.Scale
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.ui.components.PrefetchPlayerArtwork
+import com.metrolist.shared.ui.utils.configurePreparedArtwork
 import com.metrolist.shared.ui.utils.toImageBitmap
 import com.metrolist.shared.viewmodels.PlayerViewModel.SongUiModel
 import kotlinx.coroutines.CancellationException
@@ -62,6 +63,7 @@ internal fun Flow<SongUiModel?>.withPlayerTrackArtwork(
     initialArtwork: PlayerTrackArtwork = PlayerTrackArtwork(null),
     load: suspend (String) -> PlayerTrackArtwork,
 ): Flow<PlayerTrackPresentation> {
+    var fallback: PlayerTrackArtwork? = initialArtwork
     val artwork =
         map { it?.displayThumbnail }.distinctUntilChanged().mapLatest { url ->
             if (url.isNullOrBlank()) {
@@ -76,10 +78,12 @@ internal fun Flow<SongUiModel?>.withPlayerTrackArtwork(
                 }
             }
         }
-    return combine(this, artwork.onStart { emit(initialArtwork) }) { song, loaded ->
+    return combine(this, artwork.onStart { emit(PlayerTrackArtwork(fallback?.url)) }) { song, loaded ->
+        val replacement = loaded.takeIf { it.url == song?.displayThumbnail && (it.image != null || it.bitmap != null) }
+        if (replacement != null || fallback?.url != song?.displayThumbnail) fallback = null
         val matchingArtwork =
-            loaded.takeIf { it.url == song?.displayThumbnail && (it.image != null || it.bitmap != null) }
-                ?: initialArtwork.takeIf { it.url == song?.displayThumbnail }
+            replacement
+                ?: fallback
                 ?: PlayerTrackArtwork(song?.displayThumbnail)
         PlayerTrackPresentation(song, matchingArtwork)
     }.distinctUntilChanged()
@@ -106,6 +110,7 @@ internal fun rememberPlayerTrackPresentation(
                                 .data(url)
                                 .size(size.width.coerceAtLeast(1), size.height.coerceAtLeast(1))
                                 .scale(Scale.FILL)
+                                .configurePreparedArtwork()
                                 .build()
                         val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image
                         PlayerTrackArtwork(url, image, image?.toImageBitmap())
@@ -120,6 +125,7 @@ internal fun rememberPlayerTrackPresentation(
                 .data(presentation.artwork.url)
                 .size(size.width.coerceAtLeast(1), size.height.coerceAtLeast(1))
                 .scale(Scale.FILL)
+                .configurePreparedArtwork()
                 .build()
         }
     PrefetchPlayerArtwork(request, size, adjacentArtworkUrls.takeIf { active }.orEmpty())

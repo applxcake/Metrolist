@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui.components
 
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.SheetValue
@@ -14,6 +15,45 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalMaterial3Api::class)
 class ModalSheetStateTest {
+    @Test
+    fun heldDragCanReverseAfterHiddenBecomesTheNearestAnchor() =
+        runTest {
+            val sheet = expandedSheet()
+            sheet.drag(MutatePriority.UserInput) {
+                dragBy(700f)
+                assertEquals(SheetValue.Hidden, sheet.anchorsState.targetValue)
+                assertTrue(sheet.isDragging)
+                assertTrue(sheet.isVisible)
+                assertTrue(sheet.acceptsInput)
+                dragBy(-700f)
+                assertEquals(200f, sheet.offset)
+                assertTrue(sheet.acceptsInput)
+            }
+            assertFalse(sheet.isDragging)
+        }
+
+    @Test
+    fun nestedScrollRemainsInteractiveAtTheHiddenAnchorUntilRelease() =
+        runTest {
+            val sheet = expandedSheet()
+            sheet.scrollBy(800f)
+            assertEquals(SheetValue.Hidden, sheet.anchorsState.targetValue)
+            assertTrue(sheet.isDragging)
+            assertTrue(sheet.isVisible)
+            assertTrue(sheet.acceptsInput)
+            sheet.scrollBy(-800f)
+            assertEquals(200f, sheet.offset)
+            assertTrue(sheet.acceptsInput)
+        }
+
+    private fun expandedSheet() =
+        ModalSheetState(
+            SheetValue.Expanded,
+            setOf(SheetValue.Hidden, SheetValue.Expanded),
+            density = 1f,
+            spatialSpec = MotionScheme.standard().defaultSpatialSpec(),
+        ).apply { updateBounds(fullHeight = 1000f, sheetHeight = 800f) }
+
     @Test
     fun sheetSlidesThroughItsOffsetsToShowExpandAndHide() =
         runTest {
@@ -36,6 +76,7 @@ class ModalSheetStateTest {
                         delay(16)
                         timeNanos += 16_000_000
                         return onFrame(timeNanos).also {
+                            if (sheet.isAnimationRunning) assertFalse(sheet.acceptsInput)
                             offsets += sheet.offset
                             visibleOffsets += sheet.offset to sheet.isVisible
                         }

@@ -786,10 +786,11 @@ class DeviceConnectRemote(
             applyCanonical(current)
             return
         }
+        val playingChanged = applyJob?.isActive != true && local.ready && local.playing != current.playback.playing
         val changed =
             queueChanged || trackChanged || local.repeatMode != current.playback.repeatMode ||
                 local.title != current.playback.title || local.ready != current.playback.ready || local.volume != current.playback.volume ||
-                local.pitch != current.playback.pitch
+                local.pitch != current.playback.pitch || playingChanged
         if (!changed) {
             canonical =
                 current.copy(
@@ -820,7 +821,7 @@ class DeviceConnectRemote(
             return
         }
         val playback =
-            if (trackChanged || local.ready != current.playback.ready) {
+            if (trackChanged || local.ready != current.playback.ready || playingChanged) {
                 local
             } else {
                 local.copy(positionMs = targetPosition(current), playing = current.playback.playing, speed = current.playback.speed)

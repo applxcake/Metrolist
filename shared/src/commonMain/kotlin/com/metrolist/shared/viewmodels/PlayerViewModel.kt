@@ -346,8 +346,7 @@ class PlayerViewModel(
         }.launchIn(viewModelScope)
 
         val likedIds =
-            SongLikeState.likedSongsFlow
-                .map { songs -> songs.mapTo(mutableSetOf()) { it.id } }
+            SongLikeState.likedSongIdsForDisplay
                 .distinctUntilChanged()
                 .flowOn(Dispatchers.Default)
                 .shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
@@ -1151,10 +1150,7 @@ class PlayerViewModel(
 
     fun toggleLike() {
         val currentSong = playerConnection.currentSong.value ?: return
-        val currentIsLiked = SongLikeState.isLiked(currentSong.id)
-        val newIsLiked = !currentIsLiked
-
-        SongLikeState.toggleLike(currentSong)
+        val newIsLiked = SongLikeState.toggleLike(currentSong)
 
         // Update UI immediately
         _uiState.value =

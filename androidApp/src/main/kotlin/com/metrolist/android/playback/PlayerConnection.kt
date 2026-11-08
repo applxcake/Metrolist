@@ -924,25 +924,6 @@ class PlayerConnection(
         )
     }
 
-    private fun playQueueInternal(
-        songs: List<SongItem>,
-        startIndex: Int,
-        queueTitle: String?,
-        finite: Boolean,
-        shuffleModeEnabled: Boolean? = null,
-    ) {
-        if (deferUntilConnected { playQueueInternal(songs, startIndex, queueTitle, finite, shuffleModeEnabled) }) return
-        cancelPlaylistRequest()
-        musicService?.playQueue(
-            songs,
-            startIndex,
-            queueTitle = queueTitle,
-            finite = finite,
-            fromRemote = true,
-            shuffleModeEnabled = shuffleModeEnabled,
-        )
-    }
-
     override fun togglePlayPause() {
         if (deferUntilConnected { togglePlayPause() }) return
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
@@ -971,11 +952,14 @@ class PlayerConnection(
         if (_currentSong.value?.isLive == true || _currentPlaybackResource.value?.isLive == true) return
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         if (AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SEEK, positionMs = position))) return
-        seekToInternal(position)
+        seekToInternal(position, publishToRoom = true)
     }
 
-    private fun seekToInternal(position: Long) {
-        if (deferUntilConnected { seekToInternal(position) }) return
+    private fun seekToInternal(
+        position: Long,
+        publishToRoom: Boolean = false,
+    ) {
+        if (deferUntilConnected { seekToInternal(position, publishToRoom) }) return
         val service = musicService ?: return
         if (_castState.value.isConnected) {
             service.seekCastTo(position)
@@ -983,6 +967,7 @@ class PlayerConnection(
             service.updatePendingRestorePosition(position)
             service.seekTo(position)
         }
+        if (publishToRoom) AndroidListenTogetherManager.currentManager?.sendSeek(position)
     }
 
     override fun setVolume(volume: Float) {
@@ -1515,12 +1500,14 @@ class PlayerConnection(
 
     fun playbackInstanceId(): Long? = musicService?.player?.currentPlaybackInstanceId?.takeIf { it > 0L }
 
-    fun playQueueFromRemote(
+    suspend fun playQueueFromRemote(
         songs: List<SongItem>,
         startIndex: Int,
         title: String?,
-    ) {
-        playQueueInternal(songs, startIndex, title, finite = true)
+    ): Boolean {
+        awaitConnected()
+        cancelPlaylistRequest()
+        return musicService?.playQueueFromRemote(songs, startIndex, title) == true
     }
 
     fun setQueueTitleFromRemote(title: String?) {

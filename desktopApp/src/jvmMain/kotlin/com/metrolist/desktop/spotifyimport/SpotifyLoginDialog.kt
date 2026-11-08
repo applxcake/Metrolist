@@ -19,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,6 +36,7 @@ import com.metrolist.desktop.utils.prepareSpotifyWebViewDataDirectory
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.spotify_import_error_sign_in_failed
 import com.metrolist.shared.generated.resources.spotify_login_button
 import com.metrolist.shared.generated.resources.spotify_login_open
@@ -65,13 +67,15 @@ import java.io.File
 
 @Composable
 internal fun SpotifyLoginDialog(
+    isAuthenticating: Boolean,
+    authenticationFailed: Boolean,
     onDismissRequest: () -> Unit,
     onSessionCookie: (String) -> Unit,
 ) {
     ProviderLoginWindow(stringResource(Res.string.spotify_login_title), onDismissRequest) {
         val webKitAvailable = rememberLinuxWebKitAvailable()
         if (OsUtil.isWindows) {
-            SpotifyWindowsHelperContent(onDismissRequest, onSessionCookie)
+            SpotifyWindowsHelperContent(isAuthenticating, authenticationFailed, onDismissRequest, onSessionCookie)
         } else if (webKitAvailable == null) {
             WebViewAvailabilityLoading()
         } else if (!webKitAvailable) {
@@ -80,13 +84,15 @@ internal fun SpotifyLoginDialog(
                 onDismissRequest = onDismissRequest,
             )
         } else {
-            SpotifyWebViewContent(onDismissRequest, onSessionCookie)
+            SpotifyWebViewContent(isAuthenticating, authenticationFailed, onDismissRequest, onSessionCookie)
         }
     }
 }
 
 @Composable
 private fun SpotifyWebViewContent(
+    isAuthenticating: Boolean,
+    authenticationFailed: Boolean,
     onDismissRequest: () -> Unit,
     onSessionCookie: (String) -> Unit,
 ) {
@@ -111,30 +117,37 @@ private fun SpotifyWebViewContent(
     val navigator = rememberWebViewNavigator()
     val currentOnSessionCookie by rememberUpdatedState(onSessionCookie)
     var extractionError by remember { mutableStateOf<String?>(null) }
+    var credentialAttempt by remember { mutableIntStateOf(0) }
+    var isReadingCredentials by remember { mutableStateOf(true) }
     val sessionReadFailed = stringResource(Res.string.spotify_session_read_failed)
 
-    LaunchedEffect(webViewState) {
-        val cookie =
-            awaitProviderCredentials {
-                try {
-                    val cookies =
-                        webViewState.cookieManager.getCookies(SPOTIFY_OPEN_URL) +
-                            webViewState.cookieManager.getCookies("https://spotify.com")
-                    spotifySessionCookie(cookies.joinToString("; ") { "${it.name}=${it.value}" }).also {
-                        extractionError = null
+    LaunchedEffect(webViewState, credentialAttempt) {
+        isReadingCredentials = true
+        try {
+            val cookie =
+                awaitProviderCredentials {
+                    try {
+                        val cookies =
+                            webViewState.cookieManager.getCookies(SPOTIFY_OPEN_URL) +
+                                webViewState.cookieManager.getCookies("https://spotify.com")
+                        spotifySessionCookie(cookies.joinToString("; ") { "${it.name}=${it.value}" }).also {
+                            extractionError = null
+                        }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        extractionError = sessionReadFailed
+                        null
                     }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    extractionError = sessionReadFailed
-                    null
                 }
-            }
-        currentOnSessionCookie(cookie)
+            currentOnSessionCookie(cookie)
+        } finally {
+            isReadingCredentials = false
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
-        if (webViewState.loadingState is LoadingState.Loading) {
+        if (webViewState.loadingState is LoadingState.Loading || isAuthenticating) {
             LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
         WebView(
@@ -157,6 +170,13 @@ private fun SpotifyWebViewContent(
                     color = if (extractionError == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 )
                 TextButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+                if (authenticationFailed) {
+                    Button(
+                        enabled = !isAuthenticating && !isReadingCredentials,
+                        onClick = { credentialAttempt++ },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.retry)) }
+                }
             }
         }
     }
@@ -164,6 +184,8 @@ private fun SpotifyWebViewContent(
 
 @Composable
 private fun SpotifyWindowsHelperContent(
+    isAuthenticating: Boolean,
+    authenticationFailed: Boolean,
     onDismissRequest: () -> Unit,
     onSessionCookie: (String) -> Unit,
 ) {
@@ -178,17 +200,24 @@ private fun SpotifyWindowsHelperContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(stringResource(Res.string.spotify_login_sign_in), style = MaterialTheme.typography.headlineSmall)
-        Text(status ?: stringResource(Res.string.spotify_login_ready), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            if (authenticationFailed) loginFailed else status ?: stringResource(Res.string.spotify_login_ready),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (isAuthenticating) LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
-                enabled = !isRunning,
+                enabled = !isRunning && !isAuthenticating,
                 onClick = {
                     scope.launch {
                         isRunning = true
                         status = loginWaiting
-                        val result = runSpotifyWindowsHelper()
-                        result.onSuccess(onSessionCookie).onFailure {
-                            status = it.message ?: loginFailed
+                        try {
+                            val result = runSpotifyWindowsHelper()
+                            result.onSuccess(onSessionCookie).onFailure {
+                                status = it.message ?: loginFailed
+                            }
+                        } finally {
                             isRunning = false
                         }
                     }

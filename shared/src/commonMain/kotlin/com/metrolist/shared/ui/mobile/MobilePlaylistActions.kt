@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.preserveKnownPlaylistEditability
 import com.metrolist.shared.db.selectablePlaylistDetails
@@ -47,6 +48,7 @@ import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.skip
 import com.metrolist.shared.generated.resources.song_already_in_named_playlist
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.playlist.LibraryBookmarkMutations
 import com.metrolist.shared.playlist.storedPlaylistMembership
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AlertDialog
@@ -67,9 +69,10 @@ internal fun MobilePlaylistActions(
 ) {
     if (workflow.song == null && !workflow.creating && workflow.duplicate == null) return
     val userPlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(emptyList())
+    val signedIn = AuthManager().isLoggedIn
     val editablePlaylists =
-        remember(userPlaylists) {
-            userPlaylists.selectablePlaylistDetails()
+        remember(userPlaylists, signedIn) {
+            userPlaylists.selectablePlaylistDetails(signedIn)
         }
     val songIds = workflow.songs.mapTo(mutableSetOf()) { it.id }
     var membership by remember(songIds, editablePlaylists) { mutableStateOf(emptySet<String>()) }
@@ -81,15 +84,18 @@ internal fun MobilePlaylistActions(
             songIds,
         ).collect { membership = it }
     }
-    LaunchedEffect(workflow.song != null) {
-        if (workflow.song != null && GlobalYouTubeRepository.instance.canManagePlaylists()) {
+    LaunchedEffect(workflow.song != null, signedIn) {
+        if (workflow.song != null && signedIn && GlobalYouTubeRepository.instance.canManagePlaylists()) {
             try {
+                val bookmarkSnapshot = LibraryBookmarkMutations.capture()
                 val result = GlobalYouTubeRepository.instance.getUserPlaylistsResult()
                 val playlists =
                     database
                         .preserveKnownPlaylistEditability(result.items, result.unresolvedPlaylistEditabilityIds)
                         .filterIsInstance<PlaylistItem>()
-                database.syncRemotePlaylists(playlists)
+                LibraryBookmarkMutations.withLock {
+                    database.syncRemotePlaylists(playlists, LibraryBookmarkMutations.newerChoices(bookmarkSnapshot).keys)
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {

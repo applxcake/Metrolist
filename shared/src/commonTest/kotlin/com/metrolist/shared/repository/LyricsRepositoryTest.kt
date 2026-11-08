@@ -1,5 +1,6 @@
 package com.metrolist.shared.repository
 
+import com.metrolist.shared.api.lyrics.LrcredLyricsProvider
 import com.metrolist.shared.api.lyrics.LyprioLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
@@ -50,6 +51,48 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LyricsRepositoryTest {
+    @Test
+    fun wrongArtistFromLrcredAllowsTheNextProvider() =
+        runTest {
+            Settings.shared.lyricsProviderOrder = "LRCRED,LRCLIB"
+            Settings.shared.lyricsEnabledProviders = "LRCRED,LRCLIB"
+            val calls = mutableListOf<LyricsProvider>()
+            val fallback = LyricsWithProvider("[00:01]Correct lyrics", "LRCLIB")
+            HttpClient(
+                MockEngine { request ->
+                    assertEquals("/api/v1", request.url.encodedPath)
+                    respond(
+                        """{"results":[{"track_name":"Song","artist_name":"Other Artist","duration":180,"timing_type":"word","lyricsUrl":"/wrong.ttml"}]}""",
+                    )
+                },
+            ).use { client ->
+                val fetcher =
+                    object : LyricsFetcher {
+                        override suspend fun getLyrics(
+                            title: String,
+                            artist: String,
+                            duration: Long?,
+                            album: String?,
+                            videoId: String?,
+                            provider: LyricsProvider,
+                            isVideoContext: Boolean,
+                        ): LyricsWithProvider? {
+                            calls += provider
+                            return if (provider == LyricsProvider.LRCRED) {
+                                LrcredLyricsProvider(client)
+                                    .getLyrics(title, artist, duration, album, videoId)
+                                    ?.let { LyricsWithProvider(it, "lrc.red") }
+                            } else {
+                                fallback
+                            }
+                        }
+                    }
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client))
+                assertEquals(fallback, repository.getLyrics("video", "Song", "Main Artist", 180_000))
+                assertEquals(listOf(LyricsProvider.LRCRED, LyricsProvider.LRCLIB), calls)
+            }
+        }
+
     @Test
     fun emptySuccessfulCompletionReportsTheFailureAndDoesNotCacheIt() =
         runBlocking {

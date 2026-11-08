@@ -17,6 +17,40 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeviceConnectRemoteTimingTest {
     @Test
+    fun targetPauseStopsTheControllerClockAndSurvivesScalarCommands() =
+        runTest {
+            val sent = mutableListOf<DcSyncMessage>()
+            val initial = snapshot().playback
+            val port = DelayedPlaybackPort {}.apply { state = initial }
+            val remote =
+                DeviceConnectRemote(this, { "target" }, { _, message ->
+                    sent += message
+                    true
+                }, monotonicClockMs = { testScheduler.currentTime + 1L })
+            try {
+                remote.attach(port)
+                remote.onPeerConnected("controller", supportsPlaybackClock = true)
+                remote.onMessage("controller", DcSyncMessage(DcSyncMessageType.ATTACH))
+                runCurrent()
+                sent.clear()
+                port.state = port.state.copy(playing = false, positionMs = 1_500L)
+                advanceTimeBy(1_001L)
+                runCurrent()
+                val paused = sent.last { it.type == DcSyncMessageType.UPDATE }
+                assertEquals(false, paused.playing)
+                assertEquals(1_500L, paused.positionMs)
+                advanceTimeBy(3_000L)
+                remote.intercept(DcPlaybackCommand(DcPlaybackAction.REPEAT, repeatMode = DcRepeatMode.ONE))
+                runCurrent()
+                assertFalse(port.state.playing)
+                assertEquals(1_500L, port.state.positionMs)
+                assertEquals(DcRepeatMode.ONE, port.state.repeatMode)
+            } finally {
+                remote.close()
+            }
+        }
+
+    @Test
     fun volumeCommandDoesNotCancelAnInFlightTrackLoad() =
         runTest {
             val loaded = CompletableDeferred<Unit>()

@@ -222,6 +222,8 @@ interface AndroidPlaybackPlayer {
 
     fun finishPlaybackTransition(requestId: Long)
 
+    fun cancelPendingQueuePlayback()
+
     fun finishPlaybackRecovery(transitionId: Long)
 
     fun finishInterruptedPlayback(
@@ -243,6 +245,7 @@ interface AndroidPlaybackPlayer {
         // Swap sources on the current player instead of warming a second one; for a source that has already stalled.
         replaceInForeground: Boolean = false,
         freshAudioSession: Boolean = false,
+        stageQueueReplacement: Boolean = false,
     ): Boolean
 
     suspend fun prepareNextTrack(

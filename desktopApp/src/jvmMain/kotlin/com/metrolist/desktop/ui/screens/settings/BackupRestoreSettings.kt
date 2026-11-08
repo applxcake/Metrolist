@@ -563,12 +563,13 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             errorDetails = msg to emptyList()
                         }
                 }
+            } catch (e: CancellationException) {
+                PlaylistImportStatusManager.finishCancellation(statusId, e)
+                throw e
             } catch (e: Exception) {
-                if (e !is CancellationException) {
-                    val msg = resolveImportError(e)
-                    PlaylistImportStatusManager.fail(statusId, ImportProgressState.Failed(msg, e))
-                    errorDetails = msg to emptyList()
-                }
+                val msg = resolveImportError(e)
+                PlaylistImportStatusManager.fail(statusId, ImportProgressState.Failed(msg, e))
+                errorDetails = msg to emptyList()
             } finally {
                 isBusy = false
                 liveProgressState = ImportProgressState.Idle

@@ -406,6 +406,7 @@ internal class YouTubeSearchOperations(
             val response =
                 innerTube
                     .getSearchSuggestions(YouTubeClient.WEB_REMIX, input = "", setLogin = true)
+                    .also { check(it.status.isSuccess()) { "Search history read failed with HTTP ${it.status.value}" } }
                     .bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)
             val currentRenderers = response.findAllObjects("historySuggestionRenderer").map { it to true }
             val legacyRenderers = response.findAllObjects("searchSuggestionRenderer").map { it to false }

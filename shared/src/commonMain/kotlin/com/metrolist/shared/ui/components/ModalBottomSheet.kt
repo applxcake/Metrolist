@@ -140,7 +140,7 @@ fun ModalBottomSheet(
     remember { containers?.takePopupSource() }
     ModalSheetDialog(onDismissRequest = dismissSheet, properties = properties, contentColor = contentColor) { backProgress ->
         CompositionLocalProvider(LocalDensity provides density) {
-            Box(Modifier.fillMaxSize().blockInput(!visible || sheetState.isAnimationRunning)) {
+            Box(Modifier.fillMaxSize().blockInput(!requestedVisible || !sheetState.acceptsInput)) {
                 Box(
                     Modifier
                         .fillMaxSize()

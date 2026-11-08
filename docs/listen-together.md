@@ -25,7 +25,7 @@ Codec work runs on `Dispatchers.Default`. Outgoing encoding stays ordered, captu
 
 ## Guest and recovery rules
 
-Keep the previously committed queue and station metadata until room-track resolution succeeds. Failed or cancelled loads must not destroy that state. Recovery stays paused even when the host sends play. Host transport updates cannot change retained local playback before the guest has its room track. Empty sync snapshots cancel pending loads and pause without discarding the committed queue.
+Keep the previously committed queue and station metadata until room audio preparation succeeds. Remote queue loads prepare paused; guests resume only after synchronization, and host queue imports explicitly start playback. Failed or cancelled loads must not destroy that state. Recovery stays paused even when the host sends play. Host transport updates cannot change retained local playback before the guest has its room track. Empty sync snapshots cancel pending loads and pause without discarding the committed queue.
 
 Pending joins can be cancelled and are resubmitted after a transport reconnect. Approval decisions stay visible until delivery. After reconnect attempts are exhausted, Retry resumes the connection while Leave Room unlocks local playback. Failed guest track loads show the affected track and a retry action.
 
@@ -57,7 +57,7 @@ On Windows, launching the packaged desktop app registers `metrolist://` for the 
 
 HTTPS invitations still need a website handoff: the invitation page must offer a link to `metrolist://listen?code=<encoded room code>`. Registering the custom scheme does not associate the HTTPS domain with Windows. The separate MetrolistManager installer does not yet register or remove this handler; installation without a first app launch and uninstall cleanup need companion changes there. Verify browser activation with the app closed and running on Windows, including an installation path containing spaces and non-ASCII characters.
 
-Invitations prefill the join form. Android and iOS use shared validation for eight-character room codes in HTTPS invitations and `metrolist://listen-together/<code>` links. Android also accepts invitations shared as plain text. If another room is active, the shared screen shows both room codes and asks whether to leave before opening the join form; dismissing the prompt keeps the current room. On iOS, `iosApp/Configuration/iosApp.entitlements` requests `applinks:metrolist.cc`, and URL/user-activity handlers forward to the shared parser.
+Desktop retains invitations when direct joining needs a username or room-switch confirmation. Leaving the screen consumes the invitation. Invitations prefill the join form. Android and iOS use shared validation for eight-character room codes in HTTPS invitations and `metrolist://listen-together/<code>` links. Android also accepts invitations shared as plain text. If another room is active, the shared screen shows both room codes and asks whether to leave before opening the join form; dismissing the prompt keeps the current room. On iOS, `iosApp/Configuration/iosApp.entitlements` requests `applinks:metrolist.cc`, and URL/user-activity handlers forward to the shared parser.
 
 Direct delivery of `https://metrolist.cc/listen?code=...` still requires deployment work after the signed app identifier is known:
 

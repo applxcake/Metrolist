@@ -1,8 +1,11 @@
 package com.metrolist.shared.state
 
+import androidx.compose.runtime.snapshots.Snapshot
+import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.ContinuationBranch
 import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.SongVote
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.reconcileSongVotes
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
@@ -16,6 +19,11 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
 import com.russhwolf.settings.MapSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
@@ -27,6 +35,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -180,9 +190,15 @@ class SongLikeStateTest {
             assertEquals(listOf(testSong), SongLikeState.likedSongs)
         }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun uncachedLikesPublishPagesBeforeSavingCompleteMembership() =
         runTest {
+            var displayedIds = emptySet<String>()
+            SongLikeState.likedSongIdsForDisplay
+                .onEach { displayedIds = it }
+                .launchIn(backgroundScope)
+            runCurrent()
             val remote = (1..1500).map { testSong.copy(id = "song-$it") }
             val firstPageLoaded = CompletableDeferred<Unit>()
             val continueLoading = CompletableDeferred<Unit>()
@@ -201,6 +217,8 @@ class SongLikeStateTest {
                     }
                 }
             firstPageLoaded.await()
+            Snapshot.sendApplyNotifications()
+            runCurrent()
             assertTrue(SongLikeState.isRefreshing)
             assertTrue(SongLikeState.hasPartialLikes)
             assertEquals(remote.take(100), SongLikeState.likedSongsForDisplay)
@@ -208,6 +226,7 @@ class SongLikeStateTest {
             assertTrue(SongLikeState.likedSongs.isEmpty())
             assertTrue(SongLikeState.likedSongsFlow.value.isEmpty())
             assertTrue(SongLikeState.likedSongIds.isEmpty())
+            assertEquals(remote.take(100).mapTo(hashSetOf(), SongItem::id), displayedIds)
             SongLikeState.awaitPersistence()
             assertEquals("[]", Settings.shared.likedSongsJson)
 
@@ -215,6 +234,9 @@ class SongLikeStateTest {
             assertFalse(completeSongs.isCompleted)
             continueLoading.complete(Unit)
             assertTrue(refresh.await())
+            Snapshot.sendApplyNotifications()
+            runCurrent()
+            assertEquals(remote.mapTo(hashSetOf(), SongItem::id), displayedIds)
             assertEquals(remote, completeSongs.await())
             assertEquals(remote, SongLikeState.likedSongsForDisplay)
             assertEquals(remote, SongLikeState.likedSongsFlow.value)
@@ -805,6 +827,71 @@ class SongLikeStateTest {
     }
 
     private fun pendingVotes(): Map<String, SongVote> = Json.decodeFromString(Settings.shared.pendingSongVotesJson)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun pendingUnlikeCannotRunWhileAnImportRestoresTheLike() =
+        runTest {
+            SongLikeState.replaceLikesFromRemote(listOf(testSong))
+            SongLikeState.removeLike(testSong.id)
+            val requests = mutableListOf<String>()
+            HttpClient(
+                MockEngine { request ->
+                    requests += request.url.encodedPath
+                    respond("{}")
+                },
+            ) { install(ContentNegotiation) { json() } }.use { client ->
+                val repository = YouTubeRepository(InnerTube(client).apply { cookie = "SAPISID=test" })
+                val release = CompletableDeferred<Unit>()
+                val importing =
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        SongLikeState.withImportVoteSync {
+                            release.await()
+                            SongLikeState.appendLikes(listOf(testSong))
+                        }
+                    }
+                val syncing = async { SongLikeState.syncPendingVotes(repository) }
+                runCurrent()
+                assertTrue(requests.isEmpty())
+                release.complete(Unit)
+                importing.join()
+                syncing.await()
+                assertEquals(listOf("/youtubei/v1/like/like"), requests)
+                assertEquals(SongVote.LIKE, pendingVotes()[testSong.id])
+            }
+        }
+
+    @Test
+    fun importedLikesReplacePendingUnlikeVotes() {
+        SongLikeState.replaceLikesFromRemote(listOf(testSong))
+        SongLikeState.removeLike(testSong.id)
+        assertEquals(SongVote.INDIFFERENT, pendingVotes()[testSong.id])
+        SongLikeState.appendLikes(listOf(testSong))
+        assertTrue(SongLikeState.isLiked(testSong.id))
+        assertEquals(SongVote.LIKE, pendingVotes()[testSong.id])
+    }
+
+    @Test
+    fun importedLikesPreserveNewerUnlikeVotes() =
+        runTest {
+            SongLikeState.withImportVoteSync {
+                SongLikeState.addLike(testSong)
+                SongLikeState.removeLike(testSong.id)
+                SongLikeState.appendLikes(listOf(testSong))
+            }
+            assertFalse(SongLikeState.isLiked(testSong.id))
+            assertEquals(SongVote.INDIFFERENT, pendingVotes()[testSong.id])
+        }
+
+    @Test
+    fun importedLikesCannotCrossAccounts() {
+        SongLikeState.activateCurrentAccount()
+        val account = Settings.shared.likedSongsOrderAccount
+        Settings.shared.dataSyncId = "another-account"
+        SongLikeState.appendLikes(listOf(testSong), account)
+        assertTrue(SongLikeState.likedSongs.isEmpty())
+        assertTrue(pendingVotes().isEmpty())
+    }
 
     @Test
     fun importedLikesAppendWithoutReorderingExistingLikes() {

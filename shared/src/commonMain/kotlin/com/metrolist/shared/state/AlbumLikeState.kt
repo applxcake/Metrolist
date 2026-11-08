@@ -14,6 +14,7 @@ import com.metrolist.shared.db.storeAlbumArtists
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playlist.LibraryBookmarkMutations
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -97,6 +98,7 @@ internal suspend fun MusicDatabase.toggleAlbumLiked(
     repository: YouTubeRepository,
 ): Boolean =
     withAlbumBookmarkLock(album.id) {
+        val accountKey = LibraryBookmarkMutations.capture().accountKey
         val existing = dao().album(album.id).first()?.album
         val liked = existing?.bookmarkedAt == null
         var playlistId = album.playlistId?.takeIf { it.isNotBlank() } ?: existing?.playlistId?.takeIf { it.isNotBlank() }
@@ -111,50 +113,53 @@ internal suspend fun MusicDatabase.toggleAlbumLiked(
             }
             repository.setPlaylistSaved(checkNotNull(playlistId), liked).getOrThrow()
         }
-        withDatabaseTransaction {
-            val dao = dao()
-            val current = dao.album(album.id).first()?.album
-            val duration =
-                songs
-                    .sumOf { song -> song.duration?.coerceIn(0L, Int.MAX_VALUE.toLong()) ?: 0L }
-                    .coerceAtMost(Int.MAX_VALUE.toLong())
-                    .toInt()
-            val entity =
-                current ?: AlbumEntity(
-                    id = album.id,
-                    playlistId = playlistId,
-                    title = album.title,
-                    year = album.year?.toIntOrNull(),
-                    thumbnailUrl = album.thumbnail,
-                    songCount = songs.size,
-                    duration = duration,
-                    explicit = album.isExplicit,
-                )
-            dao.upsert(
-                entity.copy(
-                    playlistId = playlistId ?: entity.playlistId,
-                    songCount = entity.songCount.takeIf { it > 0 } ?: songs.size,
-                    duration = entity.duration.takeIf { it > 0 } ?: duration,
-                    bookmarkedAt = if (liked) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null,
-                ),
-            )
-            if (album.artists.isNotEmpty()) {
-                dao.clearAlbumArtists(album.id)
-                album.artists.distinctBy { it.id?.takeIf(String::isNotBlank) ?: it.name }.forEachIndexed { index, artist ->
-                    val artistId = artist.id?.takeIf { it.isNotBlank() } ?: "LA:${album.id}:$index"
-                    val stored = dao.getArtistById(artistId)
-                    dao.upsert(
-                        stored?.copy(name = artist.name, thumbnailUrl = artist.thumbnail ?: stored.thumbnailUrl)
-                            ?: ArtistEntity(
-                                id = artistId,
-                                name = artist.name,
-                                thumbnailUrl = artist.thumbnail,
-                                isLocal = artist.id.isNullOrBlank(),
-                            ),
+        LibraryBookmarkMutations.withLock {
+            withDatabaseTransaction {
+                val dao = dao()
+                val current = dao.album(album.id).first()?.album
+                val duration =
+                    songs
+                        .sumOf { song -> song.duration?.coerceIn(0L, Int.MAX_VALUE.toLong()) ?: 0L }
+                        .coerceAtMost(Int.MAX_VALUE.toLong())
+                        .toInt()
+                val entity =
+                    current ?: AlbumEntity(
+                        id = album.id,
+                        playlistId = playlistId,
+                        title = album.title,
+                        year = album.year?.toIntOrNull(),
+                        thumbnailUrl = album.thumbnail,
+                        songCount = songs.size,
+                        duration = duration,
+                        explicit = album.isExplicit,
                     )
-                    dao.upsert(AlbumArtistMap(album.id, artistId, index))
+                dao.upsert(
+                    entity.copy(
+                        playlistId = playlistId ?: entity.playlistId,
+                        songCount = entity.songCount.takeIf { it > 0 } ?: songs.size,
+                        duration = entity.duration.takeIf { it > 0 } ?: duration,
+                        bookmarkedAt = if (liked) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null,
+                    ),
+                )
+                if (album.artists.isNotEmpty()) {
+                    dao.clearAlbumArtists(album.id)
+                    album.artists.distinctBy { it.id?.takeIf(String::isNotBlank) ?: it.name }.forEachIndexed { index, artist ->
+                        val artistId = artist.id?.takeIf { it.isNotBlank() } ?: "LA:${album.id}:$index"
+                        val stored = dao.getArtistById(artistId)
+                        dao.upsert(
+                            stored?.copy(name = artist.name, thumbnailUrl = artist.thumbnail ?: stored.thumbnailUrl)
+                                ?: ArtistEntity(
+                                    id = artistId,
+                                    name = artist.name,
+                                    thumbnailUrl = artist.thumbnail,
+                                    isLocal = artist.id.isNullOrBlank(),
+                                ),
+                        )
+                        dao.upsert(AlbumArtistMap(album.id, artistId, index))
+                    }
                 }
             }
+            LibraryBookmarkMutations.record(accountKey, "album:${album.id}", liked)
         }
         liked
     }

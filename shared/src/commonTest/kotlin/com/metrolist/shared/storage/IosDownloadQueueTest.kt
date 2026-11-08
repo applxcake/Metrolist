@@ -8,6 +8,22 @@ import kotlin.test.assertTrue
 
 class IosDownloadQueueTest {
     @Test
+    fun unavailableEpisodesCannotBeEnqueuedAndStoredRequestsStayIntact() {
+        val queue = IosDownloadQueue("")
+        val unavailable = song("unavailable").copy(isUnavailable = true, musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE")
+        val available = song("available")
+        assertEquals(1, queue.enqueue(listOf(unavailable, available), emptySet(), emptyMap(), false, 1L))
+        assertEquals(listOf(available), queue.values().map { it.song })
+
+        val stored = IosDownloadQueueRequest(unavailable, AudioDownloadState.PAUSED, 2L)
+        queue.replace(listOf(stored))
+        val restored = IosDownloadQueue(queue.encode())
+        assertEquals(listOf(stored), restored.values())
+        assertEquals(0, restored.enqueue(listOf(unavailable), emptySet(), restored.snapshot(), false, 3L))
+        assertEquals(listOf(stored), restored.values())
+    }
+
+    @Test
     fun bulkMergePreservesChangesMadeDuringAvailabilityCheck() {
         val queue = IosDownloadQueue("")
         val songs = (0 until 5000).map { song(it.toString()) }

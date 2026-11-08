@@ -21,7 +21,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -153,7 +153,7 @@ object SpotifyUrlPlaylistImporter {
                     }
 
                 val response =
-                    withTimeout(10_000.milliseconds) {
+                    withTimeoutOrNull(10_000.milliseconds) {
                         httpClient.post(CLIENT_TOKEN_URL) {
                             header(HttpHeaders.UserAgent, UA)
                             header(HttpHeaders.Accept, ContentType.Application.Json.toString())
@@ -162,7 +162,7 @@ object SpotifyUrlPlaylistImporter {
                             contentType(ContentType.Application.Json)
                             setBody(json.encodeToString(JsonObject.serializer(), payload))
                         }
-                    }
+                    } ?: return null
 
                 if (!response.status.isSuccess()) return null
                 val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: return null
@@ -190,12 +190,12 @@ object SpotifyUrlPlaylistImporter {
     ): Result<ImportedPlaylistData> {
         val embedUrl = "https://open.spotify.com/embed/$type/$id"
         val response =
-            withTimeout(15_000.milliseconds) {
+            withTimeoutOrNull(15_000.milliseconds) {
                 httpClient.get(embedUrl) {
                     header(HttpHeaders.UserAgent, UA)
                     header(HttpHeaders.Accept, "text/html")
                 }
-            }
+            } ?: throw ImportException(ImportErrorKey.IncompleteSource)
         val html = response.bodyAsTextLimited(MAX_EMBED_HTML_BYTES)
         if (!response.status.isSuccess() || html.isNullOrBlank()) {
             return Result.failure(IllegalStateException("Spotify $type not found (HTTP ${response.status.value})"))
@@ -324,7 +324,7 @@ object SpotifyUrlPlaylistImporter {
 
             val response =
                 try {
-                    withTimeout(15_000.milliseconds) {
+                    withTimeoutOrNull(15_000.milliseconds) {
                         httpClient.post(PATHFINDER_URL) {
                             attributes.put(ExpectedHttpFailureStatusCodes, setOf(429))
                             header(HttpHeaders.Authorization, "Bearer $accessToken")
@@ -338,7 +338,7 @@ object SpotifyUrlPlaylistImporter {
                             contentType(ContentType.Application.Json)
                             setBody(json.encodeToString(JsonObject.serializer(), requestBody))
                         }
-                    }
+                    } ?: throw ImportException(ImportErrorKey.IncompleteSource)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (error: Exception) {

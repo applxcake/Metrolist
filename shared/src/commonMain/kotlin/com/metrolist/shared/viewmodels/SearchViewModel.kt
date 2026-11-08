@@ -36,6 +36,7 @@ class SearchViewModel(
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
+    private var sessionJob: Job? = null
     private var suggestionsJob: Job? = null
     private var searchJob: Job? = null
     private var filterJob: Job? = null
@@ -49,8 +50,13 @@ class SearchViewModel(
     private var loadMoreGeneration = 0
     private var unfilteredRecentSearchItems = emptyList<YTItem>()
     private var localSearchHistory = emptyList<String>()
+    private var historySession = repository.sessionSnapshot()
 
     init {
+        sessionJob =
+            scope.launch {
+                repository.sessionFlow.collect { resetRemoteHistoryIfSessionChanged() }
+            }
         scope.launch {
             BlockedContent.version.drop(1).collect {
                 _uiState.update { it.copy(recentSearchItems = BlockedContent.filterItems(unfilteredRecentSearchItems)) }
@@ -342,12 +348,15 @@ class SearchViewModel(
     }
 
     fun refreshSearchHistory() {
+        resetRemoteHistoryIfSessionChanged()
         historySyncJob?.cancel()
+        val session = repository.sessionSnapshot()
         val pendingMutation = historyMutationJob
         historySyncJob =
             scope.launch {
                 pendingMutation?.join()
                 val remoteHistory = repository.getSearchHistory() ?: return@launch
+                if (repository.sessionSnapshot() != session) return@launch
                 _uiState.update { state ->
                     val syncedHistory = (remoteHistory.map { it.query } + localSearchHistory).distinctBy(String::lowercase).take(10)
                     state.copy(
@@ -362,10 +371,26 @@ class SearchViewModel(
             }
     }
 
+    private fun resetRemoteHistoryIfSessionChanged() {
+        val session = repository.sessionSnapshot()
+        if (session.cookie == historySession.cookie && session.dataSyncId == historySession.dataSyncId &&
+            session.authUser == historySession.authUser
+        ) {
+            return
+        }
+        historySession = session
+        historySyncJob?.cancel()
+        historyMutationJob?.cancel()
+        _uiState.update {
+            it.copy(searchHistory = localSearchHistory, remoteSearchHistoryFeedbackTokens = emptyMap())
+        }
+    }
+
     fun removeSearchHistoryItem(query: String) {
+        resetRemoteHistoryIfSessionChanged()
         historySyncJob?.cancel()
         val feedbackToken = _uiState.value.remoteSearchHistoryFeedbackTokens[query]
-        if (feedbackToken == null) {
+        if (feedbackToken == null && !repository.canManagePlaylists()) {
             removeLocalSearchHistory(setOf(query))
         } else {
             removeRemoteSearchHistory(mapOf(query to feedbackToken))
@@ -373,7 +398,9 @@ class SearchViewModel(
     }
 
     fun clearSearchHistory() {
+        resetRemoteHistoryIfSessionChanged()
         historySyncJob?.cancel()
+        val session = repository.sessionSnapshot()
         val state = _uiState.value
         val remoteTokens = state.remoteSearchHistoryFeedbackTokens.values.toList()
         val revisions =
@@ -384,7 +411,9 @@ class SearchViewModel(
             scope.launch {
                 historyMutationMutex.withLock {
                     try {
+                        if (repository.sessionSnapshot() != session) return@withLock
                         repository.clearSearchHistory(remoteTokens)
+                        if (repository.sessionSnapshot() != session) return@withLock
                         removeLocalSearchHistory(revisions.filter { (query, revision) -> searchHistoryRevisions[query] == revision }.keys)
                     } catch (e: CancellationException) {
                         throw e
@@ -408,7 +437,8 @@ class SearchViewModel(
         }
     }
 
-    private fun removeRemoteSearchHistory(items: Map<String, String>) {
+    private fun removeRemoteSearchHistory(items: Map<String, String?>) {
+        val session = repository.sessionSnapshot()
         val versionedItems =
             items.mapValues { (query, feedbackToken) ->
                 feedbackToken to searchHistoryRevisions.getOrPut(query) { ++nextSearchHistoryRevision }
@@ -417,8 +447,22 @@ class SearchViewModel(
             scope.launch {
                 historyMutationMutex.withLock {
                     try {
+                        val remoteHistory =
+                            if (items.values.any { it == null }) {
+                                checkNotNull(repository.getSearchHistory(session)) { "Could not load search history" }
+                            } else {
+                                emptyList()
+                            }
+                        val currentItems = versionedItems.filter { (query, entry) -> searchHistoryRevisions[query] == entry.second }
+                        val tokens =
+                            currentItems.mapNotNull { (query, entry) ->
+                                entry.first ?: remoteHistory.firstOrNull { it.query.equals(query, ignoreCase = true) }?.let {
+                                    checkNotNull(it.feedbackToken) { "Search history entry has no removal token" }
+                                }
+                            }
                         repository.removeSearchHistoryItems(
-                            versionedItems.values.map { it.first },
+                            tokens,
+                            session,
                         )
                     } catch (e: CancellationException) {
                         throw e
@@ -529,6 +573,7 @@ class SearchViewModel(
     }
 
     fun close() {
+        sessionJob?.cancel()
         suggestionsJob?.cancel()
         searchJob?.cancel()
         filterJob?.cancel()

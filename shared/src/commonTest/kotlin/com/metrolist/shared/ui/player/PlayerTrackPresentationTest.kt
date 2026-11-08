@@ -116,6 +116,27 @@ class PlayerTrackPresentationTest {
         }
 
     @Test
+    fun returningToTheInitialCoverAfterATrackChangeDoesNotRestoreTheObsoleteFallback() =
+        runTest {
+            val songs = MutableStateFlow<SongUiModel?>(song("first"))
+            val retained = PlayerTrackArtwork("first", image = ColorImage())
+            var latest: PlayerTrackPresentation? = null
+            songs
+                .withPlayerTrackArtwork(initialArtwork = retained) { error("decode failed") }
+                .onEach { latest = it }
+                .launchIn(backgroundScope)
+
+            runCurrent()
+            assertSame(retained, latest?.artwork)
+            songs.value = song("second")
+            runCurrent()
+            songs.value = song("first")
+            runCurrent()
+            assertEquals("first", latest?.artwork?.url)
+            assertNull(latest?.artwork?.image)
+        }
+
+    @Test
     fun openingPlayerDuringAnArtworkRequestPublishesTheCurrentSong() =
         runTest {
             val current = song("current")

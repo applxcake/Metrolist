@@ -8,6 +8,10 @@ Built-in collections use the existing `library_cover_*.webp` resources through `
 
 The shared full player uses 12 dp artwork corners in portrait, landscape, overlays and shared-element clips. Standard, Classic and Vintage reserve the same primary-control height within each layout: 72 dp in portrait, 104 dp in tall landscape and tablet layouts, and 64 dp in compact layouts. Portrait title and seek rows use the same gaps across styles. Each style keeps its controls, and Standard retains the stock Material 3 seek slider.
 
+On Android, prepared full-player artwork and its matching prefetch requests decode into software bitmaps so the image and Compose bitmap can share one pixel buffer. The conversion helper still copies hardware images for software-only export canvases.
+
+Restarted artwork collection retains the matching cover while a reload is pending or fails. A successful replacement or a different artwork URL clears the retained fallback, so an active collection cannot keep an obsolete initial cover. Song metadata still publishes before decoding finishes.
+
 Artwork in players, mini-players, library grids, mixed shelves, Speed Dial, search Top results, lists and menus uses square slots with centered cropping, including video thumbnails. Dedicated video carousels, episode detail previews and video playback surfaces retain their wide layouts. Search Top results use the normal result card even when every result is a video.
 
 Current song rows use a pill-shaped primary container and Material's Cookie9Sided artwork shape. Titles, metadata, metadata links on hover or keyboard focus, and overflow icons use the matching on-primary-container color. Album rows replace the current track's number with artwork in the same leading slot. The row colors fade in both directions with the theme's fast effects spec. These rows leave artwork unobscured and expose playing or paused state descriptions to screen readers. The pill and scalloped artwork identify the current row without relying on color. Rows without artwork use a static play or pause glyph; artwork in cards without current-row styling uses a small themed badge that fades in and out. List indicators do not run a repeating animation.
@@ -37,6 +41,8 @@ Transitioning pages and popup content consume pointer and keyboard input and hid
 `PopupVisibility` and `PopupContent` retain dialog windows and nullable payloads while the exit animation runs. Dropdown menus retain the dependency's stock motion. Desktop retains destination saveable state when returning to Library. Library cards, rows and collection pages use only the lean page transition, without shared artwork or page transforms toward a source. Library item menus do not offer container sources. The New playlist FAB retains its popup flow. Library album taps still record previews because album headers use cached thumbnails while full artwork loads, independently of shared artwork motion. Android artist callbacks still reject navigation from a popped entry.
 
 `ModalBottomSheet` uses its anchored vertical offset and the theme's default spatial spec. Only the scrim fades. `PopupVisibility` and `PopupContent` retain a closing sheet until its slide finishes, including when a menu action dismisses it. Android disables the dialog window's separate animation.
+
+Held sheet drags and nested scrolling keep pointer input until release, including after Hidden becomes the nearest anchor. Committed opening and closing motion still blocks actions. Android media menus veto the Hidden state while playlist songs are loading or a download confirmation is pending, keeping the visible sheet and pending action alive.
 
 Android 14 and later use the dialog's navigation-event dispatcher for Material predictive-back scaling. The scale persists through dismissal and restores on cancellation. The sheet and its content scale separately to preserve the content's aspect ratio, following [Material's sheet implementation](https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/BottomSheet.kt). Other back sources retain the normal slide.
 
@@ -249,6 +255,8 @@ Android UI theme and gradient extraction and upcoming queue thumbnail warming ru
 Appearance settings show a **Pure black** switch when theme mode is **Auto**. It defaults to off and applies black surfaces only while the system uses dark mode on Android, desktop and iOS. Light, Dark and Pure Black modes retain their explicit behavior. The Auto preference is saved independently and included in settings backups.
 
 Android passes its current Compose dark-theme state to the shared pure-black helper; desktop and iOS use their synchronized system-theme state. Check a light-to-dark-to-light system transition with the switch both enabled and disabled, including the app background and navigation surfaces.
+
+Desktop initializes its system-theme detector, reads the initial value and registers live updates in application-scoped background work. Theme getters use the cached settings state, including before window creation and in the menu bar. The first frame can use the previous cached theme until detection completes. Detection failures retain that cache; shutdown removes the listener.
 
 ## Android system colors
 

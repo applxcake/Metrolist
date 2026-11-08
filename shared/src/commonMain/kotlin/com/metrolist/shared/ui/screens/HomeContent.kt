@@ -643,7 +643,7 @@ private fun CarouselItem(
     artworkModifier: Modifier = Modifier,
 ) {
     Box((if (carouselItemDrawInfo == null) Modifier.width(itemWidth) else Modifier.fillMaxWidth()).clipToBounds()) {
-        val enabled = isItemEnabled(item)
+        val enabled = !item.isUnavailable && isItemEnabled(item)
         YTGridItem(
             item = item,
             onClick = { onItemClick(item) },
@@ -770,7 +770,7 @@ private fun GridShelfItem(
     isPlaying: Boolean = false,
 ) {
     Box(Modifier.width(itemWidth).clipToBounds()) {
-        val enabled = isItemEnabled(item)
+        val enabled = !item.isUnavailable && isItemEnabled(item)
         YTListItem(
             item = item,
             onClick = { onItemClick(item) },
@@ -978,7 +978,7 @@ private fun HomeListItem(
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean,
 ) {
-    val enabled = isItemEnabled(item)
+    val enabled = !item.isUnavailable && isItemEnabled(item)
     YTListItem(
         item = item,
         onClick = { onItemClick(item) },

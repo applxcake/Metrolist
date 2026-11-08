@@ -369,7 +369,7 @@ private fun PodcastHeader(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Button(onClick = onPlay, enabled = page.episodes.isNotEmpty(), shapes = ButtonDefaults.shapes()) {
+            Button(onClick = onPlay, enabled = page.episodes.any { !it.isUnavailable }, shapes = ButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Rounded.PlayArrow, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(Res.string.play_latest))
@@ -488,8 +488,12 @@ private fun EpisodeRow(
             Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick)
-                .then(if (isDesktop) Modifier.contextMenuAnchor(menuAnchor) else Modifier)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    enabled = !episode.isUnavailable,
+                    onClick = onClick,
+                ).then(if (isDesktop) Modifier.contextMenuAnchor(menuAnchor) else Modifier)
                 .onSecondaryClick { showMenu = true },
         colors =
             CardDefaults.cardColors(
@@ -536,16 +540,16 @@ private fun EpisodeRow(
                                 showMenu = false
                                 onToggleSaved()
                             }
-                            EpisodeAction(stringResource(Res.string.play_next)) {
+                            EpisodeAction(stringResource(Res.string.play_next), enabled = !episode.isUnavailable) {
                                 showMenu = false
                                 onPlayNext()
                             }
-                            EpisodeAction(stringResource(Res.string.add_to_queue)) {
+                            EpisodeAction(stringResource(Res.string.add_to_queue), enabled = !episode.isUnavailable) {
                                 showMenu = false
                                 onAddToQueue()
                             }
                             if (onDownload != null) {
-                                EpisodeAction(stringResource(Res.string.action_download)) {
+                                EpisodeAction(stringResource(Res.string.action_download), enabled = !episode.isUnavailable) {
                                     showMenu = false
                                     onDownload()
                                 }
@@ -621,7 +625,12 @@ private fun EpisodeDetailsBody(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            FilledIconButton(onClick = onPlay, modifier = Modifier.size(56.dp), shapes = IconButtonDefaults.shapes()) {
+            FilledIconButton(
+                onClick = onPlay,
+                enabled = !episode.isUnavailable,
+                modifier = Modifier.size(56.dp),
+                shapes = IconButtonDefaults.shapes(),
+            ) {
                 Icon(MetrolistIcons.Rounded.PlayArrow, stringResource(Res.string.play), Modifier.size(32.dp))
             }
         }
@@ -701,7 +710,8 @@ private fun EpisodeDetails(
 @Composable
 private fun EpisodeAction(
     text: String,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(text = { Text(text) }, onClick = onClick)
+    DropdownMenuItem(text = { Text(text) }, onClick = onClick, enabled = enabled)
 }

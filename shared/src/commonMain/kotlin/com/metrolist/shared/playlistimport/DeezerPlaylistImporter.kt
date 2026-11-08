@@ -13,6 +13,7 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -25,7 +26,9 @@ object DeezerPlaylistImporter {
     private const val UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     private const val MAX_JSON_RESPONSE_BYTES = 8 * 1024 * 1024
 
-    private val httpClient: HttpClient by lazy { createHttpClient() }
+    private val defaultHttpClient: HttpClient by lazy { createHttpClient() }
+    internal var clientProvider: () -> HttpClient = { defaultHttpClient }
+    private val httpClient: HttpClient get() = clientProvider()
     private val json =
         Json {
             ignoreUnknownKeys = true
@@ -161,9 +164,13 @@ object DeezerPlaylistImporter {
                         header("User-Agent", UA)
                     }
                 }
-            val pageBody = pageResponse.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: break
+            if (!pageResponse.status.isSuccess()) throw ImportException(ImportErrorKey.IncompleteSource)
+            val pageBody =
+                pageResponse.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES)
+                    ?: throw ImportException(ImportErrorKey.IncompleteSource)
             val pageRoot = json.parseToJsonElement(pageBody).jsonObject
-            val pageData = pageRoot["data"]?.jsonArray ?: break
+            if (pageRoot.containsKey("error")) throw ImportException(ImportErrorKey.IncompleteSource)
+            val pageData = pageRoot["data"] as? JsonArray ?: throw ImportException(ImportErrorKey.IncompleteSource)
             for (item in pageData) {
                 val obj = item.jsonObject
                 val trackTitle = obj["title"]?.jsonPrimitive?.content?.trim() ?: continue

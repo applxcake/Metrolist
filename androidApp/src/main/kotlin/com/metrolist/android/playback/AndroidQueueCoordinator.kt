@@ -38,6 +38,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -107,6 +108,7 @@ internal class AndroidQueueCoordinator(
         private set
     private var pendingRestorePositionMs: Long? = null
     private var restoredSongId: String? = null
+    private var remoteLoadGeneration = 0L
 
     fun saveShuffleMode() {
         val queue = player.queueSnapshots.value
@@ -333,11 +335,49 @@ internal class AndroidQueueCoordinator(
                 songs = playableSongs,
                 startIndex = adjustedStartIndex,
                 startPlaying = startPlaying,
+                preparePlayback = startPlaying || fromRemote,
                 startPositionMs = startPositionMs,
                 recommendationsSongsOnly = songsOnly,
             )
             if (shuffleEnabled) player.toggleShuffle(preserveHistory = shuffleModeEnabled != true)
             _shuffleModeEnabled.value = player.isShuffleEnabled
+        }
+    }
+
+    suspend fun playQueueFromRemote(
+        songs: List<SongItem>,
+        startIndex: Int,
+        title: String?,
+        prepare: suspend (SongItem, () -> Boolean) -> Boolean,
+    ): Boolean {
+        val (playableSongs, adjustedStartIndex) =
+            filteredQueueSelection(songs, startIndex, BlockedContent.snapshot()::isBlocked) ?: return false
+        val generation = ++remoteLoadGeneration
+        val sessionId = queueSessionId
+        val context = currentCoroutineContext()
+        val isCurrent = { context.isActive && generation == remoteLoadGeneration && sessionId == queueSessionId }
+        return withQueueLoading(isPlaybackLoading = true) {
+            if (!prepare(playableSongs[adjustedStartIndex], isCurrent) || !isCurrent()) return@withQueueLoading false
+            val shuffleEnabled =
+                newQueueShuffleEnabled(
+                    requestedShuffle = null,
+                    currentShuffle = if (player.songQueue.value.isEmpty()) _shuffleModeEnabled.value else player.isShuffleEnabled,
+                    persistentShuffle = Settings.shared.persistentShuffleAcrossQueues,
+                )
+            val preparedSongs = playableSongs.toMutableList()
+            player.currentSong.value?.let {
+                preparedSongs[adjustedStartIndex] = it
+            }
+            val preparedQueue =
+                MusicQueue().apply {
+                    setQueue(preparedSongs, adjustedStartIndex)
+                    if (shuffleEnabled) toggleShuffle(legacyShuffle = Settings.shared.useLegacyShuffle)
+                }
+            replaceQueueSession(preparedSongs, adjustedStartIndex, title, finite = true) {
+                player.restoreQueue(preparedQueue.snapshot())
+                _shuffleModeEnabled.value = player.isShuffleEnabled
+            }
+            true
         }
     }
 

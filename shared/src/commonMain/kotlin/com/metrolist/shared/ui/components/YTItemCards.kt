@@ -460,13 +460,14 @@ fun YTGridItem(
     squareArtwork: Boolean = false,
     largeText: Boolean = false,
     clickableMetadata: Boolean = true,
-    enabled: Boolean = true,
+    enabled: Boolean = !item.isUnavailable,
     onAlbumPlay: (() -> Unit)? = null,
     menuActionLabel: String = stringResource(Res.string.more_options),
     // Album release years fit narrow cells better than the release type.
     showAlbumYear: Boolean = false,
     artwork: AlbumArtworkSource? = null,
 ) {
+    val itemEnabled = enabled && !item.isUnavailable
     val pageArtwork = artwork ?: rememberAlbumArtworkSource(item, onClick)
     val onMenuClick = onShowMenu?.let { show -> { show(item) } } ?: onLongClick
     val subtitleStyle =
@@ -491,15 +492,15 @@ fun YTGridItem(
     Column(
         modifier =
             modifier
-                .alpha(if (enabled) 1f else 0.38f)
+                .alpha(if (itemEnabled) 1f else 0.38f)
                 .clip(gridCellShape())
                 .artworkMenuActions(onMenuClick, menuActionLabel)
                 .then(if (pageArtwork != null) Modifier.navigationPageSource(pageArtwork.token) else Modifier)
                 .combinedClickable(
                     // Keep the menu reachable when playback is unavailable.
-                    enabled = enabled || onMenuClick != null,
+                    enabled = itemEnabled || onMenuClick != null,
                     onClick = {
-                        if (enabled && onClick != null) {
+                        if (itemEnabled && onClick != null) {
                             CollectionPreviews.record(item)
                             onClick()
                         }
@@ -729,12 +730,13 @@ fun YTListItem(
     isPlaying: Boolean = false,
     trailingContent: @Composable (() -> Unit)? = null,
     clickableMetadata: Boolean = true,
-    enabled: Boolean = (item as? SongItem)?.isUnavailable != true,
+    enabled: Boolean = !item.isUnavailable,
     compactSongSubtitle: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
     onAlbumPlay: (() -> Unit)? = null,
 ) {
     val pageArtwork = rememberAlbumArtworkSource(item, onClick)
+    val itemEnabled = enabled && !item.isUnavailable
     val currentSong = isCurrent && (item is SongItem || item is EpisodeItem)
     val colors = animateCurrentSongColors(currentSong)
     val contentColor = colors.content
@@ -745,15 +747,15 @@ fun YTListItem(
             modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .alpha(if (enabled) 1f else 0.38f)
+                .alpha(if (itemEnabled) 1f else 0.38f)
                 .clip(if (currentSong) CircleShape else RoundedCornerShape(4.dp))
                 .background(colors.container)
                 .currentSongSemantics(currentSong, isPlaying)
                 .then(if (pageArtwork != null) Modifier.navigationPageSource(pageArtwork.token) else Modifier)
                 .combinedClickable(
-                    enabled = enabled || onLongClick != null || onShowMenu != null,
+                    enabled = itemEnabled || onLongClick != null || onShowMenu != null,
                     onClick = {
-                        if (enabled) {
+                        if (itemEnabled) {
                             CollectionPreviews.record(item)
                             onClick()
                         }

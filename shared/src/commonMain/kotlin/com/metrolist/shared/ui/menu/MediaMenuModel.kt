@@ -209,6 +209,10 @@ fun songMediaMenuModel(
     val editLabel = stringResource(Res.string.edit)
     val editDesc = stringResource(Res.string.edit_song_description)
     val artistAction = artistNavigationMenuAction(song.artists, onGoToArtist, onDismiss)
+    val download =
+        downloadAction(downloadState, downloadProgress, false, onDismiss, onDownload)?.let {
+            it.copy(enabled = it.enabled && (!song.isUnavailable || downloadState == MediaDownloadState.DOWNLOADED))
+        }
 
     val headerActions =
         listOfNotNull(
@@ -227,13 +231,14 @@ fun songMediaMenuModel(
                     onDismiss,
                     it,
                     prominent = true,
-                )
+                ).copy(enabled = !song.isUnavailable)
             },
         )
 
     val primaryActions =
         leadingPrimaryActions +
             songPrimaryActions(
+                playbackEnabled = !song.isUnavailable,
                 onDismiss = onDismiss,
                 isGuest = isGuest,
                 onStartRadio = onStartRadio,
@@ -262,7 +267,7 @@ fun songMediaMenuModel(
                     )
                 } else {
                     queueActions(onDismiss, onPlayNext, onAddToQueue)
-                },
+                }.map { it.copy(enabled = it.enabled && !song.isUnavailable) },
             removal =
                 listOfNotNull(
                     onMoveUp?.let {
@@ -282,12 +287,12 @@ fun songMediaMenuModel(
                 ),
             library =
                 listOfNotNull(
-                    downloadAction(downloadState, downloadProgress, false, onDismiss, onDownload).takeIf { isPlayerMenu },
+                    download.takeIf { isPlayerMenu },
                     pinAction(isPinned, onDismiss, onTogglePin),
                     hideAction(onDismiss, onHideFromLibrary),
                     dislikeMenuAction(isDisliked, onDismiss, onDislike),
                     blockArtistMenuAction(onDismiss, onBlockArtist),
-                    downloadAction(downloadState, downloadProgress, false, onDismiss, onDownload).takeUnless { isPlayerMenu },
+                    download.takeUnless { isPlayerMenu },
                     deleteUploadAction,
                     onEdit?.let {
                         PlayerMenuAction(

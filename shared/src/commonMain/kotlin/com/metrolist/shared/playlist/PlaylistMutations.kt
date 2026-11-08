@@ -40,27 +40,31 @@ suspend fun setStoredPlaylistBookmarked(
 ): Result<Unit> =
     playlistMutation {
         playlistBookmarkMutex.withLock {
+            val accountKey = LibraryBookmarkMutations.capture().accountKey
             val dao = database.dao()
             val existing = dao.findPlaylistEntity(id)
             val remoteId = if (playlist.isLocal) null else remotePlaylistId(existing, id)
             if (remoteId != null && repository.canManagePlaylists()) {
                 repository.setPlaylistSaved(remoteId, bookmarked).getOrThrow()
             }
-            database.withDatabaseTransaction {
-                val current = dao.findPlaylistEntity(id)
-                dao.upsert(
-                    (current ?: PlaylistEntity(name = playlist.title, browseId = remoteId, isLocal = remoteId == null)).copy(
-                        name = playlist.title,
-                        thumbnailUrl = playlist.thumbnail ?: current?.thumbnailUrl,
-                        remoteSongCount = songCount ?: current?.remoteSongCount,
-                        isAutoSync = current?.isAutoSync ?: (remoteId != null),
-                        playEndpointParams = playlist.playEndpointParams ?: current?.playEndpointParams,
-                        radioEndpointParams = playlist.radioEndpointParams ?: current?.radioEndpointParams,
-                        isEditable = playlist.canEdit,
-                        description = playlist.description ?: current?.description,
-                        bookmarkedAt = if (bookmarked) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null,
-                    ),
-                )
+            LibraryBookmarkMutations.withLock {
+                database.withDatabaseTransaction {
+                    val current = dao.findPlaylistEntity(id)
+                    dao.upsert(
+                        (current ?: PlaylistEntity(name = playlist.title, browseId = remoteId, isLocal = remoteId == null)).copy(
+                            name = playlist.title,
+                            thumbnailUrl = playlist.thumbnail ?: current?.thumbnailUrl,
+                            remoteSongCount = songCount ?: current?.remoteSongCount,
+                            isAutoSync = current?.isAutoSync ?: (remoteId != null),
+                            playEndpointParams = playlist.playEndpointParams ?: current?.playEndpointParams,
+                            radioEndpointParams = playlist.radioEndpointParams ?: current?.radioEndpointParams,
+                            isEditable = playlist.canEdit,
+                            description = playlist.description ?: current?.description,
+                            bookmarkedAt = if (bookmarked) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null,
+                        ),
+                    )
+                }
+                LibraryBookmarkMutations.record(accountKey, "playlist:${(remoteId ?: id).removePrefix("VL")}", bookmarked)
             }
         }
     }

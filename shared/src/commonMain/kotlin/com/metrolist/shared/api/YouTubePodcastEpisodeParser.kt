@@ -167,6 +167,8 @@ internal object YouTubePodcastEpisodeParser {
                     endpoint?.get("playlistSetVideoId")?.let(::stringValue)
                         ?: playlistItemData?.get("playlistSetVideoId")?.let(::stringValue),
                 musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
+                isUnavailable =
+                    renderer["musicItemRendererDisplayPolicy"]?.let(::stringValue) == "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",
                 playbackPositionMs =
                     endpoint
                         ?.get("startTimeSeconds")

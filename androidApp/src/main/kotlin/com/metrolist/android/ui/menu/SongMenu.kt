@@ -216,7 +216,7 @@ fun SongMenu(
             onDismiss = { showEditDialog = false },
         )
     } else {
-        MediaMenuBottomSheet(model = model, onDismissRequest = { if (!downloadAction.isConfirming()) onDismiss() }) {
+        MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !downloadAction.isConfirming() }) {
             MediaMenuSheetContent(model)
         }
     }

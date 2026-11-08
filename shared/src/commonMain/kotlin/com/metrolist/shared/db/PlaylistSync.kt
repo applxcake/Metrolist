@@ -39,38 +39,48 @@ suspend fun MusicDatabase.preserveKnownPlaylistEditability(
     }
 }
 
-suspend fun MusicDatabase.syncRemotePlaylists(remotePlaylists: Iterable<PlaylistItem>) =
-    withDatabaseTransaction {
-        val dao = dao()
-        val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
-        remotePlaylists.forEach { item ->
-            if (LibraryDeletionTracker.isDeleted(item)) return@forEach
-            val existing = dao.findPlaylistEntity(item.id)
-            dao.upsert(
-                existing?.copy(
-                    name = item.title,
-                    browseId = item.id.removePrefix("VL"),
-                    thumbnailUrl = item.thumbnail ?: existing.thumbnailUrl,
-                    remoteSongCount = parseDisplayCount(item.songCount) ?: existing.remoteSongCount,
-                    playEndpointParams = item.playEndpointParams ?: existing.playEndpointParams,
-                    radioEndpointParams = item.radioEndpointParams ?: existing.radioEndpointParams,
-                    isEditable = item.canEdit,
-                    description = item.description ?: existing.description,
-                    bookmarkedAt = existing.bookmarkedAt ?: now,
-                ) ?: PlaylistEntity(
-                    name = item.title,
-                    browseId = item.id.removePrefix("VL"),
-                    thumbnailUrl = item.thumbnail,
-                    remoteSongCount = parseDisplayCount(item.songCount),
-                    playEndpointParams = item.playEndpointParams,
-                    radioEndpointParams = item.radioEndpointParams,
-                    isEditable = item.canEdit,
-                    description = item.description,
-                    bookmarkedAt = now,
-                ),
-            )
-        }
+suspend fun MusicDatabase.syncRemotePlaylists(
+    remotePlaylists: Iterable<PlaylistItem>,
+    preserveBookmarkKeys: Set<String> = emptySet(),
+) = withDatabaseTransaction {
+    val dao = dao()
+    val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+    remotePlaylists.forEach { item ->
+        if (LibraryDeletionTracker.isDeleted(item)) return@forEach
+        val existing = dao.findPlaylistEntity(item.id)
+        val bookmark =
+            if ("playlist:${item.id.removePrefix("VL")}" in
+                preserveBookmarkKeys
+            ) {
+                existing?.bookmarkedAt
+            } else {
+                existing?.bookmarkedAt ?: now
+            }
+        dao.upsert(
+            existing?.copy(
+                name = item.title,
+                browseId = item.id.removePrefix("VL"),
+                thumbnailUrl = item.thumbnail ?: existing.thumbnailUrl,
+                remoteSongCount = parseDisplayCount(item.songCount) ?: existing.remoteSongCount,
+                playEndpointParams = item.playEndpointParams ?: existing.playEndpointParams,
+                radioEndpointParams = item.radioEndpointParams ?: existing.radioEndpointParams,
+                isEditable = item.canEdit,
+                description = item.description ?: existing.description,
+                bookmarkedAt = bookmark,
+            ) ?: PlaylistEntity(
+                name = item.title,
+                browseId = item.id.removePrefix("VL"),
+                thumbnailUrl = item.thumbnail,
+                remoteSongCount = parseDisplayCount(item.songCount),
+                playEndpointParams = item.playEndpointParams,
+                radioEndpointParams = item.radioEndpointParams,
+                isEditable = item.canEdit,
+                description = item.description,
+                bookmarkedAt = bookmark,
+            ),
+        )
     }
+}
 
 suspend fun MusicDatabase.cacheRemotePlaylist(
     requestedId: String,
