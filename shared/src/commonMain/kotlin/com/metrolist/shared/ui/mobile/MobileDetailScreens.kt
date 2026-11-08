@@ -79,6 +79,7 @@ import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.AddSongSheetContent
+import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.ModalBottomSheet
@@ -271,109 +272,108 @@ internal fun MobileArtistScreen(
 
     val loadError = operationError ?: errorText.takeIf { loader.failed }
 
-    when {
-        isLoading && artistPage == null -> {
-            LoadingScreen(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars))
-        }
-
-        artistPage == null -> {
-            Column(
-                modifier = modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(loadError ?: errorText)
-                Button(onClick = loader::load, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(Res.string.retry))
-                }
+    if (!isLoading && artistPage == null) {
+        Column(
+            modifier = modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(loadError ?: errorText)
+            Button(onClick = loader::load, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(Res.string.retry))
             }
         }
+        return
+    }
 
-        else -> {
-            val loaded = artistPage
-            val page = remember(loaded, blockedVersion) { BlockedContent.filterArtistPage(loaded) }
-            val artist =
-                remember(page.sections, fallbackTitle) {
-                    (page.sections["header"]?.firstOrNull() as? ArtistItem)
-                        ?: ArtistItem(
-                            id = artistId,
-                            title = fallbackTitle.orEmpty(),
-                            thumbnail = null,
-                        )
-                }
-            val allSongs =
-                remember(page.sections) {
-                    page.sections.values
-                        .flatten()
-                        .filterIsInstance<SongItem>()
-                        .distinctBy { it.id }
-                }
-
-            fun playArtistSongs(shuffle: Boolean) {
-                scope.launch {
-                    val songs = GlobalYouTubeRepository.instance.getArtistSongs(artistId, page) { operationError = errorText }
-                    val queue = if (shuffle) songs.shuffled() else songs
-                    queue.firstOrNull()?.let {
-                        if (!shuffle && playbackController.state.value.isShuffled) playbackController.toggleShuffle()
-                        playbackController.play(it, queue, songsOnly = true)
-                    }
-                }
-            }
-
-            ArtistScreen(
-                currentSongId = playbackState.currentSongId,
-                isPlaying = playbackState.isPlaying,
-                artist = artist,
-                sections = page.sections,
-                sectionBrowseIds = page.sectionBrowseIds,
-                isLoading = isLoading,
-                errorMessage = loadError,
-                onRefresh = {
-                    operationError = null
-                    loader.load()
-                },
-                onItemClick = { item ->
-                    if (item is SongItem) {
-                        val songs = artistShelfQueue(item, page.sections)
-                        playbackController.play(songs.first { it.id == item.id }, songs)
-                    } else {
-                        onItemClick(item)
-                    }
-                },
-                onItemLongClick = onSongMenu,
-                onSectionClick =
-                    onBrowse?.let { browse ->
-                        { browseId, params, title ->
-                            browse(MobileBrowseDestination(browseId, params, title))
-                        }
-                    },
-                isSubscribed = subscription.isSubscribed,
-                subscribeSuccessCount = subscription.subscribeSuccessCount,
-                showSubscribe = true,
-                onSubscribeClick = {
-                    subscription.toggle(
-                        scope,
-                        request = { GlobalYouTubeRepository.instance.subscribeChannel(artistId, it) },
-                        onError = { onError(errorText) },
+    val page = remember(artistPage, blockedVersion) { artistPage?.let(BlockedContent::filterArtistPage) }
+    val sections = page?.sections.orEmpty()
+    val artist =
+        remember(page, fallbackTitle) {
+            (sections["header"]?.firstOrNull() as? ArtistItem)
+                ?: page?.let {
+                    ArtistItem(
+                        id = artistId,
+                        title = fallbackTitle.orEmpty(),
+                        thumbnail = null,
                     )
-                },
-                isSongLiked = { songId -> SongLikeState.isLiked(songId) },
-                onLikeSong = { SongLikeState.toggleLike(it) },
-                onBackClick = onBack,
-                onAboutClick = { onAbout(artist, artistCatalogTitles(loaded.sections)) },
-                description = artist.description,
-                aboutImageUrl = artist.banner ?: artist.thumbnail,
-                onMenuClick = { onSongMenu(artist) },
-                onPlayAllClick = { playArtistSongs(false) },
-                onShuffleClick = { playArtistSongs(true) },
-                onMixClick = {
-                    allSongs.firstOrNull { !it.isUnavailable }?.let { playbackController.startRadio(it) }
-                },
-                contentPadding = PaddingValues(bottom = 88.dp),
-                modifier = modifier.fillMaxSize(),
-            )
+                }
+        }
+    val allSongs =
+        remember(sections) {
+            sections.values
+                .flatten()
+                .filterIsInstance<SongItem>()
+                .distinctBy { it.id }
+        }
+
+    fun playArtistSongs(shuffle: Boolean) {
+        scope.launch {
+            val songs = GlobalYouTubeRepository.instance.getArtistSongs(artistId, page) { operationError = errorText }
+            val queue = if (shuffle) songs.shuffled() else songs
+            queue.firstOrNull()?.let {
+                if (!shuffle && playbackController.state.value.isShuffled) playbackController.toggleShuffle()
+                playbackController.play(it, queue, songsOnly = true)
+            }
         }
     }
+
+    ArtistScreen(
+        currentSongId = playbackState.currentSongId,
+        isPlaying = playbackState.isPlaying,
+        artist = artist,
+        artistId = artistId,
+        initialArtistName = fallbackTitle,
+        sections = sections,
+        sectionBrowseIds = page?.sectionBrowseIds.orEmpty(),
+        isLoading = isLoading,
+        errorMessage = loadError,
+        onRefresh = {
+            operationError = null
+            loader.load()
+        },
+        onItemClick = { item ->
+            if (item is SongItem) {
+                val songs = artistShelfQueue(item, sections)
+                playbackController.play(songs.first { it.id == item.id }, songs)
+            } else {
+                onItemClick(item)
+            }
+        },
+        onItemLongClick = onSongMenu,
+        onSectionClick =
+            onBrowse?.let { browse ->
+                { browseId, params, title ->
+                    browse(MobileBrowseDestination(browseId, params, title))
+                }
+            },
+        isSubscribed = subscription.isSubscribed,
+        subscribeSuccessCount = subscription.subscribeSuccessCount,
+        showSubscribe = true,
+        onSubscribeClick = {
+            subscription.toggle(
+                scope,
+                request = { GlobalYouTubeRepository.instance.subscribeChannel(artistId, it) },
+                onError = { onError(errorText) },
+            )
+        },
+        isSongLiked = { songId -> SongLikeState.isLiked(songId) },
+        onLikeSong = { SongLikeState.toggleLike(it) },
+        onBackClick = onBack,
+        onAboutClick = { artist?.let { onAbout(it, artistCatalogTitles(artistPage?.sections.orEmpty())) } },
+        description = artist?.description,
+        aboutImageUrl = artist?.banner ?: artist?.thumbnail,
+        onMenuClick = {
+            onSongMenu(artist ?: CollectionPreviews.artist(artistId) ?: ArtistItem(artistId, fallbackTitle.orEmpty(), null))
+        },
+        onPlayAllClick = { playArtistSongs(false) },
+        onShuffleClick = { playArtistSongs(true) },
+        onMixClick = {
+            allSongs.firstOrNull { !it.isUnavailable }?.let { playbackController.startRadio(it) }
+        },
+        contentPadding = PaddingValues(bottom = 88.dp),
+        modifier = modifier.fillMaxSize(),
+    )
 }
 
 @Composable

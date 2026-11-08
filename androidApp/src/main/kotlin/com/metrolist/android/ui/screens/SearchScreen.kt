@@ -143,6 +143,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
@@ -484,6 +485,7 @@ fun SearchScreen(
                                 }
 
                                 is ArtistItem -> {
+                                    CollectionPreviews.record(item)
                                     navigator.navigate(Screen.Artist(item.id))
                                 }
 

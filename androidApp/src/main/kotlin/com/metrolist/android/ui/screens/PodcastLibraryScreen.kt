@@ -91,6 +91,7 @@ import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.ChipShelf
+import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.EpisodePlayedIndicator
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.libraryCover
@@ -255,6 +256,7 @@ fun PodcastLibraryScreen(
                                 if (channel.id.startsWith("MPSP")) {
                                     onNavigateToPodcast(channel.id)
                                 } else {
+                                    CollectionPreviews.record(channel)
                                     onNavigateToArtist(channel.id)
                                 }
                             },

@@ -52,6 +52,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.screens.ArtistScreen
@@ -111,6 +112,9 @@ fun ArtistScreenHost(
             )
         }
 
+    val initialArtist = remember(artistId) { CollectionPreviews.artist(artistId) ?: ArtistItem(artistId, "", null) }
+    val menuArtist = displayArtist ?: initialArtist
+
     LaunchedEffect(
         info?.title,
         Settings.shared.enableAppleMusicArtistImages,
@@ -126,10 +130,16 @@ fun ArtistScreenHost(
     val playbackErrorText = stringResource(Res.string.error_occurred)
 
     fun playArtistSongs(shuffle: Boolean) {
-        val artist = displayArtist ?: return
+        val artist = menuArtist
         scope.launch {
             val songs =
-                GlobalYouTubeRepository.instance.getArtistSongs(artist.id, ArtistPageResult(sections, sectionBrowseIds)) {
+                GlobalYouTubeRepository.instance.getArtistSongs(
+                    artist.id,
+                    ArtistPageResult(sections, sectionBrowseIds).takeIf {
+                        info !=
+                            null
+                    },
+                ) {
                     Toast.makeText(context, playbackErrorText, Toast.LENGTH_SHORT).show()
                 }
             if (songs.isEmpty()) return@launch
@@ -159,7 +169,7 @@ fun ArtistScreenHost(
     val listState = rememberLazyListState()
     var appBarVisible by remember { mutableStateOf(false) }
     val headerVisible = !appBarVisible
-    val hasHeaderImage = displayArtist?.let { !it.banner.isNullOrBlank() || !it.thumbnail.isNullOrBlank() } == true
+    val hasHeaderImage = !menuArtist.banner.isNullOrBlank() || !menuArtist.thumbnail.isNullOrBlank()
     val view = LocalView.current
     LifecycleResumeEffect(view, headerVisible, hasHeaderImage) {
         val claimed = headerVisible && hasHeaderImage
@@ -173,6 +183,7 @@ fun ArtistScreenHost(
         listState = listState,
         onItemsVisible = viewModel.shared::loadItemMetadata,
         artist = displayArtist,
+        artistId = artistId,
         currentSongId = currentSong?.id,
         isPlaying = isPlaying,
         sections = sections,
@@ -317,7 +328,7 @@ fun ArtistScreenHost(
                     },
                 )
             }
-            PopupContent(displayArtist.takeIf { showArtistMenu }) { displayArtist ->
+            PopupContent(menuArtist.takeIf { showArtistMenu }) { displayArtist ->
                 ArtistMenu(
                     artist = displayArtist.copy(description = displayArtist.description?.takeIf(String::isNotBlank) ?: uiState.lastFmBio),
                     onDismiss = { showArtistMenu = false },

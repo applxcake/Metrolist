@@ -9,6 +9,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.components.CollectionPreviews
 
 // Overrides the theme default, which underlines and recolors links.
 private val NoLinkStyle = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.None))
@@ -26,7 +27,12 @@ fun artistLinksText(
                 if (id.isNullOrBlank()) {
                     append(artist.displayName)
                 } else {
-                    withLink(LinkAnnotation.Clickable("ARTIST", NoLinkStyle) { click(id) }) { append(artist.displayName) }
+                    withLink(
+                        LinkAnnotation.Clickable("ARTIST", NoLinkStyle) {
+                            CollectionPreviews.record(artist)
+                            click(id)
+                        },
+                    ) { append(artist.displayName) }
                 }
             }
         }

@@ -194,7 +194,10 @@ fun ArtistSubtitle(
                             LinkAnnotation.Clickable(
                                 tag = artistId,
                                 styles = linkStyles,
-                                linkInteractionListener = { currentClick.value(artistId) },
+                                linkInteractionListener = {
+                                    CollectionPreviews.record(artist)
+                                    currentClick.value(artistId)
+                                },
                             ),
                         ) {
                             append(artist.displayName)

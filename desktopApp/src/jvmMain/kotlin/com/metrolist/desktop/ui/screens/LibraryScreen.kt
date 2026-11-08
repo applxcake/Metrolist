@@ -554,7 +554,7 @@ private fun openLibraryItem(item: YTItem) {
         }
 
         is ArtistItem -> {
-            ArtistState.fetchArtistData(item.id)
+            ArtistState.fetchArtistData(item)
         }
 
         is PodcastItem -> {

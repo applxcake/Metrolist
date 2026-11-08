@@ -211,7 +211,7 @@ private fun openSearchItem(
         is EpisodeItem -> PlayerState.playTrack(item.toSongItem())
         is PodcastItem -> PodcastState.fetch(item.id)
         is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
-        is ArtistItem -> ArtistState.fetchArtistData(item.id)
+        is ArtistItem -> ArtistState.fetchArtistData(item)
         is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
         else -> Unit
     }

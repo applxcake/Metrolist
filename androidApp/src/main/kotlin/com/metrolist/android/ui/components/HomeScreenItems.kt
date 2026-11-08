@@ -81,6 +81,7 @@ import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AlbumPlayButton
 import com.metrolist.shared.ui.components.AutoPlaylistThumbnail
+import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.EpisodePlayedIndicator
 import com.metrolist.shared.ui.components.PlaylistCoverImage
 import com.metrolist.shared.ui.components.SongThumbnailPlayOverlay
@@ -129,6 +130,7 @@ fun handleItemClick(
         }
 
         is ArtistItem -> {
+            CollectionPreviews.record(item)
             onNavigateToArtist(item.id)
         }
 

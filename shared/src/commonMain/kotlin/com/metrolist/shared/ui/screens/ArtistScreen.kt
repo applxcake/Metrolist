@@ -82,10 +82,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -94,10 +98,17 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.constants.CarouselItemCornerRadius
@@ -116,6 +127,7 @@ import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.downloaded
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.monthly_audience_short
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.play
@@ -144,11 +156,11 @@ import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.ui.components.BlurredArtworkBackground
+import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ExplicitBadge
 import com.metrolist.shared.ui.components.FittingText
 import com.metrolist.shared.ui.components.ListItemTitle
-import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SectionTitle
@@ -160,6 +172,7 @@ import com.metrolist.shared.ui.components.animateCurrentSongColors
 import com.metrolist.shared.ui.components.currentSongArtworkShape
 import com.metrolist.shared.ui.components.currentSongSemantics
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.loadingShimmer
 import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
@@ -187,6 +200,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun ArtistScreen(
     artist: ArtistItem?,
+    artistId: String,
+    initialArtistName: String? = null,
     currentSongId: String? = null,
     isPlaying: Boolean = false,
     onItemsVisible: ((List<YTItem>) -> Unit)? = null,
@@ -228,6 +243,11 @@ fun ArtistScreen(
     onAppBarVisibleChange: (Boolean) -> Unit = {},
     overlay: @Composable () -> Unit = {},
 ) {
+    val initialArtist =
+        remember(artistId, initialArtistName) {
+            CollectionPreviews.artist(artistId) ?: ArtistItem(artistId, initialArtistName.orEmpty(), null)
+        }
+    val state = listState ?: rememberLazyListState()
     Box(modifier.fillMaxSize()) {
         ArtistScreenLayout(
             isLoading = isLoading,
@@ -236,9 +256,9 @@ fun ArtistScreen(
             onRefresh = onRefresh,
             onBackClick = onBackClick,
         ) {
-            val loadedArtist = artist ?: return@ArtistScreenLayout
             ArtistScreenContent(
-                artist = loadedArtist,
+                artist = artist ?: initialArtist,
+                isPlaceholder = artist == null,
                 currentSongId = currentSongId,
                 isPlaying = isPlaying,
                 onItemsVisible = onItemsVisible,
@@ -261,7 +281,7 @@ fun ArtistScreen(
                 onShuffleClick = onShuffleClick,
                 onMixClick = onMixClick,
                 onRefreshClick = onRefreshClick,
-                listState = listState ?: rememberLazyListState(),
+                listState = state,
                 contentPadding = contentPadding,
                 headerWindowInsets = headerWindowInsets,
                 isSubscribed = isSubscribed,
@@ -303,7 +323,7 @@ private fun ArtistScreenLayout(
                 }
             }
         }
-        if (!hasContent && onBackClick != null) {
+        if (!hasContent && !isLoading && onBackClick != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
@@ -312,11 +332,7 @@ private fun ArtistScreenLayout(
         }
         val layoutBody = @Composable {
             when {
-                isLoading && !hasContent -> {
-                    LoadingScreen()
-                }
-
-                !hasContent -> {
+                !hasContent && !isLoading -> {
                     Column(
                         Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -378,6 +394,7 @@ private fun ArtistScreenContent(
     isPlaying: Boolean,
     onItemsVisible: ((List<YTItem>) -> Unit)?,
     artist: ArtistItem,
+    isPlaceholder: Boolean,
     sections: Map<String, List<YTItem>>,
     sectionBrowseIds: Map<String, Pair<String?, String?>>,
     loadableSections: Set<String>,
@@ -413,6 +430,7 @@ private fun ArtistScreenContent(
     onAppBarVisibleChange: (Boolean) -> Unit = {},
 ) {
     val page = remember(sections, sectionBrowseIds) { ArtistPageResult(sections, sectionBrowseIds) }
+    val loadingText = stringResource(Res.string.loading)
     val topTracksSection = remember(page) { page.topTracksSection }
     val videoSections = remember(page) { page.videoSections }
     val librarySection = remember(page) { page.librarySection }
@@ -441,12 +459,23 @@ private fun ArtistScreenContent(
         val titleBottom = remember { mutableFloatStateOf(Float.POSITIVE_INFINITY) }
         DragScrollableColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().desktopArrowScroll(listState),
+            modifier =
+                Modifier.fillMaxSize().desktopArrowScroll(listState).then(
+                    if (isPlaceholder) {
+                        Modifier.semantics {
+                            contentDescription = loadingText
+                            liveRegion = LiveRegionMode.Polite
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
             contentPadding = contentPadding,
         ) {
             item(key = "artist_header", contentType = "header") {
                 ArtistHeader(
                     artist = artist,
+                    isPlaceholder = isPlaceholder,
                     imageHeight = headerImageHeight,
                     isWide = isWide,
                     isMedium = isMedium,
@@ -466,45 +495,51 @@ private fun ArtistScreenContent(
                 )
             }
 
-            renderArtistSections(
-                artistId = artist.id,
-                topTracksSection = topTracksSection,
-                videoSections = videoSections,
-                librarySection = librarySection,
-                currentSongId = currentSongId,
-                isPlaying = isPlaying,
-                onItemsVisible = onItemsVisible,
-                sections = sections,
-                sectionBrowseIds = sectionBrowseIds,
-                loadableSections = loadableSections,
-                sectionContinuation = sectionContinuation,
-                onItemClick = onItemClick,
-                onVideoItemClick = onVideoItemClick,
-                onAlbumArtworkClick = onAlbumArtworkClick,
-                onItemLongClick = onItemLongClick,
-                onSectionClick = onSectionClick,
-                onVideoSectionClick = onVideoSectionClick,
-                onPlayItem = onPlayItem,
-                isSongLiked = isSongLiked,
-                onLikeSong = onLikeSong,
-                isWide = isWide,
-                isMedium = isMedium,
-                about =
-                    onAboutClick?.let { onClick ->
-                        {
-                            item(key = "artist_about", contentType = "about") {
-                                ArtistAboutCard(
-                                    artist = artist,
-                                    description = description,
-                                    imageUrl = aboutImageUrl,
-                                    isWide = isWide,
-                                    descriptionLines = if (isWide || isMedium) 2 else 4,
-                                    onClick = onClick,
-                                )
+            if (isPlaceholder) {
+                item(key = "artist_loading_sections", contentType = "loading") {
+                    ArtistLoadingSections(isWide, isMedium)
+                }
+            } else {
+                renderArtistSections(
+                    artistId = artist.id,
+                    topTracksSection = topTracksSection,
+                    videoSections = videoSections,
+                    librarySection = librarySection,
+                    currentSongId = currentSongId,
+                    isPlaying = isPlaying,
+                    onItemsVisible = onItemsVisible,
+                    sections = sections,
+                    sectionBrowseIds = sectionBrowseIds,
+                    loadableSections = loadableSections,
+                    sectionContinuation = sectionContinuation,
+                    onItemClick = onItemClick,
+                    onVideoItemClick = onVideoItemClick,
+                    onAlbumArtworkClick = onAlbumArtworkClick,
+                    onItemLongClick = onItemLongClick,
+                    onSectionClick = onSectionClick,
+                    onVideoSectionClick = onVideoSectionClick,
+                    onPlayItem = onPlayItem,
+                    isSongLiked = isSongLiked,
+                    onLikeSong = onLikeSong,
+                    isWide = isWide,
+                    isMedium = isMedium,
+                    about =
+                        onAboutClick?.let { onClick ->
+                            {
+                                item(key = "artist_about", contentType = "about") {
+                                    ArtistAboutCard(
+                                        artist = artist,
+                                        description = description,
+                                        imageUrl = aboutImageUrl,
+                                        isWide = isWide,
+                                        descriptionLines = if (isWide || isMedium) 2 else 4,
+                                        onClick = onClick,
+                                    )
+                                }
                             }
-                        }
-                    },
-            )
+                        },
+                )
+            }
 
             item(key = "artist_footer_space", contentType = "spacer") { Spacer(Modifier.height(24.dp)) }
         }
@@ -524,7 +559,10 @@ private fun ArtistScreenContent(
                 title = {
                     Text(
                         artist.displayTitle,
-                        modifier = Modifier.graphicsLayer { alpha = progress },
+                        modifier =
+                            Modifier
+                                .graphicsLayer { alpha = progress }
+                                .then(if (isPlaceholder) Modifier.clearAndSetSemantics {} else Modifier),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -559,6 +597,104 @@ private fun ArtistScreenContent(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 windowInsets = headerWindowInsets,
             )
+        }
+    }
+}
+
+@Composable
+private fun ArtistPlaceholderBlock(
+    modifier: Modifier,
+    shape: Shape = RoundedCornerShape(4.dp),
+) {
+    Spacer(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+}
+
+@Composable
+private fun ArtistPlaceholderText(
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    fraction: Float = 0.7f,
+) {
+    val color = MaterialTheme.colorScheme.surfaceContainerHigh
+    Text(
+        text = "",
+        style = style,
+        modifier =
+            modifier.fillMaxWidth().clearAndSetSemantics {}.drawBehind {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width * (1f - fraction) else 0f, size.height * 0.2f),
+                    size = Size(size.width * fraction, size.height * 0.6f),
+                    cornerRadius = CornerRadius(4.dp.toPx()),
+                )
+            },
+    )
+}
+
+@Composable
+private fun ArtistLoadingSections(
+    isWide: Boolean,
+    isMedium: Boolean,
+) {
+    val isSpacious = isWide || isMedium
+    val horizontalPadding = if (isWide) 24.dp else 16.dp
+    val imageSize = if (isSpacious) 180.dp else 135.dp
+    Box(Modifier.fillMaxWidth().clearAndSetSemantics {}, contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 1400.dp).fillMaxWidth().loadingShimmer()) {
+            Column(Modifier.padding(top = 15.dp)) {
+                SectionTitle(
+                    title = stringResource(Res.string.artist_latest_release),
+                    modifier = Modifier.padding(horizontal = horizontalPadding),
+                    isWide = isSpacious,
+                )
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                ) {
+                    Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        ArtistPlaceholderBlock(Modifier.size(imageSize), RoundedCornerShape(uiEnhanced(6.dp, 12.dp)))
+                        Column(Modifier.height(imageSize).weight(1f)) {
+                            ArtistPlaceholderText(
+                                if (isSpacious) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                            )
+                            ArtistPlaceholderText(MaterialTheme.typography.bodyLarge, fraction = 0.5f)
+                            Spacer(Modifier.weight(1f))
+                            ArtistPlaceholderBlock(
+                                Modifier.align(if (isWide) Alignment.Start else Alignment.End).size(width = 88.dp, height = 40.dp),
+                                CircleShape,
+                            )
+                        }
+                    }
+                }
+            }
+            Column(Modifier.padding(top = 15.dp)) {
+                SectionTitle(
+                    title = stringResource(Res.string.top_tracks),
+                    modifier = Modifier.padding(horizontal = horizontalPadding),
+                    isWide = isSpacious,
+                )
+                Spacer(Modifier.height(10.dp))
+                Column(Modifier.padding(horizontal = horizontalPadding)) {
+                    repeat(5) {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ArtistPlaceholderBlock(Modifier.size(if (isWide) 40.dp else 48.dp))
+                            Spacer(Modifier.width(if (isWide) 16.dp else 12.dp))
+                            Column(Modifier.weight(1f)) {
+                                ArtistPlaceholderText(MaterialTheme.typography.bodyMedium)
+                                ArtistPlaceholderText(MaterialTheme.typography.bodySmall, fraction = 0.45f)
+                            }
+                            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                                ArtistPlaceholderBlock(Modifier.size(24.dp), CircleShape)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -658,6 +794,7 @@ private fun LazyListScope.renderArtistSections(
 @Composable
 private fun ArtistHeader(
     artist: ArtistItem,
+    isPlaceholder: Boolean,
     imageHeight: Dp,
     isWide: Boolean,
     isMedium: Boolean,
@@ -682,11 +819,19 @@ private fun ArtistHeader(
         ArtistHeaderImage(
             imageUrl = artist.banner ?: artist.thumbnail,
             headerVideoLayer = headerVideoLayer,
-            modifier = Modifier.fillMaxWidth().height(imageHeight).clipToBounds(),
+            modifier =
+                Modifier.fillMaxWidth().height(imageHeight).clipToBounds().then(
+                    if (isPlaceholder && artist.banner == null && artist.thumbnail == null) {
+                        Modifier.loadingShimmer().background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    } else {
+                        Modifier
+                    },
+                ),
         )
         Column(Modifier.widthIn(max = 1400.dp).fillMaxWidth()) {
             ArtistHeaderDetails(
                 artist = artist,
+                isPlaceholder = isPlaceholder,
                 isWide = isWide,
                 isMedium = isMedium,
                 actionSize = actionSize,
@@ -704,7 +849,7 @@ private fun ArtistHeader(
                 modifier = Modifier.padding(horizontal = if (isWide) 32.dp else 20.dp, vertical = if (isWide) 24.dp else 16.dp),
             )
         }
-        if (!description.isNullOrBlank()) {
+        if (!isPlaceholder && !description.isNullOrBlank()) {
             ArtistAbout(
                 description = description,
                 modifier =
@@ -805,6 +950,7 @@ private fun ArtistHeaderImage(
 @Composable
 private fun ArtistHeaderDetails(
     artist: ArtistItem,
+    isPlaceholder: Boolean,
     isWide: Boolean,
     isMedium: Boolean,
     actionSize: ArtistActionSize,
@@ -821,35 +967,51 @@ private fun ArtistHeaderDetails(
     modifier: Modifier,
 ) {
     Column(modifier) {
-        Text(
-            text = artist.displayTitle,
-            modifier = Modifier.onGloballyPositioned { onTitleBottom(it.boundsInWindow().bottom) },
-            style = MaterialTheme.typography.headlineLargeEmphasized,
-            fontSize =
-                if (isWide) {
-                    44.sp
-                } else if (isMedium) {
-                    32.sp
-                } else {
-                    26.sp
-                },
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        artist.subscribers?.takeIf { it.isNotBlank() }?.let { count ->
+        val titleStyle =
+            MaterialTheme.typography.headlineLargeEmphasized.copy(
+                fontSize =
+                    if (isWide) {
+                        44.sp
+                    } else if (isMedium) {
+                        32.sp
+                    } else {
+                        26.sp
+                    },
+            )
+        val titleModifier = Modifier.onGloballyPositioned { onTitleBottom(it.boundsInWindow().bottom) }
+        if (isPlaceholder && artist.title.isBlank()) {
+            ArtistPlaceholderText(titleStyle, titleModifier.loadingShimmer(), 0.6f)
+        } else {
             Text(
-                stringResource(Res.string.artist_subscriber_count, count),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = artist.displayTitle,
+                modifier = titleModifier.then(if (isPlaceholder) Modifier.clearAndSetSemantics {} else Modifier),
+                style = titleStyle,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
-        val monthlyAudience =
-            artist.monthlyListeners
-                ?.let { monthlyAudienceText(it, stringResource(Res.string.monthly_audience_short)) }
-        if (monthlyAudience != null) {
-            Text(monthlyAudience, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (isPlaceholder) {
+            Column(Modifier.loadingShimmer().clearAndSetSemantics {}) {
+                ArtistPlaceholderText(MaterialTheme.typography.bodyLarge, fraction = 0.4f)
+                ArtistPlaceholderText(MaterialTheme.typography.bodyLarge, fraction = 0.55f)
+            }
+        } else {
+            artist.subscribers?.takeIf { it.isNotBlank() }?.let { count ->
+                Text(
+                    stringResource(Res.string.artist_subscriber_count, count),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            val monthlyAudience =
+                artist.monthlyListeners
+                    ?.let { monthlyAudienceText(it, stringResource(Res.string.monthly_audience_short)) }
+            if (monthlyAudience != null) {
+                Text(monthlyAudience, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Spacer(Modifier.height(16.dp))
         ArtistActionRow(
+            isPlaceholder = isPlaceholder,
             size = actionSize,
             artist = artist,
             isSubscribed = isSubscribed,
@@ -871,6 +1033,7 @@ private enum class ArtistActionSize { Compact, Medium, Expanded }
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 private fun ArtistActionRow(
+    isPlaceholder: Boolean,
     size: ArtistActionSize,
     artist: ArtistItem,
     isSubscribed: Boolean,
@@ -920,105 +1083,120 @@ private fun ArtistActionRow(
                             showSubscribe = showSubscribe,
                         )
                     }
-                ButtonGroup(
-                    overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
-                    expandedRatio = 1f,
-                    horizontalArrangement = Arrangement.spacedBy(widths.spacing),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (showSubscribe) {
-                        customItem(
-                            buttonGroupContent = {
-                                val interactionSource = remember { MutableInteractionSource() }
-                                Box(Modifier.animateWidth(interactionSource, 12.dp).width(widths.subscribeWidth).height(rowHeight)) {
-                                    FilledTonalToggleButton(
-                                        checked = isSubscribed,
-                                        onCheckedChange = { onSubscribeClick() },
+                if (isPlaceholder) {
+                    Row(
+                        Modifier.loadingShimmer().clearAndSetSemantics {},
+                        horizontalArrangement = Arrangement.spacedBy(widths.spacing),
+                    ) {
+                        if (showSubscribe) {
+                            ArtistPlaceholderBlock(Modifier.width(widths.subscribeWidth).height(rowHeight), CircleShape)
+                            Spacer(Modifier.width(widths.separation))
+                        }
+                        ArtistPlaceholderBlock(Modifier.width(widths.radioWidth).height(rowHeight), MaterialTheme.shapes.small)
+                        ArtistPlaceholderBlock(Modifier.width(widths.shuffleWidth).height(rowHeight), MaterialTheme.shapes.small)
+                        ArtistPlaceholderBlock(Modifier.width(widths.playWidth).height(rowHeight), MaterialTheme.shapes.small)
+                    }
+                } else {
+                    ButtonGroup(
+                        overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
+                        expandedRatio = 1f,
+                        horizontalArrangement = Arrangement.spacedBy(widths.spacing),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (showSubscribe) {
+                            customItem(
+                                buttonGroupContent = {
+                                    val interactionSource = remember { MutableInteractionSource() }
+                                    Box(Modifier.animateWidth(interactionSource, 12.dp).width(widths.subscribeWidth).height(rowHeight)) {
+                                        FilledTonalToggleButton(
+                                            checked = isSubscribed,
+                                            onCheckedChange = { onSubscribeClick() },
+                                            interactionSource = interactionSource,
+                                            modifier = Modifier.fillMaxSize(),
+                                            shapes =
+                                                FilledTonalToggleButtonDefaults.shapesFor(rowHeight).copy(
+                                                    shape = MaterialTheme.shapes.small,
+                                                    checkedShape = MaterialTheme.shapes.medium,
+                                                ),
+                                            contentPadding = PaddingValues(horizontal = 12.dp),
+                                            colors =
+                                                tonalColors.copy(
+                                                    containerColor = subscribeColor,
+                                                    contentColor = subscribeContentColor,
+                                                    checkedContainerColor = subscribeColor,
+                                                    checkedContentColor = subscribeContentColor,
+                                                ),
+                                        ) {
+                                            Text(subscribeLabel, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        SubscribeConfetti(subscribeSuccessCount, Modifier.matchParentSize())
+                                    }
+                                },
+                                menuContent = { DropdownMenuItem(text = { Text(subscribeLabel) }, onClick = onSubscribeClick) },
+                            )
+                        }
+                        if (showSubscribe) {
+                            customItem(
+                                buttonGroupContent = { Spacer(Modifier.width(widths.separation)) },
+                                menuContent = {},
+                            )
+                        }
+                        listOf(radioLabel, shuffleLabel).forEachIndexed { index, label ->
+                            val onClick = if (index == 0) onMixClick else onShuffleClick
+                            val showLabel = index == 0 && widths.labelRadio
+                            customItem(
+                                buttonGroupContent = {
+                                    val interactionSource = remember { MutableInteractionSource() }
+                                    val shapes =
+                                        if (index == 0) {
+                                            ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                        } else {
+                                            ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                        }
+                                    FilledTonalButton(
+                                        onClick = onClick,
                                         interactionSource = interactionSource,
-                                        modifier = Modifier.fillMaxSize(),
-                                        shapes =
-                                            FilledTonalToggleButtonDefaults.shapesFor(rowHeight).copy(
-                                                shape = MaterialTheme.shapes.small,
-                                                checkedShape = MaterialTheme.shapes.medium,
-                                            ),
-                                        contentPadding = PaddingValues(horizontal = 12.dp),
-                                        colors =
-                                            tonalColors.copy(
-                                                containerColor = subscribeColor,
-                                                contentColor = subscribeContentColor,
-                                                checkedContainerColor = subscribeColor,
-                                                checkedContentColor = subscribeContentColor,
-                                            ),
+                                        modifier =
+                                            Modifier
+                                                .animateWidth(interactionSource, 12.dp)
+                                                .width(if (index == 0) widths.radioWidth else widths.shuffleWidth)
+                                                .height(rowHeight),
+                                        shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
+                                        contentPadding = PaddingValues(horizontal = if (showLabel) 12.dp else 0.dp),
                                     ) {
-                                        Text(subscribeLabel, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Icon(
+                                            if (index == 0) MetrolistIcons.Outlined.Sensors else MetrolistIcons.Default.Shuffle,
+                                            if (showLabel) null else label,
+                                            Modifier.size(24.dp),
+                                        )
+                                        if (showLabel) {
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(label, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
                                     }
-                                    SubscribeConfetti(subscribeSuccessCount, Modifier.matchParentSize())
-                                }
-                            },
-                            menuContent = { DropdownMenuItem(text = { Text(subscribeLabel) }, onClick = onSubscribeClick) },
-                        )
-                    }
-                    if (showSubscribe) {
-                        customItem(
-                            buttonGroupContent = { Spacer(Modifier.width(widths.separation)) },
-                            menuContent = {},
-                        )
-                    }
-                    listOf(radioLabel, shuffleLabel).forEachIndexed { index, label ->
-                        val onClick = if (index == 0) onMixClick else onShuffleClick
-                        val showLabel = index == 0 && widths.labelRadio
+                                },
+                                menuContent = { DropdownMenuItem(text = { Text(label) }, onClick = onClick) },
+                            )
+                        }
                         customItem(
                             buttonGroupContent = {
                                 val interactionSource = remember { MutableInteractionSource() }
-                                val shapes =
-                                    if (index == 0) {
-                                        ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                    } else {
-                                        ButtonGroupDefaults.connectedMiddleButtonShapes()
-                                    }
-                                FilledTonalButton(
-                                    onClick = onClick,
+                                val shapes = ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                Button(
+                                    onClick = onPlayAllClick,
                                     interactionSource = interactionSource,
-                                    modifier =
-                                        Modifier
-                                            .animateWidth(interactionSource, 12.dp)
-                                            .width(if (index == 0) widths.radioWidth else widths.shuffleWidth)
-                                            .height(rowHeight),
+                                    modifier = Modifier.animateWidth(interactionSource, 12.dp).width(widths.playWidth).height(rowHeight),
                                     shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
-                                    contentPadding = PaddingValues(horizontal = if (showLabel) 12.dp else 0.dp),
+                                    contentPadding = PaddingValues(0.dp),
                                 ) {
-                                    Icon(
-                                        if (index == 0) MetrolistIcons.Outlined.Sensors else MetrolistIcons.Default.Shuffle,
-                                        if (showLabel) null else label,
-                                        Modifier.size(24.dp),
-                                    )
-                                    if (showLabel) {
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(label, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
+                                    Icon(MetrolistIcons.Default.PlayArrow, stringResource(Res.string.artist_play_all), Modifier.size(32.dp))
                                 }
                             },
-                            menuContent = { DropdownMenuItem(text = { Text(label) }, onClick = onClick) },
+                            menuContent = {
+                                DropdownMenuItem(text = { Text(stringResource(Res.string.artist_play_all)) }, onClick = onPlayAllClick)
+                            },
                         )
                     }
-                    customItem(
-                        buttonGroupContent = {
-                            val interactionSource = remember { MutableInteractionSource() }
-                            val shapes = ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            Button(
-                                onClick = onPlayAllClick,
-                                interactionSource = interactionSource,
-                                modifier = Modifier.animateWidth(interactionSource, 12.dp).width(widths.playWidth).height(rowHeight),
-                                shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
-                                contentPadding = PaddingValues(0.dp),
-                            ) {
-                                Icon(MetrolistIcons.Default.PlayArrow, stringResource(Res.string.artist_play_all), Modifier.size(32.dp))
-                            }
-                        },
-                        menuContent = {
-                            DropdownMenuItem(text = { Text(stringResource(Res.string.artist_play_all)) }, onClick = onPlayAllClick)
-                        },
-                    )
                 }
             }
             if (!compact && onMenuClick != null) {
@@ -1031,7 +1209,7 @@ private fun ArtistActionRow(
                 }
             }
         }
-        if (artist.isBlocked) {
+        if (!isPlaceholder && artist.isBlocked) {
             ArtistUnblockButton(onUnblockClick, unblockPadding)
         }
     }

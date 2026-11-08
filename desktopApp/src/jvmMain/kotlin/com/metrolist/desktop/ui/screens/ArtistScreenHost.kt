@@ -41,6 +41,7 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playback.artistShelfQueue
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.cursorContextMenu
@@ -52,13 +53,14 @@ import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.LastFmArtistCache
 import com.metrolist.shared.viewmodels.artistCatalogTitles
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.flowOf
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ArtistScreenHost() {
     val navigator = LocalNavigator.current
-    val artist = ArtistState.artistData["header"]?.firstOrNull() as? ArtistItem
+    val artistId =
+        (navigator.state.currentRoute as? Screen.Artist)?.id ?: ArtistState.selectedArtistId ?: ArtistState.loadedArtistId ?: return
+    val artist = (ArtistState.artistData["header"]?.firstOrNull() as? ArtistItem)?.takeIf { it.id == artistId }
     val artistMenu = rememberCursorContextMenuState()
     val itemMenu = rememberCursorContextMenuState()
     val selectedItem = remember { mutableStateOf<YTItem?>(null) }
@@ -93,15 +95,16 @@ fun ArtistScreenHost() {
                 (!ArtistState.isAppleMusicImageLookupComplete || ArtistState.appleMusicArtworkUrl != null)
         }
     val displayArtist = remember(artist, banner, thumbnail) { artist?.copy(banner = banner, thumbnail = thumbnail) }
-    val listState = artist?.let { HomeState.rememberListState("artist_${it.id}") }
-    val artistId = artist?.id
+    val initialArtist = remember(artistId) { CollectionPreviews.artist(artistId) ?: ArtistItem(artistId, "", null) }
+    val menuArtist = displayArtist ?: initialArtist
+    val listState = HomeState.rememberListState("artist_$artistId")
     val lastFmCache = LastFmArtistCache.shared
     val contentLanguage = Settings.shared.lastResolvedContentLanguage
-    val lastFmArtist by remember(artistId, contentLanguage) { artistId?.let(lastFmCache::artist) ?: flowOf(null) }
-        .collectAsState(artistId?.let(lastFmCache::get))
+    val lastFmArtist by remember(artistId, contentLanguage) { lastFmCache.artist(artistId) }
+        .collectAsState(lastFmCache.get(artistId))
     LaunchedEffect(artistId, artist?.title, ArtistState.isArtistLoading, contentLanguage) {
         val artistName = artist?.title
-        if (artistId == null || artistName == null || ArtistState.isArtistLoading) return@LaunchedEffect
+        if (artistName == null || ArtistState.isArtistLoading) return@LaunchedEffect
         try {
             lastFmCache.refresh(artistId, artistName, artistCatalogTitles(ArtistState.artistData))
         } catch (e: CancellationException) {
@@ -127,6 +130,7 @@ fun ArtistScreenHost() {
     }
     ArtistScreen(
         artist = displayArtist,
+        artistId = artistId,
         currentSongId = PlayerState.currentTrack?.id,
         isPlaying = PlayerState.isPlaying,
         sections = ArtistState.artistData,
@@ -145,10 +149,10 @@ fun ArtistScreenHost() {
             }
         },
         sectionBrowseIds = ArtistState.artistSectionBrowseIds,
-        isLoading = ArtistState.isArtistLoading,
+        isLoading = ArtistState.isArtistLoading || (artist == null && ArtistState.selectedArtistId != artistId),
         errorMessage = ArtistState.artistLoadError,
         onRefresh = {
-            artistId?.let { ArtistState.fetchArtistData(it, addToHistory = false) }
+            ArtistState.fetchArtistData(artistId, addToHistory = false)
         },
         onItemClick = { openArtistItem(it) },
         onAlbumArtworkClick = { album, token -> PlaylistAlbumState.fetchAlbumData(album.id, artworkSource = token) },
@@ -175,7 +179,7 @@ fun ArtistScreenHost() {
         description = displayArtist?.description?.takeIf(String::isNotBlank) ?: lastFmArtist?.summary,
         aboutImageUrl = lastFmArtist?.photos?.firstOrNull()?.url ?: artist?.thumbnail ?: artist?.banner,
         onAboutClick = {
-            if (artistId != null && artist != null) {
+            if (artist != null) {
                 navigator.navigate(Screen.AboutArtist(artistId, artist.title, artist))
             }
         },
@@ -199,16 +203,14 @@ fun ArtistScreenHost() {
                     }
                 },
         overlay = {
-            if (displayArtist != null) {
-                ArtistContextMenu(
-                    artist = displayArtist.forArtistScreenMenu(),
-                    expanded = artistMenu.expanded,
-                    offset = artistMenu.offset,
-                    isSubscribed = ArtistState.artistIsSubscribed,
-                    onToggleSubscription = ArtistState::toggleArtistSubscription,
-                    onDismiss = artistMenu::dismiss,
-                )
-            }
+            ArtistContextMenu(
+                artist = menuArtist.forArtistScreenMenu(),
+                expanded = artistMenu.expanded,
+                offset = artistMenu.offset,
+                isSubscribed = ArtistState.artistIsSubscribed,
+                onToggleSubscription = if (artist != null) ArtistState::toggleArtistSubscription else null,
+                onDismiss = artistMenu::dismiss,
+            )
             val dismissItemMenu = {
                 itemMenu.dismiss()
             }
@@ -267,7 +269,7 @@ private fun openArtistItem(item: YTItem) {
     when (item) {
         is SongItem -> PlayerState.playTrack(item, artistShelfQueue(item, ArtistState.artistData))
         is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
-        is ArtistItem -> ArtistState.fetchArtistData(item.id)
+        is ArtistItem -> ArtistState.fetchArtistData(item)
         is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
         is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)
         is PodcastItem -> PodcastState.fetch(item.id)

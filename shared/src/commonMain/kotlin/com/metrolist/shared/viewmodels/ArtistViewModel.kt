@@ -59,7 +59,7 @@ class ArtistViewModel(
     private val mutationScope: CoroutineScope = scope,
 ) {
     val subscription = ArtistSubscriptionState()
-    private val _uiState = MutableStateFlow(ArtistUiState())
+    private val _uiState = MutableStateFlow(ArtistUiState(isLoading = artistId != null))
     private var loadGeneration = 0L
     private val tracksLoader = ArtistTracksLoader(artistId, scope, _uiState)
     private var appleMusicArtworkRequestKey: String? = null

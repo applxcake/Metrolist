@@ -38,6 +38,7 @@ import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.generated.resources.view_artist
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.components.CollectionPreviews
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
@@ -133,7 +134,10 @@ fun PlayerArtistLine(
                                             Modifier
                                                 .focusProperties { canFocus = copy == 0 }
                                                 .focusedPlayerBorder(RoundedCornerShape(10.dp))
-                                                .clickable(role = Role.Button, onClickLabel = viewArtistLabel) { onNavigateToArtist(id) }
+                                                .clickable(role = Role.Button, onClickLabel = viewArtistLabel) {
+                                                    CollectionPreviews.record(artist)
+                                                    onNavigateToArtist(id)
+                                                }
                                         },
                                 )
                             }

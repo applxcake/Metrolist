@@ -77,6 +77,7 @@ import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.Material3MenuGroup
 import com.metrolist.shared.ui.components.Material3MenuItemData
 import com.metrolist.shared.ui.components.PlayerMenuAction
@@ -129,6 +130,7 @@ fun artistNavigationMenuAction(
                                 title = { Text(artist.displayName) },
                                 onClick = {
                                     choosingArtist = false
+                                    CollectionPreviews.record(artist)
                                     onGoToArtist?.invoke(requireNotNull(artist.id))
                                     onDismiss()
                                 },
@@ -153,6 +155,7 @@ fun artistNavigationMenuAction(
         description = artists.singleOrNull()?.displayName,
         onClick = {
             if (artists.size == 1) {
+                CollectionPreviews.record(artists.single())
                 onGoToArtist(requireNotNull(artists.single().id))
                 onDismiss()
             } else {
@@ -427,7 +430,10 @@ fun albumMediaMenuModel(
                                 viewArtistLabel,
                                 onDismiss,
                                 description = artist.displayName,
-                                onClick = { onGoToArtist(artistId) },
+                                onClick = {
+                                    CollectionPreviews.record(artist)
+                                    onGoToArtist(artistId)
+                                },
                             )
                         }
                     }

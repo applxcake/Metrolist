@@ -7,11 +7,13 @@ package com.metrolist.shared.ui.components
 
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumPage
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.YTItem
 
 /**
- * Albums and playlists the user just tapped, so their screens can draw the known cover and title
+ * Collections the user just tapped, so their screens can draw the known cover and title
  * while the full page loads. Touched only from the UI thread.
  */
 object CollectionPreviews {
@@ -25,7 +27,7 @@ object CollectionPreviews {
     private val items = LinkedHashMap<String, Preview>()
 
     fun record(item: YTItem) {
-        if (item !is AlbumItem && item !is PlaylistItem) return
+        if (item !is AlbumItem && item !is PlaylistItem && item !is ArtistItem) return
         val key = previewKey(item.id)
         val previous = items.remove(key)
         val album = item as? AlbumItem
@@ -50,6 +52,19 @@ object CollectionPreviews {
         record(page.album)
         items[previewKey(page.album.id)] = Preview(page.album, page.otherVersions.take(CAPACITY))
     }
+
+    fun record(artist: ArtistTiny) {
+        val id = artist.id?.takeIf(String::isNotBlank) ?: return
+        val known = this.artist(id)
+        record(
+            (known ?: ArtistItem(id, artist.name, artist.thumbnail)).copy(
+                title = artist.name.takeIf(String::isNotBlank) ?: known?.title.orEmpty(),
+                thumbnail = artist.thumbnail ?: known?.thumbnail,
+            ),
+        )
+    }
+
+    fun artist(id: String): ArtistItem? = items[previewKey(id)]?.item as? ArtistItem
 
     fun albumPage(id: String): AlbumPage? {
         val preview = items[previewKey(id)] ?: return null

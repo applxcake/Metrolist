@@ -7,6 +7,7 @@ import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.settings.SettingsPageId
 import io.ktor.http.URLProtocol
@@ -124,6 +125,7 @@ internal fun routeForMobileItem(item: YTItem): MobileRoute? =
         }
 
         is ArtistItem -> {
+            CollectionPreviews.record(item)
             MobileRoute.Artist(item.id, item.title)
         }
 

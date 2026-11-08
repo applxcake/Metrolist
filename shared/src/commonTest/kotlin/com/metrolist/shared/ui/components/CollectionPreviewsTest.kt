@@ -2,14 +2,34 @@ package com.metrolist.shared.ui.components
 
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumPage
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.navigation.AlbumArtworkSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CollectionPreviewsTest {
+    @Test
+    fun artistLinksRetainKnownHeaderDataWithoutMixingArtists() {
+        val artist = ArtistItem("preview-artist", "Artist", "portrait", subscribers = "42", banner = "banner", isSubscribed = true)
+        CollectionPreviews.record(artist)
+        CollectionPreviews.record(ArtistTiny(artist.id, "Updated artist"))
+        assertEquals(artist.copy(title = "Updated artist"), CollectionPreviews.artist(artist.id))
+
+        val other = ArtistTiny("preview-other-artist", "Other artist", "other portrait")
+        CollectionPreviews.record(other)
+        assertEquals(ArtistItem(requireNotNull(other.id), other.name, other.thumbnail), CollectionPreviews.artist(other.id))
+        assertEquals(artist.copy(title = "Updated artist"), CollectionPreviews.artist(artist.id))
+
+        CollectionPreviews.record(ArtistTiny(null, "Unlinked"))
+        CollectionPreviews.record(ArtistTiny(" ", "Unlinked"))
+        assertNull(CollectionPreviews.artist(" "))
+        assertNull(CollectionPreviews.artist("uncached-artist"))
+    }
+
     @Test
     fun thinCardsRetainKnownMetadataBeforeNavigationWithoutRetainingSongs() {
         val artist = ArtistTiny("artist", "Artist")

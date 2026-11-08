@@ -30,10 +30,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -250,7 +252,11 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
                                         ) {
                                             Text(
                                                 text = artist.name,
-                                                modifier = Modifier.weight(1f).clickable { host.onOpenArtist(artist.id) },
+                                                modifier =
+                                                    Modifier.weight(1f).clickable {
+                                                        CollectionPreviews.record(ArtistTiny(artist.id, artist.name, artist.thumbnail))
+                                                        host.onOpenArtist(artist.id)
+                                                    },
                                                 style = MaterialTheme.typography.bodyLarge,
                                             )
                                             IconButton(

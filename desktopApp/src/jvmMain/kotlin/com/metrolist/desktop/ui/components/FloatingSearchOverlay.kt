@@ -241,7 +241,7 @@ fun FloatingSearchOverlay(
 
                 is ArtistItem -> {
                     if (PlayerState.isExpanded) PlayerState.exitExpanded()
-                    ArtistState.fetchArtistData(item.id)
+                    ArtistState.fetchArtistData(item)
                 }
 
                 is PlaylistItem -> {
@@ -533,7 +533,7 @@ fun FloatingSearchOverlay(
 
                                                 is ArtistItem -> {
                                                     if (PlayerState.isExpanded) PlayerState.exitExpanded()
-                                                    ArtistState.fetchArtistData(item.id)
+                                                    ArtistState.fetchArtistData(item)
                                                 }
 
                                                 is PlaylistItem -> {

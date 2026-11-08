@@ -278,7 +278,7 @@ private fun openHomeItem(item: YTItem) {
         }
 
         is ArtistItem -> {
-            ArtistState.fetchArtistData(item.id)
+            ArtistState.fetchArtistData(item)
         }
 
         is PlaylistItem -> {

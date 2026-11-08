@@ -26,6 +26,7 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.localizedPageLoadError
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.utils.Logger
@@ -139,10 +140,19 @@ object ArtistState {
             }
         }
 
+    fun fetchArtistData(artist: ArtistItem) {
+        CollectionPreviews.record(artist)
+        fetchArtistData(artist.id)
+    }
+
     fun fetchArtistData(
         id: String,
         addToHistory: Boolean = true,
     ) {
+        PlayerState.currentTrack
+            ?.artists
+            ?.firstOrNull { it.id == id }
+            ?.let(CollectionPreviews::record)
         PlayerState.exitExpanded()
         if (addToHistory && selectedArtistId == id &&
             DesktopNavigation.navigator.state.currentRoute == Screen.Artist(id)

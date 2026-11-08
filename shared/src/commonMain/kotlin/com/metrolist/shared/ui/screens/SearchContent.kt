@@ -125,6 +125,7 @@ import com.metrolist.shared.ui.components.AlbumPlayButton
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ArtistSubtitle
 import com.metrolist.shared.ui.components.ChipShelf
+import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.FittingText
 import com.metrolist.shared.ui.components.PlaylistCoverImage
@@ -1246,8 +1247,10 @@ private fun TopResultCard(
                                     .weight(0.45f)
                                     .fillMaxHeight()
                                     .clip(RoundedCornerShape(uiEnhanced(6.dp, 12.dp)))
-                                    .clickable { onItemClick(mainItem) }
-                                    .padding(24.dp),
+                                    .clickable {
+                                        CollectionPreviews.record(mainItem)
+                                        onItemClick(mainItem)
+                                    }.padding(24.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(
@@ -1401,8 +1404,10 @@ private fun TopResultCard(
                                         .fillMaxWidth()
                                         .heightIn(min = 72.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .clickable { onItemClick(mainItem) }
-                                        .onSecondaryClick { onItemLongClick(mainItem) }
+                                        .clickable {
+                                            CollectionPreviews.record(mainItem)
+                                            onItemClick(mainItem)
+                                        }.onSecondaryClick { onItemLongClick(mainItem) }
                                         .padding(horizontal = 8.dp, vertical = 8.dp),
                             ) {
                                 Box(

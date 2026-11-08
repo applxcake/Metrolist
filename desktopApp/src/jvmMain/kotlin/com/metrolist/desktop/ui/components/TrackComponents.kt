@@ -98,6 +98,7 @@ import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.ListItemTitle
 import com.metrolist.shared.ui.components.animateCurrentSongColors
 import com.metrolist.shared.ui.components.currentSongArtworkShape
@@ -266,7 +267,7 @@ fun YTListItem(
     val finalOnClick = {
         if (enabled) {
             when (item) {
-                is ArtistItem -> ArtistState.fetchArtistData(item.id)
+                is ArtistItem -> ArtistState.fetchArtistData(item)
                 is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
                 is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
                 else -> onClick()
@@ -383,6 +384,7 @@ fun YTListItem(
                                         val link =
                                             artist.id?.let { id ->
                                                 LinkAnnotation.Clickable("ARTIST") {
+                                                    CollectionPreviews.record(artist)
                                                     ArtistState.fetchArtistData(id)
                                                 }
                                             }
