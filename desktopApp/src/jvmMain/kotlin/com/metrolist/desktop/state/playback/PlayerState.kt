@@ -3163,7 +3163,9 @@ object PlayerState {
                 localSongChangeStartsPlayback()
             }
         cancelCrossfadeForManualAction()
-        val generation = beginPlaybackTransition()
+        val currentPos = currentMediaPositionMs()
+        val restartPosition = desktopPreviousRestartPosition(pendingResumePosition, currentPos, isLiveStream, queue.hasPrevious())
+        val generation = beginPlaybackTransition(resumePosition = restartPosition)
         desiredPlayback.value = startPlaying
         playbackTransitionJob =
             scope.launch {
@@ -3178,7 +3180,6 @@ object PlayerState {
                     }
                     return@launch
                 }
-                val currentPos = player.currentPlaybackPositionMs()
                 if (currentPos > 3000) {
                     seekToPositionInternal(0)
                 } else {

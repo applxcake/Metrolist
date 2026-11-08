@@ -1,11 +1,26 @@
 package com.metrolist.desktop.state.playback
 
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DesktopPlaybackResumeTest {
+    @Test
+    fun previousRetainsAnUnpreparedRestoredEntryAtZero() {
+        val queue = MusicQueue()
+        queue.setQueue(listOf("first", "second").map { SongItem(it, it, null, emptyList(), null) }, 1)
+        val pending = queue.currentItem()!!.id to 60_000L
+        assertEquals("second" to 0L, desktopPreviousRestartPosition(pending, pending.second, false, queue.hasPrevious()))
+        assertEquals(1, queue.currentIndex.value)
+        assertNull(desktopPreviousRestartPosition(pending, 60_000L, true, true))
+        assertNull(desktopPreviousRestartPosition(pending, 2_000L, false, true))
+        assertEquals("second" to 0L, desktopPreviousRestartPosition(pending, 2_000L, false, false))
+    }
+
     @Test
     fun resumeUsesTheLatestIntentAfterSubmittingTheSeek() {
         var desiredPlaying = true

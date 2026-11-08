@@ -13,3 +13,10 @@ internal fun completeDesktopPlaybackResume(
     setPlaying(desiredPlaying())
     return true
 }
+
+internal fun desktopPreviousRestartPosition(
+    pendingResumePosition: Pair<String, Long>?,
+    positionMs: Long,
+    isLive: Boolean,
+    hasPrevious: Boolean,
+): Pair<String, Long>? = pendingResumePosition?.takeIf { !isLive && (positionMs > 3_000L || !hasPrevious) }?.let { it.first to 0L }
