@@ -15,10 +15,12 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.StoredHistoryRow
 import com.metrolist.shared.db.deleteHistoryEntries
 import com.metrolist.shared.db.historyChanges
+import com.metrolist.shared.db.historyHasRemoteTokens
 import com.metrolist.shared.db.historySong
-import com.metrolist.shared.db.recentVisibleHistory
 import com.metrolist.shared.db.syncYouTubeHistory
 import com.metrolist.shared.db.updateHistorySong
+import com.metrolist.shared.db.visibleHistoryIds
+import com.metrolist.shared.db.visibleHistoryPage
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.delete_failed
 import com.metrolist.shared.generated.resources.error
@@ -28,7 +30,6 @@ import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.defaultDirection
-import com.metrolist.shared.model.filterAndSortHistory
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.menu.BuiltinPlaylistMenuButton
@@ -55,24 +56,27 @@ internal fun MobileHistoryScreen(
     val scope = rememberCoroutineScope()
     val loader =
         remember(database) {
-            MobileHistoryLoader { limit, cursor -> database.recentVisibleHistory(limit, before = cursor, catalogArtistIds = true) }
+            MobileHistoryLoader { limit, offset, query, mode, direction ->
+                database.visibleHistoryPage(limit, offset, query, mode, direction, catalogArtistIds = true, preserveUnicodeOrder = true)
+            }
         }
     val rows = loader.rows
     var entries by remember(database) { mutableStateOf(emptyList<HistoryEntryUi>()) }
     var displayedEntries by remember(database) { mutableStateOf(emptyList<HistoryEntryUi>()) }
     val hasMore = loader.hasMore
-    var expanded by remember(database) { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var sortDirection by remember { mutableStateOf(SortDirection.DESCENDING) }
     var sortMode by remember { mutableStateOf(HistorySortMode.NEWEST) }
     var selectedIds by remember { mutableStateOf(emptySet<String>()) }
+    var selectedHasRemoteEntries by remember(database) { mutableStateOf(false) }
     var isDeleting by remember { mutableStateOf(false) }
     var failedDeletion by remember { mutableStateOf<Pair<Set<String>, Boolean>?>(null) }
     var failedUpdate by remember { mutableStateOf<(() -> Unit)?>(null) }
     var refreshKey by remember(database) { mutableIntStateOf(0) }
-    val needsAll = expanded || query.isNotBlank() || sortMode != HistorySortMode.NEWEST || sortDirection != SortDirection.DESCENDING
     LaunchedEffect(
-        needsAll,
+        query,
+        sortMode,
+        sortDirection,
         database,
         refreshKey,
         Settings.shared.innerTubeCookie,
@@ -81,7 +85,7 @@ internal fun MobileHistoryScreen(
         Settings.shared.ytmSync,
         Settings.shared.pauseListenHistory,
     ) {
-        database.historyChanges().collectLatest { loader.refresh(needsAll) }
+        database.historyChanges().collectLatest { loader.refresh(query, sortMode, sortDirection) }
     }
     LaunchedEffect(
         database,
@@ -109,23 +113,32 @@ internal fun MobileHistoryScreen(
                         context.ensureActive()
                         it.toHistoryEntry()
                     }
-                ui to
-                    ui.filterAndSortHistory(
-                        query,
-                        sortMode,
-                        HistoryEntryUi::title,
-                        HistoryEntryUi::artists,
-                        HistoryEntryUi::album,
-                        HistoryEntryUi::playedAt,
-                        HistoryEntryUi::playTimeMs,
-                        checkCancelled = { context.ensureActive() },
-                        direction = sortDirection,
-                        extractRemoteOrder = HistoryEntryUi::remoteOrder,
-                    )
+                ui
             }
-        entries = result.first
-        displayedEntries = result.second
-        selectedIds = selectedIds.intersect(entries.mapTo(mutableSetOf()) { it.id })
+        entries = result
+        displayedEntries = result
+        if (selectedIds.isNotEmpty()) {
+            selectedIds =
+                selectedIds.intersect(
+                    database
+                        .visibleHistoryIds(
+                            query,
+                            catalogArtistIds = true,
+                            preserveUnicodeOrder = true,
+                        ).mapTo(mutableSetOf(), Long::toString),
+                )
+        }
+    }
+
+    LaunchedEffect(selectedIds, rows) {
+        selectedHasRemoteEntries = false
+        try {
+            selectedHasRemoteEntries = database.historyHasRemoteTokens(selectedIds.mapTo(mutableSetOf(), String::toLong))
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            selectedHasRemoteEntries = false
+        }
     }
 
     fun deleteEntries(
@@ -187,7 +200,7 @@ internal fun MobileHistoryScreen(
         onSortDirectionChange = { sortDirection = it },
         selectedIds = selectedIds,
         isLoading = loader.isLoading,
-        onLoadMore = if (hasMore) ({ scope.launch { loader.loadMore(needsAll) } }) else null,
+        onLoadMore = if (hasMore) ({ scope.launch { loader.loadMore() } }) else null,
         isDeleting = isDeleting,
         error =
             when {
@@ -196,6 +209,7 @@ internal fun MobileHistoryScreen(
                 else -> null
             },
         canDeleteRemote = GlobalYouTubeRepository.instance.isHistorySyncEnabled(),
+        selectedHasRemoteEntries = selectedHasRemoteEntries,
         onQueryChange = { query = it },
         onSortChange = {
             sortMode = it
@@ -212,14 +226,19 @@ internal fun MobileHistoryScreen(
         onSongMenu = { entry -> scope.launch { database.historySong(entry.id.toLong())?.let(onSongMenu) } },
         onToggleSelection = { id -> selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id },
         onSelectAll = { ids ->
-            if (ids.isEmpty() || !hasMore) {
-                selectedIds = ids
+            if (ids.isEmpty() || ids.size < selectedIds.size) {
+                selectedIds = emptySet()
             } else {
+                val selectedQuery = query
                 scope.launch {
-                    if (loader.refresh(needsAll = true)) {
-                        expanded = true
-                        selectedIds = loader.rows.mapTo(mutableSetOf()) { it.id.toString() }
-                    }
+                    val allIds =
+                        database
+                            .visibleHistoryIds(
+                                selectedQuery,
+                                catalogArtistIds = true,
+                                preserveUnicodeOrder = true,
+                            ).mapTo(mutableSetOf(), Long::toString)
+                    if (query == selectedQuery) selectedIds = allIds
                 }
             }
         },

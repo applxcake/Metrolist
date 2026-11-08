@@ -162,6 +162,7 @@ fun HistoryContent(
     showInlineEntryMenu: Boolean = true,
     onLoadMore: (() -> Unit)? = null,
     headerActions: @Composable () -> Unit = {},
+    selectedHasRemoteEntries: Boolean = entries.any { it.id in selectedIds && !it.remoteFeedbackToken.isNullOrBlank() },
 ) {
     var editingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     var deletingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
@@ -464,7 +465,7 @@ fun HistoryContent(
         PopupVisibility(visible = showBulkDelete) {
             BulkDeleteHistoryDialog(
                 count = selectedIds.size,
-                canDeleteRemote = canDeleteRemote && entries.any { it.id in selectedIds && !it.remoteFeedbackToken.isNullOrBlank() },
+                canDeleteRemote = canDeleteRemote && selectedHasRemoteEntries,
                 onDismiss = { showBulkDelete = false },
                 onDelete = {
                     showBulkDelete = false

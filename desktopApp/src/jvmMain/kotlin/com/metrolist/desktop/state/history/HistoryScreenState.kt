@@ -6,11 +6,9 @@ import androidx.compose.runtime.setValue
 import com.metrolist.desktop.history.HistoryEntry
 import com.metrolist.desktop.history.HistoryRepository
 import com.metrolist.desktop.state.playback.PlayerState
-import com.metrolist.shared.db.HistoryCursor
 import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SortDirection
-import com.metrolist.shared.model.filterAndSortHistory
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -23,7 +21,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class HistoryScreenState(
-    private val readRecentHistory: suspend (Int) -> List<HistoryEntry> = { HistoryRepository.getRecentHistory(it) },
+    private val readPage: suspend (
+        Int,
+        Int,
+        String,
+        HistorySortMode,
+        SortDirection,
+    ) -> List<HistoryEntry> = HistoryRepository::getHistoryPage,
+    private val readIds: suspend (String) -> Set<Long> = HistoryRepository::getVisibleHistoryIds,
     private val deleteHistory: suspend (
         Set<Long>,
         Boolean,
@@ -38,6 +43,7 @@ class HistoryScreenState(
     private var loadJob: Job? = null
     private var pageJob: Job? = null
     private val pageSize = 100
+    private var loadedFilter: Triple<String, HistorySortMode, SortDirection>? = null
     private var uiSource: List<HistoryEntry>? = null
     var loadFailed by mutableStateOf(false)
         private set
@@ -51,8 +57,14 @@ class HistoryScreenState(
     var sortDirection by mutableStateOf(SortDirection.DESCENDING)
     var sortMode by mutableStateOf(HistorySortMode.NEWEST)
     var selectedIds by mutableStateOf(emptySet<Long>())
+    var selectedHasRemoteEntries by mutableStateOf(false)
+        private set
 
-    fun loadHistory(scope: CoroutineScope) {
+    fun loadHistory(scope: CoroutineScope): Job {
+        val query = debouncedQuery
+        val mode = sortMode
+        val direction = sortDirection
+        if (Triple(query, mode, direction) != loadedFilter) hasMore = false
         loadJob?.cancel()
         pageJob?.cancel()
         loadJob =
@@ -61,10 +73,11 @@ class HistoryScreenState(
                 loadFailed = false
                 deletionFailed = false
                 try {
-                    val local = withContext(Dispatchers.IO) { readRecentHistory(pageSize) }
+                    val local = withContext(Dispatchers.IO) { readPage(pageSize, 0, query, mode, direction) }
+                    loadedFilter = Triple(query, mode, direction)
                     entries = local
                     hasMore = local.size == pageSize
-                    selectedIds = selectedIds.intersect(local.mapTo(mutableSetOf()) { it.id })
+                    if (selectedIds.isNotEmpty()) selectedIds = selectedIds.intersect(readIds(query))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -76,7 +89,7 @@ class HistoryScreenState(
                 val synced =
                     try {
                         if (!withContext(Dispatchers.IO) { syncHistory() }) return@launch
-                        withContext(Dispatchers.IO) { readRecentHistory(pageSize) }
+                        withContext(Dispatchers.IO) { readPage(pageSize, 0, query, mode, direction) }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -85,8 +98,9 @@ class HistoryScreenState(
                 pageJob?.cancel()
                 entries = synced
                 hasMore = synced.size == pageSize
-                selectedIds = selectedIds.intersect(synced.mapTo(mutableSetOf()) { it.id })
+                if (selectedIds.isNotEmpty()) selectedIds = selectedIds.intersect(readIds(query))
             }
+        return requireNotNull(loadJob)
     }
 
     fun deleteEntry(
@@ -128,7 +142,7 @@ class HistoryScreenState(
         scope.launch(Dispatchers.IO) {
             HistoryRepository.updateHistoryEntry(entry.id, title, artists, album)
             withContext(Dispatchers.Main) {
-                entries = entries.map { if (it.id == entry.id) it.copy(title = title, artists = artists, album = album) else it }
+                refreshAfterDeletion()
                 PlayerState.refreshHistory()
             }
         }
@@ -136,18 +150,22 @@ class HistoryScreenState(
 
     private suspend fun refreshAfterDeletion() {
         val limit = maxOf(pageSize, entries.size)
-        entries = withContext(Dispatchers.IO) { readRecentHistory(limit) }
+        entries = withContext(Dispatchers.IO) { readPage(limit, 0, debouncedQuery, sortMode, sortDirection) }
         hasMore = entries.size == limit
     }
 
     fun loadMore(scope: CoroutineScope) {
         if (!hasMore || pageJob?.isActive == true || isLoading) return
-        val last = entries.lastOrNull() ?: return
+        val query = debouncedQuery
+        val mode = sortMode
+        val direction = sortDirection
+        if (Triple(query, mode, direction) != loadedFilter) return
+        val offset = entries.size
         pageJob =
             scope.launch {
                 val next =
                     withContext(Dispatchers.IO) {
-                        HistoryRepository.getRecentHistory(pageSize, HistoryCursor(last.playedAt, last.id, last.remoteOrder))
+                        readPage(pageSize, offset, query, mode, direction)
                     }
                 entries = entries + next
                 hasMore = next.size == pageSize
@@ -158,32 +176,32 @@ class HistoryScreenState(
         ids: Set<Long>,
         scope: CoroutineScope,
     ) {
-        if (ids.isEmpty() || !hasMore) {
-            selectedIds = ids
+        if (ids.isEmpty() || ids.size < selectedIds.size) {
+            selectedIds = emptySet()
         } else {
+            val query = debouncedQuery
             scope.launch {
-                pageJob?.cancel()
-                entries = withContext(Dispatchers.IO) { HistoryRepository.getRecentHistory(Int.MAX_VALUE) }
-                hasMore = false
-                preparePresentation()
-                selectedIds = displayedEntries.mapTo(mutableSetOf()) { it.id.toLong() }
+                val allIds = withContext(Dispatchers.IO) { readIds(query) }
+                if (query == debouncedQuery) selectedIds = allIds
             }
         }
     }
 
-    suspend fun preparePresentation() {
-        if (hasMore && (debouncedQuery.isNotBlank() || sortMode != HistorySortMode.NEWEST || sortDirection != SortDirection.DESCENDING)) {
-            pageJob?.cancel()
-            val all = withContext(Dispatchers.IO) { HistoryRepository.getRecentHistory(Int.MAX_VALUE) }
-            hasMore = false
-            entries = all
-            return
+    suspend fun prepareSelection() {
+        selectedHasRemoteEntries = false
+        if (selectedIds.isEmpty()) return
+        try {
+            selectedHasRemoteEntries = withContext(Dispatchers.IO) { HistoryRepository.hasHistoryRemoteTokens(selectedIds) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            loadFailed = true
         }
+    }
+
+    suspend fun preparePresentation() {
         val source = entries
         val cachedUi = uiEntries.takeIf { uiSource === source }
-        val query = debouncedQuery
-        val mode = sortMode
-        val direction = sortDirection
         val result =
             withContext(Dispatchers.Default) {
                 val context = currentCoroutineContext()
@@ -205,23 +223,11 @@ class HistoryScreenState(
                             hasEstimatedDate = it.source == "YOUTUBE" && it.playTimeMs == null,
                         )
                     }
-                ui to
-                    ui.filterAndSortHistory(
-                        query,
-                        mode,
-                        HistoryEntryUi::title,
-                        HistoryEntryUi::artists,
-                        HistoryEntryUi::album,
-                        HistoryEntryUi::playedAt,
-                        HistoryEntryUi::playTimeMs,
-                        checkCancelled = { context.ensureActive() },
-                        direction = direction,
-                        extractRemoteOrder = HistoryEntryUi::remoteOrder,
-                    )
+                ui
             }
         uiSource = source
-        uiEntries = result.first
-        displayedEntries = result.second
+        uiEntries = result
+        displayedEntries = result
     }
 
     val canDeleteRemote: Boolean

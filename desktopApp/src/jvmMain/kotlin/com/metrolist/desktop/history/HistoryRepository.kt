@@ -7,6 +7,7 @@ import com.metrolist.shared.db.StoredHistoryRow
 import com.metrolist.shared.db.deleteHistoryEntries
 import com.metrolist.shared.db.historyAlbumStatistics
 import com.metrolist.shared.db.historyArtistStatistics
+import com.metrolist.shared.db.historyHasRemoteTokens
 import com.metrolist.shared.db.historySongStatistics
 import com.metrolist.shared.db.historyStatisticsSnapshot
 import com.metrolist.shared.db.historyStatisticsTotals
@@ -17,8 +18,12 @@ import com.metrolist.shared.db.recentVisibleHistory
 import com.metrolist.shared.db.recordHistoryPlay
 import com.metrolist.shared.db.syncYouTubeHistory
 import com.metrolist.shared.db.updateHistoryEntry
+import com.metrolist.shared.db.visibleHistoryIds
+import com.metrolist.shared.db.visibleHistoryPage
 import com.metrolist.shared.db.withDatabaseTransaction
+import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.XdgUtils
 import kotlinx.coroutines.runBlocking
@@ -227,6 +232,35 @@ object HistoryRepository {
     ): List<HistoryEntry> {
         initialize()
         return database.recentVisibleHistory(limit, before = before).map(StoredHistoryRow::toHistoryEntry)
+    }
+
+    suspend fun getHistoryPage(
+        limit: Int,
+        offset: Int,
+        query: String,
+        sortMode: HistorySortMode,
+        direction: SortDirection,
+    ): List<HistoryEntry> {
+        initialize()
+        return database
+            .visibleHistoryPage(
+                limit,
+                offset,
+                query,
+                sortMode,
+                direction,
+                preserveUnicodeOrder = true,
+            ).map(StoredHistoryRow::toHistoryEntry)
+    }
+
+    suspend fun getVisibleHistoryIds(query: String): Set<Long> {
+        initialize()
+        return database.visibleHistoryIds(query, preserveUnicodeOrder = true)
+    }
+
+    suspend fun hasHistoryRemoteTokens(ids: Set<Long>): Boolean {
+        initialize()
+        return database.historyHasRemoteTokens(ids)
     }
 
     suspend fun getRecentHistorySince(

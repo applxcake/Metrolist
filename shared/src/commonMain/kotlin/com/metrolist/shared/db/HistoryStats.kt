@@ -7,9 +7,12 @@ import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.filterAndSortHistory
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -575,6 +578,7 @@ internal suspend fun MusicDatabase.visibleHistoryRows(
     sortMode: HistorySortMode = HistorySortMode.NEWEST,
     direction: SortDirection = SortDirection.DESCENDING,
     offset: Int = 0,
+    preserveUnicodeOrder: Boolean = false,
 ): List<StoredHistoryRow> {
     require(limit >= 0 && offset >= 0)
     if (limit == 0) return emptyList()
@@ -588,7 +592,42 @@ internal suspend fun MusicDatabase.visibleHistoryRows(
                     }.orEmpty()
             val accountKey = visibleHistoryAccountKey()
             val distinctSongs = latestHistorySongFilter(sinceMs, untilMs)
-            val search = historySearch(query)
+            val context = currentCoroutineContext()
+            val pageIds =
+                if (preserveUnicodeOrder &&
+                    (query.isNotBlank() || sortMode != HistorySortMode.NEWEST || direction != SortDirection.DESCENDING)
+                ) {
+                    dao()
+                        .historyOrderRows(
+                            historyStatsQuery(
+                                "SELECT e.id, $HISTORY_TITLE AS title, COALESCE($HISTORY_ARTISTS, '') AS artists, " +
+                                    "$HISTORY_ALBUM AS album, " +
+                                    "e.timestamp AS playedAt, CASE WHEN e.playTimeKnown THEN e.playTime ELSE NULL END AS playTimeMs, e.remoteOrder",
+                                sinceMs ?: Long.MIN_VALUE,
+                                untilMs ?: Long.MAX_VALUE,
+                                catalogArtistIds,
+                                "$cursor $distinctSongs ORDER BY e.timestamp DESC, e.remoteOrder DESC, e.id DESC",
+                                suffixArgs = listOf(accountKey, accountKey),
+                            ),
+                        ).filterAndSortHistory(
+                            query,
+                            sortMode,
+                            HistoryOrderRow::title,
+                            HistoryOrderRow::artists,
+                            HistoryOrderRow::album,
+                            HistoryOrderRow::playedAt,
+                            HistoryOrderRow::playTimeMs,
+                            checkCancelled = { context.ensureActive() },
+                            direction = direction,
+                            extractRemoteOrder = HistoryOrderRow::remoteOrder,
+                        ).drop(offset)
+                        .take(limit)
+                        .map { it.id }
+                } else {
+                    null
+                }
+            if (pageIds != null && pageIds.isEmpty()) return@withHistoryStatExclusions emptyList()
+            val search = if (pageIds == null) historySearch(query) else "AND e.id IN (${pageIds.joinToString()})" to emptyList()
             val order = historyOrder(sortMode, direction)
             dao()
                 .historyRowsPage(
@@ -604,10 +643,13 @@ internal suspend fun MusicDatabase.visibleHistoryRows(
                         sinceMs ?: Long.MIN_VALUE,
                         untilMs ?: Long.MAX_VALUE,
                         catalogArtistIds,
-                        "$cursor $distinctSongs ${search.first} ORDER BY $order LIMIT $limit OFFSET $offset",
+                        "$cursor $distinctSongs ${search.first} ORDER BY $order LIMIT $limit OFFSET ${if (pageIds == null) offset else 0}",
                         suffixArgs = listOf(accountKey, accountKey) + search.second,
                     ),
                 ).map { it.toStoredHistoryRow() }
+                .let { rows ->
+                    if (pageIds == null) rows else rows.sortedBy { pageIds.indexOf(it.id) }
+                }
         }
     }
 }
@@ -675,16 +717,44 @@ suspend fun MusicDatabase.visibleHistoryPage(
     sortMode: HistorySortMode,
     direction: SortDirection,
     catalogArtistIds: Boolean = false,
-): List<StoredHistoryRow> = visibleHistoryRows(limit, null, null, null, catalogArtistIds, query, sortMode, direction, offset)
+    preserveUnicodeOrder: Boolean = false,
+): List<StoredHistoryRow> =
+    visibleHistoryRows(limit, null, null, null, catalogArtistIds, query, sortMode, direction, offset, preserveUnicodeOrder)
 
 suspend fun MusicDatabase.visibleHistoryIds(
     query: String,
     catalogArtistIds: Boolean = false,
+    preserveUnicodeOrder: Boolean = false,
 ): Set<Long> =
     withContext(Dispatchers.Default) {
         withHistoryStatExclusions {
-            val search = historySearch(query)
             val accountKey = visibleHistoryAccountKey()
+            val context = currentCoroutineContext()
+            if (preserveUnicodeOrder && query.isNotBlank()) {
+                return@withHistoryStatExclusions dao()
+                    .historyOrderRows(
+                        historyStatsQuery(
+                            "SELECT e.id, $HISTORY_TITLE AS title, COALESCE($HISTORY_ARTISTS, '') AS artists, " +
+                                "$HISTORY_ALBUM AS album, " +
+                                "e.timestamp AS playedAt, CASE WHEN e.playTimeKnown THEN e.playTime ELSE NULL END AS playTimeMs, e.remoteOrder",
+                            Long.MIN_VALUE,
+                            Long.MAX_VALUE,
+                            catalogArtistIds,
+                            latestHistorySongFilter(null, null),
+                            suffixArgs = listOf(accountKey, accountKey),
+                        ),
+                    ).filterAndSortHistory(
+                        query,
+                        HistorySortMode.NEWEST,
+                        HistoryOrderRow::title,
+                        HistoryOrderRow::artists,
+                        HistoryOrderRow::album,
+                        HistoryOrderRow::playedAt,
+                        HistoryOrderRow::playTimeMs,
+                        checkCancelled = { context.ensureActive() },
+                    ).mapTo(mutableSetOf()) { it.id }
+            }
+            val search = historySearch(query)
             dao()
                 .historyIds(
                     historyStatsQuery(
@@ -699,6 +769,9 @@ suspend fun MusicDatabase.visibleHistoryIds(
         }
     }
 
+suspend fun MusicDatabase.historyHasRemoteTokens(ids: Set<Long>): Boolean =
+    ids.chunked(500).any { dao().historyTokens(it).any(String::isNotBlank) }
+
 data class HistorySnapshotCredit(
     val songId: String,
     val artists: String,
@@ -708,4 +781,15 @@ data class HistorySnapshotCredit(
 data class HistoryCatalogNames(
     val songId: String,
     val artists: String,
+)
+
+// Keep Unicode ordering in Kotlin without loading artwork, durations or full history rows.
+data class HistoryOrderRow(
+    val id: Long,
+    val title: String,
+    val artists: String,
+    val album: String?,
+    val playedAt: Long,
+    val playTimeMs: Long?,
+    val remoteOrder: Int,
 )
