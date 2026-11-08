@@ -246,7 +246,7 @@ class AudioCachePublicationTest {
             val manager = AudioCacheManager(context, database, client)
             val sources =
                 listOf("bad-migration", "good-migration").map { id ->
-                    File(context.cacheDir, "$id.source").apply { writeBytes(bytes) }
+                    File(File(context.filesDir, "audio_cache").apply { mkdirs() }, "$id.source").apply { writeBytes(bytes) }
                 }
             try {
                 for ((index, source) in sources.withIndex()) {
@@ -293,7 +293,11 @@ class AudioCachePublicationTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             val context = RuntimeEnvironment.getApplication()
             val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
-            val source = File(context.cacheDir, "publication-source.cache").apply { writeBytes(bytes) }
+            val source =
+                File(
+                    File(context.filesDir, "audio_cache").apply { mkdirs() },
+                    "publication-source.cache",
+                ).apply { writeBytes(bytes) }
             val manager = AudioCacheManager(context, database, client)
             try {
                 for (migration in listOf(false, true)) {

@@ -15,6 +15,7 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.util.AtomicFile
 import androidx.core.net.toUri
 import coil3.annotation.ExperimentalCoilApi
 import coil3.decode.BlackholeDecoder
@@ -231,6 +232,10 @@ class AudioCacheManager(
     private val manuallyRemovedCacheSongs = ConcurrentHashMap<String, Long>()
     private val storageLock = AudioStorageLock()
     private val cacheGeneration = AtomicLong()
+    private val documentOwnership = AtomicFile(File(context.noBackupFilesDir, "audio-document-trees"))
+    private val approvedDocumentTrees by lazy {
+        runCatching { documentOwnership.openRead().bufferedReader().use { it.readLines().toMutableSet() } }.getOrDefault(mutableSetOf())
+    }
     internal val sabrPlaybackCache = SabrPlaybackCache()
 
     suspend fun isDownloaded(songId: String): Boolean =
@@ -448,6 +453,10 @@ class AudioCacheManager(
         }
 
     private suspend fun deleteEntry(entry: CachedAudioEntity): Boolean {
+        if (ownsAudio(entry.filePath) == false) {
+            removeEntry(entry)
+            return true
+        }
         if (!deleteAudio(entry.filePath)) {
             Timber.tag(TAG).w("Could not delete audio songId=%s", entry.songId)
             return false
@@ -469,6 +478,7 @@ class AudioCacheManager(
 
     suspend fun reconcileStorage() =
         withContext(Dispatchers.IO) {
+            discardUnmanagedAudioReferences()
             DirectPlaybackCache.reconcileDirectory(playbackCaptureDirectory(context))
             listOf(KIND_CACHE, KIND_DOWNLOAD).forEach { kind ->
                 database.dao().cachedAudioByLastAccessed(kind).forEach { candidate ->
@@ -484,6 +494,18 @@ class AudioCacheManager(
             migrateDownloadsToConfiguredLocation()
             storageLock.all { pruneDownloadedArtwork() }
         }
+
+    internal suspend fun discardUnmanagedAudioReferences() {
+        storageLock.all {
+            listOf(KIND_CACHE, KIND_DOWNLOAD).forEach { kind ->
+                database
+                    .dao()
+                    .cachedAudioByLastAccessed(kind)
+                    .filter { ownsAudio(it.filePath) == false }
+                    .forEach { removeEntry(it) }
+            }
+        }
+    }
 
     private suspend fun pruneDownloadedArtwork() {
         downloadedArtwork.prune(database.dao().cachedAudioByLastAccessed(KIND_DOWNLOAD).mapNotNull { it.thumbnailUrl })
@@ -1245,6 +1267,7 @@ class AudioCacheManager(
             ) ?: error("Could not create audio file in custom folder")
 
         try {
+            check(ownsAudio(targetUri.toString()) == true) { "Custom audio folder has no local approval" }
             context.contentResolver.openOutputStream(targetUri, "w")?.use { output ->
                 source.inputStream().use { input -> input.copyTo(output) }
             } ?: error("Could not write audio to custom folder")
@@ -1356,19 +1379,79 @@ class AudioCacheManager(
     }
 
     private fun deleteAudio(path: String): Boolean =
+        ownsAudio(path) == true && (
+            runCatching {
+                if (isContentUri(path)) {
+                    val uri = path.toUri()
+                    if (DocumentsContract.isDocumentUri(context, uri)) {
+                        DocumentsContract.deleteDocument(context.contentResolver, uri)
+                    } else {
+                        context.contentResolver.delete(uri, null, null) > 0
+                    }
+                } else {
+                    val file = File(path)
+                    !file.exists() || file.delete()
+                }
+            }.getOrDefault(false) || audioAbsent(path)
+        )
+
+    // Unknown ownership retains the row while storage or its provider is unavailable.
+    private fun ownsAudio(path: String): Boolean? =
         runCatching {
-            if (isContentUri(path)) {
+            if (!isContentUri(path)) {
+                val file = File(path).canonicalFile
+                val roots =
+                    listOf(
+                        internalDirectory(KIND_CACHE),
+                        internalDirectory(KIND_DOWNLOAD),
+                        sharedMediaDirectory(KIND_CACHE),
+                        sharedMediaDirectory(KIND_DOWNLOAD),
+                    ) +
+                        (context.externalMediaDirs.toList() + context.getExternalFilesDirs(Environment.DIRECTORY_MUSIC).toList())
+                            .filterNotNull()
+                            .map { File(it, "Metrolist/Cache") }
+                roots.any { root -> file.path.startsWith(root.canonicalPath + File.separator) }
+            } else {
                 val uri = path.toUri()
                 if (DocumentsContract.isDocumentUri(context, uri)) {
-                    DocumentsContract.deleteDocument(context.contentResolver, uri)
+                    synchronized(documentOwnership) {
+                        // Keep local approval after permission revocation so the entry can recover when access returns.
+                        val granted =
+                            context.contentResolver.persistedUriPermissions
+                                .filter { it.isWritePermission }
+                                .map { it.uri.toString() }
+                        val approved = approvedDocumentTrees + granted
+                        if (approved != approvedDocumentTrees) {
+                            val output = documentOwnership.startWrite()
+                            try {
+                                output.write(approved.joinToString("\n").toByteArray())
+                                documentOwnership.finishWrite(output)
+                                approvedDocumentTrees.addAll(granted)
+                            } catch (error: Exception) {
+                                documentOwnership.failWrite(output)
+                                throw error
+                            }
+                        }
+                        approvedDocumentTrees.any { tree -> audioBelongsToTree(path, tree) }
+                    }
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.authority == MediaStore.AUTHORITY) {
+                    context.contentResolver
+                        .query(
+                            uri,
+                            arrayOf(MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.OWNER_PACKAGE_NAME),
+                            null,
+                            null,
+                            null,
+                        )?.use { cursor ->
+                            cursor.moveToFirst() &&
+                                cursor.getString(0) == "${Environment.DIRECTORY_MUSIC}/$SHARED_DOWNLOAD_RELATIVE_DIR/" &&
+                                cursor.getString(1) == context.packageName
+                        }
                 } else {
-                    context.contentResolver.delete(uri, null, null) > 0
+                    false
                 }
-            } else {
-                val file = File(path)
-                !file.exists() || file.delete()
             }
-        }.getOrDefault(false) || audioAbsent(path)
+        }.getOrNull()
 
     private fun audioAbsent(path: String): Boolean =
         runCatching {

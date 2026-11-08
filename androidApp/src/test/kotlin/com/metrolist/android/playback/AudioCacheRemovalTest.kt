@@ -139,7 +139,11 @@ class AudioCacheRemovalTest {
             Settings.shared.maxSongCacheSize = 1
             val context = RuntimeEnvironment.getApplication()
             val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
-            val audioFile = File(context.cacheDir, "cached-song.opus").apply { writeBytes(ByteArray(5_000)) }
+            val audioFile =
+                File(
+                    File(context.filesDir, "audio_cache").apply { mkdirs() },
+                    "cached-song.opus",
+                ).apply { writeBytes(ByteArray(5_000)) }
             try {
                 database.dao().upsert(SongEntity("song", "Song", isCached = true))
                 database.dao().upsert(
@@ -202,7 +206,7 @@ class AudioCacheRemovalTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             val context = RuntimeEnvironment.getApplication()
             val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
-            val directory = File(context.cacheDir, "undeletable-audio").apply { mkdirs() }
+            val directory = File(File(context.filesDir, "audio_cache").apply { mkdirs() }, "undeletable-audio").apply { mkdirs() }
             val child = File(directory, "child").apply { writeText("audio") }
             try {
                 val manager = AudioCacheManager(context, database)
