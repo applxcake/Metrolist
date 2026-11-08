@@ -105,6 +105,7 @@ import com.metrolist.shared.playback.asManuallyAddedQueueItem
 import com.metrolist.shared.playback.enqueueOrStartQueue
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.playback.observePlaybackCheckpoints
+import com.metrolist.shared.playback.shouldSkipAfterPlaybackFailure
 import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.scrobble.ScrobbleSessions
@@ -1090,7 +1091,7 @@ class MusicService :
     private fun publishTerminalPlaybackError(error: Throwable?) {
         val code = automotivePlaybackErrorCode(error)
         val needsLogin = code == PlaybackException.ERROR_CODE_AUTHENTICATION_EXPIRED
-        if (needsLogin) player.pause()
+        player.pause()
         val extras =
             Bundle().apply {
                 if (needsLogin) {
@@ -1112,7 +1113,9 @@ class MusicService :
 
     /** Repeated failures share a cause later tracks will not avoid, so stop instead of draining the queue. */
     private suspend fun skipFailedTrackOrStop(error: Throwable?) {
-        if (consecutiveFailureSkips >= MAX_CONSECUTIVE_FAILURE_SKIPS) {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked || AndroidDeviceConnect.manager.remote.isFollowing ||
+            consecutiveFailureSkips >= MAX_CONSECUTIVE_FAILURE_SKIPS
+        ) {
             publishTerminalPlaybackError(error)
             return
         }
@@ -1189,7 +1192,18 @@ class MusicService :
                 )
             }
             player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
-            publishTerminalPlaybackError(failure.cause)
+            if (shouldAdvanceAfterPlaybackFailure(
+                    player.wantsPlayback,
+                    failure.category,
+                    PlaybackNetworkStateStore.current.connected,
+                    repeatMode = repeatMode.value,
+                    autoSkipNextOnError = Settings.shared.autoSkipNextOnError,
+                )
+            ) {
+                skipFailedTrackOrStop(failure.cause)
+            } else {
+                publishTerminalPlaybackError(failure.cause)
+            }
             return
         }
 
@@ -1436,6 +1450,7 @@ class MusicService :
                     PlaybackNetworkStateStore.current.connected,
                     originalCategory = failure.category,
                     repeatMode = repeatMode.value,
+                    autoSkipNextOnError = Settings.shared.autoSkipNextOnError,
                 )
             ) {
                 skipFailedTrackOrStop(lastFailure)
@@ -1865,6 +1880,7 @@ class MusicService :
                     PlaybackFailureClassifier.fromThrowable(playbackFailure),
                     PlaybackNetworkStateStore.current.connected,
                     repeatMode = repeatMode.value,
+                    autoSkipNextOnError = Settings.shared.autoSkipNextOnError,
                 )
             ) {
                 skipFailedTrackOrStop(playbackFailure)
@@ -3257,8 +3273,13 @@ internal fun shouldAdvanceAfterPlaybackFailure(
     networkConnected: Boolean,
     originalCategory: PlaybackFailureCategory = category,
     repeatMode: Int = Player.REPEAT_MODE_OFF,
+    autoSkipNextOnError: Boolean,
 ): Boolean =
-    // Repeat-one would advance back onto the failed track.
-    wantsPlayback && networkConnected && repeatMode != Player.REPEAT_MODE_ONE &&
-        category != PlaybackFailureCategory.NETWORK && category != PlaybackFailureCategory.TIMEOUT &&
-        originalCategory != PlaybackFailureCategory.NETWORK && originalCategory != PlaybackFailureCategory.TIMEOUT
+    shouldSkipAfterPlaybackFailure(
+        autoSkipNextOnError = autoSkipNextOnError,
+        wantsPlayback = wantsPlayback,
+        networkConnected = networkConnected,
+        repeatOne = repeatMode == Player.REPEAT_MODE_ONE,
+        category = category,
+        originalCategory = originalCategory,
+    )

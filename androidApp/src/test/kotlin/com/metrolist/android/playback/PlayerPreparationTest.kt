@@ -35,17 +35,52 @@ class PlayerPreparationTest {
         assertFalse(shouldRecoverPlaybackOnNetworkChange(null, true, true))
         assertFalse(shouldRecoverPlaybackOnNetworkChange(local, true, true))
         assertTrue(shouldRecoverPlaybackOnNetworkChange(remote, true, true))
-        for (category in PlaybackFailureCategory.entries) assertFalse(shouldAdvanceAfterPlaybackFailure(false, category, true))
-        assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.NETWORK, true))
-        assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.TIMEOUT, true))
-        assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNKNOWN, false))
-        assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNKNOWN, true, PlaybackFailureCategory.NETWORK))
-        assertTrue(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNAVAILABLE, true))
-        assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNAVAILABLE, true, repeatMode = Player.REPEAT_MODE_ONE))
-        assertTrue(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNAVAILABLE, true, repeatMode = Player.REPEAT_MODE_ALL))
+        for (category in PlaybackFailureCategory.entries) {
+            assertFalse(
+                shouldAdvanceAfterPlaybackFailure(false, category, true, autoSkipNextOnError = true),
+            )
+        }
+        assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.NETWORK, true, autoSkipNextOnError = true))
+        assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.TIMEOUT, true, autoSkipNextOnError = true))
+        assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNKNOWN, false, autoSkipNextOnError = true))
+        assertFalse(
+            shouldAdvanceAfterPlaybackFailure(
+                true,
+                PlaybackFailureCategory.UNKNOWN,
+                true,
+                PlaybackFailureCategory.NETWORK,
+                autoSkipNextOnError = true,
+            ),
+        )
+        assertTrue(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNAVAILABLE, true, autoSkipNextOnError = true))
+        assertFalse(
+            shouldAdvanceAfterPlaybackFailure(
+                true,
+                PlaybackFailureCategory.UNAVAILABLE,
+                true,
+                repeatMode = Player.REPEAT_MODE_ONE,
+                autoSkipNextOnError = true,
+            ),
+        )
+        assertTrue(
+            shouldAdvanceAfterPlaybackFailure(
+                true,
+                PlaybackFailureCategory.UNAVAILABLE,
+                true,
+                repeatMode = Player.REPEAT_MODE_ALL,
+                autoSkipNextOnError = true,
+            ),
+        )
         // A failed source is stationary even when playWhenReady is true: seek exactly, never catch up at double speed.
         assertEquals(WarmReplacementAction.RETARGET, warmReplacementAction(123_456, 123_000, false, true, false, true, 1))
         assertEquals(WarmReplacementAction.COMMIT, warmReplacementAction(123_456, 123_456, false, true, false, true, 2))
+    }
+
+    @Test
+    fun terminalFailuresKeepTheCurrentItemWhenAutoSkipIsDisabled() {
+        for (category in PlaybackFailureCategory.entries) {
+            assertFalse(shouldAdvanceAfterPlaybackFailure(true, category, true, autoSkipNextOnError = false))
+        }
     }
 
     @Test

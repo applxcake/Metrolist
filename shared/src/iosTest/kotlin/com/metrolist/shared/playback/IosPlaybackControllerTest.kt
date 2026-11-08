@@ -82,6 +82,10 @@ import platform.Foundation.NSLocalizedDescriptionKey
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSNumber
 import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSURLErrorDomain
+import platform.Foundation.NSURLErrorFileDoesNotExist
+import platform.Foundation.NSURLErrorNotConnectedToInternet
+import platform.Foundation.NSURLErrorTimedOut
 import platform.Foundation.NSUUID
 import platform.Foundation.NSUnderlyingErrorKey
 import platform.MediaPlayer.MPRemoteCommandCenter
@@ -105,6 +109,101 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class IosPlaybackControllerTest {
     private val originalDecodeDispatcher = responseDecodeDispatcher
+
+    @Test
+    fun nativeNetworkFailuresStopWhileMissingFilesCanSkip() {
+        assertEquals(PlaybackFailureCategory.TIMEOUT, iosNativePlaybackFailureCategory(NSError(NSURLErrorDomain, NSURLErrorTimedOut, null)))
+        assertEquals(
+            PlaybackFailureCategory.NETWORK,
+            iosNativePlaybackFailureCategory(NSError(NSURLErrorDomain, NSURLErrorNotConnectedToInternet, null)),
+        )
+        assertEquals(
+            PlaybackFailureCategory.UNAVAILABLE,
+            iosNativePlaybackFailureCategory(NSError(NSURLErrorDomain, NSURLErrorFileDoesNotExist, null)),
+        )
+    }
+
+    @Test
+    fun resolutionFailuresHonorAutoSkipAndBoundRepeatAllFailureLoops() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            Settings.shared.autoLoadMore = false
+            Settings.shared.persistentQueue = false
+            for (autoSkip in listOf(false, true)) {
+                Settings.shared.autoSkipNextOnError = autoSkip
+                val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+                val player = MusicPlayer()
+                val requests = mutableListOf<String>()
+                val resolver =
+                    object : StreamResolver by fileResolver {
+                        override suspend fun resolve(
+                            videoId: String,
+                            hints: ContentHints,
+                            audioQuality: AudioQuality,
+                            sourceSong: SongItem?,
+                        ): PlaybackResource {
+                            requests += videoId
+                            throw IllegalStateException("Unavailable track")
+                        }
+                    }
+                val controllerScope = CoroutineScope(backgroundScope.coroutineContext + Job())
+                try {
+                    val controller = IosPlaybackController(player, resolver, database, controllerScope, persistenceDispatcher = dispatcher)
+                    val songs = listOf(song("first"), song("second"))
+                    controller.playQueue(songs, 0, null)
+                    controller.toggleRepeat()
+                    runCurrent()
+                    assertEquals(if (autoSkip) listOf("first", "second", "first", "second") else listOf("first"), requests)
+                    assertEquals(if (autoSkip) 1 else 0, controller.state.value.currentQueueIndex)
+                    assertEquals(PlaybackError.STREAM_UNAVAILABLE, controller.state.value.error)
+                    assertFalse(controller.state.value.isPlaying)
+                    assertEquals(songs, controller.state.value.queue)
+                } finally {
+                    controllerScope.cancel()
+                    player.release()
+                    database.close()
+                }
+            }
+        }
+
+    @Test
+    fun nativeFailuresHonorAutoSkipAfterRecoveryWithoutLosingTheQueue() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            Settings.shared.autoLoadMore = false
+            Settings.shared.persistentQueue = false
+            for (autoSkip in listOf(false, true)) {
+                Settings.shared.autoSkipNextOnError = autoSkip
+                val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+                val player = MusicPlayer()
+                val controllerScope = CoroutineScope(backgroundScope.coroutineContext + Job())
+                try {
+                    val controller =
+                        IosPlaybackController(player, fileResolver, database, controllerScope, persistenceDispatcher = dispatcher)
+                    val songs = listOf(song("first"), song("second"))
+                    controller.playQueue(songs, 0, null)
+                    runCurrent()
+                    player.handlePlaybackFailed()
+                    runCurrent()
+                    assertEquals(if (autoSkip) 1 else 0, controller.state.value.currentQueueIndex)
+                    assertEquals(songs, controller.state.value.queue)
+                    if (!autoSkip) {
+                        assertEquals(PlaybackError.STREAM_UNAVAILABLE, controller.state.value.error)
+                        assertFalse(controller.state.value.isPlaying)
+                        controller.togglePlayPause()
+                        runCurrent()
+                        assertNull(controller.state.value.error)
+                        assertEquals(0, controller.state.value.currentQueueIndex)
+                    }
+                } finally {
+                    controllerScope.cancel()
+                    player.release()
+                    database.close()
+                }
+            }
+        }
 
     @Test
     fun headphoneRemovalDuringInterruptionCancelsAutomaticResume() =

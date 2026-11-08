@@ -1,0 +1,13 @@
+# Playback errors
+
+**Skip to the next song on error** is off by default. Android, desktop and iOS retry the current song through their existing recovery paths first. After a terminal preparation, stream, decoder or resolution failure, playback pauses on the failed queue occurrence. The existing playback error and retry controls remain available. This also applies to downloaded and local audio.
+
+Turning the setting on allows one automatic advance after an eligible terminal failure. Android retains its existing limit of three consecutive failure-driven skips. Desktop and iOS use the same limit. Healthy playback rearms the limit after 30 seconds of media progress. A failing repeat-all queue therefore cannot cycle indefinitely. Repeat-one, a user pause, known offline state and network or timeout failures stop instead of advancing.
+
+Android Auto, notifications and lock-screen controls follow the same setting. Android publishes its existing media-session error only when playback stops, preserving the notification during an allowed advance and retaining the sign-in action for authentication errors.
+
+Listen Together hosts and audible Device Connect hosts use their local setting. Guests and Device Connect followers report local failures without changing the host queue. Staged room and Device Connect loads retain their coordinator's admission and retry rules. A failed background preload or stream renewal retains the current song and does not trigger an error skip.
+
+Normal song completion, manual Next and Previous, crossfades and the existing offline selection of cached songs retain their behavior. Unavailable items remain excluded from queues.
+
+Backend checks cover the shared decision and skip limit, Android terminal-error state, desktop occurrence validation and iOS resolution and native failures. Maintainers should verify both setting values on devices with an uncached failing song, local audio, repeat-one, repeat-all, paused recovery, Android Auto, notification retry and synchronized host playback. iOS native tests require macOS and Xcode.

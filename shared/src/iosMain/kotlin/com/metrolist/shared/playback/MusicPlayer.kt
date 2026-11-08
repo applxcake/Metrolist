@@ -119,6 +119,10 @@ import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSNumber
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
+import platform.Foundation.NSURLErrorDomain
+import platform.Foundation.NSURLErrorFileDoesNotExist
+import platform.Foundation.NSURLErrorNoPermissionsToReadFile
+import platform.Foundation.NSURLErrorTimedOut
 import platform.Foundation.NSUnderlyingErrorKey
 import platform.Foundation.NSValue
 import platform.Foundation.create
@@ -244,6 +248,11 @@ class MusicPlayer internal constructor(
             _currentPosition.value
         }
     }
+
+    internal var failedPlaybackCategory = PlaybackFailureCategory.UNKNOWN
+        private set
+    internal var failedPlaybackWanted = false
+        private set
 
     internal var wantsPlayback = false
         private set(value) {
@@ -1032,6 +1041,7 @@ class MusicPlayer internal constructor(
     }
 
     fun pause() {
+        failedPlaybackWanted = false
         _currentPosition.value = currentPositionMs()
         pauseOnMute.cancelResume()
         wasPlayingBeforeInterruption = false
@@ -1958,6 +1968,8 @@ class MusicPlayer internal constructor(
 
     internal fun handlePlaybackFailed(error: NSError? = player.currentItem?.error) {
         if (_loadError.value == null) {
+            failedPlaybackWanted = wantsPlayback
+            failedPlaybackCategory = iosNativePlaybackFailureCategory(error)
             val failedResource = _currentPlaybackResource.value
             playbackCapture?.let { capture ->
                 capture.markFailed()
@@ -2211,5 +2223,18 @@ class MusicPlayer internal constructor(
             NSNotificationCenter.defaultCenter.removeObserver(it)
             failObserverToken = null
         }
+    }
+}
+
+internal fun iosNativePlaybackFailureCategory(error: NSError?): PlaybackFailureCategory {
+    val networkError =
+        generateSequence(error) { it.userInfo[NSUnderlyingErrorKey] as? NSError }
+            .take(4)
+            .firstOrNull { it.domain == NSURLErrorDomain }
+            ?: return PlaybackFailureCategory.UNKNOWN
+    return when (networkError.code) {
+        NSURLErrorTimedOut -> PlaybackFailureCategory.TIMEOUT
+        NSURLErrorFileDoesNotExist, NSURLErrorNoPermissionsToReadFile -> PlaybackFailureCategory.UNAVAILABLE
+        else -> PlaybackFailureCategory.NETWORK
     }
 }

@@ -33,6 +33,7 @@ import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
 import kotlinx.coroutines.CancellationException
@@ -236,6 +237,7 @@ internal class IosPlaybackController(
         get() = pendingPlayback.value?.queue ?: player.songQueue.value
     private val activeIndex: Int
         get() = pendingPlayback.value?.index ?: player.currentMediaItemIndex.value
+    private val failureSkipBudget = PlaybackFailureSkipBudget()
     private val playbackError = MutableStateFlow<PlaybackError?>(null)
     private val canApplyListenTogetherPlayback: Boolean
         get() {
@@ -833,6 +835,11 @@ internal class IosPlaybackController(
             }
         }
         scope.launch {
+            player.currentPosition.collect { position ->
+                if (player.isPlaying.value) failureSkipBudget.observeProgress(requestGeneration, position)
+            }
+        }
+        scope.launch {
             player.loadError.collect { error ->
                 if (error == null) return@collect
                 // Finish the native failure callback before starting a replacement.
@@ -853,8 +860,35 @@ internal class IosPlaybackController(
                         startPlaying = pending?.startPlaying ?: failure.startPlaying,
                     )
                 } else {
-                    playbackError.value = PlaybackError.STREAM_UNAVAILABLE
+                    handleTerminalPlaybackFailure(
+                        pending?.startPlaying ?: player.failedPlaybackWanted,
+                        failure?.category ?: player.failedPlaybackCategory,
+                    )
                 }
+            }
+        }
+    }
+
+    private fun handleTerminalPlaybackFailure(
+        wantedPlayback: Boolean,
+        category: PlaybackFailureCategory,
+    ) {
+        val advance =
+            !guestLocked &&
+                shouldSkipAfterPlaybackFailure(
+                    Settings.shared.autoSkipNextOnError,
+                    wantedPlayback,
+                    PlaybackNetworkStateStore.current.connected,
+                    repeatMode.value == RepeatMode.ONE,
+                    category,
+                ) && failureSkipBudget.tryAdvance(requestGeneration)
+        val generation = requestGeneration
+        player.pause()
+        pendingPlayback.value = pendingPlayback.value?.copy(isLoading = false, startPlaying = false)
+        playbackError.value = PlaybackError.STREAM_UNAVAILABLE
+        if (advance) {
+            scope.launch {
+                if (generation == requestGeneration) skipToNextFromListenTogether(startPlaying = true)
             }
         }
     }
@@ -1625,9 +1659,17 @@ internal class IosPlaybackController(
                 } catch (error: Exception) {
                     if (generation != requestGeneration) return@launch
                     logIosPlaybackError("Playback resolution failed for ${song.id}", error)
-                    player.pause()
-                    pendingPlayback.value = pendingPlayback.value?.copy(isLoading = false)
-                    playbackError.value = PlaybackError.STREAM_UNAVAILABLE
+                    handleTerminalPlaybackFailure(
+                        pendingPlayback.value?.startPlaying == true,
+                        player.audioCaptureFailure?.category
+                            ?: if (player.loadError.value !=
+                                null
+                            ) {
+                                player.failedPlaybackCategory
+                            } else {
+                                PlaybackFailureClassifier.fromThrowable(error)
+                            },
+                    )
                     previousSong?.let { previous ->
                         val currentQueue = player.songQueue.value
                         val previousIndex =
