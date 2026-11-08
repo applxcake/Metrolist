@@ -96,7 +96,7 @@ class PlaylistMutationsTest {
             assertEquals(setOf("stored"), storedPlaylistMembership(database, repository, playlists, setOf("target")).last())
             assertTrue(storedPlaylistMembership(database, repository, playlists, setOf("target", "absent")).last().isEmpty())
             assertTrue(storedPlaylistMembership(database, repository, playlists, setOf("absent")).last().isEmpty())
-            assertEquals(3, engine.requestHistory.size)
+            assertEquals(1, engine.requestHistory.size)
             engine.requestHistory.forEach { request ->
                 val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
                 assertEquals("VLremote", body["browseId"]?.jsonPrimitive?.content)

@@ -23,6 +23,7 @@ data class PlaylistPage internal constructor(
     internal val album: AlbumItem? = null,
     val isOffline: Boolean = false,
     internal val continuation: PlaylistContinuation = PlaylistContinuation(),
+    internal val membershipSnapshot: YouTubePlaylistMembership.Snapshot? = null,
 ) {
     val hasMore: Boolean get() = pending.isNotEmpty()
     val songs: List<SongItem> = sections.playlistSongs()

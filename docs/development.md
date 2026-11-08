@@ -302,6 +302,8 @@ Android Auto's YouTube playlists folder reads saved remote playlists without a n
 
 The Android/iOS Add-to-playlist chooser shades and labels playlists containing all selected songs. It checks stored membership first, then remote membership when the cache is incomplete. Lookup failures leave the playlist selectable, and tapping a marked playlist still uses the duplicate-confirmation flow.
 
+Playlist membership lookups and complete unfiltered playlist loads share an account-bound cache for five minutes. Chooser scans run in the background and share their result with additions, so a fresh destination needs only its edit request. A cold destination still needs a membership lookup before adding without duplicate approval. Acknowledged adds update cached membership without extending its expiry. Removals, copies and failed edits invalidate it; offline or incomplete results cannot establish that a song is absent.
+
 Android and desktop **Add to queue** and **Play next** respect **Prevent duplicate tracks in queue** when starting an empty or dismissed queue. With prevention enabled, the first occurrence of each track is retained in batch order; otherwise repeated tracks are preserved. The first track is prepared paused.
 
 The shared Last.fm and ListenBrainz login dialogs offer a **Create account** action that opens the provider’s registration flow in the browser. ListenBrainz also links to its user-token settings page.

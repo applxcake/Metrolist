@@ -125,7 +125,7 @@ class OfflinePlaylistSyncTest {
                     DownloadPlaylistFilter(
                         this,
                         localMembership = { error("Remote membership must not use the cached page") },
-                        remoteMembership = { repository.playlistSongIds(it, allowOfflineFallback = false) },
+                        remoteMembership = { repository.playlistSongIds(it, allowOfflineFallback = false, refresh = true) },
                     )
 
                 for (body in listOf("{}", """{"alerts":[{"alertRenderer":{"type":"ERROR","text":{"simpleText":"Unavailable"}}}]}""")) {

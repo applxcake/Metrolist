@@ -169,7 +169,7 @@ class IncrementalPlaylistTest {
                 assertFalse(complete.hasMore)
                 requests = 0
                 assertTrue(repository.playlistContainsSong("PLsource", "song"))
-                assertEquals(1, requests)
+                assertEquals(0, requests)
             } finally {
                 client.close()
             }
@@ -216,7 +216,7 @@ class IncrementalPlaylistTest {
                     DownloadPlaylistFilter(
                         this,
                         localMembership = { error("Remote playlists must load every page") },
-                        remoteMembership = { repository.playlistSongIds(it, allowOfflineFallback = false) },
+                        remoteMembership = { repository.playlistSongIds(it, allowOfflineFallback = false, refresh = true) },
                     )
                 filter.setExcluded(true)
                 filter.select(PlaylistEntity(id = "remote", name = "Remote", browseId = "PLsource"))
