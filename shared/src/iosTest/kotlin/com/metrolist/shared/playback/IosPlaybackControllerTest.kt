@@ -104,6 +104,41 @@ class IosPlaybackControllerTest {
     private val originalDecodeDispatcher = responseDecodeDispatcher
 
     @Test
+    fun audioSessionActivationWaitsForPlaybackAndResumesAfterInterruption() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            var activations = 0
+            val player = MusicPlayer(activateAudioSession = { activations++ }, outputVolume = { 1f })
+            try {
+                assertEquals(0, activations)
+                val first = song("first")
+                val resource =
+                    fileResolver
+                        .resolve(
+                            first.id,
+                            ContentHints(),
+                            AudioQuality.MP4,
+                            first,
+                        ).copy(mimeType = "application/vnd.apple.mpegurl")
+                player.play(first, resource, startPlaying = false)
+                runCurrent()
+                assertEquals(0, activations)
+                player.resume()
+                assertEquals(1, activations)
+                postAudioInterruption(AVAudioSessionInterruptionTypeBegan)
+                assertFalse(player.isPlaying.value)
+                postAudioInterruption(AVAudioSessionInterruptionTypeEnded)
+                assertEquals(2, activations)
+                assertTrue(player.isPlaying.value)
+                player.pause()
+                player.play(first, resource)
+                assertEquals(3, activations)
+            } finally {
+                player.release()
+            }
+        }
+
+    @Test
     fun tempoAndPitchPersistIndependentlyAndVarispeedLinksUpdates() =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))

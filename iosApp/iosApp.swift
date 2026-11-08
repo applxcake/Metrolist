@@ -42,7 +42,6 @@ struct MetrolistApp: App {
         do {
             let audioSession = AVAudioSession.sharedInstance()
             try audioSession.setCategory(.playback, mode: .default)
-            try audioSession.setActive(true)
         } catch {
             print("Audio session configuration error: \(error.localizedDescription)")
         }
