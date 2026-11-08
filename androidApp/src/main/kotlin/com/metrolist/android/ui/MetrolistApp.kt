@@ -2271,6 +2271,7 @@ fun Intent.widgetTargetDestination(): IncomingDestination? {
 
         PlaylistWidgetReceiver.TARGET_TYPE_LOCAL,
         PlaylistWidgetReceiver.TARGET_TYPE_ONLINE,
+        PlaylistWidgetReceiver.TARGET_TYPE_COLLECTION,
         -> IncomingDestination.Playlist(id)
 
         PlaylistWidgetReceiver.TARGET_TYPE_LIKED -> IncomingDestination.AutoPlaylist("liked")

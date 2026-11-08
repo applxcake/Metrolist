@@ -3,6 +3,7 @@ package com.metrolist.android.ui
 import android.content.Intent
 import com.metrolist.android.MainActivity
 import com.metrolist.android.widget.PlaylistWidgetReceiver
+import com.metrolist.shared.model.BuiltinPlaylist
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -22,6 +23,7 @@ class WidgetTargetRoutingTest {
                 PlaylistWidgetReceiver.TARGET_TYPE_LIKED to IncomingDestination.AutoPlaylist("liked"),
                 PlaylistWidgetReceiver.TARGET_TYPE_DOWNLOADED to IncomingDestination.AutoPlaylist("downloaded"),
                 PlaylistWidgetReceiver.TARGET_TYPE_TOP to IncomingDestination.AutoPlaylist("top100"),
+                PlaylistWidgetReceiver.TARGET_TYPE_COLLECTION to IncomingDestination.Playlist(BuiltinPlaylist.CACHED.id),
             )
         for ((type, destination) in targets) {
             val id =
@@ -29,6 +31,7 @@ class WidgetTargetRoutingTest {
                     PlaylistWidgetReceiver.TARGET_TYPE_LOCAL -> "local-id"
                     PlaylistWidgetReceiver.TARGET_TYPE_ONLINE -> "remote-id"
                     PlaylistWidgetReceiver.TARGET_TYPE_TOP -> "100"
+                    PlaylistWidgetReceiver.TARGET_TYPE_COLLECTION -> BuiltinPlaylist.CACHED.id
                     else -> type
                 }
             assertEquals(destination, targetIntent(type, id).toIncomingDestination())

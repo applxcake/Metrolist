@@ -11,6 +11,7 @@ import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.refreshHistoryPlaylist
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.state.SongLikeState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,42 +94,24 @@ class WidgetActionReceiver : BroadcastReceiver() {
                         val title = intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TITLE)
                         val type =
                             intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TYPE)
-                        if (type == PlaylistWidgetReceiver.TARGET_TYPE_ONLINE) {
+                        if (type == PlaylistWidgetReceiver.TARGET_TYPE_ONLINE && BuiltinPlaylist.fromId(id) == null) {
                             connection.playPlaylist(id, title.orEmpty())
                         } else {
                             val songs =
                                 withContext(Dispatchers.IO) {
                                     val database = GlobalContext.get().get<MusicDatabase>()
-                                    database.refreshHistoryPlaylist(id)
-                                    val dao = database.dao()
-                                    when (type) {
-                                        PlaylistWidgetReceiver.TARGET_TYPE_LOCAL -> {
-                                            dao.playlistSongs(id).first().map { it.song.toSongItem() }
-                                        }
-
-                                        PlaylistWidgetReceiver.TARGET_TYPE_LIKED -> {
-                                            SongLikeState.likedSongsFlow.value
-                                        }
-
-                                        PlaylistWidgetReceiver.TARGET_TYPE_DOWNLOADED -> {
-                                            dao.downloadedSongsByCreateDateAsc().first().map {
-                                                it
-                                                    .toSongItem()
-                                            }
-                                        }
-
-                                        PlaylistWidgetReceiver.TARGET_TYPE_TOP -> {
-                                            dao
-                                                .mostPlayedSongs(
-                                                    0L,
-                                                    limit = 100,
-                                                ).first()
-                                                .map { it.toSongItem() }
-                                        }
-
-                                        else -> {
-                                            emptyList()
-                                        }
+                                    val builtin = widgetBuiltinPlaylist(type, id)
+                                    if (builtin != null) {
+                                        database.widgetBuiltinSongs(builtin)
+                                    } else if (type == PlaylistWidgetReceiver.TARGET_TYPE_LOCAL) {
+                                        database.refreshHistoryPlaylist(id)
+                                        database
+                                            .dao()
+                                            .playlistSongs(id)
+                                            .first()
+                                            .map { it.song.toSongItem() }
+                                    } else {
+                                        emptyList()
                                     }
                                 }
                             if (songs.isNotEmpty()) connection.playQueue(songs, queueTitle = title, finite = true)

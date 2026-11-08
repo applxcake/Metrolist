@@ -99,6 +99,7 @@ class PlaylistWidgetReceiver :
         const val TARGET_TYPE_ONLINE = "online"
         const val TARGET_TYPE_LIKED = "liked"
         const val TARGET_TYPE_DOWNLOADED = "downloaded"
+        const val TARGET_TYPE_COLLECTION = "collection"
         const val TARGET_TYPE_TOP = "top"
     }
 }
