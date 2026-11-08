@@ -14,8 +14,7 @@ fun List<PlaylistEntity>.selectablePlaylists(): List<PlaylistEntity> =
     }.distinctBy { it.browseId?.removePrefix("VL") ?: it.id }
 
 fun List<Playlist>.selectablePlaylistItems(signedIn: Boolean): List<PlaylistItem> =
-    selectablePlaylistDetails()
-        .filter { signedIn || it.playlist.isLocal || it.playlist.browseId == null }
+    selectablePlaylistDetails(signedIn)
         .map { details ->
             val entity = details.playlist
             PlaylistItem(
@@ -31,9 +30,12 @@ fun List<Playlist>.selectablePlaylistItems(signedIn: Boolean): List<PlaylistItem
             )
         }
 
-fun List<Playlist>.selectablePlaylistDetails(): List<Playlist> {
+fun List<Playlist>.selectablePlaylistDetails(signedIn: Boolean): List<Playlist> {
     val details = associateBy { it.id }
-    return map { it.playlist }.selectablePlaylists().map { details.getValue(it.id) }
+    return map { it.playlist }
+        .selectablePlaylists()
+        .filter { signedIn || it.isLocal || it.browseId == null }
+        .map { details.getValue(it.id) }
 }
 
 fun List<PlaylistEntity>.localPlaylists(): List<PlaylistEntity> =

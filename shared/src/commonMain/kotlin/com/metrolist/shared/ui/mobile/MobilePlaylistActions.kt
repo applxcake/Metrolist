@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.preserveKnownPlaylistEditability
 import com.metrolist.shared.db.selectablePlaylistDetails
@@ -67,9 +68,10 @@ internal fun MobilePlaylistActions(
 ) {
     if (workflow.song == null && !workflow.creating && workflow.duplicate == null) return
     val userPlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(emptyList())
+    val signedIn = AuthManager().isLoggedIn
     val editablePlaylists =
-        remember(userPlaylists) {
-            userPlaylists.selectablePlaylistDetails()
+        remember(userPlaylists, signedIn) {
+            userPlaylists.selectablePlaylistDetails(signedIn)
         }
     val songIds = workflow.songs.mapTo(mutableSetOf()) { it.id }
     var membership by remember(songIds, editablePlaylists) { mutableStateOf(emptySet<String>()) }
@@ -81,8 +83,8 @@ internal fun MobilePlaylistActions(
             songIds,
         ).collect { membership = it }
     }
-    LaunchedEffect(workflow.song != null) {
-        if (workflow.song != null && GlobalYouTubeRepository.instance.canManagePlaylists()) {
+    LaunchedEffect(workflow.song != null, signedIn) {
+        if (workflow.song != null && signedIn && GlobalYouTubeRepository.instance.canManagePlaylists()) {
             try {
                 val result = GlobalYouTubeRepository.instance.getUserPlaylistsResult()
                 val playlists =

@@ -23,7 +23,17 @@ class PlaylistSelectionTest {
         val first = Playlist(PlaylistEntity(id = "LPfirst", name = "Z", browseId = "PLsame"), 3)
         val duplicate = Playlist(PlaylistEntity(id = "LPduplicate", name = "Duplicate", browseId = "VLPLsame"), 5)
         val last = Playlist(PlaylistEntity(id = "LPlast", name = "A", isLocal = true), 7)
-        assertEquals(listOf(first, last), listOf(first, duplicate, last).selectablePlaylistDetails())
+        assertEquals(listOf(first, last), listOf(first, duplicate, last).selectablePlaylistDetails(true))
+    }
+
+    @Test
+    fun signedOutDetailsKeepLocalAndLegacyDestinations() {
+        val local = Playlist(PlaylistEntity(id = "local", name = "Local", isLocal = true), 3)
+        val legacy = Playlist(PlaylistEntity(id = "legacy", name = "Legacy"), 5)
+        val remote = Playlist(PlaylistEntity(id = "remote", name = "Remote", browseId = "PLremote"), 7)
+        val entries = listOf(local, legacy, remote)
+        assertEquals(listOf(local, legacy), entries.selectablePlaylistDetails(false))
+        assertEquals(entries, entries.selectablePlaylistDetails(true))
     }
 
     @Test
