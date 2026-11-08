@@ -387,9 +387,10 @@ class SearchViewModel(
     }
 
     fun removeSearchHistoryItem(query: String) {
+        resetRemoteHistoryIfSessionChanged()
         historySyncJob?.cancel()
         val feedbackToken = _uiState.value.remoteSearchHistoryFeedbackTokens[query]
-        if (feedbackToken == null) {
+        if (feedbackToken == null && !repository.canManagePlaylists()) {
             removeLocalSearchHistory(setOf(query))
         } else {
             removeRemoteSearchHistory(mapOf(query to feedbackToken))
@@ -397,7 +398,9 @@ class SearchViewModel(
     }
 
     fun clearSearchHistory() {
+        resetRemoteHistoryIfSessionChanged()
         historySyncJob?.cancel()
+        val session = repository.sessionSnapshot()
         val state = _uiState.value
         val remoteTokens = state.remoteSearchHistoryFeedbackTokens.values.toList()
         val revisions =
@@ -408,7 +411,9 @@ class SearchViewModel(
             scope.launch {
                 historyMutationMutex.withLock {
                     try {
+                        if (repository.sessionSnapshot() != session) return@withLock
                         repository.clearSearchHistory(remoteTokens)
+                        if (repository.sessionSnapshot() != session) return@withLock
                         removeLocalSearchHistory(revisions.filter { (query, revision) -> searchHistoryRevisions[query] == revision }.keys)
                     } catch (e: CancellationException) {
                         throw e
@@ -432,7 +437,8 @@ class SearchViewModel(
         }
     }
 
-    private fun removeRemoteSearchHistory(items: Map<String, String>) {
+    private fun removeRemoteSearchHistory(items: Map<String, String?>) {
+        val session = repository.sessionSnapshot()
         val versionedItems =
             items.mapValues { (query, feedbackToken) ->
                 feedbackToken to searchHistoryRevisions.getOrPut(query) { ++nextSearchHistoryRevision }
@@ -441,8 +447,22 @@ class SearchViewModel(
             scope.launch {
                 historyMutationMutex.withLock {
                     try {
+                        val remoteHistory =
+                            if (items.values.any { it == null }) {
+                                checkNotNull(repository.getSearchHistory(session)) { "Could not load search history" }
+                            } else {
+                                emptyList()
+                            }
+                        val currentItems = versionedItems.filter { (query, entry) -> searchHistoryRevisions[query] == entry.second }
+                        val tokens =
+                            currentItems.mapNotNull { (query, entry) ->
+                                entry.first ?: remoteHistory.firstOrNull { it.query.equals(query, ignoreCase = true) }?.let {
+                                    checkNotNull(it.feedbackToken) { "Search history entry has no removal token" }
+                                }
+                            }
                         repository.removeSearchHistoryItems(
-                            versionedItems.values.map { it.first },
+                            tokens,
+                            session,
                         )
                     } catch (e: CancellationException) {
                         throw e

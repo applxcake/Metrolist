@@ -15,6 +15,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CompletableDeferred
@@ -298,6 +299,109 @@ class SearchViewModelTest {
                 assertEquals(listOf("device search"), refreshed.searchHistory)
                 assertEquals(listOf("device search"), SearchHistoryCodec.decode(Settings.shared.searchHistory))
             } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun deletingNewSearchResolvesItsRemoteToken() =
+        runTest {
+            Settings.shared.pauseSearchHistory = false
+            val engine =
+                mockEngine { request ->
+                    respond(
+                        if (request.url.encodedPath.endsWith("get_search_suggestions")) historyResponse("new query", "new-token") else "{}",
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            val client = HttpClient(engine) { install(ContentNegotiation) { json() } }
+            try {
+                val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" }
+                val model = SearchViewModel(backgroundScope, YouTubeRepository(tube))
+                model.searchQuery("new query")
+                model.uiState.first { it.searchSummary != null && !it.isSearching }
+                assertTrue(
+                    model.uiState.value.remoteSearchHistoryFeedbackTokens
+                        .isEmpty(),
+                )
+                model.removeSearchHistoryItem("new query")
+                model.uiState.first { it.searchHistory.isEmpty() }
+                val feedback = engine.requestHistory.single { it.url.encodedPath.endsWith("feedback") }
+                assertTrue((feedback.body as TextContent).text.contains("new-token"))
+                assertEquals(emptyList(), SearchHistoryCodec.decode(Settings.shared.searchHistory))
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun signedOutDeletionIsImmediateAndDoesNotReadRemoteHistory() =
+        runTest {
+            Settings.shared.searchHistory = SearchHistoryCodec.encode(listOf("local"))
+            val client = HttpClient(mockEngine { error("Signed-out deletion must stay local") })
+            try {
+                val model = SearchViewModel(backgroundScope, YouTubeRepository(InnerTube(client)))
+                model.removeSearchHistoryItem("local")
+                assertTrue(
+                    model.uiState.value.searchHistory
+                        .isEmpty(),
+                )
+                assertEquals(emptyList(), SearchHistoryCodec.decode(Settings.shared.searchHistory))
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun missingTokenReadFailureKeepsSearchAndReportsFailure() =
+        runTest {
+            Settings.shared.searchHistory = SearchHistoryCodec.encode(listOf("keep"))
+            val client =
+                HttpClient(
+                    mockEngine {
+                        respond("{}", HttpStatusCode.ServiceUnavailable, headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            try {
+                val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" }
+                val model = SearchViewModel(backgroundScope, YouTubeRepository(tube))
+                model.removeSearchHistoryItem("keep")
+                model.uiState.first { it.historyMutationFailures > 0 }
+                assertEquals(listOf("keep"), model.uiState.value.searchHistory)
+                assertEquals(listOf("keep"), SearchHistoryCodec.decode(Settings.shared.searchHistory))
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun resubmittingDuringTokenResolutionKeepsTheNewSearch() =
+        runTest {
+            Settings.shared.pauseSearchHistory = false
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val engine =
+                mockEngine { request ->
+                    if (request.url.encodedPath.endsWith("get_search_suggestions")) {
+                        started.complete(Unit)
+                        release.await()
+                    }
+                    respond(historyResponse("query", "old-token"), headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            val client = HttpClient(engine) { install(ContentNegotiation) { json() } }
+            try {
+                val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" }
+                val model = SearchViewModel(backgroundScope, YouTubeRepository(tube))
+                model.addSearchHistory("query")
+                model.removeSearchHistoryItem("query")
+                started.await()
+                model.searchQuery("query")
+                release.complete(Unit)
+                model.uiState.first { it.searchSummary != null && !it.isSearching }
+                assertEquals(listOf("query"), model.uiState.value.searchHistory)
+                assertTrue(engine.requestHistory.none { it.url.encodedPath.endsWith("feedback") })
+            } finally {
+                release.complete(Unit)
                 client.close()
             }
         }

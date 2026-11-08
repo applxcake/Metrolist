@@ -1451,14 +1451,32 @@ class YouTubeRepository(
 
     internal fun sessionSnapshot(): InnerTube.SessionSnapshot = innerTube.sessionSnapshot()
 
-    suspend fun getSearchHistory(): List<YouTubeSearchHistoryEntry>? {
-        val session = innerTube.sessionSnapshot()
-        val history = searchOperations.getSearchHistory()
-        requireCurrentSession(session)
-        return history
-    }
+    suspend fun getSearchHistory(): List<YouTubeSearchHistoryEntry>? = getSearchHistory(innerTube.sessionSnapshot())
 
-    suspend fun removeSearchHistoryItems(feedbackTokens: List<String>) = searchOperations.removeSearchHistoryItems(feedbackTokens)
+    internal suspend fun getSearchHistory(session: InnerTube.SessionSnapshot): List<YouTubeSearchHistoryEntry>? =
+        withSearchHistorySession(session) { it.getSearchHistory() }
+
+    suspend fun removeSearchHistoryItems(feedbackTokens: List<String>) =
+        removeSearchHistoryItems(feedbackTokens, innerTube.sessionSnapshot())
+
+    internal suspend fun removeSearchHistoryItems(
+        feedbackTokens: List<String>,
+        session: InnerTube.SessionSnapshot,
+    ) = withSearchHistorySession(session) { it.removeSearchHistoryItems(feedbackTokens) }
+
+    private suspend fun <T> withSearchHistorySession(
+        session: InnerTube.SessionSnapshot,
+        block: suspend (YouTubeSearchOperations) -> T,
+    ): T {
+        requireCurrentSession(session)
+        val requestTube = innerTube.createIsolatedSession(true)
+        requestTube.replaceSession(session.cookie, session.visitorData, session.dataSyncId, session.authUser, session.useLoginForBrowse)
+        try {
+            return block(YouTubeSearchOperations(requestTube)).also { requireCurrentSession(session) }
+        } finally {
+            requestTube.close()
+        }
+    }
 
     suspend fun clearSearchHistory(initialFeedbackTokens: List<String>) = searchOperations.clearSearchHistory(initialFeedbackTokens)
 
