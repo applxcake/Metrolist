@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 
 class EpisodeAvailabilityTest {
     @Test
-    fun greyedEpisodeRowsKeepTheirAvailabilityThroughEveryRendererAndQueueConversion() {
+    fun greyedEpisodeAvailabilityUsesPlayableMetadataAcrossRenderersAndConversions() {
         val watch =
             """{"watchEndpoint":{"videoId":"episode",
               "watchEndpointMusicSupportedConfigs":{"watchEndpointMusicConfig":{
@@ -24,30 +24,51 @@ class EpisodeAvailabilityTest {
         val browse = """{"browseEndpoint":{"browseId":"MPEDepisode"}}"""
         val title = """"title":{"runs":[{"text":"Episode"}]}"""
         val flex = """"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Episode"}]}}}]"""
+        val duration = """"subtitle":{"runs":[{"text":"3:00"}]}"""
         val renderers =
             listOf(
-                "musicMultiRowListItemRenderer" to """$title,"onTap":$watch""",
-                "musicTwoRowItemRenderer" to """$title,"navigationEndpoint":$watch""",
-                "musicResponsiveListItemRenderer" to """$flex,"navigationEndpoint":$watch""",
-                "musicTwoRowItemRenderer" to """$title,"navigationEndpoint":$browse""",
-                "musicResponsiveListItemRenderer" to """$flex,"navigationEndpoint":$browse""",
+                Triple("musicMultiRowListItemRenderer", """$title,"onTap":$watch""", false),
+                Triple("musicTwoRowItemRenderer", """$title,"navigationEndpoint":$watch""", false),
+                Triple("musicResponsiveListItemRenderer", """$flex,"navigationEndpoint":$watch""", false),
+                Triple("musicTwoRowItemRenderer", """$title,"navigationEndpoint":$browse""", true),
+                Triple("musicResponsiveListItemRenderer", """$flex,"navigationEndpoint":$browse""", true),
+                Triple("musicTwoRowItemRenderer", """$title,$duration,"navigationEndpoint":$browse""", false),
+                Triple("musicResponsiveListItemRenderer", """$flex,$duration,"navigationEndpoint":$browse""", false),
             )
-        for ((renderer, fields) in renderers) {
+        for ((renderer, fields, unavailable) in renderers) {
             val response =
                 Json
                     .parseToJsonElement(
                         """{"$renderer":{$fields,"musicItemRendererDisplayPolicy":"MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT"}}""",
                     ).jsonObject
             val episode = assertIs<EpisodeItem>(YouTubeItemParser.parseItem(response), renderer)
-            assertTrue(episode.isUnavailable, renderer)
-            assertTrue((episode as YTItem).isUnavailable, renderer)
+            assertEquals(unavailable, episode.isUnavailable, renderer)
+            assertEquals(unavailable, (episode as YTItem).isUnavailable, renderer)
             val song = episode.toSongItem()
-            assertTrue(song.isUnavailable, renderer)
-            assertTrue(song.toEpisodeItem().isUnavailable, renderer)
+            assertEquals(unavailable, song.isUnavailable, renderer)
+            assertEquals(unavailable, song.toEpisodeItem().isUnavailable, renderer)
             val playable = song.copy(id = "playable", isUnavailable = false)
             val queue = MusicQueue().apply { setQueue(listOf(song, playable)) }
-            assertEquals(listOf(playable), queue.items.value, renderer)
+            assertEquals(if (unavailable) listOf(playable) else listOf(song, playable), queue.items.value, renderer)
             assertEquals("episode", episode.id)
+        }
+    }
+
+    @Test
+    fun fallbackPodcastRowsUseTheSameMetadataAvailability() {
+        for (duration in listOf("3:00", "", "0:00")) {
+            val response =
+                Json
+                    .parseToJsonElement(
+                        """{"musicMultiRowListItemRenderer":{
+                          "videoId":"episode","title":{"runs":[{"text":"Episode"}]},
+                          "musicItemRendererDisplayPolicy":"MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",
+                          "fixedColumns":[{"musicResponsiveListItemFixedColumnRenderer":{"text":{"simpleText":"$duration"}}}]
+                        }}""",
+                    ).jsonObject
+            val song = YouTubePodcastEpisodeParser.parseNewPodcastEpisodes(response).single()
+            assertEquals(duration != "3:00", song.isUnavailable)
+            assertEquals("episode", song.id)
         }
     }
 

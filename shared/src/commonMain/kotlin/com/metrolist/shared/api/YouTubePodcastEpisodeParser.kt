@@ -156,19 +156,19 @@ internal object YouTubePodcastEpisodeParser {
                         ?.jsonObject
                         ?.get("durationText")
                         ?.let(::runText)
+            val duration = parseDurationSeconds(durationText)
             return SongItem(
                 id = videoId,
                 title = title,
                 thumbnail = thumbnailUrl(renderer),
                 artists = artists,
                 album = null,
-                duration = parseDurationSeconds(durationText),
+                duration = duration,
                 playlistSetVideoId =
                     endpoint?.get("playlistSetVideoId")?.let(::stringValue)
                         ?: playlistItemData?.get("playlistSetVideoId")?.let(::stringValue),
                 musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
-                isUnavailable =
-                    renderer["musicItemRendererDisplayPolicy"]?.let(::stringValue) == "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",
+                isUnavailable = YouTubeItemParser.isUnavailable(renderer, title, duration),
                 playbackPositionMs =
                     endpoint
                         ?.get("startTimeSeconds")
