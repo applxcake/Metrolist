@@ -121,7 +121,7 @@ class IncrementalPlaylistTest {
                     MockEngine { request ->
                         if (request.url.encodedPath.endsWith("/browse/edit_playlist")) {
                             edits++
-                            respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                            respond("""{"status":"STATUS_SUCCEEDED"}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
                         } else {
                             browseRequests++
                             respond(page(0, 100), headers = headersOf(HttpHeaders.ContentType, "application/json"))
@@ -129,7 +129,7 @@ class IncrementalPlaylistTest {
                     },
                 ) { install(ContentNegotiation) { json() } }
             try {
-                val repository = YouTubeRepository(InnerTube(client))
+                val repository = YouTubeRepository(InnerTube(client).apply { cookie = "SAPISID=test" })
                 repository.setEpisodeSaved("song", saved = false).getOrThrow()
                 assertEquals(1, browseRequests)
                 assertEquals(1, edits)

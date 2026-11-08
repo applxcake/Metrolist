@@ -201,14 +201,14 @@ class PodcastLibraryTest {
                             ) {
                                 "{}"
                             } else {
-                                """{"playlistEditResults":[{"playlistEditVideoAddedResultData":{"videoId":"episode","setVideoId":"entry"}}]}"""
+                                """{"status":"STATUS_SUCCEEDED","playlistEditResults":[{"playlistEditVideoAddedResultData":{"videoId":"episode","setVideoId":"entry"}}]}"""
                             },
                             headers = headersOf(HttpHeaders.ContentType, "application/json"),
                         )
                     },
                 ) { install(ContentNegotiation) { json() } }
             try {
-                val repository = YouTubeRepository(InnerTube(client))
+                val repository = YouTubeRepository(InnerTube(client).apply { cookie = "SAPISID=test" })
                 val episode = EpisodeItem("episode", "Episode", null, podcastId = "show")
                 val saved = PodcastLibrary.setEpisodeSaved(database, episode, true, repository).getOrThrow()
                 assertEquals(1, requests)
@@ -231,6 +231,55 @@ class PodcastLibraryTest {
                         ?.song
                         ?.inLibrary,
                 )
+            } finally {
+                client.close()
+                database.close()
+                path.parent.toFile().deleteRecursively()
+            }
+        }
+
+    @Test
+    fun rejectedEpisodeEditsKeepSavedMembershipAndOccurrenceToken() =
+        runBlocking {
+            val path = Files.createTempDirectory("podcast-rejected-save").resolve("music.db")
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            var rejected = false
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            if (rejected) {
+                                """{"status":"STATUS_FAILED","playlistEditResults":[{"playlistEditVideoAddedResultData":{"setVideoId":"wrong"}}]}"""
+                            } else {
+                                """{"status":"STATUS_SUCCEEDED","playlistEditResults":[{"playlistEditVideoAddedResultData":{"setVideoId":"entry"}}]}"""
+                            },
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            try {
+                val tube = InnerTube(client).apply { cookie = "SAPISID=test" }
+                val repository = YouTubeRepository(tube)
+                val episode = EpisodeItem("episode", "Episode", null)
+
+                suspend fun storedToken(): String? =
+                    database.useWriterConnection { connection ->
+                        connection.usePrepared("SELECT setVideoId FROM set_video_id WHERE videoId = 'episode'") {
+                            if (it.step()) it.getText(0) else null
+                        }
+                    }
+                rejected = true
+                assertTrue(PodcastLibrary.setEpisodeSaved(database, episode, true, repository).isFailure)
+                assertNull(database.dao().getSongById(episode.id))
+                assertNull(storedToken())
+                rejected = false
+                val saved = PodcastLibrary.setEpisodeSaved(database, episode, true, repository).getOrThrow()
+                val before = database.dao().getSongById(episode.id)
+                rejected = true
+                assertTrue(PodcastLibrary.setEpisodeSaved(database, saved, false, repository).isFailure)
+                assertEquals(before, database.dao().getSongById(episode.id))
+                assertEquals("entry", saved.playlistSetVideoId)
+                assertEquals("entry", storedToken())
             } finally {
                 client.close()
                 database.close()
