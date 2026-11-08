@@ -124,6 +124,21 @@ class SongDownloadManager(
             showAggregateNotification(force = true)
         }
 
+    suspend fun removeDownload(song: SongItem): Boolean {
+        cancel(song).join()
+        persistence.flush()
+        return audioCacheManager.removeDownload(song.id)
+    }
+
+    suspend fun clearDownloads(): Boolean {
+        synchronized(queueLock) {
+            readTrackedPlaylistIds().forEach(DownloadedPlaylists::stop)
+        }
+        cancelAll().join()
+        persistence.flush()
+        return audioCacheManager.clearDownloads()
+    }
+
     suspend fun download(song: SongItem): Boolean =
         withContext(Dispatchers.IO) {
             if (song.id.isBlank() || audioCacheManager.isDownloaded(song.id)) return@withContext false

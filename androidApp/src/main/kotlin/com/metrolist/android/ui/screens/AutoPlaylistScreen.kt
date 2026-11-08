@@ -1001,8 +1001,7 @@ fun AutoPlaylistScreen(
                         scope.launch {
                             val removed =
                                 if (currentType == "downloaded") {
-                                    songDownloadManager.cancelAll().join()
-                                    audioCacheManager.clearDownloads()
+                                    songDownloadManager.clearDownloads()
                                 } else {
                                     audioCacheManager.clearCache()
                                 }
@@ -1038,8 +1037,7 @@ fun AutoPlaylistScreen(
                             val failed =
                                 ids.filterNot { id ->
                                     if (currentType == "downloaded") {
-                                        songs.firstOrNull { it.id == id }?.let { songDownloadManager.cancel(it).join() }
-                                        audioCacheManager.removeDownload(id)
+                                        songs.firstOrNull { it.id == id }?.let { songDownloadManager.removeDownload(it) } == true
                                     } else {
                                         audioCacheManager.removeCache(id, playerConnection?.playbackInstanceId() ?: 0L)
                                     }

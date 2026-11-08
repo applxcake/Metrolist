@@ -110,7 +110,10 @@ internal fun rememberMediaDownloadAction(
     fun remove(ids: Set<String>) {
         if (item is PlaylistItem) downloadManager.stopTrackingPlaylist(item.id)
         scope.launch {
-            val removed = removeMediaDownloads(ids, audioCacheManager::removeDownload)
+            val removed =
+                removeMediaDownloads(ids) { id ->
+                    if (item is SongItem) downloadManager.removeDownload(item) else audioCacheManager.removeDownload(id)
+                }
             Toast
                 .makeText(
                     context,

@@ -440,8 +440,7 @@ fun StorageSettingsScreen(
                 launchStorageOperation {
                     storageOperationFailed =
                         !withContext(Dispatchers.IO) {
-                            songDownloadManager.cancelAll().join()
-                            audioCacheManager.clearDownloads()
+                            songDownloadManager.clearDownloads()
                         }
                     refreshStorageSizes()
                 }

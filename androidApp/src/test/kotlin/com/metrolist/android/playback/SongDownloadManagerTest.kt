@@ -49,6 +49,96 @@ import com.russhwolf.settings.Settings as KmpSettings
 @Config(manifest = Config.NONE, sdk = [33])
 class SongDownloadManagerTest {
     @Test
+    fun removedCompletedDownloadStaysCancelledAfterRestartAndAllowsExplicitDownload() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val context = notificationContext()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
+            val audio = AudioCacheManager(context, database)
+            val file = File(audio.downloadDirectory(), "removed.opus").apply { writeBytes(ByteArray(2048)) }
+            val song = SongItem("removed", "Episode", null, emptyList(), null)
+            Settings.shared.downloadQueueJson = Json.encodeToString(listOf(DownloadRequest(song, DownloadQueueState.COMPLETED, 1)))
+            val manager = SongDownloadManager(context, audio, database)
+            try {
+                database.dao().upsert(
+                    CachedAudioEntity(
+                        song.id,
+                        song.title,
+                        "Artist",
+                        filePath = file.path,
+                        fileSize = file.length(),
+                        cachedAt = 1,
+                        lastAccessedAt = 1,
+                        cacheLocation = "INTERNAL",
+                        kind = KIND_DOWNLOAD,
+                    ),
+                )
+                manager.trackPlaylist("LPtracked")
+                assertTrue(manager.removeDownload(song))
+                assertFalse(file.exists())
+                assertTrue(manager.isTrackingPlaylist("LPtracked"))
+                val restarted = SongDownloadManager(context, audio, database)
+                restarted.flushQueue()
+                assertEquals(0, restarted.downloadMissing(listOf(song), "LPtracked"))
+                assertEquals(DownloadQueueState.CANCELLED, restarted.queuedRequests().single().state)
+                restarted.download(song)
+                restarted.flushQueue()
+                assertEquals(DownloadQueueState.QUEUED, restarted.queuedRequests().single().state)
+                restarted.cancelAll().join()
+                restarted.flushQueue()
+            } finally {
+                manager.flushQueue()
+                file.delete()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun clearDownloadsStopsTrackingButCancelBatchPreservesCompletedDownloads() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val context = notificationContext()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
+            val audio = AudioCacheManager(context, database)
+            val song = SongItem("completed", "Song", null, emptyList(), null)
+            val file = File(audio.downloadDirectory(), "completed.opus").apply { writeBytes(ByteArray(2048)) }
+            Settings.shared.downloadQueueJson = Json.encodeToString(listOf(DownloadRequest(song, DownloadQueueState.COMPLETED, 1)))
+            val manager = SongDownloadManager(context, audio, database)
+            try {
+                database.dao().upsert(
+                    CachedAudioEntity(
+                        song.id,
+                        song.title,
+                        "Artist",
+                        filePath = file.path,
+                        fileSize = file.length(),
+                        cachedAt = 1,
+                        lastAccessedAt = 1,
+                        cacheLocation = "INTERNAL",
+                        kind = KIND_DOWNLOAD,
+                    ),
+                )
+                manager.trackPlaylist("LPtracked")
+                manager.trackPlaylist("LM")
+                manager.cancelAll().join()
+                assertTrue(manager.isTrackingPlaylist("LPtracked"))
+                assertTrue(file.exists())
+                assertEquals(DownloadQueueState.COMPLETED, manager.queuedRequests().single().state)
+                assertTrue(manager.clearDownloads())
+                assertTrue(manager.trackedPlaylistIds().isEmpty())
+                assertFalse(file.exists())
+                assertEquals(0, manager.downloadMissing(listOf(song), "LPtracked"))
+                assertTrue(database.dao().cachedAudioByLastAccessed(KIND_DOWNLOAD).isEmpty())
+            } finally {
+                manager.flushQueue()
+                file.delete()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
     fun queueRestorationRunsOffCallerThreadAndEarlyCancellationWaitsForIt() =
         runBlocking {
             val context = RuntimeEnvironment.getApplication()
