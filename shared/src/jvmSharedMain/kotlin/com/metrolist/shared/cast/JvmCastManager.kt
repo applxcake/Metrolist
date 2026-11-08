@@ -170,6 +170,8 @@ class JvmCastManager(
                     device = device,
                     volume = volume.coerceIn(0f, 1f),
                     mediaGeneration = nextMediaGeneration,
+                    queueEntry = media.queueEntry,
+                    mediaVideoId = media.resource.musicVideoId ?: media.resource.videoId,
                 )
             if (!isCastable(media, device.protocol)) {
                 _state.value = CastState(error = CastError.UNSUPPORTED_STREAM, mediaGeneration = nextMediaGeneration)
@@ -299,6 +301,8 @@ class JvmCastManager(
                             hasEnded = false,
                             error = null,
                             mediaGeneration = nextMediaGeneration,
+                            queueEntry = media.queueEntry,
+                            mediaVideoId = media.resource.musicVideoId ?: media.resource.videoId,
                         )
                     observeSessionState(activeSession, device, nextMediaGeneration)
                 }
@@ -342,7 +346,12 @@ class JvmCastManager(
         }
     }
 
-    suspend fun seekTo(positionMs: Long) = control { it.seekTo(positionMs.coerceAtLeast(0L)) }
+    suspend fun seekTo(positionMs: Long) =
+        control {
+            val targetMs = positionMs.coerceAtLeast(0L)
+            it.seekTo(targetMs)
+            _state.value = _state.value.copy(positionMs = targetMs, seekGeneration = _state.value.seekGeneration + 1L)
+        }
 
     suspend fun setVolume(volume: Float) = control { it.setVolume(volume.coerceIn(0f, 1f)) }
 

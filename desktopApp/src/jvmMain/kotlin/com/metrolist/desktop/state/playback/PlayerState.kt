@@ -35,6 +35,7 @@ import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.JmDnsCastDiscovery
 import com.metrolist.shared.cast.JvmCastManager
 import com.metrolist.shared.cast.castAudioQuality
+import com.metrolist.shared.cast.forQueueEntry
 import com.metrolist.shared.cast.shouldHandleCastPlaybackEnd
 import com.metrolist.shared.cast.systemCastNetworkAddresses
 import com.metrolist.shared.db.MusicDatabase
@@ -1652,6 +1653,7 @@ object PlayerState {
         scope.launch {
             var wasConnected = false
             var handledEndGeneration: Long? = null
+            var checkpointSeekGeneration: Long? = null
             castManager.state.collect { castState ->
                 val connectionLost =
                     wasConnected && !castState.isConnected &&
@@ -1679,6 +1681,11 @@ object PlayerState {
                 } else if (connectionLost) {
                     resumeLocalAfterCast(castState.positionMs, castState.isPlaying)
                 }
+                val checkpoint = castState.forQueueEntry(queue.state.value)
+                if (checkpoint != null && (!checkpoint.isPlaying || checkpoint.seekGeneration != checkpointSeekGeneration)) {
+                    persistPlaybackState(flushPodcast = false)
+                }
+                checkpointSeekGeneration = checkpoint?.seekGeneration
                 if (shouldHandleCastPlaybackEnd(castState, handledEndGeneration)) {
                     handledEndGeneration = castState.mediaGeneration
                     advanceCastQueue()
@@ -2010,7 +2017,11 @@ object PlayerState {
             }
         }
         scope.launch {
-            observePlaybackCheckpoints(player.isPlaying, snapshotFlow { Settings.shared.persistentQueue }) {
+            val playing =
+                combine(player.isPlaying, castManager.state, queue.state) { localPlaying, remote, queueState ->
+                    remote.forQueueEntry(queueState)?.isPlaying ?: localPlaying
+                }
+            observePlaybackCheckpoints(playing, snapshotFlow { Settings.shared.persistentQueue }) {
                 persistPlaybackState(flushPodcast = false)
             }
         }
@@ -2053,21 +2064,31 @@ object PlayerState {
         playbackStateWrites.submit(
             PlaybackStateWrite(
                 queue.snapshots.value,
-                (
-                    pendingResumePosition?.second
-                        ?: video.originalSongPosition(player.currentPlaybackPositionMs())
-                ),
+                persistedPlaybackPositionMs(),
                 repeatMode,
             ),
         )
     }
+
+    private fun persistedPlaybackPositionMs(): Long =
+        castManager.state.value
+            .forQueueEntry(queue.state.value)
+            ?.let { remote ->
+                desktopCastCheckpointPosition(
+                    remote,
+                    player.currentPlaybackResource.value?.let { it.musicVideoId ?: it.videoId },
+                    video::originalSongPosition,
+                )
+            }
+            ?: pendingResumePosition?.second
+            ?: video.originalSongPosition(player.currentPlaybackPositionMs())
 
     private suspend fun flushPlaybackState() {
         flushPodcastProgress()?.join()
         playbackStateWrites.flush(
             PlaybackStateWrite(
                 queue.snapshots.value,
-                (pendingResumePosition?.second ?: video.originalSongPosition(player.currentPlaybackPositionMs())),
+                persistedPlaybackPositionMs(),
                 repeatMode,
                 force = true,
             ),

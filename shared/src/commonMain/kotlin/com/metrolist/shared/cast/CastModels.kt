@@ -1,5 +1,8 @@
 package com.metrolist.shared.cast
 
+import com.metrolist.shared.playback.MusicQueueEntry
+import com.metrolist.shared.playback.MusicQueueState
+
 enum class CastProtocol {
     FCAST,
     GOOGLE_CAST,
@@ -40,6 +43,9 @@ data class CastState(
     val hasEnded: Boolean = false,
     val error: CastError? = null,
     val mediaGeneration: Long = 0L,
+    val queueEntry: MusicQueueEntry? = null,
+    val mediaVideoId: String? = null,
+    val seekGeneration: Long = 0L,
 ) {
     val isConnected: Boolean
         get() = status == CastConnectionStatus.CONNECTED && device != null
@@ -61,3 +67,9 @@ internal fun castPlaybackEndedNearDuration(
     positionMs: Long,
     durationMs: Long,
 ): Boolean = wasPlaying && isStopped && durationMs > 0L && positionMs >= durationMs - 1_500L
+
+fun CastState.forQueueEntry(queue: MusicQueueState): CastState? {
+    val current = queue.entries.getOrNull(queue.currentIndex) ?: return null
+    val remote = queueEntry ?: return null
+    return takeIf { isConnected && remote.key == current.key && remote.song.id == current.song.id }
+}

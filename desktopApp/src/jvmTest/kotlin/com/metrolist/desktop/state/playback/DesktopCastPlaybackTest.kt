@@ -37,6 +37,14 @@ class DesktopCastPlaybackTest {
     }
 
     @Test
+    fun checkpointMapsOnlyTheSameLocalVideoTimeline() {
+        val remote = CastState(positionMs = 60_000L, mediaVideoId = "counterpart")
+        assertEquals(55_000L, desktopCastCheckpointPosition(remote, "counterpart") { it - 5_000L })
+        assertEquals(60_000L, desktopCastCheckpointPosition(remote, "original") { error("different timeline") })
+        assertEquals(60_000L, desktopCastCheckpointPosition(remote.copy(mediaVideoId = null), null) { error("unknown timeline") })
+    }
+
+    @Test
     fun uncastableNextTrackDisconnectsAndReturnsTheQueueDecisionForLocalPlayback() =
         runTest {
             withPlayback { playback, manager, state, current, next ->
