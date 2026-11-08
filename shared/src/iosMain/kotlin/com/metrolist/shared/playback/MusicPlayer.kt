@@ -676,6 +676,7 @@ class MusicPlayer internal constructor(
                 val reasonNumber = userInfo[AVAudioSessionRouteChangeReasonKey] as? NSNumber ?: return@addObserverForName
                 logAudioSession("iOS audio route changed", reasonNumber.unsignedLongValue.toString())
                 if (reasonNumber.unsignedLongValue == AVAudioSessionRouteChangeReasonOldDeviceUnavailable) {
+                    wasPlayingBeforeInterruption = false
                     if (wantsPlayback) {
                         pause()
                     }

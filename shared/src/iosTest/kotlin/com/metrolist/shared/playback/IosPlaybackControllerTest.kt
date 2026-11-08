@@ -71,6 +71,9 @@ import platform.AVFAudio.AVAudioSessionInterruptionOptionShouldResume
 import platform.AVFAudio.AVAudioSessionInterruptionTypeBegan
 import platform.AVFAudio.AVAudioSessionInterruptionTypeEnded
 import platform.AVFAudio.AVAudioSessionInterruptionTypeKey
+import platform.AVFAudio.AVAudioSessionRouteChangeNotification
+import platform.AVFAudio.AVAudioSessionRouteChangeReasonKey
+import platform.AVFAudio.AVAudioSessionRouteChangeReasonOldDeviceUnavailable
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
 import platform.AVFoundation.currentItem
@@ -102,6 +105,34 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class IosPlaybackControllerTest {
     private val originalDecodeDispatcher = responseDecodeDispatcher
+
+    @Test
+    fun headphoneRemovalDuringInterruptionCancelsAutomaticResume() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val player = MusicPlayer()
+            try {
+                val first = song("first")
+                player.play(first, fileResolver.resolve(first.id, ContentHints(), AudioQuality.MP4, first))
+                assertTrue(player.isPlaying.value)
+                postAudioInterruption(AVAudioSessionInterruptionTypeBegan)
+                assertFalse(player.isPlaying.value)
+                NSNotificationCenter.defaultCenter.postNotificationName(
+                    AVAudioSessionRouteChangeNotification,
+                    `object` = null,
+                    userInfo =
+                        mapOf(
+                            AVAudioSessionRouteChangeReasonKey to
+                                NSNumber(unsignedLong = AVAudioSessionRouteChangeReasonOldDeviceUnavailable),
+                        ),
+                )
+                postAudioInterruption(AVAudioSessionInterruptionTypeEnded)
+                assertFalse(player.isPlaying.value)
+                assertFalse(player.wantsPlayback)
+            } finally {
+                player.release()
+            }
+        }
 
     @Test
     fun unavailableQueueSeedsResolveTheNormalizedSelectionAndEmptySelectionsLeavePlaybackAlone() =
