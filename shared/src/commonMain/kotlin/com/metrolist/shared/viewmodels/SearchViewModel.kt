@@ -36,6 +36,7 @@ class SearchViewModel(
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
+    private var sessionJob: Job? = null
     private var suggestionsJob: Job? = null
     private var searchJob: Job? = null
     private var filterJob: Job? = null
@@ -49,8 +50,13 @@ class SearchViewModel(
     private var loadMoreGeneration = 0
     private var unfilteredRecentSearchItems = emptyList<YTItem>()
     private var localSearchHistory = emptyList<String>()
+    private var historySession = repository.sessionSnapshot()
 
     init {
+        sessionJob =
+            scope.launch {
+                repository.sessionFlow.collect { resetRemoteHistoryIfSessionChanged() }
+            }
         scope.launch {
             BlockedContent.version.drop(1).collect {
                 _uiState.update { it.copy(recentSearchItems = BlockedContent.filterItems(unfilteredRecentSearchItems)) }
@@ -342,12 +348,15 @@ class SearchViewModel(
     }
 
     fun refreshSearchHistory() {
+        resetRemoteHistoryIfSessionChanged()
         historySyncJob?.cancel()
+        val session = repository.sessionSnapshot()
         val pendingMutation = historyMutationJob
         historySyncJob =
             scope.launch {
                 pendingMutation?.join()
                 val remoteHistory = repository.getSearchHistory() ?: return@launch
+                if (repository.sessionSnapshot() != session) return@launch
                 _uiState.update { state ->
                     val syncedHistory = (remoteHistory.map { it.query } + localSearchHistory).distinctBy(String::lowercase).take(10)
                     state.copy(
@@ -360,6 +369,21 @@ class SearchViewModel(
                     )
                 }
             }
+    }
+
+    private fun resetRemoteHistoryIfSessionChanged() {
+        val session = repository.sessionSnapshot()
+        if (session.cookie == historySession.cookie && session.dataSyncId == historySession.dataSyncId &&
+            session.authUser == historySession.authUser
+        ) {
+            return
+        }
+        historySession = session
+        historySyncJob?.cancel()
+        historyMutationJob?.cancel()
+        _uiState.update {
+            it.copy(searchHistory = localSearchHistory, remoteSearchHistoryFeedbackTokens = emptyMap())
+        }
     }
 
     fun removeSearchHistoryItem(query: String) {
@@ -529,6 +553,7 @@ class SearchViewModel(
     }
 
     fun close() {
+        sessionJob?.cancel()
         suggestionsJob?.cancel()
         searchJob?.cancel()
         filterJob?.cancel()

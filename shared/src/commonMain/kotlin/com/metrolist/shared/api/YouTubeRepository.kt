@@ -1447,7 +1447,16 @@ class YouTubeRepository(
 
     suspend fun getSearchSuggestions(query: String): SearchSuggestions? = searchOperations.getSearchSuggestions(query)
 
-    suspend fun getSearchHistory(): List<YouTubeSearchHistoryEntry>? = searchOperations.getSearchHistory()
+    internal val sessionFlow get() = innerTube.sessionFlow
+
+    internal fun sessionSnapshot(): InnerTube.SessionSnapshot = innerTube.sessionSnapshot()
+
+    suspend fun getSearchHistory(): List<YouTubeSearchHistoryEntry>? {
+        val session = innerTube.sessionSnapshot()
+        val history = searchOperations.getSearchHistory()
+        requireCurrentSession(session)
+        return history
+    }
 
     suspend fun removeSearchHistoryItems(feedbackTokens: List<String>) = searchOperations.removeSearchHistoryItems(feedbackTokens)
 

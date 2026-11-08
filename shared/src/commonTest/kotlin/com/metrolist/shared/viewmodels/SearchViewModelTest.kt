@@ -17,7 +17,9 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -25,6 +27,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -298,6 +301,86 @@ class SearchViewModelTest {
                 client.close()
             }
         }
+
+    @Test
+    fun logoutClearsRemoteHistoryAndKeepsDeviceHistory() =
+        runTest {
+            Settings.shared.searchHistory = SearchHistoryCodec.encode(listOf("device"))
+            val client =
+                HttpClient(
+                    mockEngine {
+                        respond(historyResponse("remote", "token"), headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            try {
+                val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" }
+                val model = SearchViewModel(backgroundScope, YouTubeRepository(tube))
+                model.refreshSearchHistory()
+                model.uiState.first { "remote" in it.searchHistory }
+                tube.cookie = null
+                runCurrent()
+                assertEquals(listOf("device"), model.uiState.value.searchHistory)
+                assertTrue(
+                    model.uiState.value.remoteSearchHistoryFeedbackTokens
+                        .isEmpty(),
+                )
+                model.refreshSearchHistory()
+                runCurrent()
+                assertEquals(listOf("device"), model.uiState.value.searchHistory)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun oldAccountHistoryResponseCannotPublishAfterSwitch() =
+        runTest {
+            Settings.shared.searchHistory = SearchHistoryCodec.encode(listOf("device"))
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val client =
+                HttpClient(
+                    mockEngine {
+                        withContext(NonCancellable) {
+                            started.complete(Unit)
+                            release.await()
+                        }
+                        respond(
+                            historyResponse("old account", "old-token"),
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            try {
+                val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=first" }
+                val model = SearchViewModel(backgroundScope, YouTubeRepository(tube))
+                model.refreshSearchHistory()
+                started.await()
+                tube.cookie = "SAPISID=second"
+                runCurrent()
+                release.complete(Unit)
+                runCurrent()
+                assertEquals(listOf("device"), model.uiState.value.searchHistory)
+                assertTrue(
+                    model.uiState.value.remoteSearchHistoryFeedbackTokens
+                        .isEmpty(),
+                )
+            } finally {
+                release.complete(Unit)
+                client.close()
+            }
+        }
+
+    private fun historyResponse(
+        query: String,
+        token: String,
+    ): String =
+        """{
+          "historySuggestionRenderer": {
+            "suggestion": {"runs": [{"text": "$query"}]},
+            "serviceEndpoint": {"feedbackEndpoint": {"feedbackToken": "$token"}}
+          }
+        }"""
 
     @Test
     fun typingLoadsOnlySuggestionsAndSubmittingLoadsOneSummary() =
