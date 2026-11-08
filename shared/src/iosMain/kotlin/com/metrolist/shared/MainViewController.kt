@@ -38,6 +38,9 @@ import androidx.compose.ui.window.ComposeUIViewController
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.annotation.ExperimentalCoilApi
+import coil3.network.DeDupeConcurrentRequestStrategy
+import coil3.network.ktor3.KtorNetworkFetcherFactory
 import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.IosBackupRestoreManager
 import com.metrolist.shared.crash.IosCrashRecovery
@@ -544,14 +547,17 @@ fun MainViewController(): UIViewController {
     return ComposeUIViewController { MetrolistIOSApp() }
 }
 
+@OptIn(ExperimentalCoilApi::class)
 private fun configureIosImageLoader() {
     SingletonImageLoader.setSafe { context ->
         lateinit var imageLoader: ImageLoader
         imageLoader =
             ImageLoader
                 .Builder(context)
-                .components { add(ArtworkSizingInterceptor { imageLoader }) }
-                .diskCache {
+                .components {
+                    add(ArtworkSizingInterceptor { imageLoader })
+                    add(KtorNetworkFetcherFactory(concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() }))
+                }.diskCache {
                     ResizableImageDiskCache(
                         requireNotNull(
                             NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, true).firstOrNull() as? String,

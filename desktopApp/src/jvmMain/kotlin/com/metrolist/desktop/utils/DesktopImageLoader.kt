@@ -1,9 +1,13 @@
+@file:OptIn(ExperimentalCoilApi::class)
+
 package com.metrolist.desktop.utils
 
 import coil3.ImageLoader
 import coil3.PlatformContext
+import coil3.annotation.ExperimentalCoilApi
 import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
+import coil3.network.DeDupeConcurrentRequestStrategy
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ImageResult
@@ -55,6 +59,7 @@ object DesktopImageLoader {
                     add(ArtworkSizingInterceptor { loader })
                     add(
                         OkHttpNetworkFetcherFactory(
+                            concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() },
                             callFactory = {
                                 sharedOkHttpClient
                                     .newBuilder()
