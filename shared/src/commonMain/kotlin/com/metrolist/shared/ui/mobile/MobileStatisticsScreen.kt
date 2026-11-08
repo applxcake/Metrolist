@@ -11,6 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.HistoryStatisticsSnapshot
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.historyChanges
@@ -44,6 +46,7 @@ internal fun MobileStatisticsScreen(
     onAlbumClick: (String, String) -> Unit = { id, title -> onBrowse(MobileBrowseDestination(id, null, title)) },
     onArtistClick: (String, String) -> Unit = { id, name -> onBrowse(MobileBrowseDestination(id, null, name)) },
     modifier: Modifier = Modifier,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     var period by remember { mutableStateOf(StatisticsPeriod.WEEK) }
     var dateRange by remember { mutableStateOf<StatisticsDateRange?>(null) }
@@ -171,6 +174,7 @@ internal fun MobileStatisticsScreen(
                 ?.let(playbackController::play)
         },
         onNavigateBack = onBack,
+        bottomContentPadding = bottomContentPadding,
         modifier = modifier,
     )
 }

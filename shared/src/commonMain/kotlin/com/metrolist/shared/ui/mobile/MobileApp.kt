@@ -18,9 +18,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -92,6 +95,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -922,6 +926,21 @@ fun MobileApp(
                         }
                     },
                 ) { padding ->
+                    val playerContentPadding =
+                        if (Settings.shared.miniPlayerType == MiniPlayerType.EXPRESSIVE && playbackState.currentSong != null) {
+                            minOf(miniPlayerHeight, padding.calculateBottomPadding())
+                        } else {
+                            0.dp
+                        }
+                    val layoutDirection = LocalLayoutDirection.current
+                    // Let lists draw behind the Expressive pill while keeping its measured sheet slot.
+                    val routePadding =
+                        PaddingValues(
+                            start = padding.calculateStartPadding(layoutDirection),
+                            top = padding.calculateTopPadding(),
+                            end = padding.calculateEndPadding(layoutDirection),
+                            bottom = padding.calculateBottomPadding() - playerContentPadding,
+                        )
                     val previousRoute =
                         when {
                             routeStack.size > 1 -> routeStack[routeStack.size - 2].route
@@ -970,13 +989,13 @@ fun MobileApp(
                                     }
 
                                 if (homeState.showLoadingPlaceholder) {
-                                    HomeLoadingPlaceholder(Modifier.fillMaxSize().padding(padding))
+                                    HomeLoadingPlaceholder(Modifier.fillMaxSize().padding(routePadding))
                                 } else {
                                     Box(
                                         modifier =
                                             Modifier
                                                 .fillMaxSize()
-                                                .padding(padding)
+                                                .padding(routePadding)
                                                 .nestedScroll(fabNestedScrollConnection),
                                     ) {
                                         val pullToRefreshState = rememberPullToRefreshState()
@@ -1015,6 +1034,7 @@ fun MobileApp(
                                                 currentSongId = playerState.currentSong?.id,
                                                 isPlaying = playerState.isPlaying,
                                                 isItemEnabled = isHomeItemEnabled,
+                                                contentPadding = PaddingValues(bottom = playerContentPadding),
                                                 listState = homeListState,
                                                 onLoadMoreRetry = homeViewModel::loadMoreSections,
                                                 modifier = Modifier.fillMaxSize(),
@@ -1056,7 +1076,11 @@ fun MobileApp(
                                             modifier =
                                                 Modifier
                                                     .align(Alignment.BottomEnd)
-                                                    .padding(end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
+                                                    .padding(
+                                                        end = 16.dp,
+                                                        bottom =
+                                                            padding.calculateBottomPadding() + playerContentPadding + 16.dp,
+                                                    ),
                                         ) {
                                             FloatingActionButton(
                                                 onClick = {
@@ -1156,12 +1180,14 @@ fun MobileApp(
                                     currentSongId = playerState.currentSong?.id,
                                     isPlaying = playerState.isPlaying,
                                     onAlbumPlay = ::playAlbum,
-                                    modifier = Modifier.fillMaxSize().padding(padding),
+                                    contentPadding = PaddingValues(bottom = playerContentPadding),
+                                    modifier = Modifier.fillMaxSize().padding(routePadding),
                                 )
                             }
 
                             MobileRoute.Library -> {
                                 MobileLibrary(
+                                    bottomContentPadding = playerContentPadding,
                                     database = database,
                                     viewModel = libraryViewModel,
                                     playbackController = playbackController,
@@ -1170,7 +1196,7 @@ fun MobileApp(
                                     onAutoPlaylistClick = { type, title -> open(MobileRoute.SongCollection(type, title)) },
                                     onCreatePlaylist = playlistWorkflow::showCreate,
                                     onPlayAlbum = ::playAlbum,
-                                    modifier = Modifier.fillMaxSize().padding(padding),
+                                    modifier = Modifier.fillMaxSize().padding(routePadding),
                                 )
                             }
 
@@ -1189,17 +1215,19 @@ fun MobileApp(
 
                             MobileRoute.History -> {
                                 MobileHistoryScreen(
+                                    bottomContentPadding = playerContentPadding,
                                     database = database,
                                     playbackController = playbackController,
                                     onBack = ::back,
                                     formatMonth = formatHistoryMonth,
                                     onSongMenu = { menuItem = it to null },
-                                    modifier = Modifier.fillMaxSize().padding(padding),
+                                    modifier = Modifier.fillMaxSize().padding(routePadding),
                                 )
                             }
 
                             MobileRoute.Statistics -> {
                                 MobileStatisticsScreen(
+                                    bottomContentPadding = playerContentPadding,
                                     onExport = onExportStatistics,
                                     onSongMenu = { menuItem = it to null },
                                     database = database,
@@ -1208,7 +1236,7 @@ fun MobileApp(
                                     onBrowse = { open(MobileRoute.Browse(it)) },
                                     onAlbumClick = { id, title -> open(MobileRoute.Album(id, title)) },
                                     onArtistClick = { id, name -> open(MobileRoute.Artist(id, name)) },
-                                    modifier = Modifier.fillMaxSize().padding(padding),
+                                    modifier = Modifier.fillMaxSize().padding(routePadding),
                                 )
                             }
 
@@ -1508,6 +1536,7 @@ fun MobileApp(
 
                             is MobileRoute.Browse -> {
                                 MobileBrowseScreen(
+                                    bottomContentPadding = playerContentPadding,
                                     model =
                                         remember(
                                             detailStates,
@@ -1523,12 +1552,13 @@ fun MobileApp(
                                         }
                                     },
                                     onSongMenu = { menuItem = it to null },
-                                    modifier = Modifier.fillMaxSize().padding(padding),
+                                    modifier = Modifier.fillMaxSize().padding(routePadding),
                                 )
                             }
 
                             is MobileRoute.LocalShelf -> {
                                 MobileLocalShelfScreen(
+                                    bottomContentPadding = playerContentPadding,
                                     title = route.title,
                                     items = route.items,
                                     onBack = ::back,
@@ -1540,12 +1570,13 @@ fun MobileApp(
                                         }
                                     },
                                     onSongMenu = { menuItem = it to null },
-                                    modifier = Modifier.fillMaxSize().padding(padding),
+                                    modifier = Modifier.fillMaxSize().padding(routePadding),
                                 )
                             }
 
                             is MobileRoute.SongCollection -> {
                                 MobileSongCollectionScreen(
+                                    bottomContentPadding = playerContentPadding,
                                     onDownload = downloadSongs,
                                     onRemoveDownloads = removeDownloads,
                                     onAddToPlaylist = playlistWorkflow::select,
@@ -1562,12 +1593,13 @@ fun MobileApp(
                                         menuItem = song to remove
                                         menuRemoveLabel = removeLabel
                                     },
-                                    modifier = Modifier.fillMaxSize().padding(padding),
+                                    modifier = Modifier.fillMaxSize().padding(routePadding),
                                 )
                             }
 
                             is MobileRoute.Album -> {
                                 MobileAlbumScreen(
+                                    bottomContentPadding = playerContentPadding,
                                     loader = remember(detailStates, entry) { detailStates.entry(checkNotNull(entry)).album(route.id) },
                                     onSwipeFeedback = onSwipeFeedback,
                                     onDownload = downloadSongs,
@@ -1580,7 +1612,7 @@ fun MobileApp(
                                     onAlbumClick = { open(MobileRoute.Album(it, "")) },
                                     onMoreOptions = { menuItem = it to null },
                                     onSongMenu = { menuItem = it to null },
-                                    modifier = Modifier.fillMaxSize().padding(padding),
+                                    modifier = Modifier.fillMaxSize().padding(routePadding),
                                 )
                             }
 
@@ -1603,14 +1635,15 @@ fun MobileApp(
                             }
 
                             is MobileRoute.AboutArtist -> {
-                                Box(Modifier.fillMaxSize().padding(padding)) {
-                                    MobileAboutArtistScreen(route, onBack = ::back)
+                                Box(Modifier.fillMaxSize().padding(routePadding)) {
+                                    MobileAboutArtistScreen(route, onBack = ::back, bottomContentPadding = playerContentPadding)
                                 }
                             }
 
                             is MobileRoute.Playlist -> {
                                 if (route.id.startsWith("MPSP")) {
                                     MobilePodcastScreen(
+                                        bottomContentPadding = playerContentPadding,
                                         podcastId = route.id,
                                         fallbackTitle = route.title,
                                         database = database,
@@ -1619,10 +1652,11 @@ fun MobileApp(
                                         onShare = { scope.launch { clipboard.setText(it) } },
                                         onSongMenu = { menuItem = it to null },
                                         onChannelClick = { open(MobileRoute.Artist(it, "")) },
-                                        modifier = Modifier.fillMaxSize().padding(padding),
+                                        modifier = Modifier.fillMaxSize().padding(routePadding),
                                     )
                                 } else if (route.id.isLikedMusicPlaylistId()) {
                                     MobileSongCollectionScreen(
+                                        bottomContentPadding = playerContentPadding,
                                         onDownload = downloadSongs,
                                         onRemoveDownloads = removeDownloads,
                                         onAddToPlaylist = playlistWorkflow::select,
@@ -1639,10 +1673,11 @@ fun MobileApp(
                                             menuItem = song to remove
                                             menuRemoveLabel = removeLabel
                                         },
-                                        modifier = Modifier.fillMaxSize().padding(padding),
+                                        modifier = Modifier.fillMaxSize().padding(routePadding),
                                     )
                                 } else {
                                     MobilePlaylistScreen(
+                                        bottomContentPadding = playerContentPadding,
                                         onDownload = downloadSongs,
                                         onAddToPlaylist = playlistWorkflow::select,
                                         database = database,
@@ -1654,13 +1689,14 @@ fun MobileApp(
                                         onArtistClick = { open(MobileRoute.Artist(it, "")) },
                                         onMoreOptions = { menuItem = it to null },
                                         onSongMenu = { menuItem = it to null },
-                                        modifier = Modifier.fillMaxSize().padding(padding),
+                                        modifier = Modifier.fillMaxSize().padding(routePadding),
                                     )
                                 }
                             }
 
                             is MobileRoute.Podcast -> {
                                 MobilePodcastScreen(
+                                    bottomContentPadding = playerContentPadding,
                                     podcastId = route.id,
                                     fallbackTitle = route.title,
                                     database = database,
@@ -1669,7 +1705,7 @@ fun MobileApp(
                                     onShare = { scope.launch { clipboard.setText(it) } },
                                     onSongMenu = { menuItem = it to null },
                                     onChannelClick = { open(MobileRoute.Artist(it, "")) },
-                                    modifier = Modifier.fillMaxSize().padding(padding),
+                                    modifier = Modifier.fillMaxSize().padding(routePadding),
                                 )
                             }
                         }

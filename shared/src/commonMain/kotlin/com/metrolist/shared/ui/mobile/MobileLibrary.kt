@@ -51,6 +51,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.collectionPlayCounts
@@ -177,6 +178,7 @@ internal fun MobileLibrary(
     onItemLongClick: ((YTItem) -> Unit)? = null,
     onCreatePlaylist: (() -> Unit)? = null,
     onPlayAlbum: ((AlbumItem) -> Unit)? = null,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     val playbackState by remember(playbackController) {
         playbackController.listState
@@ -295,6 +297,7 @@ internal fun MobileLibrary(
                 selectedFilter = selectedFilter,
                 manualOrder = manualOrder,
                 topPadding = MdSpacing.xs + MdSpacing.xxs,
+                bottomPadding = bottomContentPadding,
                 compactGrid = true,
                 onFilterChange = { filter ->
                     selectedFilter = filter
@@ -366,7 +369,7 @@ internal fun MobileLibrary(
                 label = stringResource(Res.string.new_playlist),
                 onClick = onCreatePlaylist,
                 state = rememberScrollingFabState(libraryGridState),
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = bottomContentPadding).padding(16.dp),
             )
         }
     }
@@ -389,6 +392,7 @@ internal fun MobileSongCollectionScreen(
     onAddToPlaylist: (List<SongItem>) -> Unit,
     onSwipeFeedback: (String) -> Unit,
     modifier: Modifier = Modifier,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     val scope = rememberCoroutineScope()
     var showAddSong by remember(localPlaylistId) { mutableStateOf(false) }
@@ -993,6 +997,7 @@ internal fun MobileSongCollectionScreen(
                 cover = if (localPlaylistId == null && customCover == null) libraryCover(type) else null,
                 currentSongId = playbackState.currentSongId,
                 isPlaying = playbackState.isPlaying,
+                contentPadding = PaddingValues(bottom = bottomContentPadding),
                 modifier = modifier.fillMaxSize(),
             )
             PopupVisibility(visible = confirmRemoveSelected) {

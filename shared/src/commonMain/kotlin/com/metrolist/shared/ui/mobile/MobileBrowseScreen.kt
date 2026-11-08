@@ -2,11 +2,14 @@
 
 package com.metrolist.shared.ui.mobile
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.toPlaylistBrowseId
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error
@@ -53,6 +56,7 @@ internal fun MobileBrowseScreen(
     onItemClick: (YTItem, List<SongItem>) -> Unit,
     modifier: Modifier = Modifier,
     onSongMenu: ((YTItem) -> Unit)? = null,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     val blockedVersion by BlockedContent.version.collectAsState()
     val loadErrorText = stringResource(Res.string.error)
@@ -67,6 +71,7 @@ internal fun MobileBrowseScreen(
         onItemClick = onItemClick,
         onItemLongClick = onSongMenu,
         onLoadMore = model::loadMore,
+        contentPadding = PaddingValues(bottom = bottomContentPadding),
         modifier = modifier,
         hasMore = model.hasMore,
         error = loadErrorText.takeIf { model.loadFailed },
@@ -84,6 +89,7 @@ internal fun MobileLocalShelfScreen(
     onItemClick: (YTItem, List<SongItem>) -> Unit,
     onSongMenu: ((YTItem) -> Unit)?,
     modifier: Modifier = Modifier,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     val blockedVersion by BlockedContent.version.collectAsState()
     val page =
@@ -99,6 +105,7 @@ internal fun MobileLocalShelfScreen(
         onItemLongClick = onSongMenu,
         onLoadMore = {},
         hasMore = false,
+        contentPadding = PaddingValues(bottom = bottomContentPadding),
         modifier = modifier,
     )
 }

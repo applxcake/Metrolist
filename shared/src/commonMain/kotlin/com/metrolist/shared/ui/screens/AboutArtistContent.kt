@@ -132,6 +132,7 @@ fun AboutArtistContent(
     info: ArtistItem?,
     uiState: AboutArtistViewModel.AboutArtistUiState,
     photoActions: ArtistPhotoActions? = null,
+    bottomContentPadding: Dp = 0.dp,
     onBackClick: () -> Unit,
 ) {
     val availablePhotos =
@@ -540,12 +541,12 @@ fun AboutArtistContent(
                 BoxWithConstraints(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
                     val showGallery = loading || galleryPhotos.isNotEmpty()
                     if (maxWidth >= WIDE_LAYOUT_WIDTH && showGallery) {
-                        val galleryHeight = maxHeight - 32.dp
+                        val galleryHeight = maxHeight - 32.dp - bottomContentPadding
                         Row(Modifier.widthIn(max = 1400.dp).fillMaxSize()) {
                             Column(Modifier.width(GALLERY_MAX_WIDTH).padding(vertical = 16.dp)) { Gallery(galleryHeight) }
                             LazyColumn(
                                 Modifier.weight(1f).fillMaxHeight(),
-                                contentPadding = PaddingValues(bottom = 32.dp),
+                                contentPadding = PaddingValues(bottom = 32.dp + bottomContentPadding),
                                 userScrollEnabled = galleryInteractive,
                             ) {
                                 details()
@@ -554,7 +555,7 @@ fun AboutArtistContent(
                     } else {
                         LazyColumn(
                             Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 32.dp),
+                            contentPadding = PaddingValues(bottom = 32.dp + bottomContentPadding),
                             userScrollEnabled = galleryInteractive,
                         ) {
                             if (showGallery) item(key = "gallery", contentType = "gallery") { Gallery(Dp.Infinity) }
