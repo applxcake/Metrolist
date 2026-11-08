@@ -1,6 +1,7 @@
 package com.metrolist.shared.viewmodels
 
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -59,7 +60,7 @@ class ArtistTracksLoader(
                 if (generation != loadGeneration) return@launch
                 val seen = sectionTokens.getOrPut(title) { mutableSetOf() }
                 if (continuation != null) seen += continuation
-                val additions = sections.flatMap { it.items }.filterIsInstance<SongItem>()
+                val additions = sections.flatMap { it.items }.filterNot { it is BrowseItem }
                 uiState.update { current ->
                     val unfiltered =
                         current.unfilteredSections +
