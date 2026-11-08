@@ -1,17 +1,12 @@
 package com.metrolist.shared.youtube.playback
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlin.time.Clock
 import kotlin.time.Instant
 
 object PlaybackEventLog {
     const val MAX_EVENTS = 500
 
-    private val _events = MutableStateFlow<List<PlaybackEvent>>(emptyList())
-    val events: StateFlow<List<PlaybackEvent>> = _events.asStateFlow()
+    val events = PlaybackEventBuffer(MAX_EVENTS)
 
     fun debug(
         kind: PlaybackEventKind,
@@ -24,11 +19,12 @@ object PlaybackEventLog {
     ) = record(
         PlaybackEventLevel.DEBUG,
         kind,
-        mergeMessage(message, error),
+        message,
         videoId,
         clientName,
         profileId,
-        details + throwableDiagnostics(error),
+        details,
+        error,
     )
 
     fun info(
@@ -51,11 +47,12 @@ object PlaybackEventLog {
     ) = record(
         PlaybackEventLevel.WARN,
         kind,
-        mergeMessage(message, error),
+        message,
         videoId,
         clientName,
         profileId,
-        details + throwableDiagnostics(error),
+        details,
+        error,
     )
 
     fun error(
@@ -69,11 +66,12 @@ object PlaybackEventLog {
     ) = record(
         PlaybackEventLevel.ERROR,
         kind,
-        mergeMessage(message, error),
+        message,
         videoId,
         clientName,
         profileId,
-        details + throwableDiagnostics(error),
+        details,
+        error,
     )
 
     fun record(
@@ -84,26 +82,21 @@ object PlaybackEventLog {
         clientName: String? = null,
         profileId: String? = null,
         details: Map<String, String> = emptyMap(),
+        error: Throwable? = null,
     ) {
         val timestampMs = Clock.System.now().toEpochMilliseconds()
-        _events.update { current ->
-            val event =
-                PlaybackEvent(
-                    id = (current.lastOrNull()?.id ?: 0L) + 1L,
-                    timestampMs = timestampMs,
-                    level = level,
-                    kind = kind,
-                    message = message,
-                    videoId = videoId,
-                    clientName = clientName,
-                    profileId = profileId,
-                    details = details,
-                )
-            if (current.size < MAX_EVENTS) {
-                current + event
-            } else {
-                current.drop(current.size - MAX_EVENTS + 1) + event
-            }
+        events.append { id ->
+            PlaybackEvent(
+                id = id,
+                timestampMs = timestampMs,
+                level = level,
+                kind = kind,
+                message = mergeMessage(message, error),
+                videoId = videoId,
+                clientName = clientName,
+                profileId = profileId,
+                details = if (error == null) details else details + throwableDiagnostics(error),
+            )
         }
     }
 
@@ -113,12 +106,19 @@ object PlaybackEventLog {
         tag: String,
         message: String,
         error: Throwable,
-    ) = record(
-        level = PlaybackEventLevel.ERROR,
-        kind = kind,
-        message = "[$tag] $message (${error::class.simpleName ?: "failure"})",
-        details = throwableDiagnostics(error),
-    )
+    ) {
+        val timestampMs = Clock.System.now().toEpochMilliseconds()
+        events.append { id ->
+            PlaybackEvent(
+                id = id,
+                timestampMs = timestampMs,
+                level = PlaybackEventLevel.ERROR,
+                kind = kind,
+                message = "[$tag] $message (${error::class.simpleName ?: "failure"})",
+                details = throwableDiagnostics(error),
+            )
+        }
+    }
 
     fun captureYtLogger(
         level: PlaybackEventLevel,
@@ -129,20 +129,20 @@ object PlaybackEventLog {
         record(
             level = level,
             kind = kindForYtTag(tag),
-            message = if (error == null) "[$tag] $message" else "[$tag] ${mergeMessage(message, error)}",
-            details = throwableDiagnostics(error),
+            message = "[$tag] $message",
+            error = error,
         )
     }
 
     fun clear() {
-        _events.value = emptyList()
+        events.clear()
     }
 
     fun exportText(
         maxEvents: Int = MAX_EVENTS,
         maxChars: Int = Int.MAX_VALUE,
     ): String {
-        val allEvents = _events.value
+        val allEvents = events.value
         val snapshot = allEvents.takeLast(maxEvents.coerceAtLeast(0))
         val header =
             buildString {

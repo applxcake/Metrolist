@@ -59,7 +59,7 @@ fun PlaybackEventLogSection(
     statusMessage: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val events by PlaybackEventLog.events.collectAsState()
+    val events by PlaybackEventLog.events.updates.collectAsState(emptyList())
     val previews by produceState(emptyList<Pair<Long, String>>(), events, formatTimestamp) {
         value =
             withContext(Dispatchers.Default) {

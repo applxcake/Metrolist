@@ -8,12 +8,14 @@ package com.metrolist.desktop.utils
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.utils.LogBridge
 import com.metrolist.shared.utils.XdgUtils
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.FileOutputStream
 import java.io.OutputStream
 import java.io.PrintStream
 import java.io.PrintWriter
@@ -24,7 +26,6 @@ import java.nio.file.StandardCopyOption
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -42,7 +43,8 @@ object AppLogger {
 
     private var logDir = File(XdgUtils.getXdgStateHome(), "metrolist/logs")
     private val logFile get() = File(logDir, "app.log")
-    private val logBuffer = ConcurrentLinkedQueue<LogEntry>()
+    private val bufferLock = Any()
+    private var logBuffer = ArrayDeque<LogEntry>(LOG_BUFFER_SIZE)
     private val isInitialized = AtomicBoolean(false)
     private var originalOut: PrintStream? = null
     private var originalErr: PrintStream? = null
@@ -56,6 +58,7 @@ object AppLogger {
         val tag: String,
         val message: String,
         val throwable: Throwable? = null,
+        val consoleTarget: PrintStream? = null,
     )
 
     enum class Level {
@@ -69,6 +72,7 @@ object AppLogger {
     fun initialize(
         coroutineScope: CoroutineScope,
         logDirectory: File = File(XdgUtils.getXdgStateHome(), "metrolist/logs"),
+        writerDispatcher: CoroutineDispatcher = Dispatchers.IO,
         onUncaughtException: (() -> Unit)? = null,
     ) {
         if (isInitialized.getAndSet(true)) return
@@ -116,9 +120,9 @@ object AppLogger {
 
         // Start periodic flush
         flushJob =
-            scope?.launch(Dispatchers.IO) {
+            scope?.launch(writerDispatcher) {
                 while (true) {
-                    delay(5000.milliseconds) // Flush every 5 seconds
+                    delay(250.milliseconds)
                     flush()
                 }
             }
@@ -206,6 +210,7 @@ object AppLogger {
         tag: String,
         message: String,
         throwable: Throwable? = null,
+        consoleTarget: PrintStream? = null,
     ) {
         if (!isInitialized.get()) return
         if (!detailedLoggingEnabled.get() && level < Level.WARNING) return
@@ -214,26 +219,15 @@ object AppLogger {
             LogEntry(
                 timestamp = System.currentTimeMillis(),
                 level = level,
-                tag = sanitize(tag),
-                message = sanitize(message),
+                tag = tag,
+                message = message,
                 throwable = throwable,
+                consoleTarget = consoleTarget,
             )
 
-        // Add to buffer
-        logBuffer.offer(entry)
-
-        // Trim buffer if too large
-        while (logBuffer.size > LOG_BUFFER_SIZE) {
-            logBuffer.poll()
-        }
-
-        if (BuildConfig.DEBUG) {
-            val formatted = formatEntry(entry)
-            when (level) {
-                Level.VERBOSE, Level.DEBUG, Level.INFO -> originalOut?.println(formatted) ?: println(formatted)
-                Level.WARNING -> originalErr?.println("WARNING: $formatted") ?: System.err.println("WARNING: $formatted")
-                Level.ERROR -> originalErr?.println("ERROR: $formatted") ?: System.err.println("ERROR: $formatted")
-            }
+        synchronized(bufferLock) {
+            if (logBuffer.size == LOG_BUFFER_SIZE) logBuffer.removeFirst()
+            logBuffer.addLast(entry)
         }
     }
 
@@ -289,13 +283,10 @@ object AppLogger {
                     val line = buffer.toString()
                     buffer.setLength(0)
                     if (line.isNotBlank()) {
-                        target?.println(sanitize(line))
-                        when (level) {
-                            Level.VERBOSE -> verbose(tag, line)
-                            Level.DEBUG -> debug(tag, line)
-                            Level.INFO -> info(tag, line)
-                            Level.WARNING -> warning(tag, line)
-                            Level.ERROR -> error(tag, line)
+                        if (isInitialized.get() && (detailedLoggingEnabled.get() || level >= Level.WARNING)) {
+                            log(level, tag, line, consoleTarget = target)
+                        } else {
+                            target?.println(sanitize(line))
                         }
                     }
                 }
@@ -303,8 +294,11 @@ object AppLogger {
             true,
         )
 
-    private fun formatEntry(entry: LogEntry): String {
-        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT).format(Date(entry.timestamp))
+    private fun formatEntry(
+        entry: LogEntry,
+        timestampFormat: SimpleDateFormat,
+    ): String {
+        val timestamp = timestampFormat.format(Date(entry.timestamp))
         val levelStr = entry.level.name.take(4)
         val throwableStr =
             if (entry.throwable != null) {
@@ -312,7 +306,7 @@ object AppLogger {
             } else {
                 ""
             }
-        return "[$timestamp] [$levelStr] [${entry.tag}] ${entry.message}$throwableStr"
+        return "[$timestamp] [$levelStr] [${sanitize(entry.tag)}] ${sanitize(entry.message)}$throwableStr"
     }
 
     internal fun sanitize(value: String): String =
@@ -331,17 +325,49 @@ object AppLogger {
 
     @Synchronized
     fun flush() {
-        if (logBuffer.isEmpty()) return
+        val batch =
+            synchronized(bufferLock) {
+                if (logBuffer.isEmpty()) return
+                logBuffer.also { logBuffer = ArrayDeque(LOG_BUFFER_SIZE) }
+            }
         try {
             logDir.mkdirs()
-            while (true) {
-                val entry = logBuffer.poll() ?: break
-                // Bound individual entries too, so even an oversized exception cannot exceed the file limit.
-                val bytes = (formatEntry(entry).take(MAX_LOG_SIZE / 4 - 1) + "\n").toByteArray(Charsets.UTF_8)
-                if (logFile.length() + bytes.size > MAX_LOG_SIZE) rotateLogs()
-                logFile.appendBytes(bytes)
+            val timestampFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT)
+            var size = logFile.length()
+            var output = FileOutputStream(logFile, true).buffered()
+            try {
+                while (batch.isNotEmpty()) {
+                    val entry = batch.first()
+                    val formatted = formatEntry(entry, timestampFormat)
+                    entry.consoleTarget?.println(sanitize(entry.message))
+                    if (BuildConfig.DEBUG) {
+                        when (entry.level) {
+                            Level.VERBOSE, Level.DEBUG, Level.INFO -> originalOut?.println(formatted)
+                            Level.WARNING -> originalErr?.println("WARNING: $formatted")
+                            Level.ERROR -> originalErr?.println("ERROR: $formatted")
+                        }
+                    }
+                    // Bound individual entries too, so even an oversized exception cannot exceed the file limit.
+                    val bytes = (formatted.take(MAX_LOG_SIZE / 4 - 1) + "\n").toByteArray(Charsets.UTF_8)
+                    if (size + bytes.size > MAX_LOG_SIZE) {
+                        output.close()
+                        rotateLogs()
+                        output = FileOutputStream(logFile, true).buffered()
+                        size = 0L
+                    }
+                    output.write(bytes)
+                    size += bytes.size
+                    batch.removeFirst()
+                }
+            } finally {
+                output.close()
             }
         } catch (e: Exception) {
+            synchronized(bufferLock) {
+                batch.addAll(logBuffer)
+                while (batch.size > LOG_BUFFER_SIZE) batch.removeFirst()
+                logBuffer = batch
+            }
             originalErr?.println("Failed to flush logs: ${sanitize(e.toString())}")
         }
     }
@@ -373,8 +399,10 @@ object AppLogger {
         return logs.sortedByDescending { it.lastModified() }
     }
 
+    @Synchronized
     fun exportLogs(destination: File): Boolean =
         try {
+            flush()
             ZipOutputStream(destination.outputStream()).use { zipFile ->
                 getLogFiles().forEach { logFile ->
                     val entry = ZipEntry(logFile.name)

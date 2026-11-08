@@ -216,6 +216,8 @@ Keep playlist scrolling enabled throughout a reorder gesture: the reorder handle
 
 To unlock Devtools, open Settings, About and tap the Metrolist logo three times. Devtools then appears in Settings and the Android account menu. Turning Devtools off hides those entries; repeat the logo taps to unlock it again.
 
+The shared playback log retains the latest 500 events in a ring buffer. Recording assigns an ID and timestamp without copying the log or formatting exception diagnostics. Export reads an immediate snapshot; the visible log receives background snapshots at most four times per second. Clearing the log preserves increasing event IDs so live rows cannot reuse an earlier ID.
+
 Android, desktop and iOS use the shared settings registry. Appearance keeps theme controls near the top, followed by player styling, display scaling and desktop window behavior, with navigation and gestures on a subpage. The theme colour picker appears only while Material You is off; with Material You on, artwork colours apply when enabled, then wallpaper colours on Android 12 and later, otherwise the default seed. Desktop uses the shared Player style page, including its desktop-only artwork cropping and control placement options.
 
 Slim bottom navigation hides every tab label, including the selected tab, and uses a 56 dp content height above system insets. Screen readers retain each tab's name and selected state. Check compact and wider bottom layouts, gesture and three-button navigation, tab changes and the mini-player. Wide navigation rails keep their labels.
