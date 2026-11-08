@@ -478,22 +478,22 @@ private fun WindowScope.AppContent(
                         },
                 )
             }
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(windowCornerRadius))
-                        .background(colorScheme.background),
+            DesktopShortcutLayer(
+                clearPointerFocus = { rootFocusRequester.requestFocus() },
+                onForward = { navigator.goForward() },
+                modifier = Modifier.fillMaxSize(),
+                isPlaybackBackgroundFocused = {
+                    isRootFocused || (isExpandedPlayerVisible && isPlayerBackgroundFocused)
+                },
+                onRefresh = { LayoutUtils.refreshCurrentPage(navigator.state.currentRoute) },
+                toggleWindowFullscreen = toggleWindowFullscreen,
             ) {
-                DesktopShortcutLayer(
-                    clearPointerFocus = { rootFocusRequester.requestFocus() },
-                    onForward = { navigator.goForward() },
-                    modifier = Modifier.fillMaxSize(),
-                    isPlaybackBackgroundFocused = {
-                        isRootFocused || (isExpandedPlayerVisible && isPlayerBackgroundFocused)
-                    },
-                    onRefresh = { LayoutUtils.refreshCurrentPage(navigator.state.currentRoute) },
-                    toggleWindowFullscreen = toggleWindowFullscreen,
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(windowCornerRadius))
+                            .background(colorScheme.background),
                 ) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -522,22 +522,22 @@ private fun WindowScope.AppContent(
                         }
                     }
                 }
-            }
-            AnimatedVisibility(
-                visible = isExpandedPlayerVisible,
-                enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
-                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
-            ) {
-                CompositionLocalProvider(LocalNavVisibilityScope provides this) {
-                    Box(modifier = Modifier.fillMaxSize().navigationContainerTransform("player")) {
-                        FullscreenPlayerView(
-                            seedColor = UiState.seedColor,
-                            toggleFullscreen = { toggleWindowFullscreen() },
-                            onBackgroundFocusChanged = { isPlayerBackgroundFocused = it },
-                            onFocus = {
-                                window.requestFocus()
-                            },
-                        )
+                AnimatedVisibility(
+                    visible = isExpandedPlayerVisible,
+                    enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                ) {
+                    CompositionLocalProvider(LocalNavVisibilityScope provides this) {
+                        Box(modifier = Modifier.fillMaxSize().navigationContainerTransform("player")) {
+                            FullscreenPlayerView(
+                                seedColor = UiState.seedColor,
+                                toggleFullscreen = { toggleWindowFullscreen() },
+                                onBackgroundFocusChanged = { isPlayerBackgroundFocused = it },
+                                onFocus = {
+                                    window.requestFocus()
+                                },
+                            )
+                        }
                     }
                 }
             }
