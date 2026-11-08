@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.ImageLoader
+import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.annotation.ExperimentalCoilApi
 import coil3.network.DeDupeConcurrentRequestStrategy
@@ -60,6 +61,8 @@ import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.playback.IosPlaybackController
 import com.metrolist.shared.playback.IosPlayerPlatformServices
 import com.metrolist.shared.playback.MusicPlayer
+import com.metrolist.shared.playlist.IosPlaylistCoverMapper
+import com.metrolist.shared.playlist.migrateIosPlaylistCovers
 import com.metrolist.shared.playlist.removeStoredPlaylistCover
 import com.metrolist.shared.playlist.setStoredPlaylistCover
 import com.metrolist.shared.playlist.storeIosPlaylistCover
@@ -121,6 +124,8 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSLocale
 import platform.Foundation.NSLocaleCountryCode
 import platform.Foundation.NSLocaleIdentifier
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
@@ -131,7 +136,9 @@ import platform.Foundation.currentLocale
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.localeIdentifier
 import platform.Foundation.preferredLanguages
+import platform.UIKit.UIApplicationDidReceiveMemoryWarningNotification
 import platform.UIKit.UIViewController
+import platform.darwin.NSObjectProtocol
 import kotlin.coroutines.resume
 import kotlin.time.Clock
 import kotlin.time.TimeSource
@@ -165,6 +172,15 @@ fun MetrolistIOSApp() {
     var sessionClosed by remember { mutableStateOf(false) }
     val latestPendingDispose by rememberUpdatedState(pendingMobileDispose)
     val database = remember(koin, databaseGeneration) { koin.get<MusicDatabase>() }
+    LaunchedEffect(database) {
+        try {
+            migrateIosPlaylistCovers(database)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Logger.w("PlaylistCover", "Managed cover migration failed: ${error::class.simpleName}")
+        }
+    }
     val player = remember(koin, databaseGeneration) { koin.get<MusicPlayer>() }
     val appJob = remember(databaseGeneration) { SupervisorJob(scope.coroutineContext[Job]) }
     val appScope = remember(appJob) { CoroutineScope(scope.coroutineContext + appJob) }
@@ -547,14 +563,27 @@ fun MainViewController(): UIViewController {
     return ComposeUIViewController { MetrolistIOSApp() }
 }
 
+private var imageMemoryWarningObserver: NSObjectProtocol? = null
+
 @OptIn(ExperimentalCoilApi::class)
-private fun configureIosImageLoader() {
+internal fun configureIosImageLoader() {
+    if (imageMemoryWarningObserver == null) {
+        imageMemoryWarningObserver =
+            NSNotificationCenter.defaultCenter.addObserverForName(
+                name = UIApplicationDidReceiveMemoryWarningNotification,
+                `object` = null,
+                queue = NSOperationQueue.mainQueue,
+            ) {
+                SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache?.clear()
+            }
+    }
     SingletonImageLoader.setSafe { context ->
         lateinit var imageLoader: ImageLoader
         imageLoader =
             ImageLoader
                 .Builder(context)
                 .components {
+                    add(IosPlaylistCoverMapper())
                     add(ArtworkSizingInterceptor { imageLoader })
                     add(KtorNetworkFetcherFactory(concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() }))
                 }.diskCache {

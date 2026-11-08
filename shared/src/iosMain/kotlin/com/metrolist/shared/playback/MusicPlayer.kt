@@ -170,6 +170,7 @@ internal sealed interface IosPlaybackOverlapEvent {
 @OptIn(ExperimentalForeignApi::class)
 class MusicPlayer internal constructor(
     initialPlayer: AVPlayer? = null,
+    private val activateAudioSession: () -> Unit = { AVAudioSession.sharedInstance().setActive(true, error = null) },
     private val outputVolume: () -> Float,
 ) {
     constructor() : this(outputVolume = { AVAudioSession.sharedInstance().outputVolume })
@@ -404,7 +405,7 @@ class MusicPlayer internal constructor(
         get() = queue.isShuffled
 
     init {
-        configureAudioSession()
+        configureAudioSession(activate = false)
         observeAudioSessionNotifications()
         configureRemoteCommands()
 
@@ -591,15 +592,17 @@ class MusicPlayer internal constructor(
         return durationMs
     }
 
-    private fun configureAudioSession() {
+    private fun configureAudioSession(activate: Boolean = true) {
         runCatching {
             val session = AVAudioSession.sharedInstance()
             // Reapplying the category to an active session can reconfigure the audio route on resume.
             if (session.category != AVAudioSessionCategoryPlayback) {
                 session.setCategory(AVAudioSessionCategoryPlayback, error = null)
             }
-            session.setActive(true, error = null)
-            logAudioSession("iOS audio session activated")
+            if (activate) {
+                activateAudioSession()
+                logAudioSession("iOS audio session activated")
+            }
         }
     }
 
@@ -673,6 +676,7 @@ class MusicPlayer internal constructor(
                 val reasonNumber = userInfo[AVAudioSessionRouteChangeReasonKey] as? NSNumber ?: return@addObserverForName
                 logAudioSession("iOS audio route changed", reasonNumber.unsignedLongValue.toString())
                 if (reasonNumber.unsignedLongValue == AVAudioSessionRouteChangeReasonOldDeviceUnavailable) {
+                    wasPlayingBeforeInterruption = false
                     if (wantsPlayback) {
                         pause()
                     }

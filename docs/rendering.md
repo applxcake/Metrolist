@@ -4,6 +4,8 @@ Use this page when changing artwork, animated covers or system themes. Shared co
 
 ## Static artwork and backgrounds
 
+iOS stores local playlist covers as identifiers relative to its Application Support cover directory. Existing managed absolute paths migrate by filename after container relocation. Coil resolves both forms against the current directory; replacement and removal delete only managed covers after the database change succeeds.
+
 Built-in collections use the existing `library_cover_*.webp` resources through `LibraryCovers.kt`. The resolver accepts collection types, playlist IDs and saved thumbnail identifiers. Speed Dial, Home, Library, search, playlist pickers and headers share these covers on Android, desktop and iOS. Android widgets and Android Auto serve the same resources through the media artwork provider, including offline. User-selected covers take precedence. History has no colored cover; the Speed Dial dice is a random-playback button, not a collection.
 
 The shared full player uses 12 dp artwork corners in portrait, landscape, overlays and shared-element clips. Standard, Classic and Vintage reserve the same primary-control height within each layout: 72 dp in portrait, 104 dp in tall landscape and tablet layouts, and 64 dp in compact layouts. Portrait title and seek rows use the same gaps across styles. Each style keeps its controls, and Standard retains the stock Material 3 seek slider.

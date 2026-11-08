@@ -71,6 +71,9 @@ import platform.AVFAudio.AVAudioSessionInterruptionOptionShouldResume
 import platform.AVFAudio.AVAudioSessionInterruptionTypeBegan
 import platform.AVFAudio.AVAudioSessionInterruptionTypeEnded
 import platform.AVFAudio.AVAudioSessionInterruptionTypeKey
+import platform.AVFAudio.AVAudioSessionRouteChangeNotification
+import platform.AVFAudio.AVAudioSessionRouteChangeReasonKey
+import platform.AVFAudio.AVAudioSessionRouteChangeReasonOldDeviceUnavailable
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
 import platform.AVFoundation.currentItem
@@ -102,6 +105,144 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class IosPlaybackControllerTest {
     private val originalDecodeDispatcher = responseDecodeDispatcher
+
+    @Test
+    fun headphoneRemovalDuringInterruptionCancelsAutomaticResume() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val player = MusicPlayer()
+            try {
+                val first = song("first")
+                player.play(first, fileResolver.resolve(first.id, ContentHints(), AudioQuality.MP4, first))
+                assertTrue(player.isPlaying.value)
+                postAudioInterruption(AVAudioSessionInterruptionTypeBegan)
+                assertFalse(player.isPlaying.value)
+                NSNotificationCenter.defaultCenter.postNotificationName(
+                    AVAudioSessionRouteChangeNotification,
+                    `object` = null,
+                    userInfo =
+                        mapOf(
+                            AVAudioSessionRouteChangeReasonKey to
+                                NSNumber(unsignedLong = AVAudioSessionRouteChangeReasonOldDeviceUnavailable),
+                        ),
+                )
+                postAudioInterruption(AVAudioSessionInterruptionTypeEnded)
+                assertFalse(player.isPlaying.value)
+                assertFalse(player.wantsPlayback)
+            } finally {
+                player.release()
+            }
+        }
+
+    @Test
+    fun unavailableQueueSeedsResolveTheNormalizedSelectionAndEmptySelectionsLeavePlaybackAlone() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.autoLoadMore = false
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            val requests = mutableListOf<String>()
+            val resolution = CompletableDeferred<Unit>()
+            val resolver =
+                object : StreamResolver by fileResolver {
+                    override suspend fun resolve(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ): PlaybackResource {
+                        requests += videoId
+                        check(videoId != "unavailable")
+                        resolution.await()
+                        return fileResolver.resolve(videoId, hints, audioQuality, sourceSong)
+                    }
+                }
+            val controller = IosPlaybackController(player, resolver, database, backgroundScope)
+            try {
+                val unavailable = song("unavailable").copy(isUnavailable = true)
+                val songs = listOf(unavailable, song("first"), song("second"))
+                controller.playQueue(songs, 0, "Album")
+                runCurrent()
+                assertEquals(listOf("first"), requests)
+                assertEquals(songs[1], controller.state.value.currentSong)
+                assertEquals(songs.drop(1), controller.state.value.queue)
+                assertEquals(0, controller.state.value.currentQueueIndex)
+                val pendingState = controller.state.value
+                controller.playQueue(listOf(unavailable), 0, "Unavailable album")
+                controller.play(unavailable)
+                val unavailableRemote = launch { controller.playQueueFromListenTogether(listOf(unavailable), 0, "Unavailable room") }
+                runCurrent()
+                assertTrue(unavailableRemote.isCompleted)
+                assertEquals(pendingState, controller.state.value)
+                resolution.complete(Unit)
+                runCurrent()
+                assertEquals(songs[1], player.currentSong.value)
+                assertNull(controller.state.value.error)
+                Settings.shared.keepPausedOnSongChange = true
+                player.pause()
+                val repeated = song("first").copy()
+                val duplicates = songs + repeated
+                controller.play(repeated, duplicates)
+                runCurrent()
+                assertEquals(2, player.currentMediaItemIndex.value)
+                assertEquals(duplicates.drop(1), player.songQueue.value)
+                assertFalse(player.isPlaying.value)
+                val sameOccurrences = songs + songs[1]
+                controller.playQueue(sameOccurrences, sameOccurrences.lastIndex, "Repeated album")
+                runCurrent()
+                assertEquals(2, player.currentMediaItemIndex.value)
+                assertFalse(player.isPlaying.value)
+                Settings.shared.persistentShuffleAcrossQueues = true
+                player.toggleShuffle()
+                controller.play(unavailable, songs)
+                runCurrent()
+                assertTrue(player.isShuffleEnabled)
+                assertEquals(songs[1], player.currentSong.value)
+                assertEquals(player.currentSong.value, player.songQueue.value[player.currentMediaItemIndex.value])
+                assertFalse(player.isPlaying.value)
+                assertFalse("unavailable" in requests)
+            } finally {
+                resolution.complete(Unit)
+                backgroundScope.cancel()
+                player.release()
+                database.close()
+            }
+        }
+
+    @Test
+    fun audioSessionActivationWaitsForPlaybackAndResumesAfterInterruption() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            var activations = 0
+            val player = MusicPlayer(activateAudioSession = { activations++ }, outputVolume = { 1f })
+            try {
+                assertEquals(0, activations)
+                val first = song("first")
+                val resource =
+                    fileResolver
+                        .resolve(
+                            first.id,
+                            ContentHints(),
+                            AudioQuality.MP4,
+                            first,
+                        ).copy(mimeType = "application/vnd.apple.mpegurl")
+                player.play(first, resource, startPlaying = false)
+                runCurrent()
+                assertEquals(0, activations)
+                player.resume()
+                assertEquals(1, activations)
+                postAudioInterruption(AVAudioSessionInterruptionTypeBegan)
+                assertFalse(player.isPlaying.value)
+                postAudioInterruption(AVAudioSessionInterruptionTypeEnded)
+                assertEquals(2, activations)
+                assertTrue(player.isPlaying.value)
+                player.pause()
+                player.play(first, resource)
+                assertEquals(3, activations)
+            } finally {
+                player.release()
+            }
+        }
 
     @Test
     fun tempoAndPitchPersistIndependentlyAndVarispeedLinksUpdates() =
