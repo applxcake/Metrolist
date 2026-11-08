@@ -58,6 +58,9 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -254,6 +257,7 @@ fun CompactSearchBar(
                 if (query.isEmpty()) {
                     Text(
                         text = placeholder,
+                        modifier = Modifier.clearAndSetSemantics {},
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         maxLines = 1,
@@ -271,6 +275,7 @@ fun CompactSearchBar(
                     modifier =
                         Modifier
                             .fillMaxWidth()
+                            .semantics { contentDescription = placeholder }
                             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     onKeyboardAction = {
