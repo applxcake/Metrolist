@@ -430,7 +430,7 @@
     <string name="lyrics_auto_scroll">Automatycznie przewijaj teksty</string>
     <string name="lyrics_auto_scroll_desc">Automatycznie przewijaj zsynchronizowane teksty wraz z odtwarzaniem</string>
     <string name="lyrics_show_on_player">Aktualna linia tekstu</string>
-    <string name="lyrics_show_on_player_desc">Wyświetla aktualną linię tekstu pod okładką albumu</string>
+    <string name="lyrics_show_on_player_desc">Wyświetla aktualną linię tekstu pod okładką utworu</string>
     <string name="lyrics_display">Wyświetlanie</string>
     <string name="privacy_settings_title">Prywatność</string>
     <string name="sentry_reporting">Raporty awarii i wydajności</string>
@@ -2414,9 +2414,9 @@
     <string name="metroeq_preset_rock">Rock</string>
     <string name="metroeq_save_as">Zapisz jako</string>
     <string name="metroeq_preset_bass">Podbicie basu</string>
-    <string name="metroeq_presets">Ustawienia wstępne</string>
+    <string name="metroeq_presets">Profile</string>
     <string name="download_error_incomplete">YouTube nie udostępnił pełnego pliku audio. Spróbuj ponownie później lub użyj innej sieci.</string>
-    <string name="chip_content_description">%1$s, chip</string>
+    <string name="chip_content_description">%1$s, znacznik</string>
     <string name="global_lyrics_offset_description">Stosuje się do wszystkich utworów i nakłada się na indywidualne dostosowania każdego utworu. Dodatnie wartości wyświetlają tekst wcześniej, ujemne zaś później.</string>
     <string name="back_again_to_exit">Naciśnij ponownie przycisk wstecz, aby wyjść</string>
     <string name="system_equalizer_unavailable">Korektor systemowy jest niedostępny. Uruchom odtwarzanie lokalne i upewnij się, że aplikacja korektora jest zainstalowana.</string>
@@ -2432,4 +2432,46 @@
     <string name="queue_select_hint">Zaznaczanie wielu: naciśnij OK, aby zaznaczyć utwory. Naciśnij Prawo lub przytrzymaj OK, aby otworzyć działania.</string>
     <string name="device_connect_direct_title">Połącz za pomocą adresu IP</string>
     <string name="device_connect_direct_address">Adres IP i port</string>
+    <string name="player_type_expressive">Ekspresyjny</string>
+    <string name="player_canvas_desc">Odtwarzaj zapętlone animowane tło (wideo Canvas) ze Spotify i YouTube w tle rozwiniętego odtwarzacza, jeśli są dostępne. Zużywa więcej pamięci i danych mobilnych.</string>
+    <string name="lyrics_translation_empty_response">Model nie zwrócił żadnego tłumaczenia. Wypróbuj inny model.</string>
+    <string name="lyrics_translation_invalid_response">Model zwrócił nieprawidłowe tłumaczenie. Wypróbuj inny model lub zresetuj prompt.</string>
+    <string name="lyrics_translation_incomplete_response">Model przerwał pracę przed ukończeniem tłumaczenia. Wypróbuj inny model.</string>
+    <string name="lyrics_translation_timeout">Przekroczono limit czasu tłumaczenia. Spróbuj ponownie lub wybierz inny model.</string>
+    <string name="legacy_shuffle">Klasyczne losowanie (Legacy)</string>
+    <string name="legacy_shuffle_desc">Losuje wszystkie utwory (w tym już odtworzone), ustawiając bieżący utwór na początku. Wyłącz, aby używać nowego algorytmu, który zachowuje odtworzone utwory na swoich miejscach i losuje tylko nadchodzące.</string>
+    <string name="lyrics_color_follow_theme">Zgodnie z motywem</string>
+    <plurals name="n_hidden_song">
+        <item quantity="one">%1$d ukryty</item>
+        <item quantity="few">%1$d ukryte</item>
+        <item quantity="many">%1$d ukrytych</item>
+        <item quantity="other">%1$d ukrytych</item>
+    </plurals>
+    <plurals name="import_review_playlists">
+        <item quantity="one">Przejrzyj playlistę: %1$s</item>
+        <item quantity="few">Przejrzyj playlisty: %1$s</item>
+        <item quantity="many">Przejrzyj playlisty: %1$s</item>
+        <item quantity="other">Przejrzyj playlisty: %1$s</item>
+    </plurals>
+    <plurals name="import_playlists">
+        <item quantity="one">Zaimportuj playlistę</item>
+        <item quantity="few">Zaimportuj playlisty</item>
+        <item quantity="many">Zaimportuj playlisty</item>
+        <item quantity="other">Zaimportuj playlisty</item>
+    </plurals>
+    <plurals name="import_playlists_notice">
+        <item quantity="one">Importowanie %1$s z jednej playlisty. Import będzie działać w tle, a po jego zakończeniu otrzymasz powiadomienie.</item>
+        <item quantity="few">Importowanie %1$s z %2$d playlist. Import będzie działać w tle, a po jego zakończeniu otrzymasz powiadomienie.</item>
+        <item quantity="many">Importowanie %1$s z %2$d playlist. Import będzie działać w tle, a po jego zakończeniu otrzymasz powiadomienie.</item>
+        <item quantity="other">Importowanie %1$s z %2$d playlist. Import będzie działać w tle, a po jego zakończeniu otrzymasz powiadomienie.</item>
+    </plurals>
+    <string name="playback_event_log_raw_description">Ciągła diagnostyka odtwarzania. Skopiuj lub wyeksportuj ten surowy dziennik, jeśli odtwarzanie zostanie przerwane.</string>
+    <string name="playback_event_log_raw_empty">Nie zarejestrowano jeszcze żadnych zdarzeń odtwarzania. Odtwórz utwór, aby zebrać dane diagnostyczne.</string>
+    <string name="yeah">Yeah!</string>
+    <string name="audio_boost">Przedwzmacniacz</string>
+    <string name="global_lyrics_offset">Globalne przesunięcie tekstu</string>
+    <string name="tempo_pitch_presets">Zapisane profile</string>
+    <string name="tempo_pitch_save_preset">Zapisz profil</string>
+    <string name="tempo_pitch_preset_name">Nazwa profilu</string>
+    <string name="tempo_pitch_delete_preset">Usunąć profil „%1$s”?</string>
 </resources>
