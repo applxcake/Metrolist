@@ -35,7 +35,7 @@ fun PodcastMenu(
             onDownload = download.invoke,
             onRemoveFromLibrary = onRemoveFromLibrary,
         )
-    MediaMenuBottomSheet(model = model, onDismissRequest = { if (!download.isConfirming()) onDismiss() }) {
+    MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !download.isConfirming() }) {
         MediaMenuSheetContent(model)
     }
     download.confirmationDialog(onDismiss)

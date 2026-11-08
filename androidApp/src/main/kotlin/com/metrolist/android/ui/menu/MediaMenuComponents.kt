@@ -28,18 +28,21 @@ internal fun MediaMenuBottomSheet(
     onDismissRequest: () -> Unit,
     scrollContent: Boolean = true,
     model: MediaMenuModel? = null,
-    sheetState: ModalSheetState = rememberBottomSheetState(SheetValue.Hidden),
+    canDismiss: () -> Boolean = { true },
+    sheetState: ModalSheetState =
+        rememberBottomSheetState(SheetValue.Hidden, confirmValueChange = { it != SheetValue.Hidden || canDismiss() }),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val dismiss = { if (canDismiss()) onDismissRequest() }
     val anchor = LocalContextMenuAnchor.current
     if (anchor.isMouseInput && model != null) {
-        MediaContextMenu(model = model, expanded = true, offset = anchor.offset, onDismiss = onDismissRequest)
+        MediaContextMenu(model = model, expanded = true, offset = anchor.offset, onDismiss = dismiss)
         return
     }
     val bottomPadding = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
 
     AdaptiveModalBottomSheet(
-        onDismissRequest = onDismissRequest,
+        onDismissRequest = dismiss,
         sheetState = sheetState,
         shape = ComponentShapes.BottomSheetShape,
     ) {

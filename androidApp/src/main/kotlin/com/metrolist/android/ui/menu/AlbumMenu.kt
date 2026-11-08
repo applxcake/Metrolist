@@ -96,7 +96,7 @@ fun AlbumMenu(
             onExport = onExport,
             onGoToArtist = onGoToArtist,
         )
-    MediaMenuBottomSheet(model = model, onDismissRequest = { if (!loadingPlaylistSongs && !download.isConfirming()) onDismiss() }) {
+    MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !loadingPlaylistSongs && !download.isConfirming() }) {
         MediaMenuSheetContent(model)
     }
     download.confirmationDialog(onDismiss)
