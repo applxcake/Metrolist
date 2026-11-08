@@ -125,7 +125,6 @@ import platform.Foundation.NSLocale
 import platform.Foundation.NSLocaleCountryCode
 import platform.Foundation.NSLocaleIdentifier
 import platform.Foundation.NSNotificationCenter
-import platform.Foundation.NSObjectProtocol
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSTemporaryDirectory
@@ -139,6 +138,7 @@ import platform.Foundation.localeIdentifier
 import platform.Foundation.preferredLanguages
 import platform.UIKit.UIApplicationDidReceiveMemoryWarningNotification
 import platform.UIKit.UIViewController
+import platform.darwin.NSObjectProtocol
 import kotlin.coroutines.resume
 import kotlin.time.Clock
 import kotlin.time.TimeSource
