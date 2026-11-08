@@ -3084,12 +3084,27 @@ object PlayerState {
                 }
 
                 if (decision.action == PlaybackQueueAction.PLAY_NEXT && decision.song != null) {
-                    val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(decision.song) }
-                    if (resource != null && isCurrentPlaybackTransition(generation)) {
-                        queue.getNext()
-                        playQueueTrack(decision.song, resource, generation, startPlaying)
+                    val next =
+                        resolveNextQueueOccurrence(queue, { isCurrentPlaybackTransition(generation) }) { target ->
+                            withContext(Dispatchers.IO) { fetchPlaybackResource(target) }
+                        }
+                    if (next != null) {
+                        playQueueTrack(next.first, next.second, generation, startPlaying)
+                        return@launch
                     }
-                } else if (decision.action == PlaybackQueueAction.RESTART_QUEUE) {
+                    if (!isCurrentPlaybackTransition(generation) || queue.peekNext() != null) return@launch
+                    decision =
+                        decidePlaybackQueueTransition(
+                            repeatMode,
+                            fromEOF,
+                            track,
+                            queue.items.value,
+                            queue.currentIndex.value,
+                            repeatCurrentAttempted = true,
+                            autoLoadMore = Settings.shared.autoLoadMore,
+                        )
+                }
+                if (decision.action == PlaybackQueueAction.RESTART_QUEUE) {
                     val first = queue.skipTo(0)
                     queueChanged()
                     if (first != null) {
