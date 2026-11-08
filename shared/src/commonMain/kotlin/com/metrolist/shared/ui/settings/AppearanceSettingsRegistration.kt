@@ -863,6 +863,50 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     ) { settings.miniPlayerBackgroundStyle = it }
                 }
             }
+            if (settings.miniPlayerType == MiniPlayerType.EXPRESSIVE) {
+                group("expressiveControls", stringResource(Res.string.menu_controls)) {
+                    switch(
+                        id = "showExpressiveMiniPlayerProgress",
+                        title = stringResource(Res.string.mini_player_progress_overlay),
+                        checked = settings.showExpressiveMiniPlayerProgress,
+                    ) { settings.showExpressiveMiniPlayerProgress = it }
+                    switch(
+                        id = "expressiveMiniPlayerArtworkPlayback",
+                        title = stringResource(Res.string.mini_player_artwork_playback),
+                        checked = settings.expressiveMiniPlayerArtworkPlayback,
+                    ) { settings.expressiveMiniPlayerArtworkPlayback = it }
+                    switch(
+                        id = "showExpressiveMiniPlayerPreviousButton",
+                        title = stringResource(Res.string.previous),
+                        checked = settings.showExpressiveMiniPlayerPreviousButton,
+                    ) { settings.showExpressiveMiniPlayerPreviousButton = it }
+                    switch(
+                        id = "showExpressiveMiniPlayerPlayPauseButton",
+                        title = stringResource(Res.string.mini_player_play_pause_button),
+                        checked = settings.showExpressiveMiniPlayerPlayPauseButton,
+                    ) { settings.showExpressiveMiniPlayerPlayPauseButton = it }
+                    switch(
+                        id = "showExpressiveMiniPlayerNextButton",
+                        title = stringResource(Res.string.next),
+                        checked = settings.showExpressiveMiniPlayerNextButton,
+                    ) { settings.showExpressiveMiniPlayerNextButton = it }
+                    switch(
+                        id = "showExpressiveMiniPlayerPlaylistButton",
+                        title = stringResource(Res.string.add_to_playlist),
+                        checked = settings.showExpressiveMiniPlayerPlaylistButton,
+                    ) { settings.showExpressiveMiniPlayerPlaylistButton = it }
+                    switch(
+                        id = "showExpressiveMiniPlayerSubscribeButton",
+                        title = stringResource(Res.string.subscribe),
+                        checked = settings.showExpressiveMiniPlayerSubscribeButton,
+                    ) { settings.showExpressiveMiniPlayerSubscribeButton = it }
+                    switch(
+                        id = "showExpressiveMiniPlayerLikeButton",
+                        title = stringResource(Res.string.action_like),
+                        checked = settings.showExpressiveMiniPlayerLikeButton,
+                    ) { settings.showExpressiveMiniPlayerLikeButton = it }
+                }
+            }
             if (settings.miniPlayerType == MiniPlayerType.MODERN) {
                 group("controls", stringResource(Res.string.menu_controls)) {
                     switch(
