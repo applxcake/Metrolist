@@ -48,6 +48,7 @@ internal class SilenceSkippingSupport(
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val detector = SilenceDetectorAudioProcessor()
     private val audioPositionDiagnostics = AudioPositionDiagnostics()
+    val playoutTracker = AudioPlayoutTracker()
     val positionDiagnostics: Map<String, String> get() = audioPositionDiagnostics.details
 
     @Volatile private var equalizer: EqualizerAudioProcessor? = null
@@ -69,18 +70,20 @@ internal class SilenceSkippingSupport(
                 return pitchSafeAudioSink(
                     context,
                     enableAudioOutputPlaybackParams,
-                    musicAudioProcessorChain(equalizer, *extraProcessors, detector),
+                    playoutTracker.wrap(musicAudioProcessorChain(equalizer, *extraProcessors, detector)),
                     outputProvider = {
-                        audioPositionDiagnostics.wrap(
-                            AudioTrackAudioOutputProvider.Builder(context).build(),
-                            onOutputSignal = onOutputSignal,
-                            onOutputEvent =
-                                onAudioOutputEvent?.let { callback ->
-                                    { event, details ->
-                                        audioOutputDetails = details
-                                        if (event != "sample") callback(event, details)
-                                    }
-                                },
+                        playoutTracker.wrap(
+                            audioPositionDiagnostics.wrap(
+                                AudioTrackAudioOutputProvider.Builder(context).build(),
+                                onOutputSignal = onOutputSignal,
+                                onOutputEvent =
+                                    onAudioOutputEvent?.let { callback ->
+                                        { event, details ->
+                                            audioOutputDetails = details
+                                            if (event != "sample") callback(event, details)
+                                        }
+                                    },
+                            ),
                         )
                     },
                 )
