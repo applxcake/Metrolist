@@ -2,6 +2,7 @@ package com.metrolist.android.recognition
 
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -112,6 +113,11 @@ class RecognitionWidgetService : Service() {
     }
 
     companion object {
+        fun stop(context: Context) {
+            context.startService(Intent(context, RecognitionWidgetService::class.java).setAction(ACTION_STOP))
+            MusicRecognitionService.reset()
+        }
+
         const val ACTION_STOP = "com.metrolist.music.recognizer.STOP"
         const val ACTION_START = "com.metrolist.music.recognizer.START"
         const val ACTION_TOGGLE = "com.metrolist.music.widget.recognizer.TOGGLE"
