@@ -2,6 +2,7 @@ package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -59,3 +60,5 @@ fun shouldLoadPlaylistPage(
     lastVisibleSongIndex: Int,
     loadedSongCount: Int,
 ): Boolean = loadedSongCount > 0 && lastVisibleSongIndex >= (loadedSongCount - minOf(25, loadedSongCount / 4)).coerceAtLeast(1) - 1
+
+fun AlbumPage.playlistPageForPlayback(selectedOnly: Boolean): PlaylistPage? = playlistPage.takeUnless { selectedOnly }

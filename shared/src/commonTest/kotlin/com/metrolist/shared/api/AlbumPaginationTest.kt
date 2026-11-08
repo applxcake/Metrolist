@@ -3,6 +3,7 @@ package com.metrolist.shared.api
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.models.response.BrowseResponse
 import com.metrolist.shared.model.canSwitchToAudioTrack
+import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -36,6 +37,40 @@ class AlbumPaginationTest {
     fun tearDown() {
         Settings.replaceSharedForTest(null)
     }
+
+    @Test
+    fun selectionPlaybackDoesNotCarryTheAlbumsPendingPage() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        val response =
+                            when (requests++) {
+                                0 -> initial
+                                1 -> playlist
+                                else -> continuation
+                            }
+                        respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client))
+                val album = assertNotNull(repository.getAlbum("MPREb_test", loadAllPages = false))
+                val selected = listOf(album.songs.first())
+                val queue = MusicQueue()
+                queue.setQueue(selected, 0)
+                val selectedCursor = album.playlistPageForPlayback(selectedOnly = true)
+                selectedCursor?.let { queue.appendPage(repository.continuePlaylistPage(it).songs.drop(selected.size)) }
+                assertEquals(selected, queue.items.value)
+                assertEquals(2, requests)
+                val complete = repository.continuePlaylistPage(assertNotNull(album.playlistPageForPlayback(selectedOnly = false)))
+                assertEquals(2, complete.songs.size)
+                assertEquals(3, requests)
+            } finally {
+                client.close()
+            }
+        }
 
     @Test
     fun albumUsesCanonicalTrackIdsAndDefersPlaylistContinuation() =
