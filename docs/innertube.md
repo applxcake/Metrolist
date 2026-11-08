@@ -188,6 +188,8 @@ The desktop attempt list in the network-change report is not a desktop VISIONOS 
 
 Cooldown checks do not sleep or schedule retries. The next request after expiry can extract immediately; a successful resolution resets the backoff. Account/locale and network changes use fresh cooldown state. Downloaded audio and valid cached URLs remain usable. Ordinary resolves join an ongoing refresh with the same video, hints, quality and session; refreshes never join older normal work. When healthy clients cannot play a track, the last-resort extraction admits only the cooling manifests, preserving their transport and token variants without replaying healthy clients.
 
+When a reported playback failure or network change invalidates an extraction, active callers retry with the current network and excluded profiles. A late failure from a released preload cannot silently cancel foreground resolution after a skip. User cancellation still releases its waiter and cancels extraction when no callers remain.
+
 The app's Ktor hook runs only inside resolver-owned extraction, before InnerTubeX discards HTTP error headers. A private cancellation signal unwinds the dependency's client loop and is converted to the existing localized network-error category at the resolver boundary; caller cancellation still propagates normally. Browse and other HTTP requests outside extraction are unaffected.
 
 ## PO tokens and attestation

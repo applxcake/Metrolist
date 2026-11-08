@@ -37,6 +37,7 @@ import io.ktor.client.request.header
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,6 +45,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -69,11 +72,13 @@ class DefaultStreamResolver(
     private val localAudioSource: LocalAudioSource? = null,
     private val elapsedMs: () -> Long = ::playbackElapsedMs,
     private val liveHttpClientFactory: () -> HttpClient = ::createHttpClient,
+    resolveDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : StreamResolver {
-    private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val resolverScope = CoroutineScope(SupervisorJob() + resolveDispatcher)
 
     companion object {
         private const val TAG = "StreamResolver"
+        private const val MAX_INVALIDATION_RETRIES = 3
         private const val FAILED_PROFILE_TTL_MS = 120_000L
         private const val FALLBACK_RESOURCE_TTL_MS = 120_000L
         private const val CACHE_EXPIRY_SAFETY_WINDOW_MS = 10_000L
@@ -111,6 +116,10 @@ class DefaultStreamResolver(
         val networkGeneration: Long,
         var waiters: Int = 1,
     )
+
+    private class ResolutionInvalidatedException(
+        message: String,
+    ) : CancellationException(message)
 
     private val stateMutex = Mutex()
     private val failedProfiles = mutableMapOf<FailureKey, MutableMap<String, Long>>()
@@ -172,7 +181,7 @@ class DefaultStreamResolver(
             resourceCache.clear()
             videoGenerations.clear()
             (normalFlights.values + refreshFlights.values).forEach {
-                it.deferred.cancel(CancellationException("Playback network scope changed"))
+                it.deferred.cancel(ResolutionInvalidatedException("Playback network scope changed"))
             }
             normalFlights.clear()
             refreshFlights.clear()
@@ -245,7 +254,7 @@ class DefaultStreamResolver(
         stateMutex.withLock {
             resourceCache.keys.removeAll { it.videoId == videoId }
             (normalFlights.filterKeys { it.videoId == videoId }.values + refreshFlights.filterKeys { it.videoId == videoId }.values)
-                .forEach { it.deferred.cancel(CancellationException("Playback resolution invalidated")) }
+                .forEach { it.deferred.cancel(ResolutionInvalidatedException("Playback resolution invalidated")) }
             normalFlights.keys.removeAll { it.videoId == videoId }
             refreshFlights.keys.removeAll { it.videoId == videoId }
             videoGenerations[videoId] = (videoGenerations[videoId] ?: 0L) + 1L
@@ -322,6 +331,29 @@ class DefaultStreamResolver(
         refresh: Boolean,
         preferLocal: Boolean = true,
         excludedProfiles: Set<String> = emptySet(),
+    ): PlaybackResource {
+        var invalidations = 0
+        while (true) {
+            try {
+                return resolveAttempt(videoId, requestedHints, audioQuality, sourceSong, refresh, preferLocal, excludedProfiles)
+            } catch (error: ResolutionInvalidatedException) {
+                // A late preload failure must not abandon the foreground request for the same song.
+                currentCoroutineContext().ensureActive()
+                stateMutex.withLock { if (closed) throw error }
+                // Bounded so a flapping network or a self-invalidating failure cannot spin forever.
+                if (++invalidations >= MAX_INVALIDATION_RETRIES) throw error
+            }
+        }
+    }
+
+    private suspend fun resolveAttempt(
+        videoId: String,
+        requestedHints: ContentHints,
+        audioQuality: AudioQuality,
+        sourceSong: SongItem?,
+        refresh: Boolean,
+        preferLocal: Boolean,
+        excludedProfiles: Set<String>,
     ): PlaybackResource {
         val uploaded = requestedHints.isUploaded == true || sourceSong?.isUploaded == true || isUploadedType(sourceSong?.musicVideoType)
         val hints = if (uploaded) requestedHints.copy(isUploaded = true, wantVideo = false) else requestedHints
