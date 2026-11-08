@@ -117,6 +117,8 @@ Tapping an artist shelf song or a song on its expanded browse page queues the lo
 
 Search-history clearing binds all reads and feedback batches to the originating session. An account change cancels the operation before another batch can use the newly selected account.
 
+Search keeps displayed suggestions while a replacement query waits for the debounce and network response, including after a failed request. Queries shorter than two characters show the search landing page. Submitting or resetting search clears suggestions, and cancelled requests cannot publish results for an old query. Verify continued typing, deletion to one character, clearing, submission and Back on Android, desktop and iOS.
+
 Search preserves local fallback results while marking failed online requests, and failed continuations retain their cursor for an explicit retry. Music-video counterpart searches disable offline fallback and treat online failures as retryable errors; only successful searches can cache a missing counterpart. Library refresh publishes items before optional playlist count enrichment; count lookups are cached per session and source count for five minutes. After the music library finishes its bounded fan-out, podcast subscriptions and saved episodes load concurrently. Either can fail independently; reconciliation still requires all three collections to succeed, and account changes cancel the reads.
 
 Search summary parsing maps singular API item categories to plural section identifiers, including `Episode` to `Episodes`. Shared search UI resolves these identifiers through localized resources on Android, desktop and iOS.

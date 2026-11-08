@@ -23,13 +23,17 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -213,11 +217,30 @@ class SearchViewModelTest {
         }
 
     @Test
-    fun editingQueryClearsSuggestionsDuringDebounce() =
+    fun editingQueryRetainsSuggestionsUntilReplacementArrives() =
         runTest {
+            val replacementStarted = CompletableDeferred<Unit>()
+            val releaseReplacement = CompletableDeferred<Unit>()
             val client =
                 HttpClient(
-                    mockEngine { respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json")) },
+                    mockEngine { request ->
+                        val query =
+                            Json
+                                .parseToJsonElement((request.body as TextContent).text)
+                                .jsonObject["input"]!!
+                                .jsonPrimitive.content
+                        if (query == "second") {
+                            replacementStarted.complete(Unit)
+                            releaseReplacement.await()
+                        }
+                        if (query == "offline") error("offline")
+                        respond(
+                            """{"contents":[{"searchSuggestionsSectionRenderer":{"contents":[
+                                {"searchSuggestionRenderer":{"suggestion":{"runs":[{"text":"$query result"}]}}}
+                            ]}}]}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
                 ) {
                     install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
                 }
@@ -225,14 +248,39 @@ class SearchViewModelTest {
                 val viewModel = SearchViewModel(backgroundScope, YouTubeRepository(InnerTube(client, retryDelay = {})))
                 viewModel.onQueryChange("first")
                 advanceTimeBy(300)
-                viewModel.uiState.first { it.searchSuggestions != null }
+                val first = viewModel.uiState.first { it.searchSuggestions != null }.searchSuggestions
+                assertEquals(listOf("first result"), first?.queries)
+                val states = mutableListOf<SearchViewModel.SearchUiState>()
+                val collector =
+                    backgroundScope.launch(
+                        UnconfinedTestDispatcher(testScheduler),
+                    ) { viewModel.uiState.collect { states += it } }
                 viewModel.onQueryChange("second")
-                assertNull(viewModel.uiState.value.searchSuggestions)
+                assertEquals(first, viewModel.uiState.value.searchSuggestions)
                 advanceTimeBy(299)
-                assertNull(viewModel.uiState.value.searchSuggestions)
+                assertEquals(first, viewModel.uiState.value.searchSuggestions)
                 advanceTimeBy(1)
-                viewModel.uiState.first { it.searchSuggestions != null }
+                replacementStarted.await()
+                assertEquals(first, viewModel.uiState.value.searchSuggestions)
+                releaseReplacement.complete(Unit)
+                val second = viewModel.uiState.first { it.searchSuggestions?.queries == listOf("second result") }.searchSuggestions
+                viewModel.onQueryChange("offline")
+                advanceTimeBy(301)
+                runCurrent()
+                assertEquals(second, viewModel.uiState.value.searchSuggestions)
+                collector.cancel()
+                assertTrue(states.isNotEmpty())
+                assertTrue(
+                    states.all {
+                        searchPresentation(it.query, it.isQuerySubmitted, it.searchSuggestions != null) == SearchPresentation.SUGGESTIONS
+                    },
+                )
+
+                viewModel.onQueryChange("s")
+                assertNull(viewModel.uiState.value.searchSuggestions)
+                assertEquals(SearchPresentation.IDLE, searchPresentation("s", false, false))
             } finally {
+                releaseReplacement.complete(Unit)
                 client.close()
             }
         }

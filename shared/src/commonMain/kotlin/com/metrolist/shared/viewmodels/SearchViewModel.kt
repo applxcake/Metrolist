@@ -107,20 +107,18 @@ class SearchViewModel(
             suggestionsJob =
                 scope.launch {
                     delay(300L.milliseconds)
-                    val result = repository.getSearchSuggestions(newQuery)
+                    val result = repository.getSearchSuggestions(newQuery) ?: return@launch
                     if (isCurrentSearchRequest(_uiState.value, newQuery, submitted = false)) {
                         _uiState.update { state ->
                             state.copy(
                                 searchSuggestions =
-                                    result?.copy(
+                                    result.copy(
                                         recommendedItems = BlockedContent.filterItems(result.recommendedItems),
                                     ),
                             )
                         }
                     }
                 }
-        } else {
-            _uiState.update { it.copy(searchSuggestions = null) }
         }
     }
 
@@ -659,7 +657,7 @@ fun queryChangeState(
         query = query,
         isQuerySubmitted = false,
         isSearching = false,
-        searchSuggestions = null,
+        searchSuggestions = state.searchSuggestions.takeIf { query.length >= 2 },
         searchFailed = false,
         loadMoreFailed = false,
     )
