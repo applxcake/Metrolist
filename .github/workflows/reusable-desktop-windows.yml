@@ -23,6 +23,11 @@ on:
         required: false
         default: false
         type: boolean
+      upload-pixeldrain:
+        description: Upload the portable ZIP to Pixeldrain and link it in the summary
+        required: false
+        default: false
+        type: boolean
       upload-sentry:
         description: Require Sentry credentials and upload desktop source context
         required: false
@@ -32,6 +37,8 @@ on:
       GRADLE_ENCRYPTION_KEY:
         required: false
       SENTRY_AUTH_TOKEN:
+        required: false
+      PIXELDRAIN_API_KEY:
         required: false
       LASTFM_API_KEY:
         required: true
@@ -163,6 +170,23 @@ jobs:
           path: dist/Metrolist-Desktop-Windows.zip
           if-no-files-found: error
           retention-days: 4
+
+      - name: Upload Windows ZIP to Pixeldrain
+        id: pixeldrain-zip
+        if: inputs.upload-pixeldrain
+        uses: ./.github/actions/upload-pixeldrain
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        with:
+          file-path: dist/Metrolist-Desktop-Windows.zip
+          upload-filename: metrolist-desktop-windows-x64-${{ github.sha }}.zip
+
+      - name: Link Pixeldrain upload in summary
+        if: inputs.upload-pixeldrain
+        shell: bash
+        env:
+          ZIP_URL: ${{ steps.pixeldrain-zip.outputs.pixeldrain_url }}
+        run: echo "Windows ZIP on Pixeldrain - $ZIP_URL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Windows staging asset
         if: inputs.staging-release-tag != ''

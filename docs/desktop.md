@@ -213,6 +213,8 @@ gh workflow run build-desktop.yml --repo metrolistgroup/metrolist-kmp --ref <ref
 
 To compare the Intel fallback, add `-f macos-x64-use-intel-runner=true`. The repository variable `MACOS_X64_USE_INTEL_RUNNER=true` also selects Intel. Compare cold and warm job/build-step timings, download both DMGs, check the Finder background, icon positions and volume/file icons, then verify launch, playback and login on an Intel Mac. A hosted build and hardware checks remain required; Linux cannot validate Rosetta or DMG packaging.
 
+To build the Windows portable ZIP instead of the DMGs, add `-f windows-pixeldrain=true`. The run uploads `metrolist-desktop-windows-x64-<sha>.zip` to Pixeldrain with `PIXELDRAIN_API_KEY`, links it in the job summary and skips the macOS packages.
+
 ### macOS first launch
 
 Open the downloaded DMG and copy Metrolist to Applications. Try opening the app once. If macOS blocks it because the developer cannot be verified, and you trust the downloaded release, open System Settings → Privacy & Security, scroll to Security, click Open Anyway for Metrolist, then confirm Open. This creates an exception for this app without disabling Gatekeeper. See [Apple's instructions for unsigned apps](https://support.apple.com/en-us/102445).
