@@ -399,6 +399,7 @@ internal class AutomotiveMediaLibrary(
     private data class CachedSearch(
         val songs: List<SongItem>,
         val cachedAtMs: Long,
+        val remoteSucceeded: Boolean,
     )
 
     private val searchResults = ConcurrentHashMap<String, CachedSearch>()
@@ -787,11 +788,12 @@ internal class AutomotiveMediaLibrary(
         invalidateChangedLikeQueues()
         val key = query.trim().lowercase()
         if (key.isBlank()) return emptyList()
+        val connected = isNetworkConnected()
         searchResults[key]
-            ?.takeIf { nowMs() - it.cachedAtMs < SEARCH_CACHE_TTL_MS }
+            ?.takeIf { nowMs() - it.cachedAtMs < SEARCH_CACHE_TTL_MS && (!connected || it.remoteSucceeded) }
             ?.let { return filterSongs(it.songs) }
 
-        val songs =
+        val (songs, remoteSucceeded) =
             coroutineScope {
                 val local =
                     async {
@@ -803,19 +805,21 @@ internal class AutomotiveMediaLibrary(
                     }
                 val remote =
                     async {
-                        if (!isNetworkConnected()) return@async emptyList()
-                        repository
-                            .searchFiltered(query.trim(), SearchFilter.SONG)
-                            .items
-                            .filterIsInstance<SongItem>()
+                        if (!connected) return@async null
+                        repository.searchFiltered(query.trim(), SearchFilter.SONG)
                     }
-                filterSongs(local.await() + remote.await()).distinctBy { it.id }.take(SEARCH_LIMIT)
+                val page = remote.await()
+                val combined =
+                    filterSongs(
+                        local.await() + page?.items.orEmpty().filterIsInstance<SongItem>(),
+                    ).distinctBy { it.id }.take(SEARCH_LIMIT)
+                combined to (page?.onlineSearchFailed == false)
             }
         songs.forEach { song(it) }
         if (searchResults.size >= MAX_CACHED_SEARCHES) {
             searchResults.keys.firstOrNull()?.let(searchResults::remove)
         }
-        searchResults[key] = CachedSearch(songs, nowMs())
+        searchResults[key] = CachedSearch(songs, nowMs(), remoteSucceeded)
         return songs
     }
 

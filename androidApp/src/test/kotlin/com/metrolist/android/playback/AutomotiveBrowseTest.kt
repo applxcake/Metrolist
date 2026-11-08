@@ -1472,6 +1472,37 @@ class AutomotiveBrowseTest {
             assertTrue(library.search("Song", 0, 20).isEmpty())
         }
 
+    @Test
+    fun searchRevalidatesOfflineAndFailedSnapshotsButKeepsSuccessfulEmptyResults() =
+        runBlocking {
+            var connected = false
+            var fail = true
+            var requests = 0
+            client.close()
+            client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        if (fail) throw IOException("offline")
+                        respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+            val library = AutomotiveMediaLibrary(context, database, repository, { connected }, { 1_000L })
+            assertTrue(library.searchSongs("missing").isEmpty())
+            assertEquals(0, requests)
+            connected = true
+            assertTrue(library.searchSongs(" MISSING ").isEmpty())
+            assertTrue(requests > 0)
+            val failedRequests = requests
+            fail = false
+            assertTrue(library.searchSongs("missing").isEmpty())
+            assertTrue(requests > failedRequests)
+            val successfulRequests = requests
+            assertTrue(library.search("missing", 0, 20).isEmpty())
+            assertEquals(successfulRequests, requests)
+        }
+
     private fun playlistResponse(
         ids: List<String>,
         continuation: String? = null,
