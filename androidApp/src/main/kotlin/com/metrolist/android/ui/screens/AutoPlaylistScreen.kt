@@ -98,6 +98,7 @@ import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.db.entities.withStoredDownloadMetadata
 import com.metrolist.shared.db.refreshUploadedSongs
 import com.metrolist.shared.db.synchronizeUploadedSongs
 import com.metrolist.shared.generated.resources.Res
@@ -461,6 +462,10 @@ fun AutoPlaylistScreen(
 
             "downloaded" -> {
                 database.dao().cachedAudioByKind(KIND_DOWNLOAD).collectLatest { downloadedSongs ->
+                    val storedSongs =
+                        withContext(Dispatchers.IO) {
+                            database.dao().getSongsByIds(downloadedSongs.map { it.songId }).associateBy { it.id }
+                        }
                     collectionEntries = downloadedSongs
                     songs =
                         withContext(Dispatchers.Default) {
@@ -480,7 +485,7 @@ fun AutoPlaylistScreen(
                                                 }
                                             },
                                         album = entry.album?.let { AlbumTiny(id = null, name = it) },
-                                    )
+                                    ).withStoredDownloadMetadata(storedSongs[entry.songId])
                                 },
                             )
                         }
