@@ -2039,8 +2039,8 @@
     <string name="varispeed">Ota vaihteleva nopeus käyttöön</string>
     <string name="varispeed_description">Liitä äänenkorkeus toistonopeuteen, lopputuloksena on kasettityyliset nopeutus- ja hidastustehosteet</string>
     <string name="audio_track_playback_params">Käytä laitteen audioprosessointia</string>
-    <string name="import_error_playlist_tracks_unavailable">Soittolistan kappaleita ei voitu ladata palvelusta %1$s. Vie soittolista ja liitä kappaleluettelo.</string>
-    <string name="import_error_album_tracks_unavailable">Albumin kappaleita ei voitu ladata palvelusta %1$s. Vie albumi ja liitä kappaleluettelo.</string>
+    <string name="import_error_playlist_tracks_unavailable">%1$s-soittolistan kappaleiden tuonti epäonnistui. Vie soittolista ja liitä kappalelista.</string>
+    <string name="import_error_album_tracks_unavailable">Albumin kappaleita ei voitu ladata palvelusta %1$s. Vie albumi ja liitä kappalelista.</string>
     <string name="verified_artists">Vahvistetut artistit</string>
     <string name="onboarding_welcome_privacy_description">Määritä yksityisyysasetuksesi ennen kuuntelua.</string>
     <string name="import_notification_progress_channel_name">Soittolistojen tuonnin edistyminen</string>
