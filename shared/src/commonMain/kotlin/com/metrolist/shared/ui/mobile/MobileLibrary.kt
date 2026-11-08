@@ -324,7 +324,7 @@ internal fun MobileLibrary(
                 onAutoPlaylistClick = { type ->
                     autoPlaylists.firstOrNull { it.type == type }?.let { onAutoPlaylistClick(type, it.title) }
                 },
-                itemContainer = { hiddenItem, ytItem, onClick, content ->
+                itemContainer = { hiddenItem, ytItem, isGridView, onClick, content ->
                     var autoMenuExpanded by remember { mutableStateOf(false) }
                     val onMenuClick: (() -> Unit)? =
                         if (ytItem == null) {
