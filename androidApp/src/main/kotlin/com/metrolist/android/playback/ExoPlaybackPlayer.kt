@@ -297,8 +297,10 @@ internal fun shouldRecoverPlaybackAfterScreenOffFocusLoss(
     isInteractive: Boolean,
     audioMode: Int,
     isCasting: Boolean,
+    isMusicActive: Boolean,
 ): Boolean =
-    !isInteractive &&
+    !isMusicActive &&
+        !isInteractive &&
         audioMode != AudioManager.MODE_IN_CALL &&
         audioMode != AudioManager.MODE_IN_COMMUNICATION &&
         audioMode != AudioManager.MODE_RINGTONE &&
@@ -1288,8 +1290,14 @@ class ExoPlaybackPlayer(
                     return@Runnable
                 }
                 if (interruptedPlayer.playWhenReady) return@Runnable
-                val audioMode = context.getSystemService(AudioManager::class.java).mode
-                if (shouldRecoverPlaybackAfterScreenOffFocusLoss(powerManager.isInteractive, audioMode, isCasting())) {
+                val audioManager = context.getSystemService(AudioManager::class.java)
+                if (shouldRecoverPlaybackAfterScreenOffFocusLoss(
+                        powerManager.isInteractive,
+                        audioManager.mode,
+                        isCasting(),
+                        audioManager.isMusicActive,
+                    )
+                ) {
                     recordPlaybackState("Android screen-off audio focus recovery requested.")
                     interruptedPlayer.play()
                 }

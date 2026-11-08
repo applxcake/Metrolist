@@ -519,12 +519,12 @@ class ExoPlaybackPlayerTest {
 
     @Test
     fun screenOffFocusRecoveryRequiresScreenOffNoCallAndLocalPlayback() {
-        assertTrue(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_NORMAL, false))
-        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(true, AudioManager.MODE_NORMAL, false))
-        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_IN_CALL, false))
-        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_IN_COMMUNICATION, false))
-        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_RINGTONE, false))
-        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_NORMAL, true))
+        assertTrue(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_NORMAL, false, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(true, AudioManager.MODE_NORMAL, false, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_IN_CALL, false, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_IN_COMMUNICATION, false, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_RINGTONE, false, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_NORMAL, true, false))
     }
 
     @Test
@@ -658,6 +658,38 @@ class ExoPlaybackPlayerTest {
         assertFalse(underlyingPlayer().playWhenReady)
         assertFalse(incoming.playWhenReady)
         assertEquals(null, focusRecovery.get(player))
+    }
+
+    @Test
+    fun screenOffFocusRecoveryDoesNotInterruptAnotherMusicApp() = verifyScreenOffFocusRecovery(otherMusicActive = true)
+
+    @Test
+    fun screenOffFocusRecoveryRetainsRecoveryWithoutCompetingMusic() = verifyScreenOffFocusRecovery(otherMusicActive = false)
+
+    private fun verifyScreenOffFocusRecovery(otherMusicActive: Boolean) {
+        shadowOf(RuntimeEnvironment.getApplication().getSystemService(PowerManager::class.java)).setIsInteractive(false)
+        val primary = underlyingPlayer()
+        primary.pause()
+        shadowOf(Looper.getMainLooper()).idle()
+        ExoPlaybackPlayer::class.java.getDeclaredField("_wantsPlayback").let {
+            it.isAccessible = true
+            @Suppress("UNCHECKED_CAST")
+            (it.get(player) as MutableStateFlow<Boolean>).value = true
+        }
+        val listener =
+            ExoPlaybackPlayer::class.java.getDeclaredField("playbackListener").let {
+                it.isAccessible = true
+                it.get(player) as Player.Listener
+            }
+        listener.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)
+        val recovery = ExoPlaybackPlayer::class.java.getDeclaredField("pendingFocusRecovery").apply { isAccessible = true }
+        assertNotNull(recovery.get(player))
+        shadowOf(RuntimeEnvironment.getApplication().getSystemService(AudioManager::class.java)).setIsMusicActive(otherMusicActive)
+
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+        assertEquals(!otherMusicActive, primary.playWhenReady)
+        player.pause()
     }
 
     @Test
