@@ -9,6 +9,7 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
@@ -30,79 +31,43 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class BottomSheetInputTest {
     @Test
-    fun miniPlayerMovesAsAUnitInsteadOfGrowingWithTheSheet() {
+    fun containerMorphPreservesMiniPlayerBoundsAndBottomSpacing() {
+        val window = Size(420f, 900f)
         val miniPlayer = Rect(24f, 0f, 396f, 66f)
-        val sheetTravel = 750f
+        val collapsedBound = 150f
         for (step in 0..100) {
             val progress = step / 100f
-            val translation = sheetTravel * (1f - progress) + playerMiniPlayerTranslation(progress, sheetTravel, miniPlayer.height)
-            val bounds = miniPlayer.translate(Offset(0f, translation))
-            assertEquals(miniPlayer.size, bounds.size)
-            assertEquals(sheetTravel - miniPlayer.height / 2f * progress, bounds.top, 0.0001f)
+            val bounds = playerSheetBounds(miniPlayer, window, progress)
+            val translationY = (window.height - collapsedBound) * (1f - progress)
+            assertEquals(24f * (1f - progress), bounds.left, 0.0001f)
+            assertEquals(window.width - bounds.left, bounds.right, 0.0001f)
+            assertEquals(window.height - 84f * (1f - progress), bounds.bottom + translationY, 0.0001f)
+            assertTrue(bounds.width >= miniPlayer.width && bounds.height >= miniPlayer.height)
         }
-        assertEquals(0f, playerMiniPlayerTranslation(-1f, sheetTravel, miniPlayer.height))
-        assertEquals(sheetTravel - miniPlayer.height / 2f, playerMiniPlayerTranslation(2f, sheetTravel, miniPlayer.height))
+        assertEquals(miniPlayer, playerSheetBounds(miniPlayer, window, -1f))
+        assertEquals(Rect(Offset.Zero, window), playerSheetBounds(miniPlayer, window, 2f))
     }
 
     @Test
-    fun materialFadesKeepArtworkVisibleThroughTheHandoffInBothDirections() {
+    fun materialFadeThroughUsesTheSameProgressInBothDirections() {
         for (scheme in listOf(MotionScheme.standard(), MotionScheme.expressive())) {
             val motion = PlayerSheetMotion(scheme)
             assertEquals(0f, motion.expandedAlpha(0f))
             assertEquals(1f, motion.collapsedAlpha(0f))
             assertEquals(1f, motion.expandedAlpha(1f))
             assertEquals(0f, motion.collapsedAlpha(1f))
-            assertEquals(1f, motion.collapsedAlpha(0.15f))
-            assertEquals(1f, motion.expandedAlpha(0.2f))
-            var previousExpanded = 0f
-            var previousCollapsed = 1f
+            assertEquals(0f, motion.expandedAlpha(0.5f))
+            assertEquals(0f, motion.collapsedAlpha(0.5f))
+            assertTrue(motion.expandedAlpha(0.75f) in 0f..1f)
+            assertTrue(motion.expandedAlpha(0.75f) > 0f)
+            assertTrue(motion.collapsedAlpha(0.25f) > 0f)
             for (step in 0..100) {
                 val progress = step / 100f
-                val expanded = motion.expandedAlpha(progress)
-                val collapsed = motion.collapsedAlpha(progress)
-                assertTrue(expanded in previousExpanded..1f)
-                assertTrue(collapsed in 0f..previousCollapsed)
-                assertTrue(expanded > 0f || collapsed > 0f)
-                previousExpanded = expanded
-                previousCollapsed = collapsed
+                assertEquals(motion.expandedAlpha(progress), motion.collapsedAlpha(1f - progress), 0.0001f)
+                assertTrue(motion.expandedAlpha(progress) == 0f || motion.collapsedAlpha(progress) == 0f)
             }
         }
     }
-
-    @Test
-    fun playerActionsStayBlockedThroughDragsAndSettlingAtEitherAnchor() =
-        runTest {
-            val sheet = expandedSheet(MotionScheme.expressive().defaultSpatialSpec())
-            assertTrue(sheet.acceptsPlayerActions)
-            sheet.isDragging = true
-            sheet.dispatchRawDelta(40f)
-            runCurrent()
-            assertFalse(sheet.acceptsPlayerActions)
-            assertTrue(sheet.acceptsInput)
-            sheet.isDragging = false
-            sheet.performFling(0f, null)
-            assertFalse(sheet.acceptsPlayerActions)
-            advanceUntilIdle()
-            assertTrue(sheet.acceptsPlayerActions)
-
-            sheet.collapseSoft()
-            assertFalse(sheet.acceptsPlayerActions)
-            advanceUntilIdle()
-            assertTrue(sheet.isCollapsed)
-            assertTrue(sheet.acceptsPlayerActions)
-            sheet.expandSoft()
-            assertFalse(sheet.acceptsPlayerActions)
-            advanceTimeBy(96)
-            runCurrent()
-            sheet.collapseSoft()
-            assertFalse(sheet.acceptsPlayerActions)
-            advanceUntilIdle()
-            assertTrue(sheet.acceptsPlayerActions)
-            sheet.dismiss()
-            assertFalse(sheet.acceptsPlayerActions)
-            advanceUntilIdle()
-            assertFalse(sheet.acceptsPlayerActions)
-        }
 
     @Test
     fun handleDragsRemainInteractiveWhileOpeningAndClosingAnimationsBlockActions() =

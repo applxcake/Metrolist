@@ -941,8 +941,8 @@ fun PlayerScreen(
                                 .background(backgroundColor),
                     )
 
-                    // Prepare static backgrounds while collapsed; motion only updates the sheet's layer.
-                    if (!isInPipMode && !isFullscreen) {
+                    // Keep static artwork painted during sheet gestures and activity exit animations.
+                    if (isPlayerContentVisible && !isInPipMode && !isFullscreen) {
                         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (queueCoversPlayer) 0f else 1f }) {
                             // Retain the painter and blur renderer when lyrics replace the player content.
                             if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {

@@ -1956,7 +1956,7 @@ fun MobileApp(
                             collapsedHeaderHeight = miniPlayerHeight,
                             isCollapsedContentClickable = false,
                             preserveContentWhenCollapsed = true,
-                            playerMotion = true,
+                            morphCollapsedContainer = true,
                             collapsedContent = {
                                 val miniPlayerActive = !sheetState.isExpanded
                                 val positionMs = playerSession.currentPosition.collectWhilePlayerActive(miniPlayerActive)
