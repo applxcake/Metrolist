@@ -80,6 +80,8 @@ The shared expanded player prepares compact static covers as squares bounded by 
 
 Other fullscreen artwork requests use the crop area's physical pixel dimensions: the sharp region above the mirrored fade in portrait and the full backdrop in landscape. Resizing updates the decode request. Source selection still uses the existing resolution buckets, up to 2400 pixels, and falls back to smaller cached artwork when a larger source cannot be fetched.
 
+Portrait titles on Android and the shared iOS player crossfade with the theme's default effects spec in Standard, Classic and Vintage. Each displayed title retains its song's album action through the fade. Metadata publication does not wait for artwork decoding.
+
 The shared mobile player's fullscreen artwork crop and fade use title and artist positions relative to the player. Moving the bottom sheet must not change these bounds. Check tapping the mini-player, dragging open and closed, and reversing a drag with fullscreen thumbnail style, including immersive mode and display scaling. The artwork must retain its crop through the final expansion frame.
 
 Playlist covers preserve provider artwork, including 2×2 mosaics, without classifying image pixels or URLs. Local playlists without a custom cover use the first four distinct available track thumbnails, including music videos, in library cards and all header layouts. Custom and imported covers take precedence; missing or failed covers use the same Metrolist logo fallback. Library refreshes retain current account artwork ahead of older stored thumbnails.
@@ -95,6 +97,8 @@ Android and desktop allow local cover overrides for read-only remote playlists a
 Previous artwork previews are displayed only while replacement artwork is loading. The shared expanded player publishes the current song's metadata and artwork URL before decoding its static cover. A slow or stalled image request must not leave the player showing Unknown or the previous song. Decoded artwork attaches only to the matching URL, and rapid skips cancel pending loads. Each new Canvas starts with its own video fade. Audio-driven artwork crossfades retain their existing timing.
 
 The shared player prefetches the next and previous queue covers into Coil memory while the app is resumed, including repeat-all boundaries. The expanded player reuses its prepared cover dimensions; other static artwork surfaces use their measured pixel size and decode scale for prefetch requests. The sizing interceptor selects the same URL variant as the displayed cover. Queue changes and artwork revisions update the requests; backgrounding cancels them. The existing five-item, 256-pixel disk prefetch remains for queue thumbnails. Verify manual skips, automatic advance, shuffle, repeat-all, rapid skips and rotation on iOS. Open the shared expanded player after starting an artist's top track with a slow or failed cover request and confirm its title and artist appear immediately. Check automatic advance and rapid skips in Canvas and music-video mode, including a failed image request, repeated covers, portrait, landscape and tablet layouts. Title, artist, cover and backdrop must identify the same track throughout; the video may appear after the prepared static cover.
+
+Desktop fullscreen artwork interpolates its measured target height over 400 ms with the existing player easing. Controls measure first, and every animation frame clamps to the current available width and remaining height. The first measurement and a return from zero available space use the measured size immediately. The Figma scale and preferred artwork size still set the target.
 
 Desktop player surfaces share the current track's largest displayed static cover as a loading preview, so opening fullscreen retains the visible thumbnail while the larger request loads. Changing the track or artwork URL clears that association; failed requests keep the existing error display.
 
@@ -157,7 +161,7 @@ Backend `PlaybackDisplayStateTest` checks pixel error, invalid inputs, seek and 
 
 ## Lyrics viewports
 
-Shared mobile and desktop inline captions reserve at least two lines of height. Caption changes retain the line crossfade without a size transform, so outgoing and incoming text measure at full height, including translations and romanization. When displayed over fullscreen artwork or desktop player backdrops, captions have an adaptive translucent rounded black backing (30% opacity across all platforms).
+Shared mobile and desktop inline captions reserve at least two lines of height. Caption changes retain the line crossfade without a size transform, so outgoing and incoming text measure at full height, including translations and romanization. Desktop captions use an adaptive rounded black backing at 30% opacity over player backdrops. The shared fullscreen preview uses the palette and opacity described above.
 
 Inactive lyrics and unsung words use 35% text opacity (reduced to 20% when plus-lighter blending is enabled on liquid backgrounds to prevent over-brightening) in the lyrics view, while player captions use 35%; active line text remains opaque and active translations use 70%. Check readability against light artwork and light-theme surfaces as well as dark backgrounds.
 

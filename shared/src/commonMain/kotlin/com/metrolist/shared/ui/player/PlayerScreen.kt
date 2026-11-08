@@ -1783,45 +1783,55 @@ fun PlayerScreen(
                                             modifier = Modifier.weight(1f),
                                             verticalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
-                                            Text(
-                                                text = currentSong?.title ?: stringResource(Res.string.unknown),
-                                                style =
-                                                    if (usesCanvasThumbnail) {
-                                                        MaterialTheme.typography.titleMedium
-                                                    } else {
-                                                        MaterialTheme.typography.titleLarge
-                                                    },
-                                                fontWeight = FontWeight.Bold,
-                                                color = textBackgroundColor,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Ellipsis,
+                                            val titleEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                                            AnimatedContent(
+                                                targetState = currentSong,
+                                                contentKey = { it?.id },
+                                                transitionSpec = {
+                                                    fadeIn(titleEffectsSpec) togetherWith fadeOut(titleEffectsSpec)
+                                                },
+                                                contentAlignment = Alignment.CenterStart,
+                                                label = "titleAnimation",
                                                 modifier =
-                                                    Modifier
-                                                        .clickable(enabled = currentSong?.albumId != null) {
-                                                            currentSong?.albumId?.let(onNavigateToAlbum)
-                                                        }.then(
-                                                            currentSong?.let { song ->
-                                                                rememberTrackMarquee(
-                                                                    trackId = song.id,
-                                                                    enabled = LocalPlayerContentActive.current,
-                                                                    initialDelayMillis = 3000L,
-                                                                )
-                                                            } ?: Modifier,
-                                                        ).then(
-                                                            if (usesFullscreenThumbnail) {
-                                                                Modifier.onGloballyPositioned { coordinates ->
-                                                                    playerRootCoordinates?.let { root ->
-                                                                        // Exclude the sheet translation from the artwork crop bounds.
-                                                                        songTitleTopPx =
-                                                                            root.localPositionOf(coordinates, Offset.Zero).y
-                                                                    }
-                                                                }
-                                                            } else {
-                                                                Modifier
-                                                            },
-                                                        ),
-                                            )
+                                                    if (usesFullscreenThumbnail) {
+                                                        Modifier.onGloballyPositioned { coordinates ->
+                                                            playerRootCoordinates?.let { root ->
+                                                                // Exclude the sheet translation from the artwork crop bounds.
+                                                                songTitleTopPx = root.localPositionOf(coordinates, Offset.Zero).y
+                                                            }
+                                                        }
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                            ) { displayedSong ->
+                                                Text(
+                                                    text = displayedSong?.title ?: stringResource(Res.string.unknown),
+                                                    style =
+                                                        if (usesCanvasThumbnail) {
+                                                            MaterialTheme.typography.titleMedium
+                                                        } else {
+                                                            MaterialTheme.typography.titleLarge
+                                                        },
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = textBackgroundColor,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier =
+                                                        Modifier
+                                                            .clickable(enabled = displayedSong?.albumId != null) {
+                                                                displayedSong?.albumId?.let(onNavigateToAlbum)
+                                                            }.then(
+                                                                displayedSong?.let { song ->
+                                                                    rememberTrackMarquee(
+                                                                        trackId = song.id,
+                                                                        enabled = LocalPlayerContentActive.current,
+                                                                        initialDelayMillis = 3000L,
+                                                                    )
+                                                                } ?: Modifier,
+                                                            ),
+                                                )
+                                            }
                                             Text(
                                                 text =
                                                     currentSong?.artists?.joinToString(", ") { it.displayName }
