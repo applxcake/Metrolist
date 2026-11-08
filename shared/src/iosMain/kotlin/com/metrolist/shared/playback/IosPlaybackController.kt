@@ -882,14 +882,25 @@ internal class IosPlaybackController(
         queue: List<SongItem>,
         songsOnly: Boolean,
     ) {
-        if (guestLocked) return
         val songs = queue.ifEmpty { listOf(song) }
         val index = songs.indexOfFirst { it === song }.takeIf { it >= 0 } ?: songs.indexOf(song).coerceAtLeast(0)
+        play(song, queue, songsOnly, index)
+    }
+
+    private fun play(
+        song: SongItem,
+        queue: List<SongItem>,
+        songsOnly: Boolean,
+        index: Int,
+    ) {
+        if (guestLocked) return
+        val songs = queue.ifEmpty { listOf(song) }
+        if (songs.none { !it.isUnavailable }) return
         clearRadioState()
         recommendationsSongsOnly = songsOnly
         isFiniteQueue = queue.isNotEmpty()
-        requestPlayback(song, songs, index, startPlaying = localSongChangeStartsPlayback())
-        if (queue.size <= 1) bootstrapRecommendations(song.id)
+        val selectedSong = requestPlayback(song, songs, index, startPlaying = localSongChangeStartsPlayback()) ?: return
+        if (queue.size <= 1) bootstrapRecommendations(selectedSong.id)
     }
 
     override fun playQueue(
@@ -898,11 +909,12 @@ internal class IosPlaybackController(
         queueTitle: String?,
     ) {
         if (guestLocked) return
+        if (songs.none { !it.isUnavailable }) return
         val adjustedIndex = startIndex.coerceIn(0, songs.lastIndex.coerceAtLeast(0))
         val seed = songs.getOrNull(adjustedIndex) ?: return
-        play(seed, songs)
+        play(seed, songs, songsOnly = false, index = adjustedIndex)
         this.queueTitle.value = queueTitle
-        if (songs.size > 1) bootstrapRecommendations(seed.id)
+        if (songs.size > 1) activeSong?.let { bootstrapRecommendations(it.id) }
     }
 
     override fun togglePlayPause() {
@@ -1102,7 +1114,7 @@ internal class IosPlaybackController(
         title: String?,
     ) {
         val song = songs.getOrNull(startIndex) ?: return
-        requestPlayback(song, songs, startIndex, startPositionMs = 0L, startPlaying = false, preserveShuffle = false)
+        requestPlayback(song, songs, startIndex, startPositionMs = 0L, startPlaying = false, preserveShuffle = false) ?: return
         val job = resolveJob
         job?.invokeOnCompletion { error ->
             if (error == null && resolveJob === job) {
@@ -1485,13 +1497,24 @@ internal class IosPlaybackController(
     }
 
     private fun requestPlayback(
-        song: SongItem,
+        requestedSong: SongItem,
         queue: List<SongItem>,
         index: Int,
         startPositionMs: Long? = null,
         startPlaying: Boolean = true,
         preserveShuffle: Boolean = true,
-    ) {
+    ): SongItem? {
+        val pendingQueue =
+            MusicQueue().apply {
+                restore(pendingPlayback.value?.queueSnapshot ?: player.queueSnapshot())
+                val songs = queue.ifEmpty { listOf(requestedSong) }
+                if (preserveShuffle) {
+                    syncQueue(songs, index, Settings.shared.persistentShuffleAcrossQueues, Settings.shared.useLegacyShuffle)
+                } else {
+                    setQueue(songs, index)
+                }
+            }
+        val song = pendingQueue.currentItem() ?: return null
         audioRecovery.select(song.id)
         resolveJob?.cancel()
         audioQualityReloadJob?.cancel()
@@ -1504,15 +1527,6 @@ internal class IosPlaybackController(
         val failedResource = player.currentPlaybackResource.value.takeIf { player.loadError.value != null }
         val failedCaptureResource = player.audioCaptureFailure?.resource
         player.suspendForQueueTransition(song.id)
-        val pendingQueue =
-            MusicQueue().apply {
-                restore(pendingPlayback.value?.queueSnapshot ?: player.queueSnapshot())
-                if (preserveShuffle) {
-                    syncQueue(queue, index, Settings.shared.persistentShuffleAcrossQueues, Settings.shared.useLegacyShuffle)
-                } else {
-                    setQueue(queue, index)
-                }
-            }
         pendingPlayback.value =
             PendingPlayback(generation, song, pendingQueue.snapshot(), initialPosition, startPlaying = startPlaying)
         isShuffled.value = pendingQueue.isShuffled
@@ -1629,6 +1643,7 @@ internal class IosPlaybackController(
                     }
                 }
             }
+        return song
     }
 
     private suspend fun cachePlaybackAudio(

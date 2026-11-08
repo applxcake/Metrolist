@@ -104,6 +104,81 @@ class IosPlaybackControllerTest {
     private val originalDecodeDispatcher = responseDecodeDispatcher
 
     @Test
+    fun unavailableQueueSeedsResolveTheNormalizedSelectionAndEmptySelectionsLeavePlaybackAlone() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.autoLoadMore = false
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            val requests = mutableListOf<String>()
+            val resolution = CompletableDeferred<Unit>()
+            val resolver =
+                object : StreamResolver by fileResolver {
+                    override suspend fun resolve(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ): PlaybackResource {
+                        requests += videoId
+                        check(videoId != "unavailable")
+                        resolution.await()
+                        return fileResolver.resolve(videoId, hints, audioQuality, sourceSong)
+                    }
+                }
+            val controller = IosPlaybackController(player, resolver, database, backgroundScope)
+            try {
+                val unavailable = song("unavailable").copy(isUnavailable = true)
+                val songs = listOf(unavailable, song("first"), song("second"))
+                controller.playQueue(songs, 0, "Album")
+                runCurrent()
+                assertEquals(listOf("first"), requests)
+                assertEquals(songs[1], controller.state.value.currentSong)
+                assertEquals(songs.drop(1), controller.state.value.queue)
+                assertEquals(0, controller.state.value.currentQueueIndex)
+                val pendingState = controller.state.value
+                controller.playQueue(listOf(unavailable), 0, "Unavailable album")
+                controller.play(unavailable)
+                val unavailableRemote = launch { controller.playQueueFromListenTogether(listOf(unavailable), 0, "Unavailable room") }
+                runCurrent()
+                assertTrue(unavailableRemote.isCompleted)
+                assertEquals(pendingState, controller.state.value)
+                resolution.complete(Unit)
+                runCurrent()
+                assertEquals(songs[1], player.currentSong.value)
+                assertNull(controller.state.value.error)
+                Settings.shared.keepPausedOnSongChange = true
+                player.pause()
+                val repeated = song("first").copy()
+                val duplicates = songs + repeated
+                controller.play(repeated, duplicates)
+                runCurrent()
+                assertEquals(2, player.currentMediaItemIndex.value)
+                assertEquals(duplicates.drop(1), player.songQueue.value)
+                assertFalse(player.isPlaying.value)
+                val sameOccurrences = songs + songs[1]
+                controller.playQueue(sameOccurrences, sameOccurrences.lastIndex, "Repeated album")
+                runCurrent()
+                assertEquals(2, player.currentMediaItemIndex.value)
+                assertFalse(player.isPlaying.value)
+                Settings.shared.persistentShuffleAcrossQueues = true
+                player.toggleShuffle()
+                controller.play(unavailable, songs)
+                runCurrent()
+                assertTrue(player.isShuffleEnabled)
+                assertEquals(songs[1], player.currentSong.value)
+                assertEquals(player.currentSong.value, player.songQueue.value[player.currentMediaItemIndex.value])
+                assertFalse(player.isPlaying.value)
+                assertFalse("unavailable" in requests)
+            } finally {
+                resolution.complete(Unit)
+                backgroundScope.cancel()
+                player.release()
+                database.close()
+            }
+        }
+
+    @Test
     fun audioSessionActivationWaitsForPlaybackAndResumesAfterInterruption() =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
