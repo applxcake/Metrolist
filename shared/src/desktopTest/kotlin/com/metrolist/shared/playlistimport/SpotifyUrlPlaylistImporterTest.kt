@@ -4,19 +4,92 @@ import com.metrolist.shared.network.HttpFailureLog
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SpotifyUrlPlaylistImporterTest {
+    @Test
+    fun providerDeadlineBecomesATypedFailureAndTerminatesImportStatus() =
+        runTest {
+            val client =
+                HttpClient(
+                    MockEngine(
+                        MockEngineConfig().apply {
+                            dispatcher = StandardTestDispatcher(testScheduler)
+                            addHandler { awaitCancellation() }
+                        },
+                    ),
+                )
+            SpotifyUrlPlaylistImporter.resetClientForTests(client)
+            val statusId = PlaylistImportStatusManager.startImport("Playlist", "Spotify")
+            try {
+                val result = SpotifyUrlPlaylistImporter.loadPlaylist("https://open.spotify.com/playlist/test123")
+                val error = result.exceptionOrNull()
+                assertEquals(ImportErrorKey.IncompleteSource, (error as? ImportException)?.errorKey)
+                assertEquals(15_000L, testScheduler.currentTime)
+                PlaylistImportStatusManager.fail(statusId, ImportProgressState.Failed("failed", error))
+                assertEquals(false, PlaylistImportStatusManager.activeImport.value?.isRunning)
+            } finally {
+                PlaylistImportStatusManager.clear(statusId)
+                SpotifyUrlPlaylistImporter.resetClientForTests()
+                client.close()
+            }
+        }
+
+    @Test
+    fun callerCancellationStillClearsParsingStatus() =
+        runTest {
+            val client =
+                HttpClient(
+                    MockEngine(
+                        MockEngineConfig().apply {
+                            dispatcher = StandardTestDispatcher(testScheduler)
+                            addHandler { awaitCancellation() }
+                        },
+                    ),
+                )
+            SpotifyUrlPlaylistImporter.resetClientForTests(client)
+            val statusId = PlaylistImportStatusManager.startImport("Playlist", "Spotify")
+            try {
+                val parsing =
+                    async {
+                        try {
+                            SpotifyUrlPlaylistImporter.loadPlaylist("https://open.spotify.com/playlist/test123")
+                        } catch (error: CancellationException) {
+                            PlaylistImportStatusManager.finishCancellation(statusId, error)
+                            throw error
+                        }
+                    }
+                runCurrent()
+                parsing.cancelAndJoin()
+                assertEquals(true, parsing.isCancelled)
+                assertEquals(null, PlaylistImportStatusManager.activeImport.value)
+            } finally {
+                PlaylistImportStatusManager.clear(statusId)
+                SpotifyUrlPlaylistImporter.resetClientForTests()
+                client.close()
+            }
+        }
+
     @Test
     fun retriedPathfinderRateLimitDoesNotLogAnIntermediateFailure() =
         runBlocking {
