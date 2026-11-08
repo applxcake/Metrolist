@@ -91,36 +91,45 @@ fun LiquidBackground(
         } else {
             null
         }
+    val incomingArt =
+        remember(prepared, painterState) {
+            if (prepared != null) {
+                prepared.bitmap?.let { LayerArt(BitmapPainter(it), it.width.toFloat(), it.height.toFloat(), prepared.image) }
+            } else {
+                (painterState as? AsyncImagePainter.State.Success)?.let { state ->
+                    val bitmapImage = state.result.image as? BitmapImage
+                    LayerArt(state.painter, bitmapImage?.width?.toFloat(), bitmapImage?.height?.toFloat(), state.result.image)
+                }
+            }
+        }
 
-    var activeArt by remember(artworkUrl) {
-        mutableStateOf(artworkUrl?.let { liquidArtCache[it] })
+    var activeArt by remember {
+        mutableStateOf(if (prepared != null) incomingArt else artworkUrl?.let { liquidArtCache[it] })
     }
-    var previousArt by remember(artworkUrl) {
-        mutableStateOf(if (!artworkUrl.isNullOrBlank() && activeArt == null) lastRenderedArt else null)
+    var previousArt by remember {
+        mutableStateOf(if (prepared == null && !artworkUrl.isNullOrBlank() && activeArt == null) lastRenderedArt else null)
     }
     val crossfadeAlpha =
-        remember(artworkUrl) {
+        remember {
             Animatable(if (activeArt != null && previousArt != null) 0f else 1f)
         }
 
-    LaunchedEffect(artworkUrl, painterState) {
-        val state = painterState
-        if (artworkUrl.isNullOrBlank() || state is AsyncImagePainter.State.Error) {
+    LaunchedEffect(artworkUrl, painterState, prepared, incomingArt) {
+        if (artworkUrl.isNullOrBlank() || painterState is AsyncImagePainter.State.Error) {
             activeArt = null
             previousArt = null
             lastRenderedArt = null
             crossfadeAlpha.snapTo(1f)
-        } else if (state is AsyncImagePainter.State.Success) {
-            val newPainter = state.painter
-            val bitmapImage = state.result.image as? BitmapImage
-            val pixelW = bitmapImage?.width?.toFloat()
-            val pixelH = bitmapImage?.height?.toFloat()
-            val newArt = LayerArt(newPainter, pixelW, pixelH, state.result.image)
-            cacheLiquidArt(artworkUrl, newArt)
-            lastRenderedArt = newArt
+        } else if (incomingArt != null) {
+            val newArt = incomingArt
+            // The global cache holds reduced artwork, not the player's shared full-size covers.
+            if (prepared == null) {
+                cacheLiquidArt(artworkUrl, newArt)
+                lastRenderedArt = newArt
+            }
 
             val prev = activeArt ?: previousArt
-            if (prev != null && (prev.painter != newPainter || prev.image != state.result.image)) {
+            if (prev != null && (prev.painter != newArt.painter || prev.image != newArt.image)) {
                 previousArt = prev
                 activeArt = newArt
                 crossfadeAlpha.snapTo(0f)
@@ -160,29 +169,23 @@ fun LiquidBackground(
                 .fillMaxSize()
                 .clipToBounds(),
     ) {
-        val preparedArt =
-            remember(prepared) {
-                prepared?.bitmap?.let { LayerArt(BitmapPainter(it), it.width.toFloat(), it.height.toFloat(), prepared.image) }
-            }
         val hasActive = activeArt != null
         val currentActive =
-            if (prepared != null) {
-                preparedArt
-            } else if (artworkUrl.isNullOrBlank() ||
+            if ((prepared != null && incomingArt == null) || artworkUrl.isNullOrBlank() ||
                 painterState is AsyncImagePainter.State.Error
             ) {
                 null
             } else {
                 activeArt ?: previousArt
             }
-        val currentPrev = if (hasActive && prepared == null) previousArt else null
+        val currentPrev = if (hasActive) previousArt else null
 
         if (currentActive != null) {
             PlatformLiquidBackgroundCanvas(
                 modifier = Modifier.fillMaxSize(),
                 activeArt = currentActive,
                 previousArt = currentPrev,
-                crossfadeAlpha = { if (hasActive && prepared == null) crossfadeAlpha.value else 1f },
+                crossfadeAlpha = { if (hasActive) crossfadeAlpha.value else 1f },
                 rotationTimeMs = readRotation,
             )
         } else {
