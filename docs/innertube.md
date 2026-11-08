@@ -174,6 +174,8 @@ To verify on a device, remove this song's downloaded/cached copy, keep the playb
 
 ## Playback network changes
 
+Stream requests keep one resolve deadline across invalidation retries. Retry exhaustion raises a network failure so Android and iOS startup can leave loading and allow another Play attempt. Superseded requests and resolver shutdown still cancel.
+
 Desktop fingerprints the source addresses and interfaces selected by the OS for the active stream host, or the configured proxy. Before a stream is selected it checks the route to YouTube Music. Creating or removing an unrelated Docker bridge, veth or VPN interface does not invalidate playback. A VPN that carries the selected route still changes the network scope. The route probe does not send packets, so it cannot prove internet access; stream resolution and preparation establish that separately.
 
 SABR route checks use the bootstrap's HTTPS streaming URL. The `sabr://<video-id>` resource identifier is not a DNS host. Local resources use the YouTube Music route check. A changed desktop snapshot invalidates resolver caches but leaves healthy audio playing. DNS address-family changes and switching between the metadata and media hosts can change that snapshot without breaking an active connection. Automatic network-change recovery requires a failed audio player; Play can explicitly retry an interrupted stream after recovery exhaustion.
