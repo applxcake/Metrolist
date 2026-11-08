@@ -48,6 +48,10 @@ The bottom player gives song metadata more of the row at expanded widths (960–
 
 The player overflow menu uses the shared artist action: one navigable artist opens directly, while multiple artists open a scrollable chooser. This applies to the bottom, expanded and fullscreen players.
 
+The expanded player's queue keeps an 8 dp margin below the caption area and along the window edges. Its More button sits beside the title and Like/Share controls. Bottom action buttons retain fixed dimensions and corners during presses, with Material ripple and checked-color feedback. The volume popup leaves an 8 dp gap above its button and shrinks short track segments near zero and full volume instead of hiding them.
+
+Desktop and mobile use the same playlist chooser header, sort controls, grouped rows, checkboxes and Add button. Desktop keeps its sign-in, loading, cancellation and partial-add messages. Selected destinations run in order; a failed or cancelled add stops the batch, and completed destinations stay disabled on retry.
+
 ## Navigation defaults
 
 Collapsed and expanded sidebars show the same configured destinations, in the same order. Hidden items and the Listen Together master switch still control visibility. The destination list scrolls when the window is too short. The expanded sidebar uses Material's 220 dp minimum width. Its rows use a full-width Material pill for selection, hover and keyboard focus; long labels ellipsize inside it.

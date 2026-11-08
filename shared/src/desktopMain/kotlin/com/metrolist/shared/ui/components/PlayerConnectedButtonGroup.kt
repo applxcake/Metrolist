@@ -33,7 +33,6 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.VerticalSlider
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
@@ -340,7 +339,7 @@ actual fun PlayerConnectedButtonGroup(
                     customItem(
                         buttonGroupContent = {
                             val interactionSource = remember { MutableInteractionSource() }
-                            Box(Modifier.animateWidth(interactionSource, 12.dp)) {
+                            Box {
                                 ToggleButton(
                                     checked = action.checked == true,
                                     interactionSource = interactionSource,
@@ -351,7 +350,7 @@ actual fun PlayerConnectedButtonGroup(
                                             index == 0 && lastVisibleIndex == 0 -> {
                                                 ButtonGroupDefaults.connectedLeadingButtonShapes(
                                                     shape = CircleShape,
-                                                    pressedShape = ToggleButtonDefaults.shapesFor(height).pressedShape,
+                                                    pressedShape = CircleShape,
                                                     checkedShape = CircleShape,
                                                 )
                                             }
@@ -367,7 +366,7 @@ actual fun PlayerConnectedButtonGroup(
                                             else -> {
                                                 ButtonGroupDefaults.connectedMiddleButtonShapes()
                                             }
-                                        }.withStaticCorners(),
+                                        }.let { it.copy(pressedShape = it.shape, checkedShape = it.shape) }.withStaticCorners(),
                                     colors =
                                         FilledTonalToggleButtonDefaults.colors(
                                             containerColor =
@@ -438,7 +437,7 @@ actual fun PlayerConnectedButtonGroup(
                                         Surface(
                                             shape = RoundedCornerShape(20.dp),
                                             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(0.75f),
-                                            modifier = Modifier.hoverable(popupHover).then(volumeScrollModifier),
+                                            modifier = Modifier.hoverable(popupHover).padding(bottom = 8.dp).then(volumeScrollModifier),
                                         ) {
                                             Column(
                                                 modifier = Modifier.padding(12.dp),
@@ -460,7 +459,14 @@ actual fun PlayerConnectedButtonGroup(
                                                             contentDescription =
                                                                 volumeLabel
                                                         },
-                                                    track = { SliderDefaults.Track(sliderState = it, modifier = Modifier.width(32.dp)) },
+                                                    track = {
+                                                        // Shrink the end corners instead of dropping short track segments.
+                                                        SliderDefaults.Track(
+                                                            sliderState = it,
+                                                            trackCornerSize = Dp.Unspecified,
+                                                            modifier = Modifier.width(32.dp),
+                                                        )
+                                                    },
                                                 )
                                             }
                                         }

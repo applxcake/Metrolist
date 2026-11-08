@@ -45,6 +45,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Checkbox
@@ -83,6 +84,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
@@ -101,10 +103,12 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.action_like
@@ -1260,7 +1264,26 @@ private fun TrackItem(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val shape = if (isActive) CircleShape else queueItemShape
+    val highlightProgress =
+        animateFloatAsState(
+            targetValue = if (isActive) 1f else 0f,
+            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+            label = "queueCurrentShape",
+        ).value.coerceIn(0f, 1f)
+    val shape =
+        RoundedCornerShape(
+            object : CornerSize {
+                override fun toPx(
+                    shapeSize: Size,
+                    density: Density,
+                ): Float =
+                    lerp(
+                        queueItemShape.topStart.toPx(shapeSize, density),
+                        CircleShape.topStart.toPx(shapeSize, density),
+                        highlightProgress,
+                    )
+            },
+        )
     val artworkShape = if (isActive) currentSongArtworkShape() else RoundedCornerShape(6.dp)
     val contextMenu = rememberCursorContextMenuState()
     LaunchedEffect(contextMenu.expanded) {

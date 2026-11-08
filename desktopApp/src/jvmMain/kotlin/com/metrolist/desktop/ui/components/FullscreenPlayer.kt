@@ -324,7 +324,7 @@ fun FullscreenPlayerView(
                     DesktopQueueContent(
                         onDismiss = { UiState.showPersistentPlayerDrawer = false },
                         colorScheme = MaterialTheme.colorScheme,
-                        modifier = Modifier.width(animatedQueueWidth.coerceAtLeast(0.dp)),
+                        modifier = Modifier.width(animatedQueueWidth.coerceAtLeast(0.dp)).padding(top = 8.dp, end = 8.dp, bottom = 8.dp),
                     )
                 }
             }

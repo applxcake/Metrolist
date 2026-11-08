@@ -27,6 +27,108 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopPlaybackLibraryTest {
     @Test
+    fun selectedPlaylistsAddInOrderAndOnlyOnce() =
+        runTest {
+            val releaseFirst = CompletableDeferred<Unit>()
+            val additions = mutableListOf<String>()
+            val completed = mutableListOf<String>()
+            var finished = false
+            val library =
+                DesktopPlaybackLibrary(
+                    scope = this,
+                    database = { error("unused") },
+                    addLocalBatch = null,
+                    addSong = { id, _, _ ->
+                        additions += id
+                        if (id == "LPfirst") releaseFirst.await()
+                        Result.success(Unit)
+                    },
+                )
+            library.addToPlaylists(
+                listOf("LPfirst", "LPsecond", "LPfirst"),
+                listOf(SongItem("song", "Song", null, emptyList(), null)),
+                onPlaylistAdded = { completed += it },
+            ) { id, result ->
+                assertNull(id)
+                assertTrue(result.isSuccess)
+                finished = true
+            }
+            runCurrent()
+            assertEquals(listOf("LPfirst"), additions)
+            assertTrue(completed.isEmpty())
+            assertFalse(finished)
+            releaseFirst.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf("LPfirst", "LPsecond"), additions)
+            assertEquals(additions, completed)
+            assertTrue(finished)
+        }
+
+    @Test
+    fun selectedPlaylistsStopOnFailureAndRetainCompletedDestinations() =
+        runTest {
+            val additions = mutableListOf<String>()
+            val completed = mutableListOf<String>()
+            var failedId: String? = null
+            var failure: Throwable? = null
+            val library =
+                DesktopPlaybackLibrary(
+                    scope = this,
+                    database = { error("unused") },
+                    addLocalBatch = null,
+                    addSong = { id, _, _ ->
+                        additions += id
+                        if (id == "LPfailed") Result.failure(IllegalStateException("offline")) else Result.success(Unit)
+                    },
+                )
+            library.addToPlaylists(
+                listOf("LPfirst", "LPfailed", "LPthird"),
+                listOf(SongItem("song", "Song", null, emptyList(), null)),
+                onPlaylistAdded = { completed += it },
+            ) { id, result ->
+                failedId = id
+                failure = result.exceptionOrNull()
+            }
+            advanceUntilIdle()
+            assertEquals(listOf("LPfirst", "LPfailed"), additions)
+            assertEquals(listOf("LPfirst"), completed)
+            assertEquals("LPfailed", failedId)
+            assertEquals(0, assertIs<PlaylistAdditionStopped>(failure).completed)
+            assertEquals(0, library.playlistAddTotal)
+        }
+
+    @Test
+    fun cancellingSelectedPlaylistsDoesNotStartTheNextDestination() =
+        runTest {
+            lateinit var library: DesktopPlaybackLibrary
+            val additions = mutableListOf<String>()
+            var failure: Throwable? = null
+            library =
+                DesktopPlaybackLibrary(
+                    scope = this,
+                    database = { error("unused") },
+                    addLocalBatch = { id, _ ->
+                        additions += id
+                        library.cancelPlaylistAddition()
+                        PlaylistAddBatchResult(1)
+                    },
+                )
+            library.addToPlaylists(
+                listOf("LPfirst", "LPsecond"),
+                List(2) { SongItem("song$it", "Song", null, emptyList(), null) },
+                onPlaylistAdded = { error("Cancelled playlist cannot complete") },
+            ) { id, result ->
+                assertEquals("LPfirst", id)
+                failure = result.exceptionOrNull()
+            }
+            advanceUntilIdle()
+            assertEquals(listOf("LPfirst"), additions)
+            val stopped = assertIs<PlaylistAdditionStopped>(failure)
+            assertEquals(1, stopped.completed)
+            assertFalse(stopped.uncertain)
+        }
+
+    @Test
     fun localRankingsLoadWithoutRemoteSyncAndSurviveSyncFailure() =
         runTest {
             val ranking = listOf(HistoryStat("song", "Song", "Artist", null, null, 1, 0L))

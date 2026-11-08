@@ -200,6 +200,29 @@ internal class DesktopPlaybackLibrary(
         onResult: (Result<Unit>) -> Unit,
     ) = addToPlaylist(playlistId, listOf(song), onResult)
 
+    fun addToPlaylists(
+        playlistIds: List<String>,
+        songs: List<SongItem>,
+        onPlaylistAdded: (String) -> Unit,
+        onResult: (String?, Result<Unit>) -> Unit,
+    ) {
+        val destinations = playlistIds.distinct()
+
+        fun addNext(index: Int) {
+            val id = destinations.getOrNull(index) ?: return onResult(null, Result.success(Unit))
+            addToPlaylist(id, songs) { result ->
+                result.fold(
+                    onSuccess = {
+                        onPlaylistAdded(id)
+                        addNext(index + 1)
+                    },
+                    onFailure = { onResult(id, Result.failure(it)) },
+                )
+            }
+        }
+        addNext(0)
+    }
+
     var playlistAddCompleted by mutableStateOf(0)
         private set
     var playlistAddTotal by mutableStateOf(0)

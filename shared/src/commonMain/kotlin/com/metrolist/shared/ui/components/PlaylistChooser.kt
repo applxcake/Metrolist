@@ -28,6 +28,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -43,6 +44,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add
 import com.metrolist.shared.generated.resources.add_to_playlist
 import com.metrolist.shared.generated.resources.already_in_playlist_name
+import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.create_playlist
 import com.metrolist.shared.generated.resources.done
@@ -85,6 +87,57 @@ internal fun PlaylistChooser(
                 songCount = { it.songCount },
             )
         }
+    PlaylistChooserContent(
+        playlists =
+            sortedPlaylists.map { playlist ->
+                PlaylistChoice(
+                    id = playlist.id,
+                    title = playlist.title,
+                    artwork = libraryArtwork(playlist.id, playlist.thumbnailUrl, playlist.playlist.customThumbnailUrl),
+                    songCount = playlist.songCount,
+                )
+            },
+        membership = membership,
+        onDismiss = onDismiss,
+        onChoosePlaylist = { id -> playlists.firstOrNull { it.id == id }?.let(onChoosePlaylist) },
+        selectedIds = selectedIds,
+        completedIds = completedIds,
+        failedIds = failedIds,
+        onAdd = onAdd,
+        modifier = modifier,
+        onCreatePlaylist = onCreatePlaylist,
+        busy = busy,
+        failed = failed,
+    )
+}
+
+data class PlaylistChoice(
+    val id: String,
+    val title: String,
+    val artwork: String?,
+    val songCount: Int?,
+    val author: String? = null,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PlaylistChooserContent(
+    playlists: List<PlaylistChoice>,
+    membership: Set<String>,
+    onDismiss: () -> Unit,
+    onChoosePlaylist: (String) -> Unit,
+    selectedIds: Set<String>,
+    completedIds: Set<String>,
+    failedIds: Set<String>,
+    onAdd: () -> Unit,
+    modifier: Modifier = Modifier,
+    onCreatePlaylist: (() -> Unit)? = null,
+    busy: Boolean = false,
+    failed: Boolean = false,
+    disabledIds: Set<String> = emptySet(),
+    onCancel: (() -> Unit)? = null,
+    statusContent: @Composable () -> Unit = {},
+) {
     Column(modifier.fillMaxWidth()) {
         Row(
             modifier =
@@ -133,6 +186,8 @@ internal fun PlaylistChooser(
             )
         }
 
+        statusContent()
+
         PlaylistPickerOrderControls(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 
         DragScrollableColumn(
@@ -165,14 +220,14 @@ internal fun PlaylistChooser(
                 }
             }
 
-            itemsIndexed(sortedPlaylists, key = { _, playlist -> playlist.id }) { index, playlist ->
+            itemsIndexed(playlists, key = { _, playlist -> playlist.id }) { index, playlist ->
                 val containsSongs = playlist.id in membership
                 Material3MenuGroupItem(
                     item =
                         Material3MenuItemData(
                             icon = {
                                 PlaylistCoverImage(
-                                    url = libraryArtwork(playlist.id, playlist.thumbnailUrl, playlist.playlist.customThumbnailUrl),
+                                    url = playlist.artwork,
                                     modifier =
                                         Modifier
                                             .size(40.dp)
@@ -181,13 +236,22 @@ internal fun PlaylistChooser(
                             },
                             title = { Text(playlist.title) },
                             description = {
-                                Text(
+                                val description =
                                     when (playlist.id) {
-                                        in failedIds -> stringResource(Res.string.playlist_update_failed)
-                                        in completedIds -> stringResource(Res.string.done)
-                                        else -> pluralStringResource(Res.plurals.song_count, playlist.songCount, playlist.songCount)
-                                    },
-                                )
+                                        in failedIds -> {
+                                            stringResource(Res.string.playlist_update_failed)
+                                        }
+
+                                        in completedIds -> {
+                                            stringResource(Res.string.done)
+                                        }
+
+                                        else -> {
+                                            playlist.songCount?.let { pluralStringResource(Res.plurals.song_count, it, it) }
+                                                ?: playlist.author
+                                        }
+                                    }
+                                if (description != null) Text(description)
                                 if (containsSongs) {
                                     Text(stringResource(Res.string.already_in_playlist_name, playlist.title))
                                 }
@@ -202,16 +266,16 @@ internal fun PlaylistChooser(
                                     null
                                 },
                             onClick =
-                                if (busy || playlist.id in completedIds) {
+                                if (busy || playlist.id in completedIds || playlist.id in disabledIds) {
                                     null
                                 } else {
-                                    { onChoosePlaylist(playlist) }
+                                    { onChoosePlaylist(playlist.id) }
                                 },
                             trailingContent = {
                                 Checkbox(
                                     checked = playlist.id in selectedIds,
-                                    enabled = !busy && playlist.id !in completedIds,
-                                    onCheckedChange = { onChoosePlaylist(playlist) },
+                                    enabled = !busy && playlist.id !in completedIds && playlist.id !in disabledIds,
+                                    onCheckedChange = { onChoosePlaylist(playlist.id) },
                                     modifier = Modifier.semantics { contentDescription = playlist.title },
                                 )
                             },
@@ -228,6 +292,15 @@ internal fun PlaylistChooser(
             shapes = ButtonDefaults.shapes(),
         ) {
             Text(stringResource(Res.string.add))
+        }
+        if (busy && onCancel != null) {
+            TextButton(
+                onClick = onCancel,
+                modifier = Modifier.align(Alignment.End).padding(horizontal = 16.dp),
+                shapes = ButtonDefaults.shapes(),
+            ) {
+                Text(stringResource(Res.string.cancel))
+            }
         }
     }
 }

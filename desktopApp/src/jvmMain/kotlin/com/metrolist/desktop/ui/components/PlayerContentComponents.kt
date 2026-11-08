@@ -263,6 +263,40 @@ fun PlayerCoreContent(
                     groupHeight = 40.dp,
                     iconSize = 20.dp,
                 )
+
+                Box {
+                    IconButton(
+                        onClick = playerMenu::openAnchored,
+                        modifier = Modifier.size(40.dp).navigationPopupSource(),
+                    ) {
+                        Icon(
+                            MetrolistIcons.Outlined.MoreVert,
+                            contentDescription = stringResource(Res.string.more),
+                            tint = textBackgroundColor,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+
+                    PlayerMenuPanel(
+                        expanded = playerMenu.expanded,
+                        offset = playerMenu.offset,
+                        onDismiss = playerMenu::dismiss,
+                        onShowAddToPlaylistDialog = {
+                            PlayerState.currentTrack?.let { song ->
+                                PlayerState.showAddToPlaylistSong = song
+                            }
+                            playerMenu.dismiss()
+                        },
+                        onShowDetailsDialog = {
+                            playerMenu.dismiss()
+                            showDetailsDialog = true
+                        },
+                        onShowSleepTimerDialog = {
+                            playerMenu.dismiss()
+                            showSleepDialog = true
+                        },
+                    )
+                }
             }
 
             Spacer(Modifier.height(8.dp * scale))
@@ -383,47 +417,6 @@ fun PlayerCoreContent(
                     onFullscreenClick = { toggleWindowFullscreen() },
                     isFullscreen = PlayerState.isFullscreen,
                 )
-
-                Box {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.size((35.dp * scale).coerceAtLeast(32.dp)),
-                    ) {
-                        IconButton(
-                            onClick = playerMenu::openAnchored,
-                            modifier = Modifier.fillMaxSize().navigationPopupSource(),
-                            shapes = IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(
-                                MetrolistIcons.Outlined.MoreVert,
-                                contentDescription = stringResource(Res.string.more),
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-
-                    PlayerMenuPanel(
-                        expanded = playerMenu.expanded,
-                        offset = playerMenu.offset,
-                        onDismiss = playerMenu::dismiss,
-                        onShowAddToPlaylistDialog = {
-                            PlayerState.currentTrack?.let { song ->
-                                PlayerState.showAddToPlaylistSong = song
-                            }
-                            playerMenu.dismiss()
-                        },
-                        onShowDetailsDialog = {
-                            playerMenu.dismiss()
-                            showDetailsDialog = true
-                        },
-                        onShowSleepTimerDialog = {
-                            playerMenu.dismiss()
-                            showSleepDialog = true
-                        },
-                    )
-                }
             }
         }
     }
