@@ -1573,6 +1573,7 @@ object PlayerState {
                                 },
                                 onPrepareFailure = { prepareFailure = it },
                                 recoveryPlaybackInstanceId = failedPlaybackInstanceId,
+                                warmReplacement = !nextResource.isLive && PlaybackNetworkRecovery.handles(failure, category),
                             )
                         }
                     if (recovered) {
@@ -1584,7 +1585,7 @@ object PlayerState {
                     category = PlaybackFailureClassifier.fromThrowable(recoveryError)
                 }
 
-                val networkFailure = failure.isMediaSourceFailure && PlaybackNetworkRecovery.handles(category)
+                val networkFailure = PlaybackNetworkRecovery.handles(failure, category)
                 if (networkFailure) {
                     networkRecoveryActive = true
                     try {
@@ -1635,6 +1636,7 @@ object PlayerState {
                                             },
                                             onPrepareFailure = { it?.let { error -> recoveryError = error } },
                                             recoveryPlaybackInstanceId = failedPlaybackInstanceId,
+                                            warmReplacement = !fresh.isLive && pendingResumePosition == null,
                                         )
                                     }
                                 } catch (cancelled: CancellationException) {

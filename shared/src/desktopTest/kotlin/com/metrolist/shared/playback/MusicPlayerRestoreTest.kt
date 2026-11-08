@@ -831,6 +831,47 @@ class MusicPlayerRestoreTest {
     }
 
     @Test
+    fun failedWarmRecoveryRetainsTheAudibleSourceAndPlaybackInstance() {
+        val file = Files.createTempFile("metrolist-player-warm-source", ".wav")
+        val empty = Files.createTempFile("metrolist-player-warm-empty", ".wav")
+        val output = TestPlaybackLine()
+        var created = 0
+        val player =
+            MusicPlayer(rendererFactory = { rate, channels ->
+                if (++created == 1) AudioRenderer(rate, channels, output.line) else testAudioRenderer(rate, channels)
+            })
+        try {
+            Files.write(file, silentWav(samples = 8_000 * 10))
+            Files.write(empty, silentWav(samples = 0))
+            val song = SongItem("id", "Title", null, emptyList(), null)
+            val original = resource(song.id, file.toString())
+            player.play(song, original)
+            output.awaitBuffered()
+            val instance = player.currentPlaybackInstanceId
+            assertFalse(
+                player.playRecovered(
+                    song,
+                    resource(song.id, empty.toString()),
+                    positionMs = 0L,
+                    resumePlayback = true,
+                    handoffPosition = { it },
+                    recoveryPlaybackInstanceId = instance,
+                    warmReplacement = true,
+                ),
+            )
+            assertSame(original, player.currentPlaybackResource.value)
+            assertEquals(instance, player.currentPlaybackInstanceId)
+            assertEquals(2, created)
+            assertTrue(output.line.isRunning)
+            assertTrue(player.wantsPlayback)
+        } finally {
+            player.release()
+            Files.deleteIfExists(file)
+            Files.deleteIfExists(empty)
+        }
+    }
+
+    @Test
     fun warmReplacementHandsOffFromAStalledSource() {
         val file = Files.createTempFile("metrolist-player-warm-stalled", ".wav")
         val output = TestPlaybackLine()

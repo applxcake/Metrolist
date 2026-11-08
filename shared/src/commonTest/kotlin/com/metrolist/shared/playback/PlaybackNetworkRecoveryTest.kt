@@ -16,6 +16,58 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaybackNetworkRecoveryTest {
     @Test
+    fun failedCandidateDoesNotMakeTheOriginalStreamTimeoutTerminal() {
+        for (original in listOf(PlaybackFailureCategory.NETWORK, PlaybackFailureCategory.TIMEOUT)) {
+            val failure = PlaybackFailure("audio_stream", "stream failed", category = original)
+            for (preparation in PlaybackFailureCategory.entries) {
+                assertTrue(PlaybackNetworkRecovery.handles(failure, preparation))
+                assertFalse(PlaybackNetworkRecovery.handles(failure.copy(isMediaSourceFailure = false), preparation))
+            }
+        }
+        val decoder = PlaybackFailure("audio_stream", "decoder failed", category = PlaybackFailureCategory.DECODER)
+        assertFalse(PlaybackNetworkRecovery.handles(decoder, PlaybackFailureCategory.UNKNOWN))
+        assertTrue(PlaybackNetworkRecovery.handles(decoder, PlaybackFailureCategory.TIMEOUT))
+    }
+
+    @Test
+    fun failedAndSlowCandidatesRetainAdvancingPlaybackButAStallStillExpires() =
+        runTest {
+            var position = 32_134L
+            var attempts = 0
+            var reconnecting = false
+            val recovery =
+                async {
+                    PlaybackNetworkRecovery.recover(
+                        { true },
+                        { true },
+                        { true },
+                        { position },
+                        { reconnecting = it },
+                        testScheduler.timeSource,
+                    ) {
+                        if (++attempts % 2 == 0) awaitCancellation()
+                        false
+                    }
+                }
+            runCurrent()
+            repeat(600) {
+                advanceTimeBy(250L)
+                position += 250L
+                runCurrent()
+            }
+            assertTrue(attempts > 3)
+            assertFalse(recovery.isCompleted)
+            assertFalse(reconnecting)
+            advanceTimeBy(119_999L)
+            runCurrent()
+            assertFalse(recovery.isCompleted)
+            assertTrue(reconnecting)
+            advanceTimeBy(1L)
+            assertFalse(recovery.await())
+            assertFalse(reconnecting)
+        }
+
+    @Test
     fun offlinePlaybackWaitsAndResumesAtTheLatestPosition() =
         runTest {
             var connected = false

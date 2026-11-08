@@ -1359,7 +1359,7 @@ class MusicService :
                     ?: lastFailure.media3PlaybackFailureCategory()
         }
 
-        val networkFailure = failure.isMediaSourceFailure && PlaybackNetworkRecovery.handles(failureCategory)
+        val networkFailure = PlaybackNetworkRecovery.handles(failure, failureCategory)
         if (networkFailure) {
             val recovered =
                 PlaybackNetworkRecovery.recover(

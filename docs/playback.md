@@ -8,6 +8,8 @@ Android Auto, notifications and lock-screen controls follow the same setting. An
 
 Listen Together hosts and audible Device Connect hosts use their local setting. Guests and Device Connect followers report local failures without changing the host queue. Staged room and Device Connect loads retain their coordinator's admission and retry rules. A failed background preload or stream renewal retains the current song and does not trigger an error skip.
 
+Android and desktop retain network recovery after a stream timeout even if a replacement fails preparation with another error. Desktop uses its warm handoff for on-demand replacements at the outgoing position, so preparation does not pause the outgoing audio. Live streams and pending resume positions retain their existing handoff. The existing network recovery wait expires after two minutes of stalled playback; advancing or paused playback does not consume that wait.
+
 Normal song completion, manual Next and Previous, crossfades and the existing offline selection of cached songs retain their behavior. Unavailable items remain excluded from queues.
 
 Backend checks cover the shared decision and skip limit, Android terminal-error state, desktop occurrence validation and iOS resolution and native failures. Maintainers should verify both setting values on devices with an uncached failing song, local audio, repeat-one, repeat-all, paused recovery, Android Auto, notification retry and synchronized host playback. iOS native tests require macOS and Xcode.

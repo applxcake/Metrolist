@@ -14,6 +14,13 @@ object PlaybackNetworkRecovery {
     fun handles(category: PlaybackFailureCategory): Boolean =
         category == PlaybackFailureCategory.NETWORK || category == PlaybackFailureCategory.TIMEOUT
 
+    fun handles(
+        failure: PlaybackFailure,
+        preparationCategory: PlaybackFailureCategory,
+    ): Boolean =
+        // A candidate's preparation error does not make the original stream's timeout terminal.
+        failure.isMediaSourceFailure && (handles(failure.category) || handles(preparationCategory))
+
     /** Keep the outgoing buffer alive; only time spent wanting stalled playback consumes the wait. */
     suspend fun recover(
         isCurrent: () -> Boolean,
