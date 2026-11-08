@@ -69,6 +69,8 @@ For settings in Android desktop mode and on tablets, check both sides of the 840
 
 For the Android playback benchmark, start a run and cancel it, pause through the player or media session, start another song, navigate back, background the app and dismiss the media session. Each action must stop benchmark audio and release its player and wake lock. Restart a benchmark after cancellation and check that only one player is audible. The maintainer verifies this on a device.
 
+For Devtools, fill the playback log with large diagnostics, then open and reopen the page during playback. Check scrolling, client selection and clear, plus copy and export through the existing platform actions. The latest 300 events render lazily with a 4,096-character preview per event; copy and export retain their existing limits. Open Crash logs with 50 large reports, scroll a report, copy/share it and clear the list. Confirm opening, scrolling and clearing remain responsive on Android, desktop and iOS. The maintainer runs device checks.
+
 For Backup & import, Storage, Updates, Devtools, Android Auto and the playback benchmark, scroll to the last control and back on Android below and above 840 dp. The compact page title should collapse while the content continues scrolling. Repeat with large text and an active mini-player. On desktop, check Backup & import, Storage, Updates and Devtools with wheel, trackpad and mouse dragging at narrow and wide widths.
 
 For integration descriptions, check Polish and large text at narrow Android and desktop widths. The full description must wrap below the main switch when it is off.

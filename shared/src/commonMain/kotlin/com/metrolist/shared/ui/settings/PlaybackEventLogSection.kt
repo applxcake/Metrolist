@@ -4,6 +4,7 @@ package com.metrolist.shared.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -25,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,9 +42,11 @@ import com.metrolist.shared.generated.resources.playback_event_log_raw_descripti
 import com.metrolist.shared.generated.resources.playback_event_log_raw_empty
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.utils.verticalScrollWithDrag
-import com.metrolist.shared.youtube.playback.PlaybackEvent
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
+import com.metrolist.shared.youtube.playback.previewText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -56,8 +60,12 @@ fun PlaybackEventLogSection(
     modifier: Modifier = Modifier,
 ) {
     val events by PlaybackEventLog.events.collectAsState()
-    val visible = events.takeLast(300)
-    val rawLog = visible.joinToString(separator = "\n\n") { event -> event.toLogLine(formatTimestamp) }
+    val previews by produceState(emptyList<Pair<Long, String>>(), events, formatTimestamp) {
+        value =
+            withContext(Dispatchers.Default) {
+                events.takeLast(300).map { it.id to it.previewText(formatTimestamp) }
+            }
+    }
 
     // Log failed network operations, including transport errors and HTTP errors; successes such as HTTP 200 add noise.
     // Keep UI-only errors out.
@@ -136,37 +144,32 @@ fun PlaybackEventLogSection(
             shape = RoundedCornerShape(20.dp),
             color = Color.Black,
         ) {
-            Text(
-                text = rawLog.ifEmpty { stringResource(Res.string.playback_event_log_raw_empty) },
+            DragScrollableColumn(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .height(380.dp)
-                        .verticalScrollWithDrag(rememberScrollState())
-                        .padding(12.dp),
-                color = Color.White,
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-            )
-        }
-    }
-}
-
-private fun PlaybackEvent.toLogLine(formatTimestamp: (Long) -> String): String =
-    buildString {
-        append(formatTimestamp(timestampMs)).append(' ')
-        append(level.name).append(' ').append(kind.name)
-        clientName?.takeIf(String::isNotBlank)?.let { append(" client=").append(it) }
-        profileId?.takeIf(String::isNotBlank)?.let { append(" profile=").append(it) }
-        videoId?.takeIf(String::isNotBlank)?.let { append(" videoId=").append(it) }
-        append('\n').append("  ").append(message)
-        if (details.isNotEmpty()) {
-            append('\n')
-            details.entries.sortedBy(Map.Entry<String, String>::key).forEach { (key, value) ->
-                append("  ")
-                    .append(key)
-                    .append('=')
-                    .append(value)
-                    .append('\n')
+                        .height(380.dp),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (events.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(Res.string.playback_event_log_raw_empty),
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        )
+                    }
+                } else {
+                    items(previews, key = { it.first }) { (_, text) ->
+                        Text(
+                            text,
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        )
+                    }
+                }
             }
         }
     }
+}

@@ -17,14 +17,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.crash.CrashLogsState
 import com.metrolist.shared.crash.CrashReport
 import com.metrolist.shared.crash.CrashStore
 import com.metrolist.shared.generated.resources.Res
@@ -35,6 +40,10 @@ import com.metrolist.shared.generated.resources.crash_logs
 import com.metrolist.shared.generated.resources.crash_no_log
 import com.metrolist.shared.generated.resources.crash_share_logs
 import com.metrolist.shared.ui.utils.DragScrollableColumn
+import com.metrolist.shared.utils.logTextChunks
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 
@@ -44,8 +53,14 @@ fun CrashLogsScreen(
     onClose: () -> Unit,
     onShare: (String) -> Unit,
 ) {
-    var reports by remember { mutableStateOf(store.list()) }
+    val state = remember { CrashLogsState(store) }
+    val reports by state.reports.collectAsState()
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(state) { state.load() }
     var selected by remember { mutableStateOf<CrashReport?>(null) }
+    val chunks by produceState(emptyList<String>(), selected) {
+        value = withContext(Dispatchers.Default) { selected?.let { logTextChunks(it.text) }.orEmpty() }
+    }
     val clipboard = LocalClipboardManager.current
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
         Text(stringResource(Res.string.crash_logs), style = MaterialTheme.typography.headlineSmall)
@@ -60,9 +75,8 @@ fun CrashLogsScreen(
                 }
             }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.crash_close)) }
             TextButton(onClick = {
-                store.clear()
-                reports = store.list()
                 selected = null
+                scope.launch { state.clear() }
             }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.crash_clear)) }
         }
         val report = selected
@@ -77,7 +91,11 @@ fun CrashLogsScreen(
                     shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.crash_share_logs)) }
             }
-            DragScrollableColumn { item { SelectionContainer { Text(report.text) } } }
+            SelectionContainer(Modifier.weight(1f)) {
+                DragScrollableColumn {
+                    items(chunks.size) { index -> Text(chunks[index].removeSuffix("\n")) }
+                }
+            }
         } else {
             if (reports.isEmpty()) Text(stringResource(Res.string.crash_no_log))
             DragScrollableColumn {

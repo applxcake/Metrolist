@@ -259,6 +259,7 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.viewmodels.SearchViewModel
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -267,6 +268,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.painterResource
@@ -1354,7 +1356,7 @@ fun MobileApp(
                                                                 onCopy = {
                                                                     scope.launch {
                                                                         clipboard.setText(
-                                                                            PlaybackEventLog.exportText(),
+                                                                            withContext(Dispatchers.IO) { PlaybackEventLog.exportText() },
                                                                         )
                                                                     }
                                                                 },

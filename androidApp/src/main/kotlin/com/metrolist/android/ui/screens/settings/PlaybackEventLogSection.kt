@@ -27,9 +27,12 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import java.io.File
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.DecimalStyle
 import java.util.Date
 import java.util.Locale
-import java.util.TimeZone
 import com.metrolist.shared.ui.settings.PlaybackEventLogSection as SharedPlaybackEventLogSection
 
 @Composable
@@ -37,14 +40,15 @@ fun PlaybackEventLogSection() {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
-    val timeZone = TimeZone.getDefault()
+    val timeZone = ZoneId.systemDefault()
     val formatter =
         remember(locale, timeZone) {
-            SimpleDateFormat("HH:mm:ss.SSS", locale).apply { this.timeZone = timeZone }
+            DateTimeFormatter.ofPattern("HH:mm:ss.SSS", locale).withDecimalStyle(DecimalStyle.of(locale)).withZone(timeZone)
         }
+    val formatTimestamp = remember(formatter) { { timestampMs: Long -> formatter.format(Instant.ofEpochMilli(timestampMs)) } }
     val logClearedMessage = stringResource(Res.string.devtools_playback_log_cleared)
     SharedPlaybackEventLogSection(
-        formatTimestamp = { formatter.format(Date(it)) },
+        formatTimestamp = formatTimestamp,
         onExport = { scope.launch { exportPlaybackLog(context) } },
         onCopy = { scope.launch { copyPlaybackLog(context) } },
         onClear = {
@@ -55,11 +59,15 @@ fun PlaybackEventLogSection() {
 }
 
 private suspend fun copyPlaybackLog(context: Context) {
+    val text =
+        withContext(Dispatchers.IO) {
+            PlaybackEventLog.exportText(maxEvents = MAX_CLIPBOARD_EVENTS, maxChars = MAX_CLIPBOARD_CHARS)
+        }
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(
         ClipData.newPlainText(
             getString(Res.string.devtools_playback_log_title),
-            PlaybackEventLog.exportText(maxEvents = MAX_CLIPBOARD_EVENTS, maxChars = MAX_CLIPBOARD_CHARS),
+            text,
         ),
     )
     Toast.makeText(context, getString(Res.string.copied), Toast.LENGTH_SHORT).show()
