@@ -150,7 +150,7 @@ class LibraryViewModel(
     val presentation = LibraryPresentation()
     private val localActive = MutableStateFlow(false)
     private val localReloads = Channel<Unit>(Channel.CONFLATED)
-    private var reconcileLocalItems = false
+    private var reconciliationFilter: LibraryReconciliationFilter? = null
 
     private data class SearchRequest(
         val query: String = "",
@@ -334,6 +334,7 @@ class LibraryViewModel(
             observedAccountKey = accountKey
             cachedRemoteItems = emptyList()
             cachedRemoteAccountKey = null
+            reconciliationFilter = null
             LibraryDeletionTracker.clear()
             Settings.shared.lastLibraryRefreshEpoch = 0L
             _uiState.update { it.copy(items = emptyList(), isLoading = true) }
@@ -352,6 +353,7 @@ class LibraryViewModel(
         val generation = ++refreshGeneration
         countResolutionJob?.cancel()
         val deletionVersion = playlistDeletionVersion
+        val scanStartedAt = Clock.System.now().toEpochMilliseconds()
         scope.launch {
             _uiState.update { it.copy(isLoading = it.items.isEmpty(), isRefreshing = it.items.isNotEmpty(), error = null) }
             try {
@@ -411,7 +413,14 @@ class LibraryViewModel(
                 }
                 cachedRemoteItems = hydratedRemote.let(LibraryDeletionTracker::filterDeleted)
                 cachedRemoteAccountKey = accountKey
-                reconcileLocalItems = (canReconcile && completeRefresh) || accountChanged
+                if (canReconcile && completeRefresh) {
+                    val trackedKeys =
+                        runCatching {
+                            Json.decodeFromString<Set<String>>(Settings.shared.lastRemoteLibraryItemKeysJson)
+                        }.getOrDefault(emptySet())
+                    reconciliationFilter =
+                        LibraryReconciliationFilter(accountKey, trackedKeys, remote.mapTo(mutableSetOf(), ::libraryItemKey), scanStartedAt)
+                }
                 _uiState.update { it.copy(isRefreshing = false) }
                 Settings.shared.lastLibraryRefreshEpoch = Clock.System.now().toEpochMilliseconds()
                 Settings.shared.lastLibraryRefreshAccount = accountKey
@@ -507,8 +516,7 @@ class LibraryViewModel(
         val loadedLocal = database?.let { loadLocalItemsWithHistory(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
         if (deletionVersion != playlistDeletionVersion || currentLibraryAccountKey() != accountKey) return
         val accountRemoteItems = cachedRemoteItems.takeIf { cachedRemoteAccountKey == accountKey }.orEmpty()
-        val local = if (reconcileLocalItems) filterReconciledLocalItems(loadedLocal, accountRemoteItems) else loadedLocal
-        reconcileLocalItems = false
+        val local = reconciliationFilter?.filter(loadedLocal, accountKey) ?: loadedLocal
         val localKeys = local.mapTo(mutableSetOf(), ::libraryItemKey)
         val remote =
             accountRemoteItems.filterNot {
@@ -798,18 +806,21 @@ private fun currentLibraryAccountKey(): String =
         Settings.shared.innerTubeAuthUser,
     )
 
-private fun filterReconciledLocalItems(
-    local: List<YTItem>,
-    remote: List<YTItem>,
-): List<YTItem> {
-    val trackedRemoteKeys =
-        runCatching {
-            Json.decodeFromString<Set<String>>(Settings.shared.lastRemoteLibraryItemKeysJson)
-        }.getOrDefault(emptySet())
-    val currentRemoteKeys = remote.mapTo(mutableSetOf(), ::libraryItemKey)
-    return local.filter { item ->
-        val key = libraryItemKey(item)
-        key !in trackedRemoteKeys || key in currentRemoteKeys
+internal class LibraryReconciliationFilter(
+    private val accountKey: String,
+    private val trackedRemoteKeys: Set<String>,
+    private val currentRemoteKeys: Set<String>,
+    private val scanStartedAt: Long,
+) {
+    fun filter(
+        local: List<YTItem>,
+        currentAccountKey: String,
+    ): List<YTItem> {
+        if (accountKey != currentAccountKey) return local
+        return local.filter { item ->
+            val key = libraryItemKey(item)
+            key !in trackedRemoteKeys || key in currentRemoteKeys || (item.libraryAddedAt ?: Long.MIN_VALUE) > scanStartedAt
+        }
     }
 }
 
