@@ -450,7 +450,7 @@
     <string name="restore_stage_stopping_app">Menyiapkan aplikasi untuk pemulihan</string>
     <string name="restore_stage_restarting_app">Memulai ulang aplikasi</string>
     <string name="choose_something_below">Pilih sesuatu di bawah</string>
-    <string name="hide_video_songs">Sembunyikan video lagu</string>
+    <string name="hide_video_songs">Sembunyikan video musik</string>
     <string name="hide_non_musical_videos">Sembunyikan video non-musik</string>
     <string name="hide_podcasts">Sembunyikan podcast</string>
     <string name="hide_podcasts_desc">Sembunyikan podcast dan episode dari penjelajahan, pencarian, dan pemutaran</string>
@@ -1772,7 +1772,7 @@
     <string name="density_slightly_large">Agak besar (115%)</string>
     <string name="density_native">Bawaan (100\u0025)</string>
     <string name="density_slightly_compact">Agak padat (85%)</string>
-    <string name="density_compact">Compact (75\u0025)</string>
+    <string name="density_compact">Padat (75%)</string>
     <string name="density_very_compact">Sangat padat (65%)</string>
     <string name="density_ultra_compact">Ultra padat (55%)</string>
     <string name="loudness_level">Level kekerasan</string>
