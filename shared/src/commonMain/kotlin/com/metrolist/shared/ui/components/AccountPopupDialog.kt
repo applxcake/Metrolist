@@ -81,57 +81,60 @@ fun AccountPopupDialog(
     PopupVisibility(dismissal.visible, onHidden = { dismissal.finish(onDismiss) }, useContainerTransform = false) {
         val interactive = checkNotNull(LocalPopupSession.current).transition.acceptsInput(true)
         val dismissRequest = { if (interactive && !isLoggingOut) dismiss() }
-        Dialog(
-            onDismissRequest = dismissRequest,
-            properties =
-                DialogProperties(
-                    usePlatformDefaultWidth = false,
-                    dismissOnClickOutside = true,
-                ),
-        ) {
-            CompositionLocalProvider(LocalDensity provides density) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .blockInput(!interactive)
-                            .pointerInput(dismissRequest) {
-                                detectTapGestures(onTap = { dismissRequest() })
-                            },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AccountMenuContainer(
+        // Remove the window, and its dim, as soon as dismissal starts.
+        if (dismissal.visible) {
+            Dialog(
+                onDismissRequest = dismissRequest,
+                properties =
+                    DialogProperties(
+                        usePlatformDefaultWidth = false,
+                        dismissOnClickOutside = true,
+                    ),
+            ) {
+                CompositionLocalProvider(LocalDensity provides density) {
+                    Box(
                         modifier =
                             Modifier
-                                .padding(16.dp)
-                                // Cap the width so landscape screens don't get an edge-to-edge dialog.
-                                .widthIn(max = AccountPopupMaxWidth)
-                                .fillMaxWidth(),
-                        shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surface,
+                                .fillMaxSize()
+                                .blockInput(!interactive)
+                                .pointerInput(dismissRequest) {
+                                    detectTapGestures(onTap = { dismissRequest() })
+                                },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        AccountMenuContent(
-                            isSignedIn = isSignedIn,
-                            accountName = accountName,
-                            accountSubtitle = accountSubtitle,
-                            accountImageUrl = accountImageUrl,
-                            onDismiss = dismissal::dismiss,
-                            onSignIn = onSignIn,
-                            onTokenLogin = onTokenLogin,
-                            onSwitchChannel = onSwitchChannel,
-                            onNavigateToHistory = onNavigateToHistory,
-                            onNavigateToStatistics = onNavigateToStatistics,
-                            onNavigateToIntegrations = onNavigateToIntegrations,
-                            onNavigateToSettings = onNavigateToSettings,
-                            onLogout = { onLogout(dismiss) },
-                            isLoggingOut = isLoggingOut,
-                            showStatistics = showStatistics,
-                            showIntegrations = showIntegrations,
-                            modifier = Modifier.padding(14.dp),
-                            initialFocusRequester = initialFocusRequester,
-                            focusModifier = focusModifier,
-                            afterMenuContent = afterMenuContent,
-                        )
+                        AccountMenuContainer(
+                            modifier =
+                                Modifier
+                                    .padding(16.dp)
+                                    // Cap the width so landscape screens don't get an edge-to-edge dialog.
+                                    .widthIn(max = AccountPopupMaxWidth)
+                                    .fillMaxWidth(),
+                            shape = RoundedCornerShape(28.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                        ) {
+                            AccountMenuContent(
+                                isSignedIn = isSignedIn,
+                                accountName = accountName,
+                                accountSubtitle = accountSubtitle,
+                                accountImageUrl = accountImageUrl,
+                                onDismiss = dismissal::dismiss,
+                                onSignIn = onSignIn,
+                                onTokenLogin = onTokenLogin,
+                                onSwitchChannel = onSwitchChannel,
+                                onNavigateToHistory = onNavigateToHistory,
+                                onNavigateToStatistics = onNavigateToStatistics,
+                                onNavigateToIntegrations = onNavigateToIntegrations,
+                                onNavigateToSettings = onNavigateToSettings,
+                                onLogout = { onLogout(dismiss) },
+                                isLoggingOut = isLoggingOut,
+                                showStatistics = showStatistics,
+                                showIntegrations = showIntegrations,
+                                modifier = Modifier.padding(14.dp),
+                                initialFocusRequester = initialFocusRequester,
+                                focusModifier = focusModifier,
+                                afterMenuContent = afterMenuContent,
+                            )
+                        }
                     }
                 }
             }
