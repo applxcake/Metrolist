@@ -243,6 +243,30 @@ class PortableSettingsTest {
     }
 
     @Test
+    fun customDownloadFolderStaysLocalDuringExportImportAndRollback() {
+        val settings = Settings(FakeSettings()).apply { customDownloadPath = "/music/Metrolist" }
+        val snapshot = settings.exportBackupSettings()
+        assertFalse(snapshot.entries.any { it.key == "customDownloadPath" })
+
+        settings.importBackupSettings(
+            PortableSettings(
+                entries =
+                    listOf(
+                        PortableSetting("customDownloadPath", SettingType.STRING, "content://provider/tree/primary%3AMusic"),
+                        PortableSetting("dynamicTheme", SettingType.BOOLEAN, "false"),
+                    ),
+            ),
+        )
+
+        assertEquals("/music/Metrolist", settings.customDownloadPath)
+        assertFalse(settings.dynamicTheme)
+        settings.restoreBackupSettingsSnapshot(snapshot)
+        assertEquals("/music/Metrolist", settings.customDownloadPath)
+        settings.importBackupSettings(PortableSettings(entries = emptyList()))
+        assertEquals("/music/Metrolist", settings.customDownloadPath)
+    }
+
+    @Test
     fun onboardingCompletionIsInstallLocal() {
         val settings =
             Settings(FakeSettings()).apply {

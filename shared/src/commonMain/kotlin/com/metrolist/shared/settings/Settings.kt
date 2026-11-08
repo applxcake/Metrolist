@@ -1242,6 +1242,7 @@ class Settings(
                     "aiSlopBlocklistCache",
                     "aiSlopBlocklistUpdatedAt",
                     SpeedDialArtworkRefreshTimesKey,
+                    "customDownloadPath",
                     "knownUploadIdsJson",
                     "hasNewUploads",
                     "desktopOnboardingComplete",
