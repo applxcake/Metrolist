@@ -2,6 +2,7 @@
 
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -165,6 +166,7 @@ import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.AlbumArtworkSource
+import com.metrolist.shared.ui.navigation.LocalNavSharedTransitionScope
 import com.metrolist.shared.ui.navigation.navigationPageSource
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.uiEnhanced
@@ -866,7 +868,7 @@ private fun ArtistHeaderDetails(
 
 private enum class ArtistActionSize { Compact, Medium, Expanded }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 private fun ArtistActionRow(
     size: ArtistActionSize,
@@ -899,9 +901,11 @@ private fun ArtistActionRow(
         if (isSubscribed) MaterialTheme.colorScheme.onPrimary else tonalColors.contentColor,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
     )
+    // BoxWithConstraints composes at the lookahead width; keep ButtonGroup and its menu at that width in both passes.
+    val actionSizing = LocalNavSharedTransitionScope.current?.run { Modifier.skipToLookaheadSize { true } } ?: Modifier
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(actionSizing),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

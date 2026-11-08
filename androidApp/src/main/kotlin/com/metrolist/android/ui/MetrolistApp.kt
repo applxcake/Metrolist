@@ -290,7 +290,6 @@ import com.metrolist.shared.playlistimport.PlaylistImportProgressCard
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.settings.defaultOpenTabScreen
 import com.metrolist.shared.state.GlobalYouTube
@@ -395,16 +394,12 @@ fun MetrolistApp(
         onStopOrDispose { }
     }
 
-    val themeMode = Settings.shared.themeMode
     val materialYouEnabled = Settings.shared.materialYouEnabled
     val songArtworkColorsEnabled = materialYouEnabled && Settings.shared.dynamicTheme
 
-    val darkTheme =
-        when (themeMode) {
-            ThemeMode.LIGHT -> false
-            ThemeMode.DARK, ThemeMode.PURE_BLACK -> true
-            ThemeMode.AUTO -> isSystemInDarkTheme()
-        }
+    // Shared player controls read the same system theme as the Android palette.
+    Settings.shared.systemInDarkTheme = isSystemInDarkTheme()
+    val darkTheme = Settings.shared.getCurrentThemeIsDark()
     val pureBlack = Settings.shared.isPureBlackTheme(darkTheme)
 
     val coroutineScope = rememberCoroutineScope()

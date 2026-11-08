@@ -79,6 +79,7 @@ actual fun PlayerConnectedButtonGroup(
     touchTarget: Dp,
     sectioned: Boolean,
 ) {
+    val darkTheme = Settings.shared.getCurrentThemeIsDark()
     val iconSize = if (compact) 20.dp else 24.dp
     val buttonWidth = touchTarget + 2.dp
 
@@ -177,7 +178,7 @@ actual fun PlayerConnectedButtonGroup(
         expandedRatio = 1f,
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.height(touchTarget),
+        modifier = modifier.height(touchTarget).playerControlBlend(),
     ) {
         actions.forEachIndexed { index, action ->
             customItem(
@@ -203,7 +204,7 @@ actual fun PlayerConnectedButtonGroup(
                             },
                         colors =
                             ToggleButtonDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (darkTheme) 0.5f else 1f),
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 checkedContainerColor = MaterialTheme.colorScheme.primary,
                                 checkedContentColor = MaterialTheme.colorScheme.onPrimary,

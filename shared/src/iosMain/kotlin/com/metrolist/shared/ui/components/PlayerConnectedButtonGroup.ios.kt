@@ -41,6 +41,7 @@ import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.subtitles
 import com.metrolist.shared.generated.resources.video_viewer
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import org.jetbrains.compose.resources.stringResource
@@ -78,6 +79,7 @@ actual fun PlayerConnectedButtonGroup(
     touchTarget: Dp,
     sectioned: Boolean,
 ) {
+    val darkTheme = Settings.shared.getCurrentThemeIsDark()
     val iconSize = if (compact) 20.dp else 24.dp
     val buttonWidth = touchTarget + 2.dp
 
@@ -163,7 +165,7 @@ actual fun PlayerConnectedButtonGroup(
         expandedRatio = 1f,
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.height(touchTarget),
+        modifier = modifier.height(touchTarget).playerControlBlend(),
     ) {
         actions.forEachIndexed { index, action ->
             customItem(
@@ -185,7 +187,10 @@ actual fun PlayerConnectedButtonGroup(
                             } else {
                                 PaddingValues(0.dp)
                             },
-                        colors = FilledTonalToggleButtonDefaults.colors(),
+                        colors =
+                            FilledTonalToggleButtonDefaults.colors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (darkTheme) 0.5f else 1f),
+                            ),
                         modifier =
                             if (action.text != null) {
                                 Modifier.navigationPopupSource().widthIn(min = buttonWidth)
