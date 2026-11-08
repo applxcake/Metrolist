@@ -479,7 +479,7 @@ object PlayerState {
 
     private val completedCachePlaybackInstanceId = MutableStateFlow(0L)
     private var automaticCacheAllowedForCurrentTrack = true
-    private var restoringPersistedPlayback = true
+    private val restoration = DesktopPlaybackRestoration()
     private var initialRecommendationsGeneration: Long? = null
     private val enrichedAlbums = linkedMapOf<String, AlbumTiny>()
     private val enrichedCounterparts = linkedMapOf<String, SongItem>()
@@ -637,11 +637,14 @@ object PlayerState {
         }
 
     suspend fun release() {
-        runCatching { finalizeHistory(close = true) }.exceptionOrNull()?.let {
-            Logger.e("PlayerState", "Failed to record final listening session", it)
-        }
-        runCatching { flushPlaybackState() }.exceptionOrNull()?.let {
-            Logger.e("PlayerState", "Failed to persist final playback state", it)
+        withContext(Dispatchers.Main) {
+            runCatching { finalizeHistory(close = true) }.exceptionOrNull()?.let {
+                Logger.e("PlayerState", "Failed to record final listening session", it)
+            }
+            val preserveStoredSession = restoration.stop()
+            runCatching { if (!preserveStoredSession) flushPlaybackState() }.exceptionOrNull()?.let {
+                Logger.e("PlayerState", "Failed to persist final playback state", it)
+            }
         }
         deviceConnect.detach(deviceConnectPlayback)
         ListenTogetherState.close()
@@ -663,7 +666,7 @@ object PlayerState {
         val generation = ++playbackTransitionGeneration
         radio.cancelPrefetch()
         isPlaybackResolving = true
-        restoringPersistedPlayback = false
+        restoration.invalidate()
         automaticCacheAllowedForCurrentTrack = allowAutomaticCache
         playbackTransitionJob?.cancel()
         automaticCacheJob?.cancel()
@@ -2011,8 +2014,9 @@ object PlayerState {
                 persistPlaybackState(flushPodcast = false)
             }
         }
+        restoration.start(scope) { restorePersistedPlayback() }
         scope.launch {
-            restorePersistedPlayback()
+            restoration.await()
             syncSession.setPlaying(player.wantsPlayback)
             desiredPlayback.value = syncSession.desiredPlaying
             syncSession.setReady(player.currentPlaybackInstanceId != 0L)
@@ -2044,7 +2048,7 @@ object PlayerState {
     }
 
     private fun persistPlaybackState(flushPodcast: Boolean = true) {
-        if (restoringPersistedPlayback) return
+        if (restoration.pending) return
         if (flushPodcast) flushPodcastProgress()
         playbackStateWrites.submit(
             PlaybackStateWrite(
@@ -2072,13 +2076,7 @@ object PlayerState {
 
     private suspend fun restorePersistedPlayback() {
         val generation = playbackTransitionGeneration
-        restoringPersistedPlayback = true
-        val state =
-            try {
-                withContext(Dispatchers.IO) { playbackStatePersistence.restore() }
-            } finally {
-                if (isCurrentPlaybackTransition(generation)) restoringPersistedPlayback = false
-            } ?: return
+        val state = withContext(Dispatchers.IO) { playbackStatePersistence.restore() } ?: return
         if (!isCurrentPlaybackTransition(generation) || queue.items.value.isNotEmpty()) return
         val restoreQueue = state.queue
         queue.restore(restoreQueue)
@@ -2101,7 +2099,7 @@ object PlayerState {
     }
 
     private fun invalidatePersistedRestore() {
-        restoringPersistedPlayback = false
+        restoration.invalidate()
     }
 
     private fun remainingQueuedSongs(): Int {
