@@ -221,7 +221,7 @@ internal fun shouldRetargetWarmedReplacement(
 
 internal fun warmReplacementCatchUpSpeed(sourceSpeed: Float): Float = (sourceSpeed * 2f).coerceAtLeast(0.5f)
 
-internal enum class WarmReplacementAction { RETARGET, CATCH_UP, WAIT_FOR_SOURCE, WAIT, COMMIT, FAILED }
+internal enum class WarmReplacementAction { RETARGET, CATCH_UP, DRAIN, WAIT_FOR_SOURCE, WAIT, COMMIT, FAILED }
 
 internal fun warmReplacementAction(
     targetPositionMs: Long,
@@ -233,7 +233,9 @@ internal fun warmReplacementAction(
     retargets: Int,
     sourceSeekPending: Boolean = false,
     preservePosition: Boolean = false,
+    catchUpAudioDrained: Boolean = true,
 ): WarmReplacementAction {
+    if (!catchUpAudioDrained) return WarmReplacementAction.DRAIN
     if (!candidateReady) return WarmReplacementAction.WAIT
     if (shouldRetargetWarmedReplacement(targetPositionMs, replacementPositionMs, sourcePlaying) ||
         (preservePosition && replacementPositionMs < targetPositionMs)
@@ -2299,6 +2301,9 @@ class ExoPlaybackPlayer(
 
                                     MediaPreparationResult.Ready -> {
                                         var retargets = 0
+                                        var catchUpUsed = false
+                                        var playoutCheckpoint: AudioPlayoutTracker.Checkpoint? = null
+                                        val playoutTracker = checkNotNull(silenceSupport[candidate]).playoutTracker
                                         while (shouldCommit() && exo === previousPlayer) {
                                             val liveTargetPosition = currentTargetPosition()
                                             candidate.playerError?.let {
@@ -2320,6 +2325,7 @@ class ExoPlaybackPlayer(
                                                     retargets = retargets,
                                                     sourceSeekPending = sourceSeekPending,
                                                     preservePosition = recoveryPlaybackInstanceId != null,
+                                                    catchUpAudioDrained = playoutCheckpoint?.let(playoutTracker::hasPlayed) != false,
                                                 )
                                             ) {
                                                 WarmReplacementAction.RETARGET -> {
@@ -2346,6 +2352,7 @@ class ExoPlaybackPlayer(
                                                 }
 
                                                 WarmReplacementAction.CATCH_UP -> {
+                                                    catchUpUsed = true
                                                     candidate.playWhenReady = true
                                                     val snapshot = currentTempoPitch()
                                                     val catchUpSpeed = warmReplacementCatchUpSpeed(snapshot.speed)
@@ -2356,14 +2363,27 @@ class ExoPlaybackPlayer(
                                                     }
                                                 }
 
+                                                WarmReplacementAction.DRAIN -> {
+                                                    candidate.playWhenReady = true
+                                                    setPlaybackParameters(candidate, currentTempoPitch())
+                                                }
+
                                                 WarmReplacementAction.WAIT_FOR_SOURCE -> {
                                                     candidate.playWhenReady = false
                                                     setPlaybackParameters(candidate, currentTempoPitch())
                                                 }
 
                                                 WarmReplacementAction.COMMIT -> {
-                                                    setPlaybackParameters(candidate, currentTempoPitch())
-                                                    break
+                                                    val tempo = currentTempoPitch()
+                                                    setPlaybackParameters(candidate, tempo)
+                                                    if (!catchUpUsed) break
+                                                    catchUpUsed = false
+                                                    val checkpoint = CompletableDeferred<AudioPlayoutTracker.Checkpoint>()
+                                                    candidate
+                                                        .createMessage { _, _ ->
+                                                            checkpoint.complete(playoutTracker.checkpoint(tempo))
+                                                        }.send()
+                                                    playoutCheckpoint = checkpoint.await()
                                                 }
 
                                                 WarmReplacementAction.WAIT -> {
