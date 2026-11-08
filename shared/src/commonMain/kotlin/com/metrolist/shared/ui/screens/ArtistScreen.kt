@@ -151,12 +151,13 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SectionTitle
-import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.SubscribeConfetti
 import com.metrolist.shared.ui.components.VideoShelf
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
+import com.metrolist.shared.ui.components.animateCurrentSongColors
 import com.metrolist.shared.ui.components.currentSongArtworkShape
+import com.metrolist.shared.ui.components.currentSongSemantics
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -1383,8 +1384,9 @@ private fun ArtistSongListItem(
     onLikeClick: (() -> Unit)?,
     onMenuClick: () -> Unit,
 ) {
-    val contentColor = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-    val subtitleColor = if (isCurrent) contentColor else MaterialTheme.colorScheme.onSurfaceVariant
+    val colors = animateCurrentSongColors(isCurrent)
+    val contentColor = colors.content
+    val subtitleColor = colors.subtitle
     val artworkShape = if (isCurrent) currentSongArtworkShape() else RoundedCornerShape(4.dp)
     Row(
         modifier =
@@ -1392,7 +1394,8 @@ private fun ArtistSongListItem(
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .clip(if (isCurrent) CircleShape else RoundedCornerShape(8.dp))
-                .background(if (isCurrent) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                .background(colors.container)
+                .currentSongSemantics(isCurrent, isPlaying)
                 .clickable(onClick = onClick)
                 .onSecondaryClick(onMenuClick)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1403,11 +1406,6 @@ private fun ArtistSongListItem(
             contentAlignment = Alignment.Center,
         ) {
             AsyncImage(url = song.previewThumbnailUrl, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            SongThumbnailPlayingIndicator(
-                isActive = isCurrent,
-                isPlaying = isPlaying,
-                shape = artworkShape,
-            )
         }
         Spacer(Modifier.width(16.dp))
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {

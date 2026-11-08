@@ -12,12 +12,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,6 +32,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.queue_current_paused
+import com.metrolist.shared.generated.resources.queue_current_playing
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
@@ -89,27 +93,41 @@ fun BoxScope.SongThumbnailPlayOverlay(
     }
 }
 
-/**
- * Playing-only overlay for list rows. Dims the artwork and shows the animated bars while the
- * track is playing, and renders nothing while it is idle or paused so list rows show no play
- * badge.
- */
+/** Static playback cue for song artwork without current-row styling. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BoxScope.SongThumbnailPlayingIndicator(
     isActive: Boolean,
     isPlaying: Boolean,
     shape: Shape,
 ) {
-    if (Settings.shared.uiEnhancements) {
-        NowPlayingBarsOverlay(isActive, isPlaying)
-        return
-    }
-    if (!isActive || !isPlaying) return
-    Box(
-        modifier = Modifier.matchParentSize().clip(shape).background(Color.Black.copy(alpha = ACTIVE_THUMBNAIL_SCRIM_ALPHA)),
-        contentAlignment = Alignment.Center,
+    AnimatedVisibility(
+        visible = isActive,
+        enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+        modifier = Modifier.matchParentSize(),
     ) {
-        NowPlayingBars(isPlaying = true, color = Color.White)
+        Box(Modifier.fillMaxSize().clip(shape)) {
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isPlaying) MetrolistIcons.Rounded.PlayArrow else MetrolistIcons.Default.Pause,
+                    contentDescription =
+                        stringResource(
+                            if (isPlaying) Res.string.queue_current_playing else Res.string.queue_current_paused,
+                        ),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
     }
 }
 

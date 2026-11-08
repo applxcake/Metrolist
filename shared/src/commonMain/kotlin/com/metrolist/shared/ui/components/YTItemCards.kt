@@ -260,9 +260,10 @@ fun SongListItem(
 ) {
     val effectiveSong = SongMetadataState.apply(song)
     val hasArtwork = song.thumbnail != null && (isCurrent || showThumbnail || leadingContent != null || index == null)
-    val contentColor = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-    val subtitleColor = if (isCurrent) contentColor else MaterialTheme.colorScheme.onSurfaceVariant
-    val linkColor = if (isCurrent) contentColor else MaterialTheme.colorScheme.primary
+    val colors = animateCurrentSongColors(isCurrent)
+    val contentColor = colors.content
+    val subtitleColor = colors.subtitle
+    val linkColor = colors.link
     val artworkShape = if (isCurrent) currentSongArtworkShape() else RoundedCornerShape(4.dp)
     val numberedArtwork = index != null && !showThumbnail && leadingContent == null
     Row(
@@ -272,7 +273,8 @@ fun SongListItem(
                 .heightIn(min = 56.dp)
                 .alpha(if (enabled) 1f else 0.38f)
                 .clip(if (isCurrent) CircleShape else RoundedCornerShape(8.dp))
-                .background(if (isCurrent) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                .background(colors.container)
+                .currentSongSemantics(isCurrent, isPlaying)
                 .combinedClickable(
                     onClick = { if (enabled) onClick() },
                     onLongClick = if (longClickEnabled) onLongClick ?: onShowMenu else null,
@@ -296,7 +298,12 @@ fun SongListItem(
                 contentAlignment = Alignment.Center,
             ) {
                 if (isCurrent && !hasArtwork) {
-                    NowPlayingBars(isPlaying, contentColor)
+                    Icon(
+                        imageVector = if (isPlaying) MetrolistIcons.Rounded.PlayArrow else MetrolistIcons.Default.Pause,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(20.dp),
+                    )
                 } else {
                     Text(
                         text = "${index!! + 1}",
@@ -322,11 +329,6 @@ fun SongListItem(
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
-                )
-                SongThumbnailPlayingIndicator(
-                    isActive = isCurrent,
-                    isPlaying = isPlaying,
-                    shape = artworkShape,
                 )
             }
             Spacer(Modifier.width(if (numberedArtwork) 8.dp else 12.dp))
@@ -734,9 +736,10 @@ fun YTListItem(
 ) {
     val pageArtwork = rememberAlbumArtworkSource(item, onClick)
     val currentSong = isCurrent && (item is SongItem || item is EpisodeItem)
-    val contentColor = if (currentSong) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-    val subtitleColor = if (currentSong) contentColor else MaterialTheme.colorScheme.onSurfaceVariant
-    val linkColor = if (currentSong) contentColor else MaterialTheme.colorScheme.primary
+    val colors = animateCurrentSongColors(currentSong)
+    val contentColor = colors.content
+    val subtitleColor = colors.subtitle
+    val linkColor = colors.link
     Row(
         modifier =
             modifier
@@ -744,7 +747,8 @@ fun YTListItem(
                 .heightIn(min = 48.dp)
                 .alpha(if (enabled) 1f else 0.38f)
                 .clip(if (currentSong) CircleShape else RoundedCornerShape(4.dp))
-                .background(if (currentSong) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                .background(colors.container)
+                .currentSongSemantics(currentSong, isPlaying)
                 .then(if (pageArtwork != null) Modifier.navigationPageSource(pageArtwork.token) else Modifier)
                 .combinedClickable(
                     enabled = enabled || onLongClick != null || onShowMenu != null,
@@ -783,13 +787,6 @@ fun YTListItem(
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
-                )
-            }
-            if (item is SongItem || item is EpisodeItem) {
-                SongThumbnailPlayingIndicator(
-                    isActive = isCurrent,
-                    isPlaying = isPlaying,
-                    shape = shape,
                 )
             }
             if (item is AlbumItem && onAlbumPlay != null) {

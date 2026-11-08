@@ -23,6 +23,12 @@ fun GroupedListItem(
     val topRadius = if (index == 0) 16.dp else 4.dp
     val bottomRadius = if (index == count - 1) 16.dp else 4.dp
 
+    val colors =
+        animateCurrentSongColors(
+            isCurrent = isCurrent,
+            container = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        )
+
     Box(modifier.padding(bottom = if (index < count - 1) 3.dp else 0.dp)) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -37,7 +43,7 @@ fun GroupedListItem(
                         bottomEnd = bottomRadius,
                     )
                 },
-            color = if (isSelected || isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+            color = colors.container,
             content = content,
         )
     }
