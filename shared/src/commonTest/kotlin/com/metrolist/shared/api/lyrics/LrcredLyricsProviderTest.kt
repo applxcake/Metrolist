@@ -22,6 +22,32 @@ import kotlin.test.assertTrue
 
 class LrcredLyricsProviderTest {
     @Test
+    fun rejectsSingletonWrongArtistButKeepsCollaborationsAndIsrcMatches() {
+        val candidate =
+            LrcredResult(
+                id = "candidate",
+                trackName = "Song",
+                artistName = "Unrelated Artist",
+                albumName = "Album",
+                duration = 180.0,
+                timingType = "word",
+                isrc = "recording",
+            )
+
+        fun match(
+            item: LrcredResult,
+            isrc: String? = null,
+        ) = LrcredLyricsProvider.findBestMatch(listOf(item), "Song", "Main Artist", 180, "Album", isrc)
+
+        assertNull(match(candidate))
+        assertEquals(candidate, match(candidate, "recording"))
+        for (artist in listOf("Guest & Main Artist", "Main Artist feat. Guest", "Guest, Main Artist")) {
+            val collaboration = candidate.copy(artistName = artist)
+            assertEquals(collaboration, match(collaboration))
+        }
+    }
+
+    @Test
     fun getLyricsDoesNotSwallowCancellation() {
         assertFailsWith<CancellationException> {
             runBlocking {

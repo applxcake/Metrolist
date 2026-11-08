@@ -276,7 +276,7 @@ class LrcredLyricsProvider(
                         if (hasOverlap) {
                             score += 10.0
                         } else {
-                            score -= 50.0
+                            continue
                         }
                     }
                 }
