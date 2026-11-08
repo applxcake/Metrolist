@@ -6,7 +6,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +49,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
@@ -61,6 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -77,7 +76,6 @@ import com.metrolist.shared.generated.resources.account_sign_in
 import com.metrolist.shared.generated.resources.account_user_icon
 import com.metrolist.shared.generated.resources.action_logout
 import com.metrolist.shared.generated.resources.cancel
-import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.integrations
 import com.metrolist.shared.generated.resources.listen_together
 import com.metrolist.shared.generated.resources.menu_history
@@ -95,6 +93,7 @@ import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.compose.ui.window.Popup as PlatformPopup
 
 @Composable
 fun AccountMenu(
@@ -115,7 +114,6 @@ fun AccountMenu(
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
     alignToAnchorEnd: Boolean = false,
-    modal: Boolean = false,
     menuMaxWidth: Dp = 360.dp,
     initialFocusRequester: FocusRequester? = null,
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
@@ -130,15 +128,14 @@ fun AccountMenu(
     val menuWidth = (windowWidth - 16.dp).coerceAtMost(menuMaxWidth)
     val maxMenuHeight = (windowHeight - 64.dp).coerceIn(240.dp, 640.dp)
     val popupPositionProvider =
-        remember(popupSpacing, alignToAnchorEnd, modal) {
+        remember(popupSpacing, alignToAnchorEnd) {
             object : PopupPositionProvider {
                 override fun calculatePosition(
-                    anchorBounds: androidx.compose.ui.unit.IntRect,
+                    anchorBounds: IntRect,
                     windowSize: IntSize,
                     layoutDirection: LayoutDirection,
                     popupContentSize: IntSize,
                 ): IntOffset {
-                    if (modal) return IntOffset.Zero
                     val anchorToRight =
                         if (alignToAnchorEnd) {
                             layoutDirection == LayoutDirection.Ltr
@@ -173,8 +170,7 @@ fun AccountMenu(
             modifier =
                 Modifier
                     .width(menuWidth)
-                    .heightIn(max = maxMenuHeight)
-                    .then(if (modal) Modifier.pointerInput(Unit) { detectTapGestures {} } else Modifier),
+                    .heightIn(max = maxMenuHeight),
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
@@ -199,45 +195,19 @@ fun AccountMenu(
                 initialFocusRequester = initialFocusRequester,
                 focusModifier = focusModifier,
                 afterMenuContent = afterMenuContent,
-                onClose = animateDismiss,
             )
         }
     }
     PopupVisibility(dismissal.visible, onHidden = { dismissal.finish(onDismiss) }) {
         val interactive = checkNotNull(LocalPopupSession.current).transition.acceptsInput(true)
         val dismissRequest = { if (interactive && !isLoggingOut) animateDismiss() }
-        if (modal) {
-            Popup(
-                popupPositionProvider = popupPositionProvider,
-                onDismissRequest = dismissRequest,
-                properties = PopupProperties(focusable = true),
-            ) {
-                Box(
-                    modifier = Modifier.size(windowWidth, windowHeight),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f))
-                            .focusProperties { canFocus = false }
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = dismissRequest,
-                            ),
-                    )
-                    menuContent()
-                }
-            }
-        } else {
-            Popup(
-                popupPositionProvider = popupPositionProvider,
-                onDismissRequest = dismissRequest,
-                properties = PopupProperties(focusable = true),
-                content = menuContent,
-            )
-        }
+        AccountMenuScrim(visible = dismissal.visible, onClick = dismissRequest)
+        Popup(
+            popupPositionProvider = popupPositionProvider,
+            onDismissRequest = dismissRequest,
+            properties = PopupProperties(focusable = true),
+            content = menuContent,
+        )
     }
 }
 
@@ -263,8 +233,6 @@ internal fun AccountMenuContent(
     initialFocusRequester: FocusRequester? = null,
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
     afterMenuContent: (@Composable ColumnScope.((() -> Unit) -> Unit) -> Unit)? = null,
-    // Only the desktop popup shows a close button; the mobile dialog dismisses by tapping outside or going back.
-    onClose: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -289,7 +257,6 @@ internal fun AccountMenuContent(
                 },
                 onLogout = { showLogoutDialog = true },
                 isLoggingOut = isLoggingOut,
-                onClose = onClose,
                 initialFocusRequester = initialFocusRequester,
                 focusModifier = focusModifier,
             )
@@ -439,6 +406,39 @@ internal fun AccountMenuContent(
     }
 }
 
+/** Dims the page under the anchored menu; drawn in its own window so it covers everything below the menu popup. */
+@Composable
+private fun AccountMenuScrim(
+    visible: Boolean,
+    onClick: () -> Unit,
+) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(visible) { shown = visible }
+    val alpha by animateFloatAsState(
+        if (shown) 0.32f else 0f,
+        MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "accountMenuScrim",
+    )
+    PlatformPopup(popupPositionProvider = FullWindowPosition, properties = PopupProperties(focusable = false)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.scrim.copy(alpha = alpha))
+                .focusProperties { canFocus = false }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        )
+    }
+}
+
+private object FullWindowPosition : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ) = IntOffset.Zero
+}
+
 @Composable
 private fun AccountMenuGroup(
     modifier: Modifier = Modifier,
@@ -458,7 +458,6 @@ private fun AccountMenuHero(
     onAvatarClick: () -> Unit,
     onLogout: () -> Unit,
     isLoggingOut: Boolean,
-    onClose: (() -> Unit)?,
     initialFocusRequester: FocusRequester?,
     modifier: Modifier = Modifier,
     focusModifier: @Composable (Shape) -> Modifier,
@@ -492,9 +491,9 @@ private fun AccountMenuHero(
                 .fillMaxWidth()
                 .then(focusModifier(heroShape))
                 .clip(heroShape)
-                .background(colorScheme.primaryContainer)
+                .background(colorScheme.surfaceContainer)
                 .clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
-                .padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = if (onClose != null) 4.dp else 16.dp),
+                .padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = if (isSignedIn) 4.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -537,7 +536,7 @@ private fun AccountMenuHero(
                 title,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = colorScheme.onPrimaryContainer,
+                color = colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -545,7 +544,7 @@ private fun AccountMenuHero(
                 Text(
                     it,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                    color = colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -562,19 +561,6 @@ private fun AccountMenuHero(
                 Icon(
                     MetrolistIcons.AutoMirrored.Outlined.Logout,
                     contentDescription = stringResource(Res.string.action_logout),
-                )
-            }
-        }
-        if (onClose != null) {
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier.size(48.dp).then(focusModifier(CircleShape)),
-                shapes = IconButtonDefaults.shapes(),
-            ) {
-                Icon(
-                    MetrolistIcons.Default.Close,
-                    contentDescription = stringResource(Res.string.close),
-                    tint = colorScheme.onPrimaryContainer,
                 )
             }
         }
