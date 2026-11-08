@@ -77,7 +77,6 @@ import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
@@ -87,10 +86,10 @@ import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.player.PlayerArtistLine
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.ShareUrls
 import com.metrolist.shared.utils.formatDuration
@@ -139,12 +138,6 @@ fun PlayerCoreContent(
     toggleWindowFullscreen: () -> Unit,
 ) {
     val playerMenu = rememberCursorContextMenuState()
-    val artistAction =
-        artistNavigationMenuAction(
-            currentTrack?.artists.orEmpty(),
-            onGoToArtist = ArtistState::fetchArtistData,
-            onDismiss = {},
-        )
     val castState by PlayerState.castManager.state.collectAsState()
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     var showCastDialog by remember { mutableStateOf(false) }
@@ -229,22 +222,15 @@ fun PlayerCoreContent(
                             ),
                     )
                     Spacer(Modifier.height(2.dp))
-                    Text(
-                        currentTrack?.artists?.joinToString { it.displayName } ?: "",
+                    PlayerArtistLine(
+                        artists = currentTrack?.artists,
+                        onNavigateToArtist = ArtistState::fetchArtistData,
+                        fallbackText = "",
+                        iterations = if (isPlaying) Int.MAX_VALUE else 1,
+                        initialDelayMillis = 2000,
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
                         color = textBackgroundColor.copy(alpha = 0.8f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable(enabled = artistAction != null) {
-                                    artistAction?.onClick?.invoke()
-                                }.basicMarquee(
-                                    iterations = if (isPlaying) Int.MAX_VALUE else 1,
-                                    initialDelayMillis = 2000,
-                                    velocity = 30.dp,
-                                ),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
 

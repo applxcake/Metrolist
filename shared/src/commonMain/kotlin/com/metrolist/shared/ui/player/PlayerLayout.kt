@@ -122,7 +122,6 @@ import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.small_album_art
 import com.metrolist.shared.generated.resources.song
 import com.metrolist.shared.generated.resources.unknown
-import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.generated.resources.video
 import com.metrolist.shared.model.AgentInfo
@@ -133,7 +132,6 @@ import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
@@ -158,7 +156,6 @@ import com.metrolist.shared.ui.components.vintageOnButtonColor
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -217,7 +214,6 @@ internal fun TabletPlayerContent(
 ) {
     val repeatMode = uiState.repeatMode
     val isShuffleOn = uiState.isShuffleOn
-    val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss = {})
     val isTv = LocalIsTv.current
     val hapticManager = rememberMetrolistHaptics()
     val platform = LocalPlayerPlatform.current
@@ -460,28 +456,18 @@ internal fun TabletPlayerContent(
 
                             Spacer(modifier = Modifier.height(6.dp))
 
-                            Text(
-                                text =
-                                    currentSong?.artists?.joinToString(
-                                        ", ",
-                                    ) { it.displayName } ?: stringResource(Res.string.unknown_artist),
+                            PlayerArtistLine(
+                                artists = currentSong?.artists,
+                                onNavigateToArtist = onNavigateToArtist,
+                                iterations = if (LocalPlayerContentActive.current) 1 else 0,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = textBackgroundColor.copy(alpha = 0.72f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
+                                centered = true,
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
-                                        .focusedPlayerBorder(RoundedCornerShape(10.dp))
-                                        .clickable(enabled = artistAction != null) {
-                                            artistAction?.onClick?.invoke()
-                                        }.basicMarquee(
-                                            iterations = if (LocalPlayerContentActive.current) 1 else 0,
-                                            initialDelayMillis = 3000,
-                                            velocity = 30.dp,
-                                        ).padding(vertical = 4.dp),
+                                        .padding(vertical = 4.dp),
                             )
 
                             Spacer(modifier = Modifier.height(12.dp))
@@ -868,7 +854,6 @@ internal fun LandscapePlayerContent(
 ) {
     val repeatMode = uiState.repeatMode
     val isShuffleOn = uiState.isShuffleOn
-    val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss = {})
     val isTv = LocalIsTv.current
     val hapticManager = rememberMetrolistHaptics()
     val platform = LocalPlayerPlatform.current
@@ -1209,11 +1194,10 @@ internal fun LandscapePlayerContent(
                                                     } ?: Modifier,
                                                 ),
                                     )
-                                    Text(
-                                        text =
-                                            currentSong?.artists?.joinToString(
-                                                ", ",
-                                            ) { it.displayName } ?: stringResource(Res.string.unknown_artist),
+                                    PlayerArtistLine(
+                                        artists = currentSong?.artists,
+                                        onNavigateToArtist = onNavigateToArtist,
+                                        iterations = if (LocalPlayerContentActive.current) 1 else 0,
                                         style =
                                             if (compactHeight) {
                                                 MaterialTheme.typography.bodyMedium
@@ -1223,19 +1207,10 @@ internal fun LandscapePlayerContent(
                                                 )
                                             },
                                         color = textBackgroundColor.copy(alpha = 0.9f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
                                         modifier =
                                             Modifier
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .focusedPlayerBorder(RoundedCornerShape(10.dp))
-                                                .clickable(enabled = artistAction != null) {
-                                                    artistAction?.onClick?.invoke()
-                                                }.basicMarquee(
-                                                    iterations = if (LocalPlayerContentActive.current) 1 else 0,
-                                                    initialDelayMillis = 3000,
-                                                    velocity = 30.dp,
-                                                ).padding(vertical = 4.dp),
+                                                .padding(vertical = 4.dp),
                                     )
                                 }
 

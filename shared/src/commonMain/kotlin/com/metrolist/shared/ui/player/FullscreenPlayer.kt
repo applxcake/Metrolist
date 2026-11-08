@@ -105,12 +105,10 @@ import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.reset
 import com.metrolist.shared.generated.resources.unknown
-import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
@@ -263,6 +261,7 @@ fun FullscreenPlayerContent(
                         onToggleLike = onToggleLike,
                         onShareSong = onShareSong,
                         onToggleFullscreen = onToggleFullscreen,
+                        onNavigateToArtist = onNavigateToArtist,
                         onToggleLyrics = { viewModel.setLyricsVisible(!uiState.isLyricsVisible) },
                         onToggleQueue = { viewModel.setQueueVisible(!uiState.isQueueVisible) },
                         onToggleShuffle = viewModel::toggleShuffle,
@@ -356,6 +355,7 @@ private fun FullscreenControlsOverlay(
     onShareSong: () -> Unit,
     onAltShareSong: (() -> Unit)? = null,
     onToggleFullscreen: () -> Unit,
+    onNavigateToArtist: (String) -> Unit,
     onToggleLyrics: () -> Unit,
     onToggleQueue: () -> Unit,
     onToggleShuffle: () -> Unit,
@@ -484,11 +484,12 @@ private fun FullscreenControlsOverlay(
                             color = Color.White,
                             maxLines = 1,
                         )
-                        Text(
-                            text = currentSong?.artists?.joinToString(", ") { it.displayName } ?: stringResource(Res.string.unknown_artist),
+                        PlayerArtistLine(
+                            artists = currentSong?.artists,
+                            onNavigateToArtist = onNavigateToArtist,
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White.copy(alpha = 0.7f),
-                            maxLines = 1,
+                            iterations = 0,
                         )
                     }
                 }

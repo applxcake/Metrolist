@@ -167,7 +167,6 @@ import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.small_album_art
 import com.metrolist.shared.generated.resources.song
 import com.metrolist.shared.generated.resources.unknown
-import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.generated.resources.video
 import com.metrolist.shared.playback.LocalPlayerSession
@@ -176,7 +175,6 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.LocalPlayerImmersiveMode
@@ -209,7 +207,6 @@ import com.metrolist.shared.ui.components.vintageOnButtonColor
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.utils.supportsNativeBlur
@@ -481,7 +478,6 @@ fun PlayerScreen(
     }.collectAsState(viewModel.uiState.value.adjacentArtworkUrls())
     val trackPresentation = rememberPlayerTrackPresentation(currentSongs, artworkRequestSize, artworkPrefetchUrls, isScreenVisible)
     val currentSong = trackPresentation.song
-    val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss = {})
     val isPlaying = uiState.isPlaying
     val repeatMode = uiState.repeatMode
     val isShuffleOn = uiState.isShuffleOn
@@ -1832,10 +1828,10 @@ fun PlayerScreen(
                                                             ),
                                                 )
                                             }
-                                            Text(
-                                                text =
-                                                    currentSong?.artists?.joinToString(", ") { it.displayName }
-                                                        ?: stringResource(Res.string.unknown_artist),
+                                            PlayerArtistLine(
+                                                artists = currentSong?.artists,
+                                                onNavigateToArtist = onNavigateToArtist,
+                                                iterations = if (LocalPlayerContentActive.current) 1 else 0,
                                                 style =
                                                     if (usesCanvasThumbnail) {
                                                         MaterialTheme.typography.bodyMedium
@@ -1843,17 +1839,9 @@ fun PlayerScreen(
                                                         MaterialTheme.typography.titleMedium
                                                     },
                                                 color = textBackgroundColor.copy(alpha = 0.7f),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
                                                 modifier =
                                                     Modifier
-                                                        .clickable(enabled = artistAction != null) {
-                                                            artistAction?.onClick?.invoke()
-                                                        }.basicMarquee(
-                                                            iterations = if (LocalPlayerContentActive.current) 1 else 0,
-                                                            initialDelayMillis = 3000,
-                                                            velocity = 30.dp,
-                                                        ).then(
+                                                        .then(
                                                             if (usesFullscreenThumbnail) {
                                                                 Modifier.onGloballyPositioned { coordinates ->
                                                                     playerRootCoordinates?.let { root ->
