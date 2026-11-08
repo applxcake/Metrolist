@@ -6,6 +6,12 @@ import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import kotlinx.coroutines.sync.Mutex
+
+internal class PlaylistContinuation {
+    val mutex = Mutex()
+    var delta: PlaylistPage? = null
+}
 
 /** An immutable cursor. Failed requests can retry it without dropping a page. */
 @ConsistentCopyVisibility
@@ -16,6 +22,7 @@ data class PlaylistPage internal constructor(
     internal val session: InnerTube.SessionSnapshot,
     internal val album: AlbumItem? = null,
     val isOffline: Boolean = false,
+    internal val continuation: PlaylistContinuation = PlaylistContinuation(),
 ) {
     val hasMore: Boolean get() = pending.isNotEmpty()
     val songs: List<SongItem> = sections.playlistSongs()

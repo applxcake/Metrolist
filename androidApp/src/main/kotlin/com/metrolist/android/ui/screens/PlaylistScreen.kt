@@ -661,10 +661,12 @@ fun PlaylistScreen(
                             val song = displayedSongs[index]
                             val options = presentationOptions.copy(query = "")
                             val title = playlistInfo?.title
-                            viewModel.withAllSongs { all ->
+                            viewModel.withPlaybackSongs(options) { all, playbackPage ->
                                 val queue = withContext(Dispatchers.Default) { preparePlaylistPresentation(all, options).songs }
                                 val startIndex = queue.indexOfPlaylistOccurrence(song)
-                                if (startIndex >= 0) playerConnection?.playQueue(queue, startIndex, title, finite = true)
+                                if (startIndex >= 0) {
+                                    playerConnection?.playQueue(queue, startIndex, title, finite = true, playlistPage = playbackPage)
+                                }
                             }
                         } else {
                             playerConnection?.playQueue(

@@ -423,6 +423,26 @@ class PlaylistViewModel(
         }
     }
 
+    fun withPlaybackSongs(
+        options: PlaylistPresentationOptions,
+        action: suspend (List<SongItem>, PlaylistPage?) -> Unit,
+    ) {
+        if (options.requiresCompletePlaylist()) {
+            withAllSongs { action(it, null) }
+        } else {
+            val (songs, page) = Snapshot.withMutableSnapshot { _songs.value to _page.value }
+            viewModelScope.launch {
+                try {
+                    action(songs, page)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    _operationState.value = PlaylistOperationState(message = getString(Res.string.error_unknown))
+                }
+            }
+        }
+    }
+
     private suspend fun loadLocalPlaylist(
         id: String,
         preferBrowseId: Boolean = false,

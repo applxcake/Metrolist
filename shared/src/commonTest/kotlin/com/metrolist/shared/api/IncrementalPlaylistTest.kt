@@ -24,6 +24,9 @@ import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -41,6 +44,45 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class IncrementalPlaylistTest {
+    @Test
+    fun searchAndPlaybackShareContinuationResultsWithoutDroppingDuplicateOccurrences() =
+        runBlocking {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            var requests = 0
+            HttpClient(
+                MockEngine { request ->
+                    requests++
+                    val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                    val index = body["continuation"]?.jsonPrimitive?.contentOrNull?.toInt() ?: 0
+                    if (index == 1) {
+                        started.complete(Unit)
+                        release.await()
+                    }
+                    respond(page(index, 3, songsPerPage = 2), headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                },
+            ) { install(ContentNegotiation) { json() } }.use { client ->
+                val repository = YouTubeRepository(InnerTube(client))
+                val initial = repository.getPlaylistPageData("PLsource", applyContentFilters = false)
+                val search = async(start = CoroutineStart.UNDISPATCHED) { repository.continuePlaylistPage(initial, false) }
+                started.await()
+                val playback = async(start = CoroutineStart.UNDISPATCHED) { repository.continuePlaylistPage(initial, false) }
+                val queue = MusicQueue().apply { setQueue(initial.songs, startIndex = 1) }
+                assertEquals("occurrence-1", queue.currentSong()?.playlistSetVideoId)
+                assertEquals(2, requests)
+                release.complete(Unit)
+                val searched = search.await()
+                val played = playback.await()
+                assertEquals(2, requests)
+                val searchEnd = repository.continuePlaylistPage(searched, false)
+                val playbackEnd = repository.continuePlaylistPage(played, false)
+                assertEquals(3, requests)
+                assertEquals((0..5).map { "occurrence-$it" }, playbackEnd.songs.map { it.playlistSetVideoId })
+                assertEquals(searchEnd.songs, playbackEnd.songs)
+                assertFalse(playbackEnd.hasMore)
+            }
+        }
+
     @BeforeTest
     fun setUp() = Settings.replaceSharedForTest(Settings(MapSettings()))
 
