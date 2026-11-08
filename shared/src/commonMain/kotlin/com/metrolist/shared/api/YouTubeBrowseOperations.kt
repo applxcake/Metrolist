@@ -61,7 +61,14 @@ internal class YouTubeBrowseOperations(
                     setLogin = setLogin,
                 )
             check(httpResponse.status.isSuccess()) { "Home browse failed with HTTP ${httpResponse.status.value}" }
-            val response = httpResponse.browseResponseWithVotes(innerTube, session, revision, setLogin || session.useLoginForBrowse)
+            val response =
+                httpResponse.browseResponseWithVotes(
+                    innerTube,
+                    session,
+                    revision,
+                    setLogin || session.useLoginForBrowse,
+                    allowVisitorBootstrap = true,
+                )
             val sectionList = response.sectionListRenderer()
 
             val chips = mutableListOf<Chip>()

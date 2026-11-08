@@ -1556,15 +1556,17 @@ internal data class HomeSessionIdentity(
     val dataSyncId: String?,
     val authUser: String,
     val useLoginForBrowse: Boolean,
+    val regionOverrideActive: Boolean,
 )
 
 internal fun InnerTube.SessionSnapshot.homeSessionIdentity(): HomeSessionIdentity =
     HomeSessionIdentity(
         cookie = cookie,
-        visitorData = visitorData,
+        visitorData = visitorData.takeUnless { regionOverrideActive },
         dataSyncId = dataSyncId,
         authUser = authUser,
         useLoginForBrowse = useLoginForBrowse,
+        regionOverrideActive = regionOverrideActive,
     )
 
 internal fun shouldApplyGlobalSpeedDialPins(selectedChip: Chip?): Boolean = selectedChip == null
@@ -1683,6 +1685,18 @@ private data class HomeChipKey(
 internal fun InnerTube.SessionSnapshot.homeCacheSessionKey(): String =
     Base64.encode(
         DeviceCrypto.sha256(
-            Json.encodeToString(listOf(cookie, visitorData, dataSyncId, authUser, useLoginForBrowse.toString())).encodeToByteArray(),
+            Json
+                .encodeToString(
+                    listOf(
+                        cookie,
+                        visitorData.takeUnless {
+                            regionOverrideActive
+                        },
+                        dataSyncId,
+                        authUser,
+                        useLoginForBrowse.toString(),
+                        regionOverrideActive.toString(),
+                    ),
+                ).encodeToByteArray(),
         ),
     )
