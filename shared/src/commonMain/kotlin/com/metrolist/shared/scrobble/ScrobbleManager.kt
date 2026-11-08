@@ -615,7 +615,9 @@ class ScrobbleManager internal constructor(
     fun onPlayerStateChanged(
         isPlaying: Boolean,
         song: SongItem?,
+        newPlayback: Boolean = false,
     ) {
+        if (newPlayback && song != null && currentSong?.id == song.id) onSongStop()
         if (song == null) {
             onSongStop()
             return

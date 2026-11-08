@@ -80,7 +80,7 @@ class DesktopCrossfadeProgressTest {
                         completedFetches.send(Unit)
                         null
                     },
-                    onSongChanged = { _, _ -> },
+                    onSongChanged = { _, _, _ -> },
                     onUnconsumedEof = {},
                     episodeResumePosition = { _, _ -> 0L },
                     allowed = { allowed },
@@ -157,7 +157,7 @@ class DesktopCrossfadeProgressTest {
                         completedFetches.send(Unit)
                         null
                     },
-                    onSongChanged = { _, _ -> },
+                    onSongChanged = { _, _, _ -> },
                     onUnconsumedEof = {},
                     episodeResumePosition = { _, _ -> 0L },
                 )

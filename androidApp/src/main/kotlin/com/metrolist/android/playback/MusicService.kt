@@ -911,8 +911,7 @@ class MusicService :
         }
         serviceScope.launch {
             observeAndroidScrobbles(player) { song, playing, newPlayback ->
-                if (newPlayback && song != null && scrobbleManager.session()?.songId == song.id) scrobbleManager.onSongStop()
-                scrobbleManager.onPlayerStateChanged(playing, song)
+                scrobbleManager.onPlayerStateChanged(playing, song, newPlayback)
             }
         }
         serviceScope.launch {

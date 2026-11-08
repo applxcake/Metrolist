@@ -26,7 +26,7 @@ internal class DesktopQueueTransitions(
     private val queue: MusicQueue,
     private val video: DesktopVideoLifecycle,
     private val fetch: suspend (SongItem) -> PlaybackResource?,
-    private val onSongChanged: (SongItem, PlaybackResource) -> Unit,
+    private val onSongChanged: (SongItem, PlaybackResource, String?) -> Unit,
     private val onUnconsumedEof: () -> Unit,
     private val episodeResumePosition: suspend (SongItem, Long) -> Long,
     private val allowed: () -> Boolean = { true },
@@ -119,6 +119,7 @@ internal class DesktopQueueTransitions(
             preloadSong = null
             preloadResource = null
             preloadJob = null
+            val previousSongId = player.currentSong.value?.id
             player.setNextVolume(100f)
             if (
                 player.swapToNext(
@@ -133,7 +134,7 @@ internal class DesktopQueueTransitions(
             ) {
                 targetKey = null
                 targetSongId = null
-                onSongChanged(song, resource)
+                onSongChanged(song, resource, previousSongId)
                 return true
             }
             player.cancelNext()
@@ -258,7 +259,7 @@ internal class DesktopQueueTransitions(
                     preloadResource = null
                     targetKey = null
                     targetSongId = null
-                    onSongChanged(next, resource)
+                    onSongChanged(next, resource, originalSong?.id)
                     originalSong = null
                     originalResource = null
                     originalInstanceId = 0L

@@ -31,6 +31,43 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScrobbleManagerTest {
     @Test
+    fun consecutiveCommittedOccurrencesSubmitSeparatelyButRecoveryKeepsTheListen() =
+        runTest {
+            val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "account", "token")
+            ScrobbleSessions.connectLastFm(account.account, account.credential)
+            val submitted = mutableListOf<Long>()
+            val nowPlaying = mutableListOf<String>()
+            val manager =
+                ScrobbleManager(
+                    backgroundScope,
+                    { 1_000 + testScheduler.currentTime },
+                    false,
+                    accountsOverride = { listOf(account) },
+                    submitOverride = { _, _, _, timestamp, _, _, _ ->
+                        submitted += timestamp
+                        Result.success(Unit)
+                    },
+                    nowPlayingOverride = { _, song ->
+                        nowPlaying += song.id
+                        Result.success(Unit)
+                    },
+                    persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                )
+            val track = song().copy(duration = 180)
+            manager.onPlayerStateChanged(true, track)
+            advanceTimeBy(90_000)
+            runCurrent()
+            manager.onPlayerStateChanged(true, track, newPlayback = true)
+            runCurrent()
+            advanceTimeBy(45_000)
+            manager.onPlayerStateChanged(true, track.copy(thumbnail = "recovered"))
+            advanceTimeBy(45_000)
+            runCurrent()
+            assertEquals(listOf(1L, 91L), submitted)
+            assertEquals(listOf(track.id, track.id), nowPlaying)
+        }
+
+    @Test
     fun resolvedDurationReschedulesTheOriginalListenWithoutCountingPauses() =
         runTest {
             val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "account", "token")
