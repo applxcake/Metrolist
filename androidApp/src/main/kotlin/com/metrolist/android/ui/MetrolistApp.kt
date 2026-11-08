@@ -1707,7 +1707,7 @@ fun MetrolistApp(
                                             this@drawWithContent.drawContent()
                                         }
                                     }.then(
-                                        if (isLandscape && (Settings.shared.immersivePlayer || playerBottomSheetState.progress > 0f)) {
+                                        if (isLandscape && (Settings.shared.immersivePlayer || isPlayerExpandedOrExpanding)) {
                                             Modifier
                                         } else {
                                             Modifier.windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
@@ -1746,7 +1746,7 @@ fun MetrolistApp(
                             isExpandable = true,
                             isDraggableWhenCollapsed = true,
                             preserveContentWhenCollapsed = true,
-                            morphCollapsedContainer = true,
+                            playerMotion = true,
                             collapsedContent = {
                                 if (shouldRenderMiniPlayer) {
                                     MiniPlayer(

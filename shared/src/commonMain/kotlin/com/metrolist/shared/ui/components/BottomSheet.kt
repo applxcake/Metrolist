@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.verticalDrag
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.mandatorySystemGestures
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,7 +42,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -49,11 +50,10 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.pointerInput
@@ -61,10 +61,10 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.player.LocalPlayerArtworkHandoff
+import com.metrolist.shared.ui.player.PlayerArtworkHandoff
 import com.metrolist.shared.ui.theme.uiEnhanced
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -138,20 +140,19 @@ fun BottomSheet(
     isExpandable: Boolean = true,
     isDraggableWhenCollapsed: Boolean = true,
     preserveContentWhenCollapsed: Boolean = false,
-    morphCollapsedContainer: Boolean = false,
+    playerMotion: Boolean = false,
     backHandlerEnabled: Boolean = true,
     predictiveBack: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
-    val container = remember(morphCollapsedContainer) { if (morphCollapsedContainer) PlayerSheetContainerState() else null }
+    val artworkHandoff = remember(playerMotion) { if (playerMotion) PlayerArtworkHandoff() else null }
     val motionScheme = MaterialTheme.motionScheme
     val motion = remember(motionScheme) { PlayerSheetMotion(motionScheme) }
-    val expandedColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1f)
-    val expandedAlpha = if (morphCollapsedContainer) motion::expandedAlpha else contentAlpha
-    val miniPlayerAlpha = if (morphCollapsedContainer) motion::collapsedAlpha else collapsedContentAlpha
+    val expandedAlpha = if (playerMotion) motion::expandedAlpha else contentAlpha
+    val miniPlayerAlpha = if (playerMotion) motion::collapsedAlpha else collapsedContentAlpha
 
-    // Per-draw alpha avoids a full-screen offscreen buffer per faded layer during the sheet animation.
+    // The mini player and scrim do not need a full-screen offscreen buffer.
     val fadeStrategy = CompositingStrategy.Auto
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -240,7 +241,7 @@ fun BottomSheet(
                     compositingStrategy = fadeStrategy
                     // This layer is the page scrim; the moving container stays opaque.
                     alpha =
-                        if (morphCollapsedContainer) {
+                        if (playerMotion) {
                             state.progress.coerceIn(0f, 1f)
                         } else {
                             (1.4f * (state.progress.coerceAtLeast(0.1f) - 0.1f).pow(0.5f)).coerceIn(0f, 1f)
@@ -259,11 +260,9 @@ fun BottomSheet(
                             .toPx()
                             .coerceAtLeast(0f)
                     translationY = y
-                    val bounds = container?.bounds
-                    val style = container?.style
                     shape =
-                        if (bounds != null && style != null) {
-                            PlayerSheetClipShape(bounds, style, state.progress)
+                        if (playerMotion) {
+                            RectangleShape
                         } else {
                             BottomSheetClipShape(
                                 progress = state.progress,
@@ -277,30 +276,16 @@ fun BottomSheet(
                                 collapsedHeaderHeightPx = collapsedHeaderHeight.toPx(),
                             )
                         }
-                    shadowElevation = if (style != null) style.elevation.toPx() * (1f - state.progress.coerceIn(0f, 1f)) else 0f
                     clip = true
-                }.onGloballyPositioned { container?.coordinates = it }
-                .drawWithContent {
-                    val style = container?.style
-                    val bounds = container?.bounds
-                    val progress = state.progress.coerceIn(0f, 1f)
-                    if (morphCollapsedContainer) {
-                        drawRect(if (style != null) lerp(style.color.copy(alpha = 1f), expandedColor, progress) else expandedColor)
-                    }
-                    drawContent()
-                    if (style?.border != null && bounds != null && progress < 1f) {
-                        val outline = PlayerSheetClipShape(bounds, style, progress).createOutline(size, layoutDirection, this)
-                        drawOutline(outline, style.border.brush, alpha = 1f - progress, style = Stroke(style.border.width.toPx() * 2f))
-                    }
-                }.then(if (state.isCollapsed && !isDraggableWhenCollapsed) Modifier else dragGestureModifier),
+                }.then(if (state.isCollapsed && !isDraggableWhenCollapsed) Modifier else dragGestureModifier)
+                .onPreviewKeyEvent { playerMotion && !state.acceptsPlayerActions },
     ) {
         if (!predictiveBack) {
             NavigationBackHandler(enabled = backHandlerEnabled && handlesBack, onBack = state::collapseSoft)
         }
 
-        // Preserved content must gate its own collectors and effects while hidden.
-        // Keep its measured shell ready, but never place or draw it while collapsed.
-        // Do not mount expanded content while sliding between dismissed and collapsed.
+        // Preserved players keep their layout and static background ready before opening.
+        // Their collectors and animated covers still follow the content activity state.
         if (!state.isDismissed && (preserveContentWhenCollapsed || (isOpening && !state.isCollapsed))) {
             Box(
                 modifier =
@@ -308,26 +293,45 @@ fun BottomSheet(
                         .layout { measurable, constraints ->
                             val placeable = measurable.measure(constraints)
                             layout(placeable.width, placeable.height) {
-                                if (!state.isCollapsed && !state.isDismissed && expandedAlpha(state.progress) > 0f) {
+                                if (playerMotion || (!state.isCollapsed && !state.isDismissed && expandedAlpha(state.progress) > 0f)) {
                                     placeable.placeRelative(0, 0)
                                 }
                             }
                         }.fillMaxSize()
                         .focusProperties {
-                            onEnter = { if (!state.isExpanded) cancelFocusChange() }
+                            onEnter = { if (!state.isExpanded || (playerMotion && !state.acceptsPlayerActions)) cancelFocusChange() }
                             onExit = { if (state.isExpanded) cancelFocusChange() }
                         }.focusGroup()
+                        .then(if (playerMotion && !state.acceptsPlayerActions) Modifier.clearAndSetSemantics {} else Modifier)
                         .graphicsLayer {
-                            // Mid-motion the content is static: cache it as a texture and only fade/translate that.
                             compositingStrategy =
-                                if (state.progress > 0f && state.progress < 1f) CompositingStrategy.Offscreen else fadeStrategy
+                                if (playerMotion ||
+                                    (state.progress > 0f && state.progress < 1f)
+                                ) {
+                                    CompositingStrategy.Offscreen
+                                } else {
+                                    fadeStrategy
+                                }
+                            if (playerMotion) {
+                                val cornerRadius = 16.dp * (1f - state.progress.coerceIn(0f, 1f))
+                                shape =
+                                    if (state.isCollapsed || state.isDismissed) {
+                                        HiddenSheetContentShape
+                                    } else {
+                                        RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
+                                    }
+                                clip = true
+                            }
                             alpha = expandedAlpha(state.progress).coerceIn(0f, 1f)
                             if (backProgress != null) {
                                 applySheetBackTransform(backProgress.value, (state.expandedBound - state.value).toPx().coerceAtLeast(0f))
                             }
                         },
             ) {
-                CompositionLocalProvider(LocalSheetBackProgress provides backProgress) {
+                CompositionLocalProvider(
+                    LocalSheetBackProgress provides backProgress,
+                    LocalPlayerArtworkHandoff provides artworkHandoff,
+                ) {
                     content()
                 }
             }
@@ -340,24 +344,35 @@ fun BottomSheet(
                         val placeable = measurable.measure(constraints)
                         layout(placeable.width, placeable.height) {
                             // An invisible mini player must not intercept the full player's controls.
-                            if (!state.isExpanded && miniPlayerAlpha(state.progress) > 0f) {
+                            if (playerMotion || (!state.isExpanded && miniPlayerAlpha(state.progress) > 0f)) {
                                 placeable.placeRelative(0, 0)
-                            } else if (morphCollapsedContainer) {
-                                // Measure the real container even when hidden; an empty clip excludes pointer hits.
-                                placeable.placeRelativeWithLayer(0, 0) {
-                                    shape = HiddenSheetContentShape
-                                    clip = true
-                                }
                             }
                         }
                     }.focusProperties {
-                        onEnter = { if (state.isExpanded || miniPlayerAlpha(state.progress) <= 0f) cancelFocusChange() }
+                        onEnter = {
+                            if (state.isExpanded || (playerMotion && !state.acceptsPlayerActions) ||
+                                miniPlayerAlpha(state.progress) <= 0f
+                            ) {
+                                cancelFocusChange()
+                            }
+                        }
                     }.focusGroup()
                     .semantics {
-                        if (state.isExpanded || miniPlayerAlpha(state.progress) <= 0f) hideFromAccessibility()
-                    }.graphicsLayer {
+                        if (state.isExpanded || (!playerMotion && miniPlayerAlpha(state.progress) <= 0f)) hideFromAccessibility()
+                    }.then(if (playerMotion && !state.acceptsPlayerActions) Modifier.clearAndSetSemantics {} else Modifier)
+                    .graphicsLayer {
                         compositingStrategy = fadeStrategy
                         alpha = miniPlayerAlpha(state.progress).coerceIn(0f, 1f)
+                        if (playerMotion) {
+                            translationY =
+                                playerMiniPlayerTranslation(
+                                    state.progress,
+                                    (state.expandedBound - state.collapsedBound).toPx(),
+                                    collapsedHeaderHeight.toPx(),
+                                )
+                            shape = if (alpha <= 0f || state.isExpanded) HiddenSheetContentShape else RectangleShape
+                            clip = true
+                        }
                     }.then(
                         if (isCollapsedContentClickable) {
                             Modifier.focusProperties { canFocus = false }.clickable(
@@ -374,10 +389,21 @@ fun BottomSheet(
             Box(
                 modifier = collapsedModifier,
             ) {
-                CompositionLocalProvider(LocalPlayerSheetContainer provides container) {
+                CompositionLocalProvider(LocalPlayerArtworkHandoff provides artworkHandoff) {
                     collapsedContent()
                 }
             }
+        }
+        if (playerMotion && !state.acceptsPlayerActions) {
+            // This hit target excludes child actions without consuming the parent's vertical drag.
+            Box(
+                Modifier.matchParentSize().pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        waitForUpOrCancellation()
+                    }
+                },
+            )
         }
     }
 }
@@ -406,6 +432,14 @@ class BottomSheetState(
     internal var isDragging by mutableStateOf(false)
 
     val isSettledExpanded by derivedStateOf { value == expandedBound && !isDragging && !animatable.isRunning }
+
+    internal val acceptsPlayerActions by derivedStateOf {
+        !isDragging && !animatable.isRunning &&
+            (
+                (targetAnchor == EXPANDED_ANCHOR && value == expandedBound) ||
+                    (targetAnchor == COLLAPSED_ANCHOR && value == collapsedBound)
+            )
+    }
 
     // Blocking an active drag consumes its next pointer event and cancels dismissal.
     internal val acceptsInput by derivedStateOf { bottomSheetAcceptsInput(targetAnchor, isSettledExpanded, isDragging) }

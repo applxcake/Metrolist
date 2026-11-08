@@ -34,6 +34,7 @@ import coil3.request.ImageRequest
 import coil3.size.Scale
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.player.LocalPlayerTrackArtwork
+import com.metrolist.shared.ui.player.ShareMiniPlayerArtwork
 
 /** Artwork that fades between the playing and the upcoming track while a crossfade is in progress. */
 @Composable
@@ -50,6 +51,7 @@ fun CrossfadeArtwork(
     Box(modifier, contentAlignment = Alignment.Center) {
         LoadingArtwork(
             url = currentUrl,
+            shareMiniPlayerArtwork = true,
             animate = animate,
             contentDescription = contentDescription,
             contentScale = contentScale,
@@ -74,6 +76,7 @@ private fun LoadingArtwork(
     contentScale: ContentScale,
     modifier: Modifier,
     animate: Boolean = true,
+    shareMiniPlayerArtwork: Boolean = false,
 ) {
     val prepared = LocalPlayerTrackArtwork.current?.takeIf { it.url == url }
     if (prepared != null) {
@@ -125,6 +128,7 @@ private fun LoadingArtwork(
             },
         )
     val state by painter.state.collectAsState()
+    if (shareMiniPlayerArtwork) ShareMiniPlayerArtwork(url, (state as? AsyncImagePainter.State.Success)?.result)
     val loading = state is AsyncImagePainter.State.Empty || state is AsyncImagePainter.State.Loading
     val previewPainter = preview.takeUnless { url.isNullOrBlank() }
     val loaded = !loading || previewPainter != null || url.isNullOrBlank()

@@ -11,12 +11,14 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -29,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -36,6 +39,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import coil3.BitmapImage
 import com.metrolist.shared.ui.utils.toImageBitmap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.cos
@@ -535,6 +539,41 @@ private class ArtworkShaderRenderer {
             textures[key] = it
             return it
         }
+        return createTexture(key).also { cache(key, it) }
+    }
+
+    private fun cache(
+        key: TextureKey,
+        texture: BitmapShader,
+    ) {
+        if (textures.size >= 4) textures.remove(textures.keys.first())
+        textures[key] = texture
+    }
+
+    suspend fun prepare(
+        image: Bitmap,
+        size: IntSize,
+        style: ArtworkBackdropStyle,
+    ): Boolean {
+        if (!available) return false
+        return try {
+            val crop = artworkCrop(size.width.toFloat(), size.height.toFloat(), image.width.toFloat() / image.height, style)
+            val key = TextureKey(image, artworkBlurBucket(style.blurRadiusPx, crop[3]), false, style.mirrorSeam > 0f)
+            if (!textures.containsKey(key)) {
+                val texture = withContext(Dispatchers.Default) { createTexture(key) }
+                cache(key, texture)
+            }
+            true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            available = false
+            false
+        }
+    }
+
+    private fun createTexture(key: TextureKey): BitmapShader {
+        val (image, radius, liquid, transparentEdges) = key
         val pad = ARTWORK_TEXTURE_PADDING.toFloat()
         val size = ARTWORK_TEXTURE_SIZE.toFloat()
         if (image.width <= 64 && image.height <= 64) {
@@ -557,8 +596,6 @@ private class ArtworkShaderRenderer {
                     )
                     setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
                 }
-            if (textures.size >= 4) textures.remove(textures.keys.first())
-            textures[key] = fastShader
             return fastShader
         }
         val side = ARTWORK_TEXTURE_SIZE + ARTWORK_TEXTURE_PADDING * 2
@@ -590,8 +627,6 @@ private class ArtworkShaderRenderer {
                 Shader.TileMode.CLAMP,
                 Shader.TileMode.CLAMP,
             ).apply { setFilterMode(BitmapShader.FILTER_MODE_LINEAR) }
-        if (textures.size >= 4) textures.remove(textures.keys.first())
-        textures[key] = result
         return result
     }
 
@@ -642,13 +677,28 @@ internal actual fun PlatformArtworkBackgroundCanvas(
     modifier: Modifier,
     style: ArtworkBackdropStyle,
 ) {
-    val renderer = remember { if (Build.VERSION.SDK_INT >= 33) ArtworkShaderRenderer() else null }
+    val renderer by produceState<ArtworkShaderRenderer?>(null) {
+        if (Build.VERSION.SDK_INT >= 33) value = withContext(Dispatchers.Default) { ArtworkShaderRenderer() }
+    }
     val bitmap =
         remember(artwork) {
             artwork.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
         }
     if (Build.VERSION.SDK_INT >= 33 && renderer?.available == true) {
-        Canvas(modifier.fillMaxSize()) { renderer.draw(this, bitmap, null, 1f, 0L, style) }
+        var viewport by remember { mutableStateOf(IntSize.Zero) }
+        var ready by remember(renderer, bitmap, viewport, style) { mutableStateOf(false) }
+        LaunchedEffect(renderer, bitmap, viewport, style) {
+            if (viewport.width > 0 && viewport.height > 0) {
+                ready = renderer?.prepare(bitmap, viewport, style) == true
+            }
+        }
+        Box(modifier.onSizeChanged { viewport = it }) {
+            if (ready) {
+                Canvas(Modifier.fillMaxSize()) { renderer?.draw(this, bitmap, null, 1f, 0L, style) }
+            } else {
+                LegacyArtworkBackground(artwork, Modifier.fillMaxSize(), style)
+            }
+        }
     } else if (Build.VERSION.SDK_INT < 31 && style.blurRadiusPx > 0f) {
         BoxWithConstraints(modifier) {
             val density = LocalDensity.current
