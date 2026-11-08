@@ -335,19 +335,19 @@ internal fun BraccatoWordAnimation(
     val runtime = remember { BraccatoRuntime() }
     var frameWallTimeMs by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(isActiveLine, isPlaying) {
+    val animationVisibility = rememberLyricsAnimationVisibility()
+    LaunchedEffect(isActiveLine, isPlaying, animationVisibility) {
         if (!isActiveLine) {
             if (runtime.hadActive) {
                 val mark = TimeSource.Monotonic.markNow()
-                while (runtime.hadActive && mark.elapsedNow().inWholeMilliseconds < MAX_EXIT_MS) {
-                    withFrameNanos { frameWallTimeMs = it / 1_000_000L }
-                }
+                animateLyricsFrames(
+                    animationVisibility,
+                    shouldAnimate = { runtime.hadActive && mark.elapsedNow().inWholeMilliseconds < MAX_EXIT_MS },
+                ) { frameWallTimeMs = it }
             }
             return@LaunchedEffect
         }
-        while (true) {
-            withFrameNanos { nanos -> frameWallTimeMs = nanos / 1_000_000L }
-        }
+        animateLyricsFrames(animationVisibility) { frameWallTimeMs = it }
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {

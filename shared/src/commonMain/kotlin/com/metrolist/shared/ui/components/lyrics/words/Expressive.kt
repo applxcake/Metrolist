@@ -211,13 +211,9 @@ internal fun ExpressiveWordAnimation(
 
     var frameWallTimeMs by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(isActiveLine, isPlaying) {
-        if (!isActiveLine) {
-            return@LaunchedEffect
-        }
-        while (true) {
-            withFrameNanos { nanos -> frameWallTimeMs = nanos / 1_000_000L }
-        }
+    val animationVisibility = rememberLyricsAnimationVisibility()
+    LaunchedEffect(isActiveLine, isPlaying, animationVisibility) {
+        if (isActiveLine) animateLyricsFrames(animationVisibility) { frameWallTimeMs = it }
     }
 
     val (effectiveWords, effectiveToOriginalIdx) =

@@ -52,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -122,6 +123,7 @@ import com.metrolist.shared.settings.zoomedLyricsTextSize
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.expressiveEntrance
 import com.metrolist.shared.ui.components.lyrics.words.FixedMotionDurationScale
+import com.metrolist.shared.ui.components.lyrics.words.LocalLyricsAnimationVisible
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
@@ -1363,38 +1365,40 @@ fun LyricsView(
                                                     modifier = Modifier.fillMaxWidth().padding(bottom = LYRICS_ITEM_GAP_DP),
                                                     contentAlignment = Alignment.Center,
                                                 ) {
-                                                    InlineLyricsLine(
-                                                        entry = entry,
-                                                        isActive = isActive,
-                                                        signedDistance = signedDistance,
-                                                        distance = lineDistance,
-                                                        staggerDelayMs = staggerDelayMs,
-                                                        currentPosition = stablePositionProvider,
-                                                        adjustedEndTimeMs = adjustedEndTimeMs,
-                                                        isAutoScrollEnabled = isAutoScrollEnabled,
-                                                        isLrcSynced = true,
-                                                        onSeek = seekLine,
-                                                        onLongClick =
-                                                            if (onShareSelection != null &&
-                                                                entry.text.isNotBlank()
-                                                            ) {
-                                                                ({ selection.select(idx) })
-                                                            } else {
-                                                                null
-                                                            },
-                                                        isInteractive = isInteractive,
-                                                        isSelected = selectedIndices.contains(idx),
-                                                        isSelectionMode = isSelectionMode,
-                                                        alignment = lineAlignments[idx] ?: TextAlign.Start,
-                                                        hasMultipleSingers = hasMultipleSingers,
-                                                        textSizeMultiplier = textSizeMultiplier,
-                                                        textColor = textColor,
-                                                        textMeasurer = textMeasurer,
-                                                        isPlaying = isPlaying && isVisible,
-                                                        flipShifter = scrollShifter,
-                                                        flipIndex = index,
-                                                        isPlusLighter = isPlusLighter,
-                                                    )
+                                                    CompositionLocalProvider(LocalLyricsAnimationVisible provides isVisible) {
+                                                        InlineLyricsLine(
+                                                            entry = entry,
+                                                            isActive = isActive,
+                                                            signedDistance = signedDistance,
+                                                            distance = lineDistance,
+                                                            staggerDelayMs = staggerDelayMs,
+                                                            currentPosition = stablePositionProvider,
+                                                            adjustedEndTimeMs = adjustedEndTimeMs,
+                                                            isAutoScrollEnabled = isAutoScrollEnabled,
+                                                            isLrcSynced = true,
+                                                            onSeek = seekLine,
+                                                            onLongClick =
+                                                                if (onShareSelection != null &&
+                                                                    entry.text.isNotBlank()
+                                                                ) {
+                                                                    ({ selection.select(idx) })
+                                                                } else {
+                                                                    null
+                                                                },
+                                                            isInteractive = isInteractive,
+                                                            isSelected = selectedIndices.contains(idx),
+                                                            isSelectionMode = isSelectionMode,
+                                                            alignment = lineAlignments[idx] ?: TextAlign.Start,
+                                                            hasMultipleSingers = hasMultipleSingers,
+                                                            textSizeMultiplier = textSizeMultiplier,
+                                                            textColor = textColor,
+                                                            textMeasurer = textMeasurer,
+                                                            isPlaying = isPlaying && isVisible,
+                                                            flipShifter = scrollShifter,
+                                                            flipIndex = index,
+                                                            isPlusLighter = isPlusLighter,
+                                                        )
+                                                    }
                                                 }
                                             }
 
