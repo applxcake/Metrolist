@@ -1188,16 +1188,9 @@ class YouTubeRepository(
         }
 
     suspend fun saveEpisode(episodeId: String): Boolean =
-        try {
-            val response = innerTube.addToPlaylist(YouTubeClient.WEB_REMIX, "SE", episodeId.removePrefix("MPED"))
-            check(response.status.isSuccess()) { "Episode save failed with HTTP ${response.status.value}" }
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            YtLogger.e(TAG, "saveEpisode failed type=${e::class.simpleName ?: "unknown"}")
-            false
-        }
+        setEpisodeSaved(episodeId, saved = true)
+            .onFailure { error -> YtLogger.e(TAG, "saveEpisode failed type=${error::class.simpleName ?: "unknown"}") }
+            .isSuccess
 
     suspend fun setEpisodeSaved(
         episodeId: String,
@@ -1213,27 +1206,31 @@ class YouTubeRepository(
         try {
             val videoId = episodeId.removePrefix("MPED")
             var addedToken: String? = null
-            playlistEdits.runQueuedPlaylistEdit {
+            playlistEdits.runSessionPlaylistEdit("SE", requireEditableId = false) { requestTube, id ->
                 val response =
                     if (saved) {
-                        innerTube.addToPlaylist(YouTubeClient.WEB_REMIX, "SE", videoId)
+                        requestTube.addToPlaylist(YouTubeClient.WEB_REMIX, id, videoId)
                     } else {
                         val setVideoId =
                             playlistSetVideoId
-                                ?: getPlaylistPages("SE", applyContentFilters = false)
+                                ?: YouTubeRepository(requestTube)
+                                    .getPlaylistPages(id, applyContentFilters = false)
                                     .firstOrNull { page -> page.songs.any { it.id == videoId && it.playlistSetVideoId != null } }
                                     ?.songs
                                     ?.firstOrNull { it.id == videoId && it.playlistSetVideoId != null }
                                     ?.playlistSetVideoId
                                 ?: error("Saved episode entry was not found")
-                        innerTube.removePlaylistSong(YouTubeClient.WEB_REMIX, "SE", setVideoId, videoId)
+                        requestTube.removePlaylistSong(YouTubeClient.WEB_REMIX, id, setVideoId, videoId)
                     }
                 check(response.status.isSuccess()) { "Episode library update failed with HTTP ${response.status.value}" }
+                val acknowledgement = response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)
+                check(acknowledgement["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED") {
+                    "Episode library update was rejected"
+                }
                 if (saved) {
                     addedToken =
                         try {
-                            response
-                                .bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)["playlistEditResults"]
+                            acknowledgement["playlistEditResults"]
                                 ?.jsonArray
                                 ?.firstNotNullOfOrNull { result ->
                                     result.jsonObject["playlistEditVideoAddedResultData"]

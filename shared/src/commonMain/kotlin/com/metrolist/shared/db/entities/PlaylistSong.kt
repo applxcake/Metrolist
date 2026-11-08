@@ -22,5 +22,6 @@ data class PlaylistSong(
 fun PlaylistSong.toSongItem(): SongItem =
     song.toSongItem().copy(
         playlistSetVideoId = map.setVideoId,
+        playlistLocalMappingId = map.id,
         playlistAddedOrder = map.id,
     )

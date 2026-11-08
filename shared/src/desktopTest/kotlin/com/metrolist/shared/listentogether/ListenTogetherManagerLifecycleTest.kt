@@ -6,6 +6,7 @@ import com.metrolist.shared.listentogether.network.ApproveSuggestionPayload
 import com.metrolist.shared.listentogether.network.ErrorPayload
 import com.metrolist.shared.listentogether.network.JoinRejectedPayload
 import com.metrolist.shared.listentogether.network.JoinRoomPayload
+import com.metrolist.shared.listentogether.network.KickUserPayload
 import com.metrolist.shared.listentogether.network.MessageTypes
 import com.metrolist.shared.listentogether.network.PlaybackActionPayload
 import com.metrolist.shared.listentogether.network.PlaybackActions
@@ -39,6 +40,7 @@ import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +49,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -59,6 +62,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -71,6 +75,95 @@ import io.ktor.server.cio.CIO as ServerCIO
 import io.ktor.server.websocket.WebSockets as ServerWebSockets
 
 class ListenTogetherManagerLifecycleTest {
+    @Test
+    fun backgroundEncodesPreserveCommandOrderAndDiscardAnObsoleteConnection() =
+        runBlocking {
+            val dispatcher = PausingCodecDispatcher()
+            val server = HandoffTestServer()
+            val client = loopbackClient(server.port())
+            val caller = CoroutineScope(coroutineContext + SupervisorJob())
+            val manager = handoffManager(caller, client, false, codecDispatcher = dispatcher)
+            try {
+                manager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
+                manager.createRoom("Host")
+                withTimeout(5_000) { manager.isInRoom.first { it } }
+                dispatcher.paused = true
+                manager.kickUser("first")
+                val first = withTimeout(5_000) { dispatcher.pending.receive() }
+                manager.kickUser("second")
+                yield()
+                assertTrue(dispatcher.pending.tryReceive().isFailure)
+                dispatcher.paused = false
+                Dispatchers.Default.dispatch(first.first, first.second)
+                withTimeout(5_000) { server.kickedUsers.first { it.size == 2 } }
+                assertEquals(listOf("first", "second"), server.kickedUsers.value)
+
+                dispatcher.paused = true
+                manager.kickUser("obsolete")
+                val obsolete = withTimeout(5_000) { dispatcher.pending.receive() }
+                manager.setServerUrl("wss://replacement.example/ws")
+                dispatcher.paused = false
+                val encoded = CompletableDeferred<Unit>()
+                Dispatchers.Default.dispatch(obsolete.first) {
+                    obsolete.second.run()
+                    encoded.complete(Unit)
+                }
+                encoded.await()
+                yield()
+                assertEquals(listOf("first", "second"), server.kickedUsers.value)
+            } finally {
+                dispatcher.paused = false
+                manager.close()
+                caller.cancel()
+                client.close()
+                server.stop()
+            }
+        }
+
+    @Test
+    fun decodedCapabilitiesCannotMutateAReplacementConnection() =
+        runBlocking {
+            val dispatcher = PausingCodecDispatcher().apply { paused = true }
+            val client = HttpClient(MockEngine { error("No request expected") })
+            val caller = CoroutineScope(coroutineContext + SupervisorJob())
+            val manager = handoffManager(caller, client, false, codecDispatcher = dispatcher)
+            try {
+                val bytes =
+                    MessageCodec().encode(
+                        MessageTypes.SERVER_CAPABILITIES,
+                        ServerCapabilities(supportsProtobuf = false, supportsCompression = false, serverVersion = "obsolete"),
+                    )
+                val decode = async(start = CoroutineStart.UNDISPATCHED) { manager.handleBinary(bytes) }
+                val envelope = withTimeout(5_000) { dispatcher.pending.receive() }
+                Dispatchers.Default.dispatch(envelope.first, envelope.second)
+                val payload = withTimeout(5_000) { dispatcher.pending.receive() }
+                manager.setServerUrl("wss://replacement.example/ws")
+                dispatcher.paused = false
+                Dispatchers.Default.dispatch(payload.first, payload.second)
+                decode.await()
+                assertEquals(ListenTogetherConnectionState.DISCONNECTED, manager.connectionState.value)
+                assertFalse(manager.isInRoom.value)
+                assertNull(manager.roomState.value)
+            } finally {
+                manager.close()
+                caller.cancel()
+                client.close()
+            }
+        }
+
+    private class PausingCodecDispatcher : CoroutineDispatcher() {
+        @Volatile
+        var paused = false
+        val pending = Channel<Pair<CoroutineContext, Runnable>>(Channel.UNLIMITED)
+
+        override fun dispatch(
+            context: CoroutineContext,
+            block: Runnable,
+        ) {
+            if (paused) pending.trySend(context to block).getOrThrow() else Dispatchers.Default.dispatch(context, block)
+        }
+    }
+
     @Test
     fun lostSuggestionAcknowledgementRetriesWithoutDuplicatingTheHostApproval() =
         runBlocking {
@@ -372,6 +465,7 @@ class ListenTogetherManagerLifecycleTest {
             val client = HttpClient(MockEngine { error("No request expected") })
             val manager =
                 ListenTogetherManager(
+                    codecDispatcher = Dispatchers.Unconfined,
                     callerScope = this,
                     httpClient = client,
                     playback = FakePlayback(),
@@ -590,6 +684,7 @@ class ListenTogetherManagerLifecycleTest {
             playback.volume.value = 0f
             val manager =
                 ListenTogetherManager(
+                    codecDispatcher = Dispatchers.Unconfined,
                     callerScope = callerScope,
                     httpClient = client,
                     playback = playback,
@@ -621,6 +716,7 @@ class ListenTogetherManagerLifecycleTest {
             playback.volume.value = 0.5f
             val manager =
                 ListenTogetherManager(
+                    codecDispatcher = Dispatchers.Unconfined,
                     callerScope = callerScope,
                     httpClient = client,
                     playback = playback,
@@ -659,6 +755,7 @@ class ListenTogetherManagerLifecycleTest {
             val client = HttpClient(MockEngine { error("No request expected") })
             val manager =
                 ListenTogetherManager(
+                    codecDispatcher = Dispatchers.Unconfined,
                     callerScope = callerScope,
                     httpClient = client,
                     playback = FakePlayback(),
@@ -702,6 +799,7 @@ class ListenTogetherManagerLifecycleTest {
             playback.queue.value = listOf(localSong)
             val manager =
                 ListenTogetherManager(
+                    codecDispatcher = Dispatchers.Unconfined,
                     callerScope = callerScope,
                     httpClient = client,
                     playback = playback,
@@ -752,6 +850,7 @@ class ListenTogetherManagerLifecycleTest {
             val client = HttpClient(MockEngine { error("No request expected") })
             val manager =
                 ListenTogetherManager(
+                    codecDispatcher = Dispatchers.Unconfined,
                     callerScope = callerScope,
                     httpClient = client,
                     playback = FakePlayback(),
@@ -793,6 +892,7 @@ class ListenTogetherManagerLifecycleTest {
             playback.currentSong.value = song
             val manager =
                 ListenTogetherManager(
+                    codecDispatcher = Dispatchers.Unconfined,
                     callerScope = callerScope,
                     httpClient = client,
                     playback = playback,
@@ -922,6 +1022,7 @@ class ListenTogetherManagerLifecycleTest {
             val previousUsername = Settings.shared.listenTogetherUsername
             val manager =
                 ListenTogetherManager(
+                    codecDispatcher = Dispatchers.Unconfined,
                     callerScope = callerScope,
                     httpClient = client,
                     playback = playback,
@@ -1415,7 +1516,9 @@ class ListenTogetherManagerLifecycleTest {
         sessionPersistenceEnabled: Boolean,
         reconnectDelayMillis: Long = 1_000L,
         roomRequestTimeoutMs: Long = 5 * 60_000L,
+        codecDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
     ) = ListenTogetherManager(
+        codecDispatcher = codecDispatcher,
         callerScope = callerScope,
         httpClient = client,
         playback = FakePlayback(),
@@ -1438,6 +1541,7 @@ class ListenTogetherManagerLifecycleTest {
         private val dropFirstSuggestionAck: Boolean = false,
     ) {
         val suggestedTracks = MutableStateFlow<List<TrackInfo>>(emptyList())
+        val kickedUsers = MutableStateFlow<List<String>>(emptyList())
         val suggestionAttempts = AtomicInteger(0)
         private val activeSession = AtomicBoolean(false)
         private val resumableSession = AtomicBoolean(false)
@@ -1531,6 +1635,10 @@ class ListenTogetherManagerLifecycleTest {
                                     ReconnectedPayload("ROOM123", "room-user", roomState(), reconnectAsHost),
                                 )
                             }
+                        }
+
+                        MessageTypes.KICK_USER -> {
+                            kickedUsers.value += (codec.decodePayload(type, envelope.payload) as KickUserPayload).userId
                         }
 
                         MessageTypes.LEAVE_ROOM -> {

@@ -5,6 +5,7 @@ import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.discord.DiscordAuthResult
 import com.metrolist.shared.discord.DiscordAuthSession
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playlist.PlaylistAddBatchResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -20,6 +21,54 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MobileWorkflowsTest {
+    @Test
+    fun localBatchPrefixSurvivesDuplicatePromptAndRetryAtEachDestination() =
+        runTest {
+            val local = PlaylistEntity(id = "LPbatch", name = "Batch", isLocal = true)
+            val songs = List(5) { SongItem("song$it", "Song", null, emptyList(), null) }
+            var attempt = 0
+            val workflow =
+                MobilePlaylistWorkflow(
+                    backgroundScope,
+                    create = { _, _ -> Result.success(local) },
+                    addLocalBatch = { _, remaining, allowDuplicate ->
+                        when (attempt++) {
+                            0 -> {
+                                assertEquals(songs, remaining)
+                                PlaylistAddBatchResult(2, PlaylistSongAlreadyPresentException())
+                            }
+
+                            1 -> {
+                                assertEquals(songs.drop(2), remaining)
+                                assertTrue(allowDuplicate)
+                                PlaylistAddBatchResult(1, IllegalStateException())
+                            }
+
+                            else -> {
+                                assertEquals(songs.drop(3), remaining)
+                                assertFalse(allowDuplicate)
+                                PlaylistAddBatchResult(2)
+                            }
+                        }
+                    },
+                    add = { _, _, _ -> error("Local songs must use the batch mutation") },
+                )
+            workflow.select(songs)
+            workflow.togglePlaylist(local)
+            workflow.addSelected()
+            runCurrent()
+            assertEquals(songs[2], workflow.song)
+            assertEquals(local, workflow.duplicate)
+            workflow.confirmDuplicate()
+            runCurrent()
+            assertTrue(workflow.failed)
+            assertEquals(songs[3], workflow.song)
+            workflow.addSelected()
+            runCurrent()
+            assertEquals(PlaylistAddCompletion("Batch", 5), workflow.completion)
+            assertTrue(workflow.songs.isEmpty())
+        }
+
     @Test
     fun batchRetainsProgressThroughFailureAndDuplicateApproval() =
         runTest {

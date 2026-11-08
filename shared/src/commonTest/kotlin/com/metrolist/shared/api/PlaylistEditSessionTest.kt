@@ -109,6 +109,63 @@ class PlaylistEditSessionTest {
         }
 
     @Test
+    fun queuedEpisodeEditsRejectAnAccountSwitchBeforeLookupOrMutation() =
+        runTest {
+            for (saved in listOf(true, false)) {
+                val entered = CompletableDeferred<Unit>()
+                val release = CompletableDeferred<Unit>()
+                var calls = 0
+                val client =
+                    HttpClient(
+                        MockEngine {
+                            calls++
+                            entered.complete(Unit)
+                            release.await()
+                            respond("""{"status":"STATUS_SUCCEEDED"}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                        },
+                    ) { install(ContentNegotiation) { json() } }
+                val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=original" }
+                try {
+                    val repository = YouTubeRepository(tube)
+                    val blocker = async { repository.renamePlaylist("PL", "Name") }
+                    entered.await()
+                    val queued = async(start = CoroutineStart.UNDISPATCHED) { repository.setEpisodeSavedWithToken("episode", saved) }
+                    tube.cookie = "SAPISID=replacement"
+                    release.complete(Unit)
+                    assertFailsWith<CancellationException> { blocker.await() }
+                    assertFailsWith<CancellationException> { queued.await() }
+                    assertEquals(1, calls)
+                } finally {
+                    tube.close()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
+    fun episodeResponseFromAnOldAccountIsRejectedBeforePublishingItsToken(): Unit =
+        runBlocking {
+            lateinit var tube: InnerTube
+            val client =
+                HttpClient(
+                    MockEngine {
+                        tube.cookie = "SAPISID=replacement"
+                        respond(
+                            """{"status":"STATUS_SUCCEEDED","playlistEditResults":[{"playlistEditVideoAddedResultData":{"setVideoId":"entry"}}]}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=original" }
+            try {
+                assertFailsWith<CancellationException> { YouTubeRepository(tube).setEpisodeSavedWithToken("episode", true) }
+            } finally {
+                tube.close()
+                client.close()
+            }
+        }
+
+    @Test
     fun wholePlaylistCopyUsesOneActionAndRequiresAcknowledgement() =
         runBlocking {
             for (status in listOf("STATUS_SUCCEEDED", "STATUS_FAILED")) {

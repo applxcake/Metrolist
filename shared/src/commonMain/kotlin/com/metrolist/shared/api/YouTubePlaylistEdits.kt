@@ -60,7 +60,7 @@ internal class YouTubePlaylistEdits(
         }
     }
 
-    private suspend fun runSessionPlaylistEdit(
+    internal suspend fun runSessionPlaylistEdit(
         playlistId: String,
         requireEditableId: Boolean = true,
         reconcileNotFound: Boolean = true,

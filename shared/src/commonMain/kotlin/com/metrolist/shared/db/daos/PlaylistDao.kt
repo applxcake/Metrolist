@@ -28,6 +28,11 @@ data class PlaylistPreviewThumbnail(
     val thumbnailUrl: String,
 )
 
+data class PlaylistDownloadMember(
+    val songId: String,
+    val isLocal: Boolean,
+)
+
 data class PlaylistLibraryStats(
     val playlistId: String,
     val songCount: Int,
@@ -65,6 +70,12 @@ interface PlaylistDao {
     @Transaction
     @Query("SELECT * FROM playlist_song_map WHERE playlistId = :playlistId ORDER BY position")
     fun playlistSongs(playlistId: String): Flow<List<PlaylistSong>>
+
+    @Query(
+        "SELECT playlist_song_map.songId, song.isLocal FROM playlist_song_map " +
+            "JOIN song ON song.id = playlist_song_map.songId WHERE playlistId = :playlistId ORDER BY position",
+    )
+    fun playlistDownloadMembers(playlistId: String): Flow<List<PlaylistDownloadMember>>
 
     @Transaction
     @Query(
@@ -246,6 +257,25 @@ interface PlaylistDao {
 
     @Delete
     suspend fun delete(playlistSongMap: PlaylistSongMap)
+
+    @Query("DELETE FROM playlist_song_map WHERE playlistId = :playlistId AND id IN (:mappingIds)")
+    suspend fun deletePlaylistMappingsChunk(
+        playlistId: String,
+        mappingIds: List<Int>,
+    )
+
+    suspend fun deletePlaylistMappings(
+        playlistId: String,
+        mappingIds: List<Int>,
+    ) {
+        mappingIds.chunked(SQLITE_MAX_BIND_PARAMETERS - 1).forEach { deletePlaylistMappingsChunk(playlistId, it) }
+    }
+
+    @Query("UPDATE playlist_song_map SET position = :position WHERE id = :mappingId")
+    suspend fun updatePlaylistMappingPosition(
+        mappingId: Int,
+        position: Int,
+    )
 
     @Query("SELECT * FROM playlist WHERE name = :name COLLATE NOCASE LIMIT 1")
     suspend fun findPlaylistByName(name: String): PlaylistEntity?

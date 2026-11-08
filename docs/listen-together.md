@@ -21,6 +21,8 @@ Import shared models from `com.metrolist.shared.listentogether.network.*`, not g
 - `server_restarting` retains playback and reconnects after the announced delay plus jitter without counting a failed attempt.
 - `replace_queue`, `track_revision` and `suggestion_ack` provide complete queue replacement, track-change acknowledgement and guest suggestion IDs. Empty replacement queues must still replace existing state.
 
+Codec work runs on `Dispatchers.Default`. Outgoing encoding stays ordered, captures the negotiated compression setting and discards results after a connection changes. Incoming decoding stays sequential; playback and room updates resume on the caller's dispatcher after checking the connection generation.
+
 ## Guest and recovery rules
 
 Keep the previously committed queue and station metadata until room-track resolution succeeds. Failed or cancelled loads must not destroy that state. Recovery stays paused even when the host sends play. Host transport updates cannot change retained local playback before the guest has its room track. Empty sync snapshots cancel pending loads and pause without discarding the committed queue.

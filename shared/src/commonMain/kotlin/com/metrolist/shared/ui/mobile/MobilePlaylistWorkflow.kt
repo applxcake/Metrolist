@@ -13,12 +13,16 @@ import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playlist.PlaylistAddBatchResult
 import com.metrolist.shared.playlist.addSongToStoredPlaylist
+import com.metrolist.shared.playlist.addSongsToLocalPlaylist
 import com.metrolist.shared.playlist.createStoredLocalPlaylist
 import com.metrolist.shared.playlist.createStoredPlaylist
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /** Emitted once a batch add finishes so callers can confirm the result to the user. */
@@ -31,6 +35,7 @@ internal class MobilePlaylistWorkflow(
     private val scope: CoroutineScope,
     private val create: suspend (String, Boolean) -> Result<PlaylistEntity>,
     private val canCreateRemote: () -> Boolean = { false },
+    private val addLocalBatch: (suspend (PlaylistEntity, List<SongItem>, Boolean) -> PlaylistAddBatchResult)? = null,
     private val add: suspend (PlaylistEntity, SongItem, Boolean) -> Result<Unit>,
 ) {
     private var batch by mutableStateOf<List<SongItem>>(emptyList())
@@ -197,16 +202,22 @@ internal class MobilePlaylistWorkflow(
     ) {
         var allowCurrentDuplicate = allowDuplicate
         while (songs.isNotEmpty()) {
-            val result = add(playlist, songs.first(), allowCurrentDuplicate)
-            when {
-                result.isSuccess -> {
-                    nextIndex++
-                    progress[playlist.id] = nextIndex
-                    allowCurrentDuplicate = false
-                    addedCounts[playlist.id] = (addedCounts[playlist.id] ?: 0) + 1
+            currentCoroutineContext().ensureActive()
+            val result =
+                if ((playlist.isLocal || playlist.browseId == null) && addLocalBatch != null) {
+                    addLocalBatch(playlist, songs, allowCurrentDuplicate)
+                } else {
+                    val single = add(playlist, songs.first(), allowCurrentDuplicate)
+                    PlaylistAddBatchResult(if (single.isSuccess) 1 else 0, single.exceptionOrNull())
                 }
+            nextIndex += result.addedCount
+            progress[playlist.id] = nextIndex
+            addedCounts[playlist.id] = (addedCounts[playlist.id] ?: 0) + result.addedCount
+            if (result.addedCount > 0) allowCurrentDuplicate = false
+            when (result.failure) {
+                null -> {}
 
-                result.exceptionOrNull() is PlaylistSongAlreadyPresentException -> {
+                is PlaylistSongAlreadyPresentException -> {
                     duplicate = playlist
                     return
                 }
@@ -251,6 +262,9 @@ internal fun rememberMobilePlaylistWorkflow(
                             }.onFailure { if (it is CancellationException) throw it }
                     }
                 }
+            },
+            addLocalBatch = { playlist, songs, allowDuplicate ->
+                addSongsToLocalPlaylist(database, playlist.id, songs, allowDuplicate)
             },
             add = { playlist, song, allowDuplicate ->
                 addSongToStoredPlaylist(database, GlobalYouTubeRepository.instance, playlist.id, song, allowDuplicate)

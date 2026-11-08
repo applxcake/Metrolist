@@ -4,6 +4,7 @@ import com.metrolist.desktop.history.HistoryStat
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playlist.PlaylistAddBatchResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -47,12 +48,38 @@ class DesktopPlaybackLibraryTest {
         }
 
     @Test
+    fun localBatchCancellationReportsOnlyCommittedChunks() =
+        runTest {
+            lateinit var library: DesktopPlaybackLibrary
+            var calls = 0
+            library =
+                DesktopPlaybackLibrary(
+                    scope = this,
+                    database = { error("Injected mutation does not use a database") },
+                    addLocalBatch = { _, songs ->
+                        assertEquals(250 - calls * 100, songs.size)
+                        if (++calls == 2) library.cancelPlaylistAddition()
+                        PlaylistAddBatchResult(100)
+                    },
+                    addSong = { _, _, _ -> error("Local songs must use the batch mutation") },
+                )
+            var result: Result<Unit>? = null
+            library.addToPlaylist("LPbatch", List(250) { SongItem("song$it", "Song", null, emptyList(), null) }) { result = it }
+            runCurrent()
+            val stopped = assertIs<PlaylistAdditionStopped>(result?.exceptionOrNull())
+            assertEquals(200, stopped.completed)
+            assertFalse(stopped.uncertain)
+            assertEquals(2, calls)
+        }
+
+    @Test
     fun remoteBatchLoadsMembershipOnceAndSkipsExistingAndRepeatedSongs() =
         runTest {
             var loads = 0
             val additions = mutableListOf<String>()
             val library =
                 DesktopPlaybackLibrary(
+                    addLocalBatch = null,
                     scope = this,
                     database = { error("unused") },
                     playlistSongIds = {
@@ -86,6 +113,7 @@ class DesktopPlaybackLibraryTest {
             val songs = (1..20).map { SongItem("song$it", "$it", null, emptyList(), null) }
             val library =
                 DesktopPlaybackLibrary(
+                    addLocalBatch = null,
                     scope = this,
                     database = { error("unused") },
                     loadPlaylists = { _, _ -> playlists + playlists.first().copy(id = "1") },
@@ -115,6 +143,7 @@ class DesktopPlaybackLibraryTest {
             val songs = (1..130).map { SongItem("song$it", "$it", null, emptyList(), null) }
             val library =
                 DesktopPlaybackLibrary(
+                    addLocalBatch = null,
                     scope = this,
                     database = { error("unused") },
                     addSong = { _, _, _ ->
@@ -146,6 +175,7 @@ class DesktopPlaybackLibraryTest {
             val song = SongItem("song", "Song", null, emptyList(), null)
             val library =
                 DesktopPlaybackLibrary(
+                    addLocalBatch = null,
                     scope = this,
                     database = { error("Injected loader") },
                     loadPlaylists = { _, _ -> playlists + playlists.single().copy(id = "playlist") },
@@ -185,6 +215,7 @@ class DesktopPlaybackLibraryTest {
             var failLast = true
             val library =
                 DesktopPlaybackLibrary(
+                    addLocalBatch = null,
                     scope = this,
                     database = { error("Injected actions do not use a database") },
                     loadPlaylists = { _, _ -> listOf(PlaylistItem("LPlocal", "Local", null, isEditable = true, isLocal = true)) },
@@ -227,6 +258,7 @@ class DesktopPlaybackLibraryTest {
             var request = 0
             val library =
                 DesktopPlaybackLibrary(
+                    addLocalBatch = null,
                     scope = this,
                     database = { error("The injected loader does not use a database") },
                     loadPlaylists = { _, _ ->
@@ -264,6 +296,7 @@ class DesktopPlaybackLibraryTest {
             val additions = mutableListOf<Triple<String, String, Boolean>>()
             val library =
                 DesktopPlaybackLibrary(
+                    addLocalBatch = null,
                     scope = this,
                     database = { error("The injected actions do not use a database") },
                     loadPlaylists = { signedIn, _ ->
@@ -297,6 +330,7 @@ class DesktopPlaybackLibraryTest {
             val stored = listOf(local, PlaylistItem("PLsynced", "Synced", null, isEditable = true))
             val library =
                 DesktopPlaybackLibrary(
+                    addLocalBatch = null,
                     scope = this,
                     database = { error("The injected loader does not use a database") },
                     loadPlaylists = { _, publishLocal ->
@@ -322,6 +356,7 @@ class DesktopPlaybackLibraryTest {
             val song = SongItem(id = "song", title = "Song", artists = emptyList(), thumbnail = null, album = null)
             val library =
                 DesktopPlaybackLibrary(
+                    addLocalBatch = null,
                     scope = this,
                     database = { error("The injected actions do not use a database") },
                     addSong = { _, _, _ -> awaitCancellation() },
@@ -344,6 +379,7 @@ class DesktopPlaybackLibraryTest {
             val saved = mutableListOf<String>()
             val library =
                 DesktopPlaybackLibrary(
+                    addLocalBatch = null,
                     scope = this,
                     database = { error("Injected actions do not use a database") },
                     addSong = { _, song, local ->

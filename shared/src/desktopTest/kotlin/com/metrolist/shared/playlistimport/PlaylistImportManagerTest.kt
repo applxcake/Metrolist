@@ -4,6 +4,7 @@ import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.constants.LikedSongsRecencyJsonKey
+import com.metrolist.shared.db.QueryRecordingDriver
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.model.ArtistTiny
@@ -256,7 +257,8 @@ class PlaylistImportManagerTest {
         runBlocking {
             val path = Files.createTempFile("playlist-remote-occurrences", ".db")
             Files.delete(path)
-            val database = getDatabaseBuilder(path.toFile()).build()
+            val driver = QueryRecordingDriver()
+            val database = getDatabaseBuilder(path.toFile()).setDriver(driver).build()
             var added = 0
             var browses = 0
             val client =
@@ -299,6 +301,17 @@ class PlaylistImportManagerTest {
                 assertEquals(2, database.dao().checkInPlaylist(result.playlist.id, song.id))
                 assertEquals(2, added)
                 assertEquals(1, browses)
+                val allocations = driver.queries().count { it.contains("MAX(position)") }
+                val reimported =
+                    manager
+                        .importVerbose(
+                            "List",
+                            listOf(song, song),
+                            PlaylistImportManager.Destination.EXISTING(result.playlist),
+                        ).getOrThrow()
+                assertEquals(0, reimported.importedSongCount)
+                assertEquals(2, added)
+                assertEquals(allocations, driver.queries().count { it.contains("MAX(position)") })
             } finally {
                 Settings.replaceSharedForTest(null)
                 client.close()

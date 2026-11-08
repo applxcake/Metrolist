@@ -1,16 +1,19 @@
 package com.metrolist.shared.playlist
 
+import androidx.room3.useWriterConnection
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.PlaylistRemovalFailedException
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.QueryRecordingDriver
 import com.metrolist.shared.db.cacheRemotePlaylist
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
 import com.metrolist.shared.db.syncRemotePlaylists
 import com.metrolist.shared.model.AlbumItem
@@ -20,6 +23,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playlist.LibraryDeletionTracker
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.toggleAlbumLiked
+import com.metrolist.shared.ui.mobile.MobilePlaylistReorder
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -320,6 +324,205 @@ class PlaylistMutationsTest {
             assertEquals(listOf(original[2].id, original[0].id), remaining.map { it.id })
             assertEquals(listOf(0, 1), remaining.map { it.position })
         }
+
+    @Test
+    fun projectedLocalDuplicateRemovalKeepsTheFirstOccurrence() =
+        withDatabase { database ->
+            val playlist = createStoredLocalPlaylist(database, "Duplicates").getOrThrow()
+            listOf("a", "b").forEach { database.dao().insert(SongEntity(it, it)) }
+            listOf("a", "b", "a").forEachIndexed { position, id ->
+                database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = id, position = position))
+            }
+            val rows = database.dao().playlistSongs(playlist.id).first()
+            val selected = rows.last().toSongItem()
+            assertEquals(rows.last().map.id, selected.playlistAddedOrder)
+            removeSongsFromStoredPlaylist(
+                database,
+                authenticatedRepository(MockEngine { error("Local removal must not use the network") }),
+                playlist.id,
+                listOf(selected),
+            ).getOrThrow()
+            assertEquals(rows.take(2).map { it.map }, database.dao().playlistSongMaps(playlist.id, 0))
+        }
+
+    @Test
+    fun projectedRemoteOccurrencesReachTheMobileReorderMutation() =
+        withDatabase { database ->
+            coroutineScope {
+                val playlist = PlaylistEntity(id = "stored", name = "Remote", browseId = "PLremote", isEditable = true)
+                database.dao().insert(playlist)
+                database.dao().insert(SongEntity("same", "Song"))
+                repeat(3) { position ->
+                    database.dao().insert(
+                        PlaylistSongMap(playlistId = playlist.id, songId = "same", position = position, setVideoId = "set-$position"),
+                    )
+                }
+
+                suspend fun entries() =
+                    database
+                        .dao()
+                        .playlistSongs(playlist.id)
+                        .first()
+                        .map { it.toSongItem() to it.map }
+                val original = entries()
+                val repository = authenticatedRepository(MockEngine { respondJson(PLAYLIST_EDIT_SUCCEEDED) })
+                val reloaded = CompletableDeferred<Unit>()
+                val reorder =
+                    MobilePlaylistReorder(
+                        this,
+                        persist = { id, successor -> moveSongInStoredPlaylist(database, repository, playlist.id, id, successor) },
+                        reload = { entries().also { reloaded.complete(Unit) } },
+                    )
+                reorder.update(original)
+                val moving = checkNotNull(original.last().first.playlistLocalMappingId)
+                val target = checkNotNull(original.first().first.playlistLocalMappingId)
+                assertEquals("set-2", original.last().first.playlistSetVideoId)
+                reorder.move(moving, target)
+                reorder.commit { error("Reorder failed") }
+                withTimeout(5_000) { reloaded.await() }
+                assertEquals(
+                    listOf(original[2].second.id, original[0].second.id, original[1].second.id),
+                    database.dao().playlistSongMaps(playlist.id, 0).map { it.id },
+                )
+            }
+        }
+
+    @Test
+    fun bulkRemovalUpdatesEachSurvivorOnceAndPreservesGapsAndOccurrenceTokens() {
+        val driver = QueryRecordingDriver()
+        withDatabase(driver) { database ->
+            val playlist = createStoredLocalPlaylist(database, "Gaps").getOrThrow()
+            database.dao().insert(SongEntity("same", "Song"))
+            repeat(1_100) { position ->
+                database.dao().insert(
+                    PlaylistSongMap(playlistId = playlist.id, songId = "same", position = position * 2, setVideoId = "set-$position"),
+                )
+            }
+            val original = database.dao().playlistSongs(playlist.id).first()
+            val before = driver.queries().size
+            removeSongsFromStoredPlaylist(
+                database,
+                authenticatedRepository(MockEngine { error("Local removal must not use the network") }),
+                playlist.id,
+                original.take(1_000).map { it.toSongItem() },
+            ).getOrThrow()
+            assertEquals(
+                original.drop(1_000).map { it.map.copy(position = it.map.position - 1_000) },
+                database.dao().playlistSongMaps(playlist.id, 0),
+            )
+            val writes = driver.queries().drop(before)
+            assertEquals(2, writes.count { it.startsWith("DELETE FROM playlist_song_map") })
+            assertEquals(100, writes.count { it.startsWith("UPDATE playlist_song_map SET position") })
+        }
+    }
+
+    @Test
+    fun bulkRemovalRetainsTheExistingShiftBehaviorForRepeatedPositions() =
+        withDatabase { database ->
+            val playlist = createStoredLocalPlaylist(database, "Repeated positions").getOrThrow()
+            database.dao().insert(SongEntity("same", "Song"))
+            listOf(0, 0, 1, 2, 3, 5).forEach { position ->
+                database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "same", position = position))
+            }
+            val rows = database.dao().playlistSongs(playlist.id).first()
+            removeSongsFromStoredPlaylist(
+                database,
+                authenticatedRepository(MockEngine { error("Local removal must not use the network") }),
+                playlist.id,
+                rows.take(2).map { it.toSongItem() },
+            ).getOrThrow()
+            val remaining = database.dao().playlistSongMaps(playlist.id, 0)
+            assertEquals(rows.drop(2).map { it.map.id }, remaining.map { it.id })
+            assertEquals(listOf(0, 0, 1, 3), remaining.map { it.position })
+        }
+
+    @Test
+    fun localBatchBoundsTransactionsAndReportsTheCommittedDuplicatePrefix() {
+        val driver = QueryRecordingDriver()
+        withDatabase(driver) { database ->
+            val playlist = createStoredLocalPlaylist(database, "Batch").getOrThrow()
+            val songs = List(205) { createSongItem("song-$it", "Song $it", null) }
+            database.dao().insert(SongEntity("tail", "Tail"))
+            database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "tail", position = 4))
+            val before = driver.queries().size
+            val counts = mutableListOf<Int>()
+            var completed = 0
+            while (completed < songs.size) {
+                val result = addSongsToLocalPlaylist(database, playlist.id, songs.subList(completed, songs.size))
+                assertNull(result.failure)
+                completed += result.addedCount
+                counts += result.addedCount
+            }
+            assertEquals(listOf(100, 100, 5), counts)
+            val queries = driver.queries().drop(before)
+            assertEquals(3, queries.count { it.contains("MAX(position)") })
+            var transaction = 0
+            val membershipTransactions = mutableSetOf<Int>()
+            queries.forEach { sql ->
+                if (sql.startsWith("BEGIN IMMEDIATE")) transaction++
+                if (sql.startsWith("INSERT OR IGNORE INTO `playlist_song_map`")) membershipTransactions += transaction
+            }
+            assertEquals(3, membershipTransactions.size)
+            assertEquals(3, queries.count { it.startsWith("UPDATE") && it.contains("`playlist` SET") })
+            assertEquals(listOf(4) + (5..209), database.dao().playlistSongMaps(playlist.id, 0).map { it.position })
+            val fresh = createSongItem("fresh", "Fresh", null)
+            val duplicate = addSongsToLocalPlaylist(database, playlist.id, listOf(fresh, songs[0], songs[1]))
+            assertEquals(1, duplicate.addedCount)
+            assertTrue(duplicate.failure is PlaylistSongAlreadyPresentException)
+            val approved = addSongsToLocalPlaylist(database, playlist.id, listOf(songs[0], songs[1]), allowFirstDuplicate = true)
+            assertEquals(1, approved.addedCount)
+            assertTrue(approved.failure is PlaylistSongAlreadyPresentException)
+            assertEquals(2, database.dao().checkInPlaylist(playlist.id, songs[0].id))
+        }
+    }
+
+    @Test
+    fun failedLocalChunkRollsBackItsSongsAndMetadata() =
+        withDatabase { database ->
+            val playlist = createStoredLocalPlaylist(database, "Batch").getOrThrow()
+            val original = database.dao().findPlaylistEntity(playlist.id)
+            database.useWriterConnection { connection ->
+                connection.usePrepared(
+                    "CREATE TRIGGER fail_batch BEFORE INSERT ON song WHEN NEW.id = 'bad' BEGIN SELECT RAISE(ABORT, 'write failed'); END",
+                ) { it.step() }
+            }
+            val result =
+                addSongsToLocalPlaylist(
+                    database,
+                    playlist.id,
+                    listOf(createSongItem("good", "Good", null), createSongItem("bad", "Bad", null)),
+                )
+            assertEquals(0, result.addedCount)
+            assertTrue(result.failure != null)
+            assertTrue(database.dao().playlistSongMaps(playlist.id, 0).isEmpty())
+            assertNull(database.dao().getSongById("good"))
+            assertEquals(original, database.dao().findPlaylistEntity(playlist.id))
+        }
+
+    @Test
+    fun cancellationDuringALocalChunkStillReportsItsCommittedPrefix() {
+        val driver = QueryRecordingDriver()
+        withDatabase(driver) { database ->
+            coroutineScope {
+                val playlist = createStoredLocalPlaylist(database, "Batch").getOrThrow()
+                var committed = 0
+                val caller =
+                    async(start = CoroutineStart.LAZY) {
+                        committed =
+                            addSongsToLocalPlaylist(
+                                database,
+                                playlist.id,
+                                List(200) { createSongItem("song-$it", "Song", null) },
+                            ).addedCount
+                    }
+                driver.onQuery = { sql -> if (sql.contains("INTO `song`")) caller.cancel() }
+                caller.start()
+                assertFailsWith<CancellationException> { caller.await() }
+                assertEquals(100, committed)
+                assertEquals(100, database.dao().playlistSongMaps(playlist.id, 0).size)
+            }
+        }
+    }
 
     @Test
     fun signedOutRemoteRemovalPreservesCachedMembership() =
@@ -1887,22 +2090,24 @@ class PlaylistMutationsTest {
             useLoginForBrowse = true
         }
 
-    private fun withDatabase(block: suspend (MusicDatabase) -> Unit) =
-        runBlocking {
-            val path = Files.createTempFile("metrolist-playlist-mutation", ".db")
-            Files.deleteIfExists(path)
-            val database = getDesktopDatabaseBuilder(path.toFile()).build()
-            Settings.replaceSharedForTest(Settings(MapSettings()))
+    private fun withDatabase(
+        driver: QueryRecordingDriver? = null,
+        block: suspend (MusicDatabase) -> Unit,
+    ) = runBlocking {
+        val path = Files.createTempFile("metrolist-playlist-mutation", ".db")
+        Files.deleteIfExists(path)
+        val database = getDesktopDatabaseBuilder(path.toFile()).apply { if (driver != null) setDriver(driver) }.build()
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        LibraryDeletionTracker.clear()
+        try {
+            block(database)
+        } finally {
             LibraryDeletionTracker.clear()
-            try {
-                block(database)
-            } finally {
-                LibraryDeletionTracker.clear()
-                Settings.replaceSharedForTest(null)
-                database.close()
-                Files.deleteIfExists(path)
-            }
+            Settings.replaceSharedForTest(null)
+            database.close()
+            Files.deleteIfExists(path)
         }
+    }
 
     companion object {
         private const val PLAYLIST_EDIT_FAILED = """{"status":"STATUS_FAILED"}"""
