@@ -67,6 +67,7 @@ import com.metrolist.shared.constants.EqualizerCurrentProfileJsonKey
 import com.metrolist.shared.constants.EqualizerEnabledKey
 import com.metrolist.shared.constants.EqualizerProfilesJsonKey
 import com.metrolist.shared.constants.ExplicitOnlyKey
+import com.metrolist.shared.constants.ExpressiveMiniPlayerArtworkPlaybackKey
 import com.metrolist.shared.constants.FloatingNavBarKey
 import com.metrolist.shared.constants.ForceBottomNavBarKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
@@ -136,6 +137,13 @@ import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.ShowBottomNavHomeKey
 import com.metrolist.shared.constants.ShowBottomNavLibraryKey
 import com.metrolist.shared.constants.ShowBottomNavSearchKey
+import com.metrolist.shared.constants.ShowExpressiveMiniPlayerLikeButtonKey
+import com.metrolist.shared.constants.ShowExpressiveMiniPlayerNextButtonKey
+import com.metrolist.shared.constants.ShowExpressiveMiniPlayerPlayPauseButtonKey
+import com.metrolist.shared.constants.ShowExpressiveMiniPlayerPlaylistButtonKey
+import com.metrolist.shared.constants.ShowExpressiveMiniPlayerPreviousButtonKey
+import com.metrolist.shared.constants.ShowExpressiveMiniPlayerProgressKey
+import com.metrolist.shared.constants.ShowExpressiveMiniPlayerSubscribeButtonKey
 import com.metrolist.shared.constants.ShowLyricsOnPlayerKey
 import com.metrolist.shared.constants.ShowMiniPlayerLikeButtonKey
 import com.metrolist.shared.constants.ShowMiniPlayerPlaylistButtonKey
@@ -291,6 +299,14 @@ class Settings(
     var showMiniPlayerPlaylistButton by preference(ShowMiniPlayerPlaylistButtonKey, true)
     var showMiniPlayerLikeButton by preference(ShowMiniPlayerLikeButtonKey, true)
     var showMiniPlayerSubscribeButton by preference(ShowMiniPlayerSubscribeButtonKey, false)
+    var showExpressiveMiniPlayerPreviousButton by preference(ShowExpressiveMiniPlayerPreviousButtonKey, true)
+    var showExpressiveMiniPlayerPlayPauseButton by preference(ShowExpressiveMiniPlayerPlayPauseButtonKey, true)
+    var showExpressiveMiniPlayerNextButton by preference(ShowExpressiveMiniPlayerNextButtonKey, true)
+    var showExpressiveMiniPlayerPlaylistButton by preference(ShowExpressiveMiniPlayerPlaylistButtonKey, false)
+    var showExpressiveMiniPlayerSubscribeButton by preference(ShowExpressiveMiniPlayerSubscribeButtonKey, false)
+    var showExpressiveMiniPlayerLikeButton by preference(ShowExpressiveMiniPlayerLikeButtonKey, false)
+    var showExpressiveMiniPlayerProgress by preference(ShowExpressiveMiniPlayerProgressKey, false)
+    var expressiveMiniPlayerArtworkPlayback by preference(ExpressiveMiniPlayerArtworkPlaybackKey, false)
 
     var miniplayerFocusMode by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")

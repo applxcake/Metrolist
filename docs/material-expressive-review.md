@@ -106,3 +106,13 @@ Before calling the application fully conformant, manually check:
 - Desktop sign-in windows on Linux, Windows and macOS, plus native iOS rendering on a Mac/device.
 
 Use the platform commands in [checks.md](checks.md) for compile, lint and backend verification. Those checks do not replace the manual UI checks above; no coded UI tests are added.
+
+## Expressive mini player options
+
+Appearance > Mini player shows separate Expressive controls on Android and the shared iOS host. Previous, Play/pause and Next default to visible. Subscribe, Add to playlist and Like default to hidden and use the existing library actions and playlist picker. Subscribe is disabled without an artist ID. These actions support local library changes while signed out and mirror changes to YouTube when available.
+
+The artwork progress circle is opt-in so existing artwork keeps its appearance. It uses the shared Material 3 wavy circular indicator over a dark scrim with a white ring. Live streams and unknown durations omit the ring. Progress is read through a lambda inside the indicator; Android retains lifecycle gating and pixel-stepped progress sampling. Wave motion stops while paused, loading or inactive.
+
+Tap artwork to play or pause is also opt-in. Its accessible action follows the playback state and uses the host's haptics and playback restrictions. The rest of the pill still opens the player. Narrow layouts scroll the button row horizontally, preserving space for the song metadata and the existing pill height. Modern and Vintage settings remain independent.
+
+Check each button alone, all buttons hidden and all buttons enabled. Check the scrollable controls with touch and D-pad focus, large text and RTL. Verify artwork contrast on light and dark covers, seeking, track changes, pause, loading, live playback, backgrounding and reopening the player. Verify artist subscription failures, missing artist IDs, playlist dismissal, Like/Unlike and signed-out local actions. Compare Modern and Vintage before and after changing Expressive options. The maintainer runs Android device checks; the shared iOS host also needs a device look.

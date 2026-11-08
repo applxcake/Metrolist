@@ -90,6 +90,7 @@ import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.MiniPlayerType
@@ -142,7 +143,10 @@ fun MiniPlayer(
             isPlaying = isPlaying,
             isLoading = isLoading,
             active = active,
-            onTogglePlay = onTogglePlay,
+            onTogglePlay = {
+                haptics.toggle(!isPlaying)
+                onTogglePlay()
+            },
             onSkipNext = onSkipNext,
             onSkipPrevious = onSkipPrevious,
             onExpand = onExpand,
@@ -152,6 +156,13 @@ fun MiniPlayer(
             swipeThresholdPx = with(LocalDensity.current) { 80.dp.toPx() } * pixelSensitivity,
             isVisible = true,
             modifier = modifier.padding(horizontal = 12.dp),
+            progress = { if (durationMs > 0L) (positionMs().toFloat() / durationMs).coerceIn(0f, 1f) else 0f },
+            progressAvailable = !song.isLive && durationMs > 0L,
+            isLiked = isLiked,
+            isArtistSubscribed = isArtistSubscribed,
+            onLike = onLike,
+            onSubscribeToggle = onSubscribeToggle.takeIf { !artistId.isNullOrBlank() },
+            onAddToPlaylist = onAddToPlaylist,
         )
         return
     }
