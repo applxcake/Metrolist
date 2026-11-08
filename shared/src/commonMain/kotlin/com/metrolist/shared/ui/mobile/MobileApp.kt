@@ -721,6 +721,7 @@ fun MobileApp(
         ).filter { it.key in visibleTabRoutes }
 
     var miniPlayerBounds by remember { mutableStateOf<Rect?>(null) }
+    var floatingNavBarHeight by remember { mutableStateOf(0.dp) }
     val miniPlayerHeight =
         when (Settings.shared.miniPlayerType) {
             MiniPlayerType.MODERN -> modernMiniPlayerHeight(LocalDensity.current)
@@ -765,6 +766,9 @@ fun MobileApp(
                 selectedKey = selectedTab,
                 onSelect = ::selectTab,
                 navigationVisible = routeStack.isEmpty(),
+                floatingNavigation = Settings.shared.floatingNavBar,
+                floatingSeparateKey = MobileRoute.Search.takeIf { it in visibleTabRoutes },
+                onFloatingNavigationHeightChanged = { floatingNavBarHeight = it },
                 navigationSuiteType = adaptiveLayout.navigationSuiteType,
                 navigationItemVerticalArrangement = Arrangement.Center,
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -776,7 +780,7 @@ fun MobileApp(
                             SnackbarHost(snackbarHostState)
                         }
                     },
-                    modifier = Modifier,
+                    modifier = Modifier.padding(bottom = floatingNavBarHeight),
                     containerColor = MaterialTheme.colorScheme.surface,
                     topBar = {
                         if (isTopLevelRoute) {

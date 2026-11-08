@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -114,6 +115,8 @@ fun MetrolistNavigationScaffold(
     navigationVisible: Boolean,
     containerColor: Color,
     onSearchLongClick: () -> Unit,
+    floatingNavigation: Boolean = false,
+    onFloatingNavigationHeightChanged: (Dp) -> Unit = {},
     modifier: Modifier = Modifier,
     selectedItemFocusRequester: FocusRequester = FocusRequester.Default,
     bottomExitFocusRequester: FocusRequester = FocusRequester.Default,
@@ -122,9 +125,13 @@ fun MetrolistNavigationScaffold(
     content: @Composable () -> Unit,
 ) {
     val useDesktopUi = LocalUseDesktopUi.current
+    val isTv = LocalIsTv.current
+    val useFloatingNavigation = floatingNavigation && !useDesktopUi && !isTv
     val screens =
         if (useDesktopUi) {
             (visibleSidebarScreens(Settings.shared.sidebarNavItems) + Screen.Search + Screen.Settings).distinct()
+        } else if (useFloatingNavigation) {
+            floatingNavigationItems()
         } else {
             visibleNavigationItems()
         }
@@ -148,7 +155,6 @@ fun MetrolistNavigationScaffold(
     var suppressSearchClick by remember { mutableStateOf(false) }
     val recognizeNearbyMusic = stringResource(Res.string.recognize_nearby_music)
     val usesNavigationRail = !navigationSuiteType.isNavigationBar
-    val isTv = LocalIsTv.current
     val itemFocusRequesters = remember(screens) { screens.map { FocusRequester() } }
 
     fun searchLongPressModifier(screen: Screen): Modifier =
@@ -198,6 +204,9 @@ fun MetrolistNavigationScaffold(
         },
         modifier = modifier.background(containerColor),
         navigationVisible = navigationVisible,
+        floatingNavigation = useFloatingNavigation,
+        onFloatingNavigationHeightChanged = onFloatingNavigationHeightChanged,
+        floatingSeparateKey = Screen.Search.takeIf { it in screens },
         navigationSuiteType = navigationSuiteType,
         navigationSuiteColors =
             NavigationSuiteDefaults.colors(
@@ -240,6 +249,14 @@ fun MetrolistNavigationScaffold(
         content = { content() },
     )
 }
+
+// Floating order: Home, Library, then Search as the separate round button.
+private fun floatingNavigationItems(): List<Screen> =
+    buildList {
+        if (Settings.shared.showBottomNavHome) add(Screen.Home)
+        if (Settings.shared.showBottomNavLibrary) add(Screen.Library)
+        if (Settings.shared.showBottomNavSearch) add(Screen.Search)
+    }
 
 private fun visibleNavigationItems(): List<Screen> =
     buildList {

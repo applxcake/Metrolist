@@ -84,6 +84,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
@@ -287,6 +288,9 @@ fun <T> AdaptiveNavigationScaffold(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     navigationVisible: Boolean = true,
+    floatingNavigation: Boolean = false,
+    floatingSeparateKey: T? = null,
+    onFloatingNavigationHeightChanged: (Dp) -> Unit = {},
     navigationSuiteType: NavigationSuiteType = layout.navigationSuiteType,
     navigationSuiteColors: NavigationSuiteColors = NavigationSuiteDefaults.colors(),
     containerColor: Color = Color.Transparent,
@@ -366,6 +370,18 @@ fun <T> AdaptiveNavigationScaffold(
             onReorderFinished = onReorderFinished,
             onToggleVisibility = onToggleVisibility,
             navigationSuiteType = navigationSuiteType,
+            modifier = modifier,
+            content = themedContent,
+        )
+    } else if (floatingNavigation && navigationSuiteType.isNavigationBar) {
+        FloatingNavigationScaffold(
+            items = visibleItems,
+            selectedKey = selectedKey,
+            onSelect = onSelect,
+            navigationVisible = navigationVisible,
+            separateKey = floatingSeparateKey,
+            itemModifier = itemModifier,
+            onBarHeightChanged = onFloatingNavigationHeightChanged,
             modifier = modifier,
             content = themedContent,
         )
