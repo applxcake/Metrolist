@@ -307,4 +307,4 @@ Signed URLs, authorization and cookie headers, URL credentials and IP addresses 
 
 The restore pickers in settings and onboarding accept `.zip` and `.backup` files. Both extensions use the same archive validation; renaming a `.backup` file is unnecessary.
 
-Backup archives use unique temporary files with owner-only access from creation. Interrupted installs retain the original database, sidecars and settings snapshot until the restore succeeds or rollback completes. If launching the restart helper fails, the restore is disarmed and the settings screen reports the failure.
+Backup archives use unique temporary files with owner-only access from creation. Interrupted installs retain the original database, sidecars and settings snapshot until the restore succeeds or rollback completes. Rollback settings are synced to a private temporary file and published atomically before installation starts. An incomplete snapshot can be recreated only before any installation marker or database recovery file exists. If launching the restart helper fails, the restore is disarmed and the settings screen reports the failure.

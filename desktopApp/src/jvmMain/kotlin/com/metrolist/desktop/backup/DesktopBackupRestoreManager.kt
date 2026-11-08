@@ -36,12 +36,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.getString
 import org.sqlite.SQLiteConfig
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.AtomicMoveNotSupportedException
@@ -236,17 +238,48 @@ object DesktopBackupRestoreManager {
         val migrateDatabaseLikes =
             shouldMigrateDatabaseLikes(restoredSettings?.entries?.mapTo(mutableSetOf()) { it.key })
         val settingsSnapshot = File(restoreDir, "previous-settings.json")
-        val previousSettings =
-            settingsSnapshot.takeIf(File::exists)?.let {
-                json.decodeFromString(PortableSettings.serializer(), it.readText())
-            } ?: settings.exportBackupSettings().also {
-                settingsSnapshot.writeText(json.encodeToString(PortableSettings.serializer(), it))
-                restrictToOwner(settingsSnapshot, directory = false)
-            }
         val preservedMarker = File(restoreDir, "database-preserved")
+        val installationMarker = File(restoreDir, "installation-started")
         val previousDatabase = File(databaseFile.path + ".restore-backup")
         val previousWal = File(databaseFile.path + ".restore-backup-wal")
         val previousShm = File(databaseFile.path + ".restore-backup-shm")
+        val installationStarted =
+            installationMarker.exists() || preservedMarker.exists() ||
+                listOf(previousDatabase, previousWal, previousShm, File(databaseFile.path + ".restore-staged")).any(File::exists)
+        val savedSettings =
+            try {
+                settingsSnapshot.takeIf(File::exists)?.let { json.decodeFromString(PortableSettings.serializer(), it.readText()) }
+            } catch (error: SerializationException) {
+                if (installationStarted) throw error
+                null
+            }
+        val previousSettings =
+            savedSettings ?: run {
+                check(!installationStarted) { "Cannot recreate rollback settings after installation began" }
+                settings.exportBackupSettings().also { snapshot ->
+                    val temporary = createPrivateBackupFile(restoreDir.toPath(), ".previous-settings.").toFile()
+                    try {
+                        FileOutputStream(temporary).use { output ->
+                            output.bufferedWriter().use { writer ->
+                                writer.write(json.encodeToString(PortableSettings.serializer(), snapshot))
+                                writer.flush()
+                                output.fd.sync()
+                            }
+                        }
+                        // Windows atomic moves cannot replace the incomplete pre-install snapshot.
+                        Files.deleteIfExists(settingsSnapshot.toPath())
+                        Files.move(
+                            temporary.toPath(),
+                            settingsSnapshot.toPath(),
+                            StandardCopyOption.ATOMIC_MOVE,
+                            StandardCopyOption.REPLACE_EXISTING,
+                        )
+                    } finally {
+                        temporary.delete()
+                    }
+                }
+            }
+        installationMarker.writeText("1")
         val interrupted = previousDatabase.exists()
         val hadDatabase = interrupted || databaseFile.exists()
         val hadWal = previousWal.exists() || (!preservedMarker.exists() && File(databaseFile.path + "-wal").exists())
