@@ -119,12 +119,21 @@ internal suspend fun HttpResponse.browseResponseWithVotes(
     session: InnerTube.SessionSnapshot,
     revision: Long,
     authenticated: Boolean = true,
+    allowVisitorBootstrap: Boolean = false,
 ): BrowseResponse =
     withContext(responseDecodeDispatcher) {
         val raw = bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
-        if (innerTube.sessionSnapshot() != session) throw CancellationException("YouTube session changed")
+        if (innerTube.sessionSnapshot() != session && !(allowVisitorBootstrap && innerTube.acceptsHomeVisitorBootstrap(session))) {
+            throw CancellationException("YouTube session changed")
+        }
         if (authenticated && innerTube.hasSapCookieAuth(session)) {
             reconcileSongVotes(raw, revision)
         }
         repositoryJson.decodeFromJsonElement<BrowseResponse>(raw)
     }
+
+internal fun InnerTube.acceptsHomeVisitorBootstrap(session: InnerTube.SessionSnapshot): Boolean {
+    if (!session.regionOverrideActive || session.visitorData != null) return false
+    val visitor = sessionSnapshot().visitorData ?: return false
+    return sessionSnapshotWithVisitorData(session, visitor) != null
+}

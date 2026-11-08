@@ -661,6 +661,7 @@ object PlayerState {
     private fun beginPlaybackTransition(
         allowAutomaticCache: Boolean = true,
         resumePosition: Pair<String, Long>? = null,
+        preservePreparedNext: Boolean = false,
     ): Long {
         flushPodcastProgress()
         pendingResumePosition = resumePosition
@@ -671,7 +672,7 @@ object PlayerState {
         automaticCacheAllowedForCurrentTrack = allowAutomaticCache
         playbackTransitionJob?.cancel()
         automaticCacheJob?.cancel()
-        transitions.cancel()
+        if (!preservePreparedNext) transitions.cancel()
         streamRecoveryBudgets.clear()
         attestationRecovery.clear()
         video.resetCrashRecovery()
@@ -3056,15 +3057,33 @@ object PlayerState {
             return
         }
 
-        // Cancel active crossfade so EOF can proceed normally
-        if (!fromEOF) transitions.cancel()
-
         val startPlaying =
             if (fromEOF || fromListenTogether || fromRemoteControl || castManager.state.value.isConnected) {
                 fromEOF || player.wantsPlayback
             } else {
                 localSongChangeStartsPlayback()
             }
+        if (!fromEOF && queue.peekNext()?.let(::isSongBlocked) != true &&
+            transitions.promoteNext(startPlaying) {
+                beginPlaybackTransition(preservePreparedNext = true)
+                desiredPlayback.value = startPlaying
+                stopVideo()
+            }
+        ) {
+            isPlaybackResolving = false
+            val resource = player.currentPlaybackResource.value
+            val song = player.currentSong.value
+            if (resource?.hasVideo == true && song != null) {
+                val generation = playbackTransitionGeneration
+                playbackTransitionJob =
+                    scope.launch {
+                        if (isCurrentPlaybackTransition(generation)) onTrackPlaybackStarted(song, resource, generation)
+                    }
+            } else if (resource?.isSabr == true) {
+                markVideoUnavailable()
+            }
+            return
+        }
         val generation = beginPlaybackTransition()
         desiredPlayback.value = startPlaying
         playbackTransitionJob =

@@ -209,6 +209,55 @@ class ArtistTracksLoaderTest {
             }
         }
 
+    @Test
+    fun carouselAppendsAlbumsAndSinglesInOrderWithoutRepeatingThePreview() =
+        runTest {
+            for (type in listOf("Album", "Single")) {
+                val client =
+                    client {
+                        val rows =
+                            listOf("MPREbpreview", "MPREbnew", "MPREbnew").joinToString { id ->
+                                """{"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"$id"}]},"subtitle":{"runs":[{"text":"$type"}]},"navigationEndpoint":{"browseEndpoint":{"browseId":"$id","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}}}}"""
+                            }
+                        """{"contents":{"sectionListRenderer":{"contents":[{"gridRenderer":{"items":[$rows]}}]}}}"""
+                    }
+                val job = Job()
+                try {
+                    val preview = AlbumItem("MPREbpreview", "Preview", null, emptyList(), type = type)
+                    val sections = mapOf(type to listOf(preview))
+                    val state =
+                        MutableStateFlow(
+                            ArtistUiState(
+                                sections = sections,
+                                unfilteredSections = sections,
+                                sectionBrowseIds = mapOf(type to ("releases" to null)),
+                            ),
+                        )
+                    val loader =
+                        ArtistTracksLoader("artist", CoroutineScope(coroutineContext + job), state) {
+                            YouTubeRepository(InnerTube(client))
+                        }
+                    loader.loadSection(type)
+                    job.children.toList().forEach { it.join() }
+                    assertEquals(
+                        listOf("MPREbpreview", "MPREbnew"),
+                        state.value.sections
+                            .getValue(type)
+                            .map { it.id },
+                    )
+                    assertTrue(
+                        state.value.sections
+                            .getValue(type)
+                            .all { it is AlbumItem },
+                    )
+                    assertFalse(type in state.value.loadableSections)
+                } finally {
+                    job.cancelAndJoin()
+                    client.close()
+                }
+            }
+        }
+
     private fun TestScope.client(body: suspend () -> String) =
         HttpClient(
             MockEngine(

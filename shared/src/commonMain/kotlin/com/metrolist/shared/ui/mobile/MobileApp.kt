@@ -388,12 +388,16 @@ fun MobileApp(
     var selectedTab by remember { mutableStateOf(defaultTab) }
     val routeStack =
         remember {
-            mutableStateListOf<MobileRoute>().apply {
-                initialSettingsPage?.let { add(MobileRoute.Settings(initialPage = it)) }
+            mutableStateListOf<MobileRouteEntry>().apply {
+                initialSettingsPage?.let { add(MobileRouteEntry(MobileRoute.Settings(initialPage = it))) }
             }
         }
     val containers = remember { NavigationContainerState() }
-    val currentRoute = routeStack.lastOrNull() ?: selectedTab
+    val currentRoute = routeStack.lastOrNull()?.route ?: selectedTab
+    val detailSession by GlobalYouTube.innerTube.sessionFlow.collectAsState()
+    val detailStates = remember(scope, detailSession) { MobileDetailStateStore(scope) }
+    DisposableEffect(detailStates) { onDispose { detailStates.close() } }
+    LaunchedEffect(detailStates, routeStack.toList()) { detailStates.retain(routeStack.toList()) }
     var showPlayer by remember { mutableStateOf(false) }
     val libraryNeeded =
         currentRoute == MobileRoute.Library ||
@@ -440,11 +444,11 @@ fun MobileApp(
                 rename = { id, name ->
                     renameStoredPlaylist(database, GlobalYouTubeRepository.instance, id, name).onSuccess {
                         routeStack.indices.forEach { index ->
-                            val route = routeStack[index]
+                            val route = routeStack[index].route
                             if (route is MobileRoute.SongCollection && route.localPlaylistId == id) {
-                                routeStack[index] = route.copy(title = name)
+                                routeStack[index].route = route.copy(title = name)
                             } else if (route is MobileRoute.Playlist && route.id.removePrefix("VL") == id.removePrefix("VL")) {
-                                routeStack[index] = route.copy(title = name)
+                                routeStack[index].route = route.copy(title = name)
                             }
                         }
                         libraryViewModel.refresh(force = true)
@@ -452,7 +456,8 @@ fun MobileApp(
                 },
                 delete = { id ->
                     deleteStoredPlaylist(database, GlobalYouTubeRepository.instance, id).onSuccess {
-                        routeStack.removeAll {
+                        routeStack.removeAll { entry ->
+                            val it = entry.route
                             (it is MobileRoute.SongCollection && it.localPlaylistId == id) ||
                                 (it is MobileRoute.Playlist && it.id.removePrefix("VL") == id.removePrefix("VL"))
                         }
@@ -514,7 +519,7 @@ fun MobileApp(
         setPlayerVisible(false)
         cancelVideoLookup()
         containers.pendingPopup = null
-        if (routeStack.lastOrNull() != route) routeStack += route
+        if (routeStack.lastOrNull()?.route != route) routeStack += MobileRouteEntry(route)
     }
 
     fun dismissKeyboard() {
@@ -912,7 +917,7 @@ fun MobileApp(
                 ) { padding ->
                     val previousRoute =
                         when {
-                            routeStack.size > 1 -> routeStack[routeStack.size - 2]
+                            routeStack.size > 1 -> routeStack[routeStack.size - 2].route
                             routeStack.size == 1 -> selectedTab
                             else -> null
                         }
@@ -926,7 +931,14 @@ fun MobileApp(
                     }
 
                     @Composable
-                    fun RenderRoute(route: MobileRoute) {
+                    fun RenderRoute(
+                        route: MobileRoute,
+                        entry: MobileRouteEntry?,
+                    ) {
+                        DisposableEffect(detailStates, entry) {
+                            entry?.let(detailStates::attach)
+                            onDispose { entry?.let(detailStates::detach) }
+                        }
                         when (route) {
                             MobileRoute.Home -> {
                                 val text = homeContentText()
@@ -1486,6 +1498,11 @@ fun MobileApp(
 
                             is MobileRoute.Browse -> {
                                 MobileBrowseScreen(
+                                    model =
+                                        remember(
+                                            detailStates,
+                                            entry,
+                                        ) { detailStates.entry(checkNotNull(entry)).browse(route.destination) },
                                     destination = route.destination,
                                     onBack = ::back,
                                     onItemClick = { item, queue ->
@@ -1541,6 +1558,7 @@ fun MobileApp(
 
                             is MobileRoute.Album -> {
                                 MobileAlbumScreen(
+                                    loader = remember(detailStates, entry) { detailStates.entry(checkNotNull(entry)).album(route.id) },
                                     onSwipeFeedback = onSwipeFeedback,
                                     onDownload = downloadSongs,
                                     onAddToPlaylist = playlistWorkflow::select,
@@ -1557,7 +1575,10 @@ fun MobileApp(
                             }
 
                             is MobileRoute.Artist -> {
+                                val detail = remember(detailStates, entry) { detailStates.entry(checkNotNull(entry)) }
                                 MobileArtistScreen(
+                                    loader = remember(detail) { detail.artist(route.id) },
+                                    subscription = detail.subscription,
                                     onError = onSwipeFeedback,
                                     onAbout = { artist, titles -> open(MobileRoute.AboutArtist(artist, titles)) },
                                     artistId = route.id,
@@ -1652,11 +1673,11 @@ fun MobileApp(
                         val navigationMotion = rememberNavigationMotion()
                         NavSharedTransitionLayout {
                             AnimatedContent(
-                                targetState = routeStack.size to currentRoute,
+                                targetState = Triple(routeStack.size, routeStack.lastOrNull(), currentRoute),
                                 transitionSpec = { navigationMotion.transition() },
                                 label = "mobileNavigation",
-                            ) { (_, route) ->
-                                NavigationDestination(route.motionScreen, this) { RenderRoute(route) }
+                            ) { (_, entry, route) ->
+                                NavigationDestination(route.motionScreen, this) { RenderRoute(route, entry) }
                             }
                         }
                     }

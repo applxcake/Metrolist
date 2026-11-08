@@ -114,6 +114,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -417,6 +418,10 @@ class YouTubeRepository(
         browseId: String = "FEmusic_home",
         setLogin: Boolean = innerTube.useLoginForBrowse,
     ): HomePageData = browseOperations.getHomePageData(params, browseId, setLogin)
+
+    internal fun browseUsesLogin(browseId: String): Boolean =
+        innerTube.useLoginForBrowse || browseId.startsWith("FEmusic_library") ||
+            browseId.startsWith("FEmusic_moods_and_genres") || browseId == "VLSE" || browseId == "VLRDPN"
 
     suspend fun getBrowsePageData(
         browseId: String,
@@ -925,6 +930,16 @@ class YouTubeRepository(
         page: PlaylistPage,
         applyContentFilters: Boolean,
     ): PlaylistPage {
+        // Search and playback can consume the same immutable cursor independently.
+        val delta =
+            page.continuation.mutex.withLock {
+                requireCurrentSession(page.session)
+                page.continuation.delta ?: loadUnfilteredPlaylistPage(page).also { page.continuation.delta = it }
+            }
+        return if (applyContentFilters) delta.copy(sections = BlockedContent.filterItemSections(delta.sections)) else delta
+    }
+
+    private suspend fun loadUnfilteredPlaylistPage(page: PlaylistPage): PlaylistPage {
         val branch = page.pending.firstOrNull() ?: return page
         val voteRevision = SongLikeState.voteObservationRevision()
         requireCurrentSession(page.session)
@@ -957,9 +972,10 @@ class YouTubeRepository(
             ).distinctBy { it.token }.filterNot { it.token in seen }
         requireCurrentSession(page.session)
         return page.copy(
-            sections = if (applyContentFilters) BlockedContent.filterItemSections(sections) else sections,
+            sections = sections,
             pending = pending,
             seen = seen,
+            continuation = PlaylistContinuation(),
         )
     }
 

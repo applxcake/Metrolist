@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalCoilApi::class)
+
 /**
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
@@ -7,7 +9,9 @@ package com.metrolist.android.utils
 
 import android.content.Context
 import coil3.ImageLoader
+import coil3.annotation.ExperimentalCoilApi
 import coil3.memory.MemoryCache
+import coil3.network.DeDupeConcurrentRequestStrategy
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import com.metrolist.shared.network.PublicArtworkDns
@@ -48,6 +52,7 @@ fun createAppImageLoader(context: Context): ImageLoader {
                 add(ArtworkSizingInterceptor { imageLoader })
                 add(
                     OkHttpNetworkFetcherFactory(
+                        concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() },
                         callFactory = { okHttpClient },
                     ),
                 )

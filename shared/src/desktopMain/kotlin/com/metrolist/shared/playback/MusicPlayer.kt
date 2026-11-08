@@ -1333,6 +1333,7 @@ class MusicPlayer(
         token: PlaybackPreloadToken,
         resource: PlaybackResource? = null,
         initialTransitionGain: Float = 1f,
+        startPlaying: Boolean? = null,
         beforeResume: () -> Unit = {},
     ): Boolean {
         var stoppedPlayback: Pair<Long, Long>? = null
@@ -1358,7 +1359,8 @@ class MusicPlayer(
             next.setAudioOutputEnabled(audioOutputEnabled)
             audioPlayer = next
             playbackReporter = promotedReporter
-            resumePromotedPlayer = nextStartsPaused
+            resumePromotedPlayer = startPlaying ?: nextStartsPaused
+            if (startPlaying == false) next.pause()
             _currentPlaybackResource.value = activeResource
             activeAudioIsLocal = nextPlaybackResource?.clientName == "local"
             nextPlayer = null

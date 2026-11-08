@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +24,129 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 class MusicVideoResolverTest {
+    @Test
+    fun cancellingTheTrackLookupOwnerLetsAWaitingCallerRetry() =
+        runBlocking {
+            val release = CompletableDeferred<Unit>()
+            val video = song("VIDEO", "Title", "Artist", "MUSIC_VIDEO_TYPE_OMV")
+            var calls = 0
+            val resolver =
+                MusicVideoResolver(
+                    counterpartLookup = { null },
+                    search = { _, _ ->
+                        calls++
+                        release.await()
+                        SearchResultPage(listOf(song("TRACK", "Title", "Artist", "MUSIC_VIDEO_TYPE_ATV")))
+                    },
+                    settings = Settings(MapSettings()),
+                )
+            val owner = async(start = CoroutineStart.UNDISPATCHED) { resolver.resolveMusicTrack(video) }
+            val waiting = async(start = CoroutineStart.UNDISPATCHED) { resolver.resolveMusicTrack(video) }
+            owner.cancelAndJoin()
+            release.complete(Unit)
+            assertTrue(waiting.await() is MusicTrackResult.Found)
+            assertEquals(2, calls)
+        }
+
+    @Test
+    fun trackLookupsShareMetadataAndPreservePositionMapsUntilExpiryOrInvalidation() =
+        runBlocking {
+            val settings = Settings(MapSettings())
+            val clock = FakeClock(1_765_000_000_000L)
+            val video = song("VIDEO", "Title", "Artist", "MUSIC_VIDEO_TYPE_OMV")
+            val track = song("TRACK", "Title", "Artist", "MUSIC_VIDEO_TYPE_ATV")
+            val map = CounterpartPositionMap(listOf(CounterpartSegment(0L, 1_000L, 90_000L)))
+            val release = CompletableDeferred<Unit>()
+            var metadataCalls = 0
+            val resolver =
+                MusicVideoResolver(
+                    counterpartLookup = { MusicVideoCounterpart(it.id, track.id, track.musicVideoType, map) },
+                    songLookup = {
+                        metadataCalls++
+                        release.await()
+                        track
+                    },
+                    settings = settings,
+                    clock = clock,
+                )
+            val first = async(start = CoroutineStart.UNDISPATCHED) { resolver.resolveMusicTrack(video) }
+            val second =
+                async(start = CoroutineStart.UNDISPATCHED) {
+                    resolver.resolveMusicTrack(
+                        video.copy(queueSourceTitle = "Playlist", playlistSetVideoId = "occurrence", thumbnail = "artwork"),
+                    )
+                }
+            assertEquals(1, metadataCalls)
+            release.complete(Unit)
+            val expected = MusicTrackResult.Found(track, map, CounterpartResolutionSource.AUTHORITATIVE)
+            assertEquals(expected, first.await())
+            assertEquals(expected, second.await())
+            assertEquals(expected, resolver.resolveMusicTrack(video))
+            assertEquals(1, metadataCalls)
+            clock.advance(5 * 60_000L)
+            assertEquals(expected, resolver.resolveMusicTrack(video))
+            settings.dataSyncId = "another-account"
+            assertEquals(expected, resolver.resolveMusicTrack(video))
+            settings.contentLanguage = "pl"
+            assertEquals(expected, resolver.resolveMusicTrack(video))
+            resolver.evictMapping(video)
+            assertEquals(expected, resolver.resolveMusicTrack(video))
+            resolver.evictMapping(track)
+            assertEquals(expected, resolver.resolveMusicTrack(video))
+            resolver.clearCache()
+            assertEquals(expected, resolver.resolveMusicTrack(video))
+            assertEquals(7, metadataCalls)
+        }
+
+    @Test
+    fun trackSearchCachesSuccessButRetriesErrorsAndMisses() =
+        runBlocking {
+            val video = song("VIDEO", "Title", "Artist", "MUSIC_VIDEO_TYPE_OMV")
+            val track = song("TRACK", "Title", "Artist", "MUSIC_VIDEO_TYPE_ATV")
+            var calls = 0
+            val resolver =
+                MusicVideoResolver(
+                    counterpartLookup = { null },
+                    search = { _, _ ->
+                        when (++calls) {
+                            1 -> SearchResultPage(emptyList(), onlineSearchFailed = true)
+                            2 -> SearchResultPage(emptyList())
+                            else -> SearchResultPage(listOf(track))
+                        }
+                    },
+                    settings = Settings(MapSettings()),
+                )
+            assertEquals(MusicTrackResult.Error, resolver.resolveMusicTrack(video))
+            assertEquals(MusicTrackResult.NotFound, resolver.resolveMusicTrack(video))
+            assertEquals(MusicTrackResult.Found(track), resolver.resolveMusicTrack(video))
+            assertEquals(MusicTrackResult.Found(track), resolver.resolveMusicTrack(video))
+            assertEquals(3, calls)
+        }
+
+    @Test
+    fun clearedPendingTrackLookupCannotRepopulateTheCache() =
+        runBlocking {
+            val release = CompletableDeferred<Unit>()
+            val video = song("VIDEO", "Title", "Artist", "MUSIC_VIDEO_TYPE_OMV")
+            var calls = 0
+            val resolver =
+                MusicVideoResolver(
+                    counterpartLookup = { null },
+                    search = { _, _ ->
+                        calls++
+                        release.await()
+                        SearchResultPage(listOf(song("TRACK", "Title", "Artist", "MUSIC_VIDEO_TYPE_ATV")))
+                    },
+                    settings = Settings(MapSettings()),
+                )
+            val pending = async(start = CoroutineStart.UNDISPATCHED) { resolver.resolveMusicTrack(video) }
+            resolver.clearCache()
+            release.complete(Unit)
+            assertEquals(MusicTrackResult.Error, pending.await())
+            assertTrue(resolver.resolveMusicTrack(video) is MusicTrackResult.Found)
+            assertEquals(2, calls)
+        }
+
     @Test
     fun nothingOnMeAlbumTrackMatchesSearchWhenNextHasNoCounterpart() =
         runBlocking {

@@ -331,20 +331,31 @@ class DefaultStreamResolver(
         refresh: Boolean,
         preferLocal: Boolean = true,
         excludedProfiles: Set<String> = emptySet(),
-    ): PlaybackResource {
-        var invalidations = 0
-        while (true) {
-            try {
-                return resolveAttempt(videoId, requestedHints, audioQuality, sourceSong, refresh, preferLocal, excludedProfiles)
-            } catch (error: ResolutionInvalidatedException) {
-                // A late preload failure must not abandon the foreground request for the same song.
-                currentCoroutineContext().ensureActive()
-                stateMutex.withLock { if (closed) throw error }
-                // Bounded so a flapping network or a self-invalidating failure cannot spin forever.
-                if (++invalidations >= MAX_INVALIDATION_RETRIES) throw error
+    ): PlaybackResource =
+        withTimeoutOrNull(resolveTimeoutMs.milliseconds) {
+            var invalidations = 0
+            var resource: PlaybackResource? = null
+            while (resource == null) {
+                try {
+                    resource = resolveAttempt(videoId, requestedHints, audioQuality, sourceSong, refresh, preferLocal, excludedProfiles)
+                } catch (error: ResolutionInvalidatedException) {
+                    // A late preload failure must not abandon the foreground request for the same song.
+                    currentCoroutineContext().ensureActive()
+                    stateMutex.withLock { if (closed) throw error }
+                    if (++invalidations >= MAX_INVALIDATION_RETRIES) {
+                        throw StreamResolveException(
+                            reason = StreamResolveException.Reason.NETWORK,
+                            message = "Unable to fetch stream data from YouTube.",
+                            cause = error,
+                        )
+                    }
+                }
             }
-        }
-    }
+            resource
+        } ?: throw StreamResolveException(
+            reason = StreamResolveException.Reason.NETWORK,
+            message = "Unable to fetch stream data from YouTube.",
+        )
 
     private suspend fun resolveAttempt(
         videoId: String,

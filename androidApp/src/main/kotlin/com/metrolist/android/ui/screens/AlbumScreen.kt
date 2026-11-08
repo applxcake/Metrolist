@@ -63,6 +63,7 @@ import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.viewmodels.AlbumViewModel
+import com.metrolist.shared.api.playlistPageForPlayback
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
@@ -163,6 +164,7 @@ fun AlbumScreen(
         songs: List<SongItem>,
         index: Int,
         shuffleModeEnabled: Boolean? = null,
+        selectedOnly: Boolean = false,
     ) {
         playerConnection?.playQueue(
             songs,
@@ -170,7 +172,7 @@ fun AlbumScreen(
             albumInfo?.title,
             finite = true,
             shuffleModeEnabled = shuffleModeEnabled,
-            playlistPage = albumPage?.playlistPage,
+            playlistPage = albumPage?.playlistPageForPlayback(selectedOnly),
         )
     }
 
@@ -228,7 +230,7 @@ fun AlbumScreen(
         SongSelectionControls(
             selectedCount = selectedSongs.size,
             selectedSongs = selectedSongs,
-            onPlay = { playQueue(selectedSongs, 0) },
+            onPlay = { playQueue(selectedSongs, 0, selectedOnly = true) },
             onShuffle = {
                 playerConnection?.shuffleQueue(selectedSongs, albumInfo?.title.orEmpty(), finite = true)
             },

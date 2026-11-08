@@ -54,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -123,6 +124,7 @@ import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.indexOfPlaylistOccurrence
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.preparePlaylistPresentation
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.playlist.PlaylistPartiallyUpdatedException
 import com.metrolist.shared.settings.HiddenLibraryItems
@@ -149,9 +151,9 @@ import com.metrolist.shared.ui.screens.playlistOrderControlsText
 import com.metrolist.shared.ui.selection.SelectionToolbarVisibility
 import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.utils.ArtworkPrefetchWindow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -449,39 +451,42 @@ fun PlaylistScreen(
     }
 
     val artworkLookahead = PLAYLIST_ARTWORK_PREFETCH_COUNT
-    LaunchedEffect(presentation, imageLoader, context, artworkLookahead) {
-        snapshotFlow {
-            val lastVisibleSongIndex =
-                listState.layoutInfo.visibleItemsInfo
-                    .mapNotNull { displayedIndexByKey[it.key] }
-                    .maxOrNull()
-                    ?: -1
-            if (lastVisibleSongIndex < 0) return@snapshotFlow emptyList<String>()
-            displayedSongs
-                .asSequence()
-                .drop((lastVisibleSongIndex + 1).coerceAtLeast(0))
-                .take(artworkLookahead)
-                .mapNotNull { it.thumbnail }
-                .distinct()
-                .toList()
-        }.distinctUntilChanged()
-            .collectLatest { urls ->
-                val requests =
-                    urls.map { url ->
-                        imageLoader.enqueue(
-                            ImageRequest
-                                .Builder(context)
-                                .data(url)
-                                .size(128, 128)
-                                .build(),
-                        )
-                    }
-                try {
-                    awaitCancellation()
-                } finally {
-                    requests.forEach { it.dispose() }
-                }
-            }
+    val currentPresentation by rememberUpdatedState(presentation)
+    LaunchedEffect(playlistId, imageLoader, context, artworkLookahead) {
+        val requests =
+            ArtworkPrefetchWindow(
+                enqueue = { url: String ->
+                    imageLoader.enqueue(
+                        ImageRequest
+                            .Builder(context)
+                            .data(url)
+                            .size(128, 128)
+                            .build(),
+                    )
+                },
+                dispose = { it.dispose() },
+            )
+        try {
+            snapshotFlow {
+                val presentation = currentPresentation
+                val lastVisibleSongIndex =
+                    listState.layoutInfo.visibleItemsInfo
+                        .mapNotNull { presentation.indexByKey[it.key] }
+                        .maxOrNull()
+                        ?: -1
+                if (lastVisibleSongIndex < 0) return@snapshotFlow emptyList<String>()
+                presentation.songs
+                    .asSequence()
+                    .drop((lastVisibleSongIndex + 1).coerceAtLeast(0))
+                    .take(artworkLookahead)
+                    .mapNotNull { it.previewThumbnailUrl }
+                    .distinct()
+                    .toList()
+            }.distinctUntilChanged()
+                .collect(requests::update)
+        } finally {
+            requests.clear()
+        }
     }
 
     LaunchedEffect(operationState.message) {
@@ -656,10 +661,12 @@ fun PlaylistScreen(
                             val song = displayedSongs[index]
                             val options = presentationOptions.copy(query = "")
                             val title = playlistInfo?.title
-                            viewModel.withAllSongs { all ->
+                            viewModel.withPlaybackSongs(options) { all, playbackPage ->
                                 val queue = withContext(Dispatchers.Default) { preparePlaylistPresentation(all, options).songs }
                                 val startIndex = queue.indexOfPlaylistOccurrence(song)
-                                if (startIndex >= 0) playerConnection?.playQueue(queue, startIndex, title, finite = true)
+                                if (startIndex >= 0) {
+                                    playerConnection?.playQueue(queue, startIndex, title, finite = true, playlistPage = playbackPage)
+                                }
                             }
                         } else {
                             playerConnection?.playQueue(

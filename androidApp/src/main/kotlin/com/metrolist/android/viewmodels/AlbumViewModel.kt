@@ -3,6 +3,7 @@ package com.metrolist.android.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
@@ -13,9 +14,9 @@ import com.metrolist.shared.viewmodels.AlbumViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -24,9 +25,10 @@ class AlbumViewModel(
     private val database: MusicDatabase,
     private val downloadManager: SongDownloadManager,
     private val applicationScope: CoroutineScope,
+    repository: YouTubeRepository = GlobalYouTubeRepository.instance,
 ) : ViewModel() {
     private val sharedViewModel =
-        AlbumViewModel(albumId, viewModelScope)
+        AlbumViewModel(albumId, viewModelScope, repository)
 
     val albumPage = sharedViewModel.albumPage
     val albumInfo = sharedViewModel.albumInfo
@@ -37,6 +39,7 @@ class AlbumViewModel(
     val selectedAlbumId = sharedViewModel.selectedAlbumId
     private val _isFavorite = MutableStateFlow(false)
     val isFavorite = _isFavorite.asStateFlow()
+    private var favoriteJob: Job? = null
 
     init {
         albumId?.let(::refreshFavorite)
@@ -94,14 +97,13 @@ class AlbumViewModel(
     }
 
     private fun refreshFavorite(albumId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            _isFavorite.value = database
-                .dao()
-                .album(albumId)
-                .first()
-                ?.album
-                ?.bookmarkedAt != null
-        }
+        favoriteJob?.cancel()
+        favoriteJob =
+            viewModelScope.launch(Dispatchers.IO) {
+                database.dao().album(albumId).collect { album ->
+                    _isFavorite.value = album?.album?.bookmarkedAt != null
+                }
+            }
     }
 }
 

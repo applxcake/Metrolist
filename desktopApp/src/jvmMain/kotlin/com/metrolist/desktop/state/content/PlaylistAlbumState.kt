@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.PlaylistNotFoundException
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
@@ -38,6 +39,7 @@ import com.metrolist.shared.playlist.setStoredPlaylistCover
 import com.metrolist.shared.playlist.updateStoredPlaylist
 import com.metrolist.shared.playlist.uploadStoredPlaylistCover
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.navigation.Screen
 import kotlinx.coroutines.CancellationException
@@ -56,6 +58,7 @@ object PlaylistAlbumState {
     private val database: MusicDatabase by lazy { GlobalContext.get().get() }
     private var playlistLoadJob: Job? = null
     private var albumLoadJob: Job? = null
+    private var albumSession: InnerTube.SessionSnapshot? = null
 
     // Playlist state
     var selectedPlaylistId by mutableStateOf<String?>(null)
@@ -325,6 +328,12 @@ object PlaylistAlbumState {
             }
     }
 
+    fun restoreAlbum(id: String): Boolean {
+        if (!canRestoreAlbum(albumPageData, id, albumSession, GlobalYouTube.innerTube.sessionSnapshot())) return false
+        selectedAlbumId = id
+        return true
+    }
+
     fun fetchAlbumData(
         id: String,
         addToHistory: Boolean = true,
@@ -334,6 +343,8 @@ object PlaylistAlbumState {
         if (addToHistory) DesktopNavigation.navigate(Screen.Album(id, artworkSource = artworkSource))
         PlayerState.exitExpanded()
         selectedAlbumId = id
+        val session = GlobalYouTube.innerTube.sessionSnapshot()
+        albumSession = null
         albumPageData = null
         unfilteredAlbumPageData = null
         selectedLocalPlaylist = null
@@ -352,6 +363,7 @@ object PlaylistAlbumState {
                     if (selectedAlbumId == id) {
                         albumLoadFailed = result == null
                         unfilteredAlbumPageData = result
+                        albumSession = session
                         albumPageData = result?.let(BlockedContent::filterAlbumPage)
                     }
                 } catch (e: CancellationException) {
@@ -687,3 +699,10 @@ object PlaylistAlbumState {
     private fun Map<String, List<YTItem>>.withoutBlockedContent(): Map<String, List<YTItem>> =
         mapValues { (title, items) -> if (title == "header") items else BlockedContent.filterItems(items) }
 }
+
+internal fun canRestoreAlbum(
+    page: AlbumPage?,
+    id: String,
+    loadedSession: InnerTube.SessionSnapshot?,
+    currentSession: InnerTube.SessionSnapshot,
+): Boolean = page?.album?.id == id && loadedSession == currentSession

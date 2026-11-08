@@ -748,6 +748,43 @@ class DefaultStreamResolverTest {
         }
 
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun repeatedNetworkInvalidationEndsWithRetryableFailureWithinTheOriginalDeadline() =
+        runTest {
+            for (exhaustAttempts in listOf(false, true)) {
+                var network = PlaybackNetworkState(scope = "initial")
+                val extractor = FakeStreamExtractor(delayMs = 60_000L)
+                val resolver =
+                    DefaultStreamResolver(
+                        extractor,
+                        InnerTube(HttpClient(MockEngine { respondOk() })),
+                        resolveTimeoutMs = 1_000L,
+                        networkState = { network },
+                        networkStateFlow = null,
+                        resolveDispatcher = StandardTestDispatcher(testScheduler),
+                    )
+                try {
+                    val caller = async { runCatching { resolver.resolve("video") } }
+                    runCurrent()
+                    repeat(if (exhaustAttempts) 3 else 2) { index ->
+                        advanceTimeBy(300L)
+                        network = PlaybackNetworkState(scope = "network-$index")
+                        resolver.invalidateNetworkScope(network)
+                        runCurrent()
+                    }
+                    advanceTimeBy(1_000L)
+                    runCurrent()
+                    val failure = caller.await().exceptionOrNull()
+                    assertTrue(failure is StreamResolveException)
+                    assertEquals(StreamResolveException.Reason.NETWORK, failure.reason)
+                    assertEquals(3, extractor.calls)
+                } finally {
+                    resolver.close()
+                }
+            }
+        }
+
+    @Test
     fun closingResolverCancelsDetachedFlightWaiters() =
         runBlocking {
             val started = CompletableDeferred<Unit>()

@@ -74,6 +74,8 @@ The viewer requests details only for Last.fm image-page URLs. It displays availa
 
 Android and iOS share `ArtworkSizingInterceptor`. It chooses source-image resolution from the requested display size so a small thumbnail does not limit fullscreen artwork. Both use Coil's `Scale.FILL` for cropped images. Keep library artwork and container corner radii consistent through `ThumbnailCornerRadius`.
 
+Artwork network fetchers on Android, desktop and iOS coordinate concurrent misses by Coil's disk-cache key. Size buckets and artwork revisions remain separate keys. With disk caching disabled, each request still fetches its own body. Android playlist lookahead retains overlapping requests as the visible window moves, uses the row's preview thumbnail selector and disposes requests when they leave the window or the screen closes.
+
 Google artwork URLs with the standalone `-s` crop flag retain `wN-hN` dimensions when resized. Combining that flag with an `sN` size returns HTTP 400 for affected YouTube Music covers. The shared URL helper applies this rule to player images, prefetch, cache variants and Android media-session artwork.
 
 The shared expanded player prepares compact static covers as squares bounded by the window's shorter physical pixel dimension. This upper bound stays stable through sheet and lyrics animations. Fullscreen and Canvas thumbnail styles and fullscreen playback retain window-sized requests. The player shares the decoded image with its artwork surfaces and uses the same size and fill scale for neighbor prefetch. A size change retains the matching cover while its replacement loads, including if that request fails, without delaying current metadata.

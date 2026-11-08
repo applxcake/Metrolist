@@ -65,6 +65,7 @@ fun BrowseScreen(
 
     BrowseContent(
         page = page,
+        hasMore = viewModel.hasMore,
         browseId = browseId,
         title = page.title ?: title,
         isLoading = viewModel.isLoading,

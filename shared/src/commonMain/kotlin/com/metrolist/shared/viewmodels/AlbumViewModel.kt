@@ -71,7 +71,10 @@ class AlbumViewModel(
                         withContext(Dispatchers.Default) {
                             repository.getAlbum(albumId, loadAllPages = false, applyContentFilters = false)
                         }
-                    if (generation == loadGeneration) setAlbumPage(albumPage)
+                    if (generation == loadGeneration) {
+                        setAlbumPage(albumPage)
+                        if (albumPage == null) _errorMessage.value = ""
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (t: Throwable) {
