@@ -2,6 +2,7 @@ package com.metrolist.desktop.state.playback
 
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueue
 
 internal enum class PlaybackQueueAction {
     REPLAY_CURRENT,
@@ -47,4 +48,23 @@ internal fun decidePlaybackQueueTransition(
     } else {
         PlaybackQueueDecision(PlaybackQueueAction.STOP)
     }
+}
+
+internal suspend fun <T : Any> resolveNextQueueOccurrence(
+    queue: MusicQueue,
+    isCurrent: () -> Boolean,
+    resolve: suspend (SongItem) -> T?,
+): Pair<SongItem, T>? {
+    while (isCurrent()) {
+        val state = queue.state.value
+        val target = state.entries.getOrNull(state.currentIndex + 1) ?: return null
+        val resource = resolve(target.song)
+        if (!isCurrent()) return null
+        val latest = queue.state.value
+        if (latest.entries.getOrNull(latest.currentIndex + 1)?.key != target.key) continue
+        if (resource == null) return null
+        val selected = queue.getNext() ?: return null
+        return selected to resource
+    }
+    return null
 }

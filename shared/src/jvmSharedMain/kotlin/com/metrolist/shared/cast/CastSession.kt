@@ -2,6 +2,7 @@ package com.metrolist.shared.cast
 
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.flow.StateFlow
 import java.io.Closeable
@@ -26,14 +27,22 @@ data class CastMedia(
     val durationMs: Long,
     val artist: String? = null,
     val album: String? = null,
+    val queueEntry: MusicQueueEntry? = null,
 ) {
-    constructor(song: SongItem, artworkUrl: String?, resource: PlaybackResource, durationMs: Long) : this(
+    constructor(
+        song: SongItem,
+        artworkUrl: String?,
+        resource: PlaybackResource,
+        durationMs: Long,
+        queueEntry: MusicQueueEntry? = null,
+    ) : this(
         song.title,
         artworkUrl,
         resource,
         durationMs,
         song.artists.joinToString(", ") { it.name }.takeIf(String::isNotBlank),
         song.album?.name,
+        queueEntry,
     )
 }
 

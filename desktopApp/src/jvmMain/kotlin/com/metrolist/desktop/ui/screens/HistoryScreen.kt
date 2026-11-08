@@ -15,6 +15,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.delete_failed
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.SongItem
@@ -70,7 +71,12 @@ fun HistoryScreen() {
         selectedIds = state.selectedIds.mapTo(mutableSetOf(), Long::toString),
         isLoading = state.isLoading,
         isDeleting = state.isDeleting,
-        error = if (state.loadFailed) stringResource(Res.string.error_occurred) else null,
+        error =
+            when {
+                state.deletionFailed -> stringResource(Res.string.delete_failed)
+                state.loadFailed -> stringResource(Res.string.error_occurred)
+                else -> null
+            },
         canDeleteRemote = state.canDeleteRemote,
         onQueryChange = { state.query = it },
         onSortChange = {

@@ -65,6 +65,7 @@ import com.metrolist.shared.cast.CastMedia
 import com.metrolist.shared.cast.CastProtocol
 import com.metrolist.shared.cast.JvmCastManager
 import com.metrolist.shared.cast.castAudioQuality
+import com.metrolist.shared.cast.forQueueEntry
 import com.metrolist.shared.cast.isPlayableOn
 import com.metrolist.shared.cast.shouldHandleCastPlaybackEnd
 import com.metrolist.shared.db.MusicDatabase
@@ -413,6 +414,7 @@ class MusicService :
                     streamRecoveryBudget = null
                 },
                 onVideoSelected = { song -> videoMode.selectVideoForQueue(song) },
+                castState = { castManager.state.value },
             )
         transitions =
             AndroidQueueTransitions(
@@ -656,7 +658,16 @@ class MusicService :
                 try {
                     castManager.cast(
                         device = device,
-                        media = CastMedia(song, song.previewThumbnailUrl, resource, duration),
+                        media =
+                            CastMedia(
+                                song,
+                                song.previewThumbnailUrl,
+                                resource,
+                                duration,
+                                player.queueState.value.let {
+                                    it.entries.getOrNull(it.currentIndex)
+                                },
+                            ),
                         positionMs = position,
                         autoplay = playing,
                         volume = volume,
@@ -1442,6 +1453,7 @@ class MusicService :
                                         request.song.previewThumbnailUrl,
                                         resource,
                                         player.duration.value,
+                                        player.queueState.value.let { it.entries.getOrNull(it.currentIndex) },
                                     ),
                                 positionMs = targetPosition,
                                 autoplay = remoteAutoplay,
@@ -2104,9 +2116,18 @@ class MusicService :
             }
         }
         serviceScope.launch {
-            observePlaybackCheckpoints(player.isPlaying, snapshotFlow { Settings.shared.persistentQueue }) {
+            val playing =
+                combine(player.isPlaying, castManager.state, player.queueState) { localPlaying, remote, queueState ->
+                    remote.forQueueEntry(queueState)?.isPlaying ?: localPlaying
+                }
+            observePlaybackCheckpoints(playing, snapshotFlow { Settings.shared.persistentQueue }) {
                 savePlaybackState()
             }
+        }
+        serviceScope.launch {
+            combine(castManager.state, player.queueState) { remote, queue ->
+                remote.forQueueEntry(queue)?.let { Triple(it.isPlaying, it.positionMs.takeUnless { _ -> it.isPlaying }, it.seekGeneration) }
+            }.distinctUntilChanged().collect { if (it != null) savePlaybackState() }
         }
         serviceScope.launch {
             combine(player.isPlaying, player.currentPosition) { playing, position -> position.takeUnless { playing } }

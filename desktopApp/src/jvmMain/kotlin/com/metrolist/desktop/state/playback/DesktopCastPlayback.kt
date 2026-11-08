@@ -70,7 +70,13 @@ internal class DesktopCastPlayback(
             val connected =
                 manager.cast(
                     device,
-                    CastMedia(song, latest.artwork, resource, latest.durationMs),
+                    CastMedia(
+                        song,
+                        latest.artwork,
+                        resource,
+                        latest.durationMs,
+                        queue.state.value.let { it.entries.getOrNull(it.currentIndex) },
+                    ),
                     latest.positionMs,
                     latest.playing,
                     latest.volume,
@@ -127,13 +133,22 @@ internal class DesktopCastPlayback(
         }
         val next = decision.song ?: return null
         if (!decision.action.replacesCastMedia()) return null
+        val targetIndex =
+            when (decision.action) {
+                PlaybackQueueAction.PLAY_NEXT -> queue.currentIndex.value + 1
+                PlaybackQueueAction.RESTART_QUEUE -> 0
+                else -> queue.currentIndex.value
+            }
+        val targetEntry =
+            queue.state.value.entries
+                .getOrNull(targetIndex)
         val resource = withContext(Dispatchers.IO) { fetch(next, remote.device?.protocol) }
         val active = manager.state.value
         if (!active.isConnected || !active.hasEnded || active.mediaGeneration != remote.mediaGeneration) return null
         if (resource == null) {
             manager.showError(CastError.UNSUPPORTED_STREAM)
         } else if (manager.replaceMedia(
-                CastMedia(next, next.previewThumbnailUrl, resource, next.duration?.times(1_000L) ?: 0L),
+                CastMedia(next, next.previewThumbnailUrl, resource, next.duration?.times(1_000L) ?: 0L, targetEntry),
                 0L,
                 active.isPlaying || active.hasEnded,
                 active.volume,
@@ -147,3 +162,16 @@ internal class DesktopCastPlayback(
         return decision
     }
 }
+
+internal fun desktopCastCheckpointPosition(
+    remote: CastState,
+    localVideoId: String?,
+    originalSongPosition: (Long) -> Long,
+): Long =
+    if (remote.mediaVideoId != null &&
+        remote.mediaVideoId == localVideoId
+    ) {
+        originalSongPosition(remote.positionMs)
+    } else {
+        remote.positionMs
+    }

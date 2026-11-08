@@ -4,6 +4,10 @@ import androidx.media3.common.Player
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.cast.CastConnectionStatus
+import com.metrolist.shared.cast.CastDevice
+import com.metrolist.shared.cast.CastProtocol
+import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
@@ -54,6 +58,32 @@ class StartupShufflePersistenceTest {
         scope.cancel()
         database.close()
         Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun persistenceUsesReceiverProgressOnlyForItsQueueOccurrence() {
+        Settings.shared.persistentQueue = true
+        val session = Session()
+        session.queue.setQueue(listOf(songs[0], songs[0]))
+        session.remote =
+            CastState(
+                status = CastConnectionStatus.CONNECTED,
+                device = CastDevice("receiver", "Receiver", CastProtocol.FCAST, "host", 46899),
+                queueEntry =
+                    session.queue.state.value.entries
+                        .first(),
+                isPlaying = true,
+                positionMs = 60_000L,
+            )
+        val playing = session.coordinator.buildPersistPlayerState()!!
+        assertEquals(60_000L, playing.currentPosition)
+        assertTrue(playing.playWhenReady)
+        session.remote = session.remote.copy(isPlaying = false, positionMs = 90_000L)
+        val paused = session.coordinator.buildPersistPlayerState()!!
+        assertEquals(90_000L, paused.currentPosition)
+        assertFalse(paused.playWhenReady)
+        session.queue.next()
+        assertEquals(1_000L, session.coordinator.buildPersistPlayerState()!!.currentPosition)
     }
 
     @Test
@@ -157,6 +187,7 @@ class StartupShufflePersistenceTest {
 
     private inner class Session {
         val queue = MusicQueue()
+        var remote = CastState()
         val shuffle = MutableStateFlow(false)
 
         @Suppress("UNCHECKED_CAST")
@@ -166,6 +197,18 @@ class StartupShufflePersistenceTest {
                 arrayOf(AndroidPlaybackPlayer::class.java),
             ) { _, method, args ->
                 when (method.name) {
+                    "getQueueState" -> {
+                        queue.state
+                    }
+
+                    "isPlaying" -> {
+                        MutableStateFlow(false)
+                    }
+
+                    "getRealtimePositionMs" -> {
+                        1_000L
+                    }
+
                     "getQueueSnapshots" -> {
                         queue.snapshots
                     }
@@ -206,6 +249,7 @@ class StartupShufflePersistenceTest {
                 shuffle,
                 {},
                 {},
+                castState = { remote },
             ).apply {
                 transitions =
                     AndroidQueueTransitions(

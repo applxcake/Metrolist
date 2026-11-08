@@ -8,7 +8,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -101,6 +103,37 @@ internal class PlaybackStateWriteQueue(
             }
         }
         flushCompletion.await()
+    }
+}
+
+internal class DesktopPlaybackRestoration {
+    private var untouched = true
+    private var completed = false
+    private var job: Job? = null
+    val pending: Boolean get() = untouched && !completed
+
+    fun start(
+        scope: CoroutineScope,
+        restore: suspend () -> Unit,
+    ) {
+        job =
+            scope.launch {
+                restore()
+                completed = true
+            }
+    }
+
+    fun invalidate() {
+        untouched = false
+        job?.cancel()
+    }
+
+    suspend fun await() = job?.join()
+
+    suspend fun stop(): Boolean {
+        val preserveStoredSession = pending
+        job?.cancelAndJoin()
+        return preserveStoredSession
     }
 }
 

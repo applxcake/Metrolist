@@ -1,10 +1,41 @@
 package com.metrolist.shared.cast
 
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueue
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CastModelsTest {
+    @Test
+    fun receiverCheckpointBelongsToTheCurrentQueueOccurrence() {
+        val song = SongItem("song", "Song", null, emptyList(), null)
+        val queue = MusicQueue()
+        queue.setQueue(listOf(song, song))
+        val remote =
+            CastState(
+                status = CastConnectionStatus.CONNECTED,
+                device = CastDevice("receiver", "Receiver", CastProtocol.FCAST, "host", 46899),
+                queueEntry =
+                    queue.state.value.entries
+                        .first(),
+                positionMs = 60_000L,
+                isPlaying = true,
+            )
+        assertEquals(60_000L, remote.forQueueEntry(queue.state.value)?.positionMs)
+        assertTrue(remote.forQueueEntry(queue.state.value)!!.isPlaying)
+        queue.addToQueue(listOf(song))
+        assertEquals(remote, remote.forQueueEntry(queue.state.value))
+        queue.next()
+        assertNull(remote.forQueueEntry(queue.state.value))
+        queue.skipTo(0)
+        assertNull(remote.copy(status = CastConnectionStatus.DISCONNECTED).forQueueEntry(queue.state.value))
+        queue.setQueue(listOf(song))
+        assertNull(remote.forQueueEntry(queue.state.value))
+    }
+
     @Test
     fun explicitRemoteStopSuppressesReceiverEnd() {
         assertFalse(acceptedCastPlaybackEnd(receiverHasEnded = true, remoteStopRequested = true))

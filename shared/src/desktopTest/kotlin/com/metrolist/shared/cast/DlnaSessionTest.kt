@@ -1,6 +1,8 @@
 package com.metrolist.shared.cast
 
 import androidx.compose.runtime.snapshots.Snapshot
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -29,6 +31,33 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DlnaSessionTest {
+    @Test
+    fun managerCarriesQueueIdentityAcrossReplacementAndCheckpointsExplicitSeeks() =
+        runBlocking {
+            Receiver().use { receiver ->
+                val scope = CoroutineScope(coroutineContext + SupervisorJob())
+                val manager = manager(scope, Settings(MapSettings()))
+                val song = SongItem("song", "Song", null, emptyList(), null)
+                val first = MusicQueueEntry(1L, song)
+                val second = MusicQueueEntry(2L, song)
+                try {
+                    assertTrue(manager.cast(receiver.device, media.copy(queueEntry = first), 1_000L, true, 1f))
+                    assertEquals(first, manager.state.value.queueEntry)
+                    assertEquals(media.resource.musicVideoId ?: media.resource.videoId, manager.state.value.mediaVideoId)
+                    assertTrue(manager.replaceMedia(media.copy(queueEntry = second), 2_000L, false, 1f))
+                    assertEquals(second, manager.state.value.queueEntry)
+                    val generation = manager.state.value.seekGeneration
+                    manager.seekTo(60_000L)
+                    assertEquals(60_000L, manager.state.value.positionMs)
+                    assertEquals(generation + 1L, manager.state.value.seekGeneration)
+                    assertEquals(second, manager.state.value.queueEntry)
+                } finally {
+                    manager.release()
+                    scope.cancel()
+                }
+            }
+        }
+
     @Test
     fun loadingPreservesDlnaReceiverVolumeUntilExplicitAdjustment() = verifyReceiverVolume(CastProtocol.DLNA)
 

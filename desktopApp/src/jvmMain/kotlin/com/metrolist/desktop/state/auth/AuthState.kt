@@ -94,10 +94,10 @@ object AuthState {
         if (isSignedIn) {
             profilePicUrl = Settings.shared.accountThumbnail
             fetchAccountInfo()
-            PlayerState.refreshHistory()
             LibraryContentState.fetchLibraryData(force = true)
         }
 
+        PlayerState.refreshHistory()
         HomeState.fetchHomeData()
     }
 

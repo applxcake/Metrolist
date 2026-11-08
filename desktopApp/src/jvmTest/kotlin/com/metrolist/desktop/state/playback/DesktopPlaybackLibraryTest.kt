@@ -1,5 +1,6 @@
 package com.metrolist.desktop.state.playback
 
+import com.metrolist.desktop.history.HistoryStat
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -24,6 +25,27 @@ import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopPlaybackLibraryTest {
+    @Test
+    fun localRankingsLoadWithoutRemoteSyncAndSurviveSyncFailure() =
+        runTest {
+            val ranking = listOf(HistoryStat("song", "Song", "Artist", null, null, 1, 0L))
+            for (offline in listOf(false, true)) {
+                val library =
+                    DesktopPlaybackLibrary(
+                        scope = this,
+                        database = { error("unused") },
+                        readRecentHistory = { emptyList() },
+                        readTopSongs = { ranking },
+                        syncHistory = {
+                            if (offline) error("offline")
+                            false
+                        },
+                    )
+                library.refreshHistory().join()
+                assertEquals(ranking, library.topSongs)
+            }
+        }
+
     @Test
     fun remoteBatchLoadsMembershipOnceAndSkipsExistingAndRepeatedSongs() =
         runTest {

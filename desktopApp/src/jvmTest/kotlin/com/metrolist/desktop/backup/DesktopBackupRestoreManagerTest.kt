@@ -69,6 +69,41 @@ class DesktopBackupRestoreManagerTest {
     }
 
     @Test
+    fun incompleteSettingsSnapshotCanRecoverBeforeInstallationStarts() {
+        restore.mkdirs()
+        File(restore, "ready").writeText("1")
+        File(restore, "previous-settings.json").writeText("{\"entries\":")
+        val settings = Settings(PropertiesSettings(Properties()))
+        settings.persistentQueue = false
+        assertTrue(DesktopBackupRestoreManager.applyPendingRestore(settings) { error("no database to install") })
+        assertFalse(settings.persistentQueue)
+        assertFalse(File(restore, "ready").exists())
+    }
+
+    @Test
+    fun incompleteSettingsSnapshotAndRecoveryFilesRemainAfterInstallationStarts() {
+        for (marker in listOf("installation-started", "database-preserved", "database-backup")) {
+            restore.mkdirs()
+            File(restore, "ready").writeText("1")
+            val snapshot = File(restore, "previous-settings.json").apply { writeText("{") }
+            database.parentFile.mkdirs()
+            database.writeText("live database")
+            val recovery = File(database.path + ".restore-backup")
+            val boundary = if (marker == "database-backup") recovery else File(restore, marker)
+            boundary.writeText("preserved")
+            assertFailsWith<IllegalArgumentException> {
+                DesktopBackupRestoreManager.applyPendingRestore(Settings(PropertiesSettings(Properties()))) { error("must not install") }
+            }
+            assertEquals("{", snapshot.readText())
+            assertEquals("live database", database.readText())
+            assertEquals("preserved", boundary.readText())
+            assertTrue(File(restore, "ready").exists())
+            boundary.delete()
+            restore.deleteRecursively()
+        }
+    }
+
+    @Test
     fun committedRestoreRecoveryFilesAreNotReusedByTheNextInstall() {
         database.parentFile.mkdirs()
         database.writeText("committed database")
@@ -87,6 +122,7 @@ class DesktopBackupRestoreManagerTest {
             writeArchive(archive, androidV1Database())
             DesktopBackupRestoreManager.stageRestore(archive).getOrThrow()
             val original = database.readBytes().toList()
+            File(restore, "previous-settings.json").writeText(Json.encodeToString(Settings.shared.exportBackupSettings()))
             Files.move(database.toPath(), File(database.path + ".restore-backup").toPath())
             if (promoted) {
                 File(database.path + ".restore-backup-wal").writeText("original wal")

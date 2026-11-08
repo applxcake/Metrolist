@@ -5,6 +5,9 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Qualifies completed listening time independently of queue changes and RPC reporting. */
@@ -21,6 +24,8 @@ internal class DesktopPlaybackHistory(
     private var startedAtMs = 0L
     private var playedMs = 0L
     private var playing = false
+    private var closed = false
+    private val finalization = Mutex()
 
     fun elapsedMs(): Long? =
         currentSongId?.let {
@@ -28,7 +33,7 @@ internal class DesktopPlaybackHistory(
         }
 
     fun onPlayingChanged(isPlaying: Boolean) {
-        if (playing == isPlaying) return
+        if (closed || playing == isPlaying) return
         if (isPlaying) {
             playing = true
             startedAtMs = nowMs()
@@ -42,6 +47,7 @@ internal class DesktopPlaybackHistory(
         songId: String?,
         song: SongItem?,
     ) {
+        if (closed) return
         currentSongId = songId
         currentSong = song
         startedAtMs = 0L
@@ -61,6 +67,26 @@ internal class DesktopPlaybackHistory(
         reset(song.id, song)
         onPlayingChanged(isPlaying)
         return previous
+    }
+
+    suspend fun finalizeSession(
+        nextSong: SongItem? = null,
+        isPlaying: Boolean = false,
+        reportingEnabled: Boolean,
+        minDurationMs: Long,
+        pauseHistory: Boolean,
+        close: Boolean = false,
+    ) = finalization.withLock {
+        if (closed) return@withLock
+        val song = currentSong
+        val elapsed = elapsedMs() ?: 0L
+        reset(nextSong?.id, nextSong)
+        onPlayingChanged(isPlaying)
+        closed = close
+        // Consume before suspending and finish the write even if the song collector is superseded.
+        withContext(NonCancellable) {
+            recordPreviousSong(song, elapsed, reportingEnabled, minDurationMs, pauseHistory)
+        }
     }
 
     suspend fun recordPreviousSong(

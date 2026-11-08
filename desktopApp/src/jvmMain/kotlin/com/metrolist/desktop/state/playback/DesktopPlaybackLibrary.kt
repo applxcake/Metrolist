@@ -59,6 +59,9 @@ internal class DesktopPlaybackLibrary(
                     .filter(PlaylistItem::isEditable)
         }
     },
+    private val readRecentHistory: suspend () -> List<HistoryEntry> = { HistoryRepository.getRecentHistory(50) },
+    private val readTopSongs: suspend () -> List<HistoryStat> = { HistoryRepository.getMostPlayed(100) },
+    private val syncHistory: suspend () -> Boolean = { HistoryRepository.syncFromYouTubeHistory() },
     private val playlistSongIds: suspend (String) -> Set<String> = { playlistId ->
         if (playlistId.startsWith("LP")) {
             database()
@@ -95,17 +98,22 @@ internal class DesktopPlaybackLibrary(
     var topSongs by mutableStateOf<List<HistoryStat>>(emptyList())
         private set
 
-    fun refreshHistory() {
-        scope.launch(Dispatchers.IO) {
-            HistoryRepository.syncFromYouTubeHistory()
-            val recent = HistoryRepository.getRecentHistory(50)
-            val top = HistoryRepository.getMostPlayed(100)
-            withContext(Dispatchers.Main) {
+    fun refreshHistory(): Job =
+        scope.launch {
+            suspend fun publishLocal() {
+                val (recent, top) = withContext(Dispatchers.IO) { readRecentHistory() to readTopSongs() }
                 historyEntries = recent
                 topSongs = top
             }
+            publishLocal()
+            try {
+                if (withContext(Dispatchers.IO) { syncHistory() }) publishLocal()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A remote failure must retain the local ranking.
+            }
         }
-    }
 
     private var fetchUserPlaylistsJob: Job? = null
     private var playlistRequestGeneration = 0L
