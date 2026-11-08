@@ -247,6 +247,25 @@ interface PlaylistDao {
     @Delete
     suspend fun delete(playlistSongMap: PlaylistSongMap)
 
+    @Query("DELETE FROM playlist_song_map WHERE playlistId = :playlistId AND id IN (:mappingIds)")
+    suspend fun deletePlaylistMappingsChunk(
+        playlistId: String,
+        mappingIds: List<Int>,
+    )
+
+    suspend fun deletePlaylistMappings(
+        playlistId: String,
+        mappingIds: List<Int>,
+    ) {
+        mappingIds.chunked(SQLITE_MAX_BIND_PARAMETERS - 1).forEach { deletePlaylistMappingsChunk(playlistId, it) }
+    }
+
+    @Query("UPDATE playlist_song_map SET position = :position WHERE id = :mappingId")
+    suspend fun updatePlaylistMappingPosition(
+        mappingId: Int,
+        position: Int,
+    )
+
     @Query("SELECT * FROM playlist WHERE name = :name COLLATE NOCASE LIMIT 1")
     suspend fun findPlaylistByName(name: String): PlaylistEntity?
 

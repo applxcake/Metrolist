@@ -121,10 +121,22 @@ suspend fun removeSongsFromStoredPlaylist(
                     val dao = database.dao()
                     val currentEntity = dao.findPlaylistEntity(targetLocalId) ?: return@withDatabaseTransaction
                     val occurrenceIds = matchedEntities.mapTo(mutableSetOf()) { it.map.id }
-                    val currentMappings = dao.playlistSongMaps(targetLocalId, 0).filter { it.id in occurrenceIds }
-                    currentMappings.sortedByDescending { it.position }.forEach { mapping ->
-                        dao.delete(mapping)
-                        dao.decrementPositionsAfter(targetLocalId, mapping.position)
+                    val allMappings = dao.playlistSongMaps(targetLocalId, 0)
+                    val currentMappings = allMappings.filter { it.id in occurrenceIds }
+                    dao.deletePlaylistMappings(targetLocalId, currentMappings.map { it.id })
+                    var removedBefore = 0
+                    var minimumPosition = Int.MIN_VALUE
+                    allMappings.groupBy { it.position }.values.forEach { atPosition ->
+                        atPosition.filterNot { it.id in occurrenceIds }.forEach { mapping ->
+                            val position = maxOf(mapping.position - removedBefore, minimumPosition)
+                            if (position != mapping.position) dao.updatePlaylistMappingPosition(mapping.id, position)
+                        }
+                        val removedAtPosition = atPosition.count { it.id in occurrenceIds }
+                        if (removedAtPosition > 0) {
+                            // Repeated positions cannot shift survivors below the old deletion threshold.
+                            minimumPosition = maxOf(minimumPosition, atPosition.first().position - removedBefore)
+                            removedBefore += removedAtPosition
+                        }
                     }
                     dao.update(
                         currentEntity.copy(

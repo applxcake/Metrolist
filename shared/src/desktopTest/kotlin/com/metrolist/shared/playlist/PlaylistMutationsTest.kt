@@ -5,6 +5,7 @@ import com.metrolist.shared.api.PlaylistRemovalFailedException
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.QueryRecordingDriver
 import com.metrolist.shared.db.cacheRemotePlaylist
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.PlaylistEntity
@@ -383,6 +384,55 @@ class PlaylistMutationsTest {
                     database.dao().playlistSongMaps(playlist.id, 0).map { it.id },
                 )
             }
+        }
+
+    @Test
+    fun bulkRemovalUpdatesEachSurvivorOnceAndPreservesGapsAndOccurrenceTokens() {
+        val driver = QueryRecordingDriver()
+        withDatabase(driver) { database ->
+            val playlist = createStoredLocalPlaylist(database, "Gaps").getOrThrow()
+            database.dao().insert(SongEntity("same", "Song"))
+            repeat(1_100) { position ->
+                database.dao().insert(
+                    PlaylistSongMap(playlistId = playlist.id, songId = "same", position = position * 2, setVideoId = "set-$position"),
+                )
+            }
+            val original = database.dao().playlistSongs(playlist.id).first()
+            val before = driver.queries().size
+            removeSongsFromStoredPlaylist(
+                database,
+                authenticatedRepository(MockEngine { error("Local removal must not use the network") }),
+                playlist.id,
+                original.take(1_000).map { it.toSongItem() },
+            ).getOrThrow()
+            assertEquals(
+                original.drop(1_000).map { it.map.copy(position = it.map.position - 1_000) },
+                database.dao().playlistSongMaps(playlist.id, 0),
+            )
+            val writes = driver.queries().drop(before)
+            assertEquals(2, writes.count { it.startsWith("DELETE FROM playlist_song_map") })
+            assertEquals(100, writes.count { it.startsWith("UPDATE playlist_song_map SET position") })
+        }
+    }
+
+    @Test
+    fun bulkRemovalRetainsTheExistingShiftBehaviorForRepeatedPositions() =
+        withDatabase { database ->
+            val playlist = createStoredLocalPlaylist(database, "Repeated positions").getOrThrow()
+            database.dao().insert(SongEntity("same", "Song"))
+            listOf(0, 0, 1, 2, 3, 5).forEach { position ->
+                database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "same", position = position))
+            }
+            val rows = database.dao().playlistSongs(playlist.id).first()
+            removeSongsFromStoredPlaylist(
+                database,
+                authenticatedRepository(MockEngine { error("Local removal must not use the network") }),
+                playlist.id,
+                rows.take(2).map { it.toSongItem() },
+            ).getOrThrow()
+            val remaining = database.dao().playlistSongMaps(playlist.id, 0)
+            assertEquals(rows.drop(2).map { it.map.id }, remaining.map { it.id })
+            assertEquals(listOf(0, 0, 1, 3), remaining.map { it.position })
         }
 
     @Test
@@ -1951,22 +2001,24 @@ class PlaylistMutationsTest {
             useLoginForBrowse = true
         }
 
-    private fun withDatabase(block: suspend (MusicDatabase) -> Unit) =
-        runBlocking {
-            val path = Files.createTempFile("metrolist-playlist-mutation", ".db")
-            Files.deleteIfExists(path)
-            val database = getDesktopDatabaseBuilder(path.toFile()).build()
-            Settings.replaceSharedForTest(Settings(MapSettings()))
+    private fun withDatabase(
+        driver: QueryRecordingDriver? = null,
+        block: suspend (MusicDatabase) -> Unit,
+    ) = runBlocking {
+        val path = Files.createTempFile("metrolist-playlist-mutation", ".db")
+        Files.deleteIfExists(path)
+        val database = getDesktopDatabaseBuilder(path.toFile()).apply { if (driver != null) setDriver(driver) }.build()
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        LibraryDeletionTracker.clear()
+        try {
+            block(database)
+        } finally {
             LibraryDeletionTracker.clear()
-            try {
-                block(database)
-            } finally {
-                LibraryDeletionTracker.clear()
-                Settings.replaceSharedForTest(null)
-                database.close()
-                Files.deleteIfExists(path)
-            }
+            Settings.replaceSharedForTest(null)
+            database.close()
+            Files.deleteIfExists(path)
         }
+    }
 
     companion object {
         private const val PLAYLIST_EDIT_FAILED = """{"status":"STATUS_FAILED"}"""
