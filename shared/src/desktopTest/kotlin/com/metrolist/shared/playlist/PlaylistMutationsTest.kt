@@ -11,6 +11,7 @@ import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
 import com.metrolist.shared.db.syncRemotePlaylists
 import com.metrolist.shared.model.AlbumItem
@@ -20,6 +21,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playlist.LibraryDeletionTracker
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.toggleAlbumLiked
+import com.metrolist.shared.ui.mobile.MobilePlaylistReorder
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -319,6 +321,68 @@ class PlaylistMutationsTest {
             val remaining = database.dao().playlistSongMaps(playlist.id, 0)
             assertEquals(listOf(original[2].id, original[0].id), remaining.map { it.id })
             assertEquals(listOf(0, 1), remaining.map { it.position })
+        }
+
+    @Test
+    fun projectedLocalDuplicateRemovalKeepsTheFirstOccurrence() =
+        withDatabase { database ->
+            val playlist = createStoredLocalPlaylist(database, "Duplicates").getOrThrow()
+            listOf("a", "b").forEach { database.dao().insert(SongEntity(it, it)) }
+            listOf("a", "b", "a").forEachIndexed { position, id ->
+                database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = id, position = position))
+            }
+            val rows = database.dao().playlistSongs(playlist.id).first()
+            val selected = rows.last().toSongItem()
+            assertEquals(rows.last().map.id, selected.playlistAddedOrder)
+            removeSongsFromStoredPlaylist(
+                database,
+                authenticatedRepository(MockEngine { error("Local removal must not use the network") }),
+                playlist.id,
+                listOf(selected),
+            ).getOrThrow()
+            assertEquals(rows.take(2).map { it.map }, database.dao().playlistSongMaps(playlist.id, 0))
+        }
+
+    @Test
+    fun projectedRemoteOccurrencesReachTheMobileReorderMutation() =
+        withDatabase { database ->
+            coroutineScope {
+                val playlist = PlaylistEntity(id = "stored", name = "Remote", browseId = "PLremote", isEditable = true)
+                database.dao().insert(playlist)
+                database.dao().insert(SongEntity("same", "Song"))
+                repeat(3) { position ->
+                    database.dao().insert(
+                        PlaylistSongMap(playlistId = playlist.id, songId = "same", position = position, setVideoId = "set-$position"),
+                    )
+                }
+
+                suspend fun entries() =
+                    database
+                        .dao()
+                        .playlistSongs(playlist.id)
+                        .first()
+                        .map { it.toSongItem() to it.map }
+                val original = entries()
+                val repository = authenticatedRepository(MockEngine { respondJson(PLAYLIST_EDIT_SUCCEEDED) })
+                val reloaded = CompletableDeferred<Unit>()
+                val reorder =
+                    MobilePlaylistReorder(
+                        this,
+                        persist = { id, successor -> moveSongInStoredPlaylist(database, repository, playlist.id, id, successor) },
+                        reload = { entries().also { reloaded.complete(Unit) } },
+                    )
+                reorder.update(original)
+                val moving = checkNotNull(original.last().first.playlistLocalMappingId)
+                val target = checkNotNull(original.first().first.playlistLocalMappingId)
+                assertEquals("set-2", original.last().first.playlistSetVideoId)
+                reorder.move(moving, target)
+                reorder.commit { error("Reorder failed") }
+                withTimeout(5_000) { reloaded.await() }
+                assertEquals(
+                    listOf(original[2].second.id, original[0].second.id, original[1].second.id),
+                    database.dao().playlistSongMaps(playlist.id, 0).map { it.id },
+                )
+            }
         }
 
     @Test
