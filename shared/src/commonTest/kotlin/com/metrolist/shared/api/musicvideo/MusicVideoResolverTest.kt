@@ -15,6 +15,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -24,6 +26,98 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 class MusicVideoResolverTest {
+    @Test
+    fun audioSwitchRetainsUgcVideoWhenNextAndVideoSearchHaveNoCounterpart() =
+        runBlocking {
+            val settings = Settings(MapSettings())
+            val video =
+                song(
+                    "W5ww34C76Gk",
+                    "MYTH IN SLAUGHTER | Hoax chase theme | BITE BY NIGHT OST",
+                    "DxPrism",
+                    "MUSIC_VIDEO_TYPE_UGC",
+                )
+            val track = song("olNdzTu5QYg", "Myth In Slaughter", "DxPrism", "MUSIC_VIDEO_TYPE_ATV")
+            var searches = 0
+
+            fun resolver() =
+                MusicVideoResolver(
+                    counterpartLookup = {
+                        val response =
+                            Json
+                                .parseToJsonElement(
+                                    """{"contents":[{"playlistPanelVideoRenderer":{
+                                    "videoId":"${it.id}",
+                                    "navigationEndpoint":{"watchEndpoint":{
+                                        "videoId":"${it.id}",
+                                        "watchEndpointMusicSupportedConfigs":{"watchEndpointMusicConfig":{
+                                            "musicVideoType":"${it.musicVideoType}"
+                                        }}
+                                    }}
+                                }}]}""",
+                                ).jsonObject
+                        parseMusicVideoCounterpart(response, it.id)
+                    },
+                    search = { _, filter ->
+                        searches++
+                        SearchResultPage(if (filter == SearchFilter.SONG) listOf(track) else emptyList())
+                    },
+                    songLookup = { null },
+                    settings = settings,
+                )
+
+            val resolver = resolver()
+            assertEquals(MusicVideoResult.NotFound, resolver.resolveMusicVideo(track))
+            assertEquals(MusicTrackResult.Found(track), resolver.resolveMusicTrack(video))
+            assertEquals(MusicVideoResult.Found(video.id), resolver.resolveMusicVideo(track))
+            assertEquals(MusicVideoResult.Found(video.id), resolver().resolveMusicVideo(track))
+            assertEquals(3, searches)
+
+            resolver.evictMapping(video)
+            assertEquals(MusicVideoResult.NotFound, resolver.resolveMusicVideo(track))
+            assertEquals(MusicVideoResult.NotFound, resolver.resolveMusicVideo(track.copy(id = "ATV_ONLY")))
+        }
+
+    @Test
+    fun audioSwitchRetainsAuthoritativeVideoWithReversedTiming() =
+        runBlocking {
+            val video = song("VIDEO", "Title", "Artist", "MUSIC_VIDEO_TYPE_OMV")
+            val track = song("TRACK", "Title", "Artist", "MUSIC_VIDEO_TYPE_ATV")
+            val response =
+                Json
+                    .parseToJsonElement(
+                        """{"contents":[{"playlistPanelVideoWrapperRenderer":{
+                        "primaryRenderer":{"playlistPanelVideoRenderer":{"videoId":"TRACK"}},
+                        "counterpart":[{
+                            "counterpartRenderer":{"playlistPanelVideoRenderer":{"videoId":"VIDEO"}},
+                            "segmentMap":{"segment":[{
+                                "primaryVideoStartTimeMilliseconds":"0",
+                                "counterpartVideoStartTimeMilliseconds":"4492",
+                                "durationMilliseconds":"131989"
+                            }]}
+                        }]
+                    }}]}""",
+                    ).jsonObject
+            val resolver =
+                MusicVideoResolver(
+                    counterpartLookup = {
+                        check(it.id == video.id) { "Known reverse mapping should skip /next" }
+                        parseMusicVideoCounterpart(response, it.id)
+                    },
+                    search = { _, _ -> error("Known counterpart should not search") },
+                    songLookup = { track },
+                    settings = Settings(MapSettings()),
+                )
+            val audio = resolver.resolveMusicTrack(video) as MusicTrackResult.Found
+            val restored = resolver.resolveMusicVideo(audio.song) as MusicVideoResult.Found
+
+            assertEquals(video.id, restored.videoId)
+            assertEquals(500L, audio.positionMap?.mapPosition(4_992L))
+            assertEquals(4_992L, restored.positionMap?.mapPosition(500L))
+            resolver.evictMapping(track)
+            assertEquals(0, resolver.getCacheEntryCount())
+        }
+
     @Test
     fun cancellingTheTrackLookupOwnerLetsAWaitingCallerRetry() =
         runBlocking {

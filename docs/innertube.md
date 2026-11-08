@@ -131,6 +131,8 @@ Artist radio uses the header's `startRadioButton` endpoint, including its playli
 
 Audio counterpart lookups share pending work and cache successful track metadata for five minutes, up to 200 entries per resolver. Keys include source matching metadata, account identity and content locale. Misses and errors remain retryable. Clearing the cache or refetching either song invalidates the result.
 
+A successful video-to-audio lookup also saves the original video in the persistent music-video cache, with the timing map reversed. Switching back can then restore that video even when `/next` has no counterpart wrapper and video search omits the UGC upload. Refetching either side removes the saved link.
+
 ## Audio quality and client availability
 
 Android reads the audio-quality setting for fresh playback, video-to-audio fallback, stream recovery, downloads and cast extraction. Sonos still requests MP4 for compatibility. Existing downloaded/cached files and an already playing stream are reused; changing the setting does not upgrade their encoded audio. Desktop already passes the setting. iOS accepts compatible Opus and AAC at the selected quality and prepares SABR audio as a complete temporary file. See [iOS Opus playback](ios-opus.md).

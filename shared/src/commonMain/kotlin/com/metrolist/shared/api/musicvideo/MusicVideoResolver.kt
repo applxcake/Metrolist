@@ -275,17 +275,25 @@ class MusicVideoResolver(
             }
             return try {
                 val result = resolveMusicTrackUncoalesced(video, generation)
-                cacheMutex.withLock {
-                    val current = if (generation == cacheGeneration && key.session == trackSession()) result else MusicTrackResult.Error
-                    if (current is MusicTrackResult.Found) {
-                        trackCache[key] = clock.nowMs() to current
-                        while (trackCache.size > CACHE_MAX_ENTRIES) {
-                            trackCache.minByOrNull { it.value.first }?.key?.let(trackCache::remove)
+                val current =
+                    cacheMutex.withLock {
+                        val current = if (generation == cacheGeneration && key.session == trackSession()) result else MusicTrackResult.Error
+                        if (current is MusicTrackResult.Found) {
+                            trackCache[key] = clock.nowMs() to current
+                            while (trackCache.size > CACHE_MAX_ENTRIES) {
+                                trackCache.minByOrNull { it.value.first }?.key?.let(trackCache::remove)
+                            }
+                            if (current.song.canSwitchToMusicVideo) {
+                                // The audio search need not return this video when searched in reverse.
+                                cache[buildCacheKey(current.song)] = CacheEntry(video.id, clock.nowMs(), current.positionMap?.reversed())
+                                evictExpiredAndOversizedLocked()
+                            }
                         }
+                        request.complete(current)
+                        current
                     }
-                    request.complete(current)
-                    current
-                }
+                if (current is MusicTrackResult.Found) saveCacheToDisk()
+                current
             } catch (error: CancellationException) {
                 request.completeExceptionally(error)
                 throw error
@@ -354,7 +362,7 @@ class MusicVideoResolver(
     suspend fun evictMapping(song: SongItem) {
         cacheMutex.withLock {
             cacheGeneration++
-            cache.remove(buildCacheKey(song))
+            cache.entries.removeAll { it.key == buildCacheKey(song) || it.value.videoId == song.id }
             authoritativeCache.remove(song.id)
             trackCache.entries.removeAll { it.key.videoId == song.id || it.value.second.song.id == song.id }
             trackInFlight.keys.filter { it.videoId == song.id }.forEach { key ->

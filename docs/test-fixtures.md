@@ -74,3 +74,7 @@ These fixtures and `DefaultStreamResolverTest` check upload parsing, authenticat
 The browse IDs are `VLPLPFNXelFU5pPeamFpCnM6plwdHA1fJ27V` for Hann's public WOOF playlist, `VLRDCLAK5uy_kw2wIlEv9llILhO0qoMTLsBBhmjzuibAc` for All-Time Hip Hop Hits, `VLPLw-VjHDlEOgtH-Ce-dJzPOtIm5xTVC4t2` for the 500-track 80s playlist and `MPREb_dr8UmlYhpUp` for Fat Dog's WOOF. album. Search `WOOF!` with playlist filter `EgeKAQQoAEAB` to find the user playlist. The search for `WOOF! Spagettor` returned no matching playlist during capture.
 
 To refresh, POST to `https://music.youtube.com/youtubei/v1/browse` with the browse ID and a signed-out `WEB_REMIX` client context. The captures used client version `1.20260615.03.00`, `hl=en` and `gl=PL` as explicit probe parameters. Keep only the header renderer and its containing path before committing a fixture. The album supplies a real strapline shape for comparison; it does not change album parsing.
+
+## Music-video round trips
+
+`MusicVideoResolverTest.audioSwitchRetainsUgcVideoWhenNextAndVideoSearchHaveNoCounterpart` uses reduced `/next` rows from signed-out WEB_REMIX requests captured on 2026-11-08 with client version `1.20260707.12.00`. `W5ww34C76Gk` is the UGC upload of Myth In Slaughter; `olNdzTu5QYg` is its ATV audio track. Both responses contained an ordinary `playlistPanelVideoRenderer` without a counterpart wrapper. The fixture keeps the video ID and type, with a shortened containing path. Search results are supplied by the test, not captured. The authoritative timing fixture in the adjacent test is synthetic.
