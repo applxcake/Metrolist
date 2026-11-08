@@ -81,6 +81,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -89,6 +90,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -261,6 +263,7 @@ internal fun TabletPlayerContent(
 
         val drawerWidth = (maxWidth - horizontalPadding * 2f) / 2f
         val drawerWidthPx = with(LocalDensity.current) { drawerWidth.toPx() }
+        val drawerDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
         val contentHorizontalPadding = if (compactWidth) 0.dp else 32.dp
         val contentMaxWidth = if (uiState.isLyricsVisible && !compactWidth) drawerWidth else 760.dp
 
@@ -276,7 +279,7 @@ internal fun TabletPlayerContent(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            translationX = -lyricsFraction * drawerWidthPx * 0.5f
+                            translationX = -lyricsFraction * drawerWidthPx * 0.5f * drawerDirection
                         },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -614,7 +617,7 @@ internal fun TabletPlayerContent(
                         .width(drawerWidth)
                         .fillMaxHeight()
                         .graphicsLayer {
-                            translationX = (1f - lyricsFraction) * drawerWidthPx
+                            translationX = (1f - lyricsFraction) * drawerWidthPx * drawerDirection
                             alpha = lyricsFraction
                         },
             ) {
