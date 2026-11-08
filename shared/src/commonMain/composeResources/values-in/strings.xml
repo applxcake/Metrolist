@@ -2022,4 +2022,7 @@
     <string name="cached_playlist">Tercache</string>
     <string name="seek_duration">Durasi lompat</string>
     <string name="seek_duration_description">Detik untuk lompat dengan tombol panah</string>
+    <string name="foreign_import_unsupported">File ini bukan cadangan dari aplikasi musik yang didukung</string>
+    <string name="foreign_import_failed">Import gagal: %1$s</string>
+    <string name="player_type_expressive">Ekspresif</string>
 </resources>
