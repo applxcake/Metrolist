@@ -24,6 +24,11 @@ import kotlinx.coroutines.withContext
 
 class HistoryScreenState(
     private val readRecentHistory: suspend (Int) -> List<HistoryEntry> = { HistoryRepository.getRecentHistory(it) },
+    private val deleteHistory: suspend (
+        Set<Long>,
+        Boolean,
+    ) -> Unit = { ids, remote -> HistoryRepository.deleteHistoryEntries(ids, remote) },
+    private val historyChanged: () -> Unit = { PlayerState.refreshHistory() },
     private val syncHistory: suspend () -> Boolean = { HistoryRepository.syncFromYouTubeHistory() },
 ) {
     var entries by mutableStateOf(emptyList<HistoryEntry>())
@@ -38,6 +43,8 @@ class HistoryScreenState(
         private set
     var isLoading by mutableStateOf(true)
     var refreshKey by mutableStateOf(0)
+    var deletionFailed by mutableStateOf(false)
+        private set
     var isDeleting by mutableStateOf(false)
     var query by mutableStateOf("")
     var debouncedQuery by mutableStateOf("")
@@ -52,6 +59,7 @@ class HistoryScreenState(
             scope.launch {
                 isLoading = true
                 loadFailed = false
+                deletionFailed = false
                 try {
                     val local = withContext(Dispatchers.IO) { readRecentHistory(pageSize) }
                     entries = local
@@ -85,38 +93,27 @@ class HistoryScreenState(
         entry: HistoryEntry,
         alsoRemote: Boolean,
         scope: CoroutineScope,
-    ) {
-        isDeleting = true
-        scope.launch(Dispatchers.IO) {
-            try {
-                HistoryRepository.deleteHistoryEntry(entry.id, deleteRemote = alsoRemote)
-                withContext(Dispatchers.Main) {
-                    refreshAfterDeletion()
-                    selectedIds = selectedIds - entry.id
-                    PlayerState.refreshHistory()
-                }
-            } finally {
-                withContext(Dispatchers.Main) { isDeleting = false }
-            }
-        }
-    }
+    ) = deleteEntries(setOf(entry.id), alsoRemote, scope)
 
     fun deleteEntries(
         ids: Set<Long>,
         alsoRemote: Boolean,
         scope: CoroutineScope,
-    ) {
+    ): Job {
         isDeleting = true
-        scope.launch(Dispatchers.IO) {
+        deletionFailed = false
+        return scope.launch {
             try {
-                HistoryRepository.deleteHistoryEntries(ids, alsoRemote)
-                withContext(Dispatchers.Main) {
-                    refreshAfterDeletion()
-                    selectedIds = emptySet()
-                    PlayerState.refreshHistory()
-                }
+                withContext(Dispatchers.IO) { deleteHistory(ids, alsoRemote) }
+                refreshAfterDeletion()
+                selectedIds = selectedIds - ids
+                historyChanged()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                deletionFailed = true
             } finally {
-                withContext(Dispatchers.Main) { isDeleting = false }
+                isDeleting = false
             }
         }
     }

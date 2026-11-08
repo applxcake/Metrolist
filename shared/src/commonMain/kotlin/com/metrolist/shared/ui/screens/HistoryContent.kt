@@ -167,9 +167,21 @@ fun HistoryContent(
     var deletingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     var showBulkDelete by remember { mutableStateOf(false) }
     var isSelectMode by remember { mutableStateOf(false) }
+    var bulkDeletionRequested by remember { mutableStateOf(false) }
     var nowMs by remember { mutableStateOf(currentTimeMillis()) }
     val displayedIds = remember(displayedEntries) { displayedEntries.mapTo(mutableSetOf()) { it.id } }
     val showFullScreenState = entries.isEmpty() && query.isEmpty()
+
+    LaunchedEffect(bulkDeletionRequested, isDeleting, selectedIds, error) {
+        if (bulkDeletionRequested && !isDeleting) {
+            if (selectedIds.isEmpty()) {
+                isSelectMode = false
+                bulkDeletionRequested = false
+            } else if (error != null) {
+                bulkDeletionRequested = false
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -456,8 +468,8 @@ fun HistoryContent(
                 onDismiss = { showBulkDelete = false },
                 onDelete = {
                     showBulkDelete = false
+                    bulkDeletionRequested = true
                     onDeleteSelected(selectedIds, it)
-                    isSelectMode = false
                 },
             )
         }
