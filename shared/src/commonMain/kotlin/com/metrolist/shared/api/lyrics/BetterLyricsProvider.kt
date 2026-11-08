@@ -212,14 +212,20 @@ internal fun parseTtmlToMlx(
 
             val nextBg = sortedLines.getOrNull(idx + 1)?.takeIf { it.isBackground }
             val bgWords =
-                if (nextBg != null && !line.isBackground) {
+                if (nextBg != null && nextBg.words.isNotEmpty() && !line.isBackground && endMs != null) {
                     consumed.add(idx + 1)
                     nextBg.words
                 } else {
                     null
                 }
 
-            if (line.words.isNotEmpty() && endMs != null) {
+            if (line.isBackground && line.words.isEmpty()) {
+                if (endMs != null) {
+                    builder.line(startMs, endMs, "{bg}${line.text}", agentId)
+                } else {
+                    builder.line(startMs, "{bg}${line.text}")
+                }
+            } else if (line.words.isNotEmpty() && endMs != null) {
                 val mainWords =
                     line.words.map {
                         MlxWord(

@@ -12,8 +12,40 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class BetterLyricsProviderTest {
+    @Test
+    fun plainBackgroundVocalsKeepTheirOwnTiming() {
+        val ttml =
+            """
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata"><body><div>
+                <p begin="1s" end="4s"><span begin="1s" end="2s">Lead</span><span ttm:role="x-bg" begin="2.5s" end="3.5s">Echo</span></p>
+            </div></body></tt>
+            """.trimIndent()
+        val lines = assertNotNull(MlxParser.parse(parseTtmlToMlx(ttml, "title", "artist", "test"))).lines
+        assertEquals(listOf("Lead", "Echo"), lines.map { it.text })
+        assertEquals(listOf(1_000L, 2_500L), lines.map { it.time })
+        assertEquals(listOf(4_000L, 3_500L), lines.map { it.endTime })
+        assertTrue(lines[1].isBackground)
+        assertEquals(1, assertNotNull(lines[0].words).size)
+    }
+
+    @Test
+    fun wordSyncedBackgroundIsMergedOnlyOnce() {
+        val ttml =
+            """
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata"><body><div>
+                <p begin="1s" end="4s"><span begin="1s" end="2s">Lead</span><span ttm:role="x-bg" begin="2.5s" end="3.5s"><span begin="2.5s" end="3.5s">Echo</span></span></p>
+            </div></body></tt>
+            """.trimIndent()
+        val line = assertNotNull(MlxParser.parse(parseTtmlToMlx(ttml, "title", "artist", "test"))).lines.single()
+        val background = assertNotNull(line.words).single { it.isBackground }
+        assertEquals("Echo", background.text)
+        assertEquals(2.5, background.startTime)
+        assertEquals(3.5, background.endTime)
+    }
+
     @Test
     fun utf8ResponsePreservesGermanUmlautsThroughTtmlAndMlx() =
         runBlocking {
