@@ -17,9 +17,21 @@ class MiniPlayerHeightTest {
 
     @Test
     fun largeTextFitsBothLinesAndPreservesTheGapAndPadding() {
-        assertEquals(78.dp, modernMiniPlayerHeight(Density(1f, fontScale = 2f)))
-        assertEquals(78.dp, modernMiniPlayerHeight(Density(3f, fontScale = 2f)))
+        assertEquals(78.dp, modernMiniPlayerHeight(linearDensity(1f, fontScale = 2f)))
+        assertEquals(78.dp, modernMiniPlayerHeight(linearDensity(3f, fontScale = 2f)))
     }
+
+    // Android scales large text nonlinearly, so this case pins the formula with linear sp conversion.
+    private fun linearDensity(
+        density: Float,
+        fontScale: Float,
+    ): Density =
+        object : Density {
+            override val density = density
+            override val fontScale = fontScale
+
+            override fun TextUnit.toDp(): Dp = (value * fontScale).dp
+        }
 
     @Test
     fun platformNonlinearConversionsDetermineTheLineHeights() {
