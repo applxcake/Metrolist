@@ -1057,6 +1057,48 @@ class IosPlaybackControllerTest {
         }
 
     @Test
+    fun privacyPausesExcludeTimeFromBothCrossfadeSessions() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.historyDuration = 0f
+            val timeSource = TestTimeSource()
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            try {
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        backgroundScope,
+                        timeSource = timeSource,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    )
+                runCurrent()
+                val outgoing = song("outgoing")
+                val incoming = song("incoming")
+                controller.updateListeningPlayback(1L to outgoing, true)
+                timeSource += 10.seconds
+                controller.handlePlaybackOverlapEvent(IosPlaybackOverlapEvent.Started(1L to outgoing, 2L to incoming))
+                timeSource += 2.seconds
+                Settings.shared.pauseListenHistory = true
+                controller.updateListeningHistoryPrivacy(true)
+                timeSource += 60.seconds
+                Settings.shared.pauseListenHistory = false
+                controller.updateListeningHistoryPrivacy(false)
+                timeSource += 3.seconds
+                controller.handlePlaybackOverlapEvent(IosPlaybackOverlapEvent.Finished(1L to outgoing, 2L to incoming))
+                controller.updateListeningPlayback(null, false)
+                val events = database.dao().events().first { it.size == 2 }
+                assertEquals(mapOf("outgoing" to 15_000L, "incoming" to 5_000L), events.associate { it.event.songId to it.event.playTime })
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                database.close()
+            }
+        }
+
+    @Test
     fun crossfadeHandoffCountsIncomingFromItsFirstAudibleSample() =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))

@@ -128,6 +128,27 @@ class MediaSessionPlayerTest {
     }
 
     @Test
+    fun resumingHistoryDoesNotCreditThePrivateInterval() =
+        runBlocking {
+            Settings.shared.historyDuration = 30f
+            Settings.shared.pauseListenHistory = true
+            val track = song("private")
+            val backend = RecordingPlaybackPlayer(listOf(track))
+            val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+            val writes = mutableListOf<Long>()
+            var now = 0L
+            val history = AndroidListeningHistory(backend.player, scope, { _, time -> writes += time }, nowMs = { now })
+            history.onPlaybackState(track, true, false)
+            now += 60_000
+            Settings.shared.pauseListenHistory = false
+            history.onHistoryPausedChanged(false)
+            now += 1_000
+            history.flush()?.join()
+            assertTrue(writes.isEmpty())
+            scope.cancel()
+        }
+
+    @Test
     fun historyCountsReplaysAndFlushesTheLastPlayAfterServiceCancellation() =
         runBlocking {
             Settings.shared.historyDuration = 1f

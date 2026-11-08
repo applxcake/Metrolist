@@ -351,8 +351,7 @@ internal class IosPlaybackController(
     private data class ListeningSession(
         var instanceId: Long,
         var song: SongItem,
-        var accumulatedPlayTimeMs: Long = 0L,
-        var playStartedAt: TimeMark? = null,
+        val clock: ListeningHistoryClock,
     )
 
     private data class CrossfadeScrobbleSnapshot(
@@ -552,10 +551,18 @@ internal class IosPlaybackController(
             }
         }
         scope.launch {
+            snapshotFlow { Settings.shared.pauseListenHistory }.collect(::updateListeningHistoryPrivacy)
+        }
+        scope.launch {
             combine(player.playbackInstance, player.isPlaying, player.isCrossfadeReportingActive) { instance, playing, overlapping ->
                 Triple(instance, playing, overlapping)
             }.collect { (instance, playing, overlapping) ->
-                if (!overlapping && crossfadeOutgoingListeningSession == null) updateListeningPlayback(instance, playing)
+                if (!overlapping && crossfadeOutgoingListeningSession == null) {
+                    updateListeningPlayback(instance, playing)
+                } else {
+                    listeningSession?.clock?.update(playing, Settings.shared.pauseListenHistory)
+                    crossfadeOutgoingListeningSession?.clock?.update(playing, Settings.shared.pauseListenHistory)
+                }
             }
         }
         scope.launch {
@@ -1339,6 +1346,22 @@ internal class IosPlaybackController(
             loadMore = { repository().continueRadioQueue(it) },
         )
 
+    private fun newListeningSession(
+        instanceId: Long,
+        song: SongItem,
+        playing: Boolean = false,
+    ): ListeningSession {
+        val origin = timeSource.markNow()
+        val clock = ListeningHistoryClock { origin.elapsedNow().inWholeMilliseconds }
+        clock.update(playing, Settings.shared.pauseListenHistory)
+        return ListeningSession(instanceId, song, clock)
+    }
+
+    internal fun updateListeningHistoryPrivacy(paused: Boolean) {
+        listeningSession?.clock?.setHistoryPaused(paused)
+        crossfadeOutgoingListeningSession?.clock?.setHistoryPaused(paused)
+    }
+
     internal fun updateListeningPlayback(
         instance: Pair<Long, SongItem>?,
         playing: Boolean,
@@ -1346,17 +1369,11 @@ internal class IosPlaybackController(
         val current = listeningSession
         val record = if (instance?.first != current?.instanceId) takeListeningRecord(current) else null
         if (instance?.first != current?.instanceId) {
-            listeningSession = instance?.let { ListeningSession(it.first, it.second) }
+            listeningSession = instance?.let { newListeningSession(it.first, it.second) }
         } else if (instance != null) {
             current?.song = instance.second
         }
-        listeningSession?.let { session ->
-            if (playing) {
-                if (session.playStartedAt == null) session.playStartedAt = timeSource.markNow()
-            } else {
-                accumulatePlayTime(session)
-            }
-        }
+        listeningSession?.clock?.update(playing, Settings.shared.pauseListenHistory)
         record?.let(::recordListeningPlay)
     }
 
@@ -1365,7 +1382,7 @@ internal class IosPlaybackController(
             is IosPlaybackOverlapEvent.Started -> {
                 updateListeningPlayback(event.outgoing, playing = true)
                 crossfadeOutgoingListeningSession = listeningSession
-                listeningSession = ListeningSession(event.incoming.first, event.incoming.second, playStartedAt = timeSource.markNow())
+                listeningSession = newListeningSession(event.incoming.first, event.incoming.second, playing = true)
                 if (scrobbleManager.session()?.songId != event.outgoing.second.id) {
                     scrobbleManager.onPlayerStateChanged(isPlaying = true, song = event.outgoing.second)
                 }
@@ -1429,14 +1446,13 @@ internal class IosPlaybackController(
     }
 
     private fun accumulatePlayTime(session: ListeningSession) {
-        session.playStartedAt?.let { session.accumulatedPlayTimeMs += it.elapsedNow().inWholeMilliseconds.coerceAtLeast(0L) }
-        session.playStartedAt = null
+        session.clock.update(playing = false, historyPaused = Settings.shared.pauseListenHistory)
     }
 
     private fun takeListeningRecord(session: ListeningSession?): Pair<SongItem, Long>? {
         session ?: return null
         accumulatePlayTime(session)
-        return (session.song to session.accumulatedPlayTimeMs).also { session.accumulatedPlayTimeMs = 0L }
+        return (session.song to session.clock.elapsedMs()).also { session.clock.reset() }
     }
 
     private fun recordListeningPlay(record: Pair<SongItem, Long>) {

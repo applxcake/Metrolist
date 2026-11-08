@@ -87,7 +87,7 @@ Playlist imports disable offline search fallback and report exhausted search fai
 
 ## Listening history
 
-Android, desktop and iOS use the shared playback reporter. Playback and watchtime requests require a signed-in account, YouTube sync enabled and listening history unpaused. Disabling sync keeps local recording active. Pausing listening history also pauses local recording. Logout invalidates the active session and clears pending reports before browser cookie cleanup.
+Android, desktop and iOS use the shared playback reporter. Playback and watchtime requests require a signed-in account, YouTube sync enabled and listening history unpaused. Disabling sync keeps local recording active. Pausing listening history also pauses local recording. Re-enabling it keeps earlier allowed listening time and excludes the paused interval, including outgoing crossfade sessions. Logout invalidates the active session and clears pending reports before browser cookie cleanup.
 
 The existing offline-history preference controls persistence of failed reports. Queued reports retain their originating `dataSyncId` and auth-user index. Replay checks the active account and privacy settings before every request, including after waits. Switching accounts leaves the other account's pending reports unsent.
 

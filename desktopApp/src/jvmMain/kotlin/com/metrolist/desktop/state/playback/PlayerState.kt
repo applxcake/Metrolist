@@ -1726,6 +1726,9 @@ object PlayerState {
             }
         }
         scope.launch {
+            snapshotFlow { Settings.shared.pauseListenHistory }.collect(history::onHistoryPausedChanged)
+        }
+        scope.launch {
             player.isPlaying.collectLatest {
                 if (castManager.state.value.isConnected) return@collectLatest
                 isPlaying = it

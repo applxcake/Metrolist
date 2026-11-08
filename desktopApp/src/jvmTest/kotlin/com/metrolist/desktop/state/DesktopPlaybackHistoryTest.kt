@@ -2,18 +2,66 @@ package com.metrolist.desktop.state
 
 import com.metrolist.desktop.state.playback.DesktopPlaybackHistory
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.PropertiesSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import java.util.Properties
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class DesktopPlaybackHistoryTest {
+    private var previousSettings: Settings? = null
+
+    @BeforeTest
+    fun setUp() {
+        previousSettings = Settings.sharedOverrideForTest()
+        Settings.replaceSharedForTest(Settings(PropertiesSettings(Properties())))
+    }
+
+    @AfterTest
+    fun tearDown() = Settings.replaceSharedForTest(previousSettings)
+
+    @Test
+    fun resumingHistoryPreservesOnlyAllowedListeningTime() =
+        runBlocking {
+            val previous = Settings.sharedOverrideForTest()
+            Settings.replaceSharedForTest(Settings(PropertiesSettings(Properties())))
+            try {
+                var now = 0L
+                val recorded = mutableListOf<Long>()
+                val history = DesktopPlaybackHistory({ now }, { _, time -> recorded += time })
+                Settings.shared.pauseListenHistory = true
+                history.restart(song, true)
+                now += 60_000
+                Settings.shared.pauseListenHistory = false
+                history.onHistoryPausedChanged(false)
+                now += 1_000
+                val first = history.restart(song, true)!!
+                history.recordPreviousSong(first.first, first.second, true, 30_000, false)
+                assertEquals(1_000L, first.second)
+                assertEquals(emptyList(), recorded)
+                now += 20_000
+                Settings.shared.pauseListenHistory = true
+                history.onHistoryPausedChanged(true)
+                now += 60_000
+                Settings.shared.pauseListenHistory = false
+                history.onHistoryPausedChanged(false)
+                now += 15_000
+                assertEquals(35_000L, history.elapsedMs())
+            } finally {
+                Settings.replaceSharedForTest(previous)
+            }
+        }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun releaseWaitsForAnInFlightRecordAndConsumesPausedSessionOnce() =
