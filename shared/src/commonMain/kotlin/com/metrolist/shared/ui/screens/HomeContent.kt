@@ -75,6 +75,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.model.isVideoShelf
+import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -155,7 +156,7 @@ fun HomeContent(
     onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onItemLongClick: ((YTItem) -> Unit)?,
     onShuffleSongs: ((List<SongItem>) -> Unit)? = null,
-    onLibraryClick: (() -> Unit)? = null,
+    onLibraryClick: ((LibraryFilterType?) -> Unit)? = null,
     onLocalShelfClick: ((HomeShelf) -> Unit)? = null,
     onSpeedDialItemLongClick: ((YTItem) -> Unit)? = onItemLongClick,
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)? = null,
@@ -298,7 +299,7 @@ fun LazyListScope.renderHomeShelves(
     onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onItemLongClick: ((YTItem) -> Unit)?,
     onShuffleSongs: ((List<SongItem>) -> Unit)?,
-    onLibraryClick: (() -> Unit)?,
+    onLibraryClick: ((LibraryFilterType?) -> Unit)?,
     onLocalShelfClick: ((HomeShelf) -> Unit)? = null,
     onSpeedDialItemLongClick: ((YTItem) -> Unit)?,
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)?,
@@ -411,7 +412,7 @@ internal fun DefaultHomeShelf(
     onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onItemLongClick: ((YTItem) -> Unit)?,
     onShuffleSongs: ((List<SongItem>) -> Unit)?,
-    onLibraryClick: (() -> Unit)?,
+    onLibraryClick: ((LibraryFilterType?) -> Unit)?,
     onLocalShelfClick: ((HomeShelf) -> Unit)? = null,
     onSpeedDialItemLongClick: ((YTItem) -> Unit)?,
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)?,
@@ -532,12 +533,13 @@ private fun HomeShelfHeader(
     shuffleLabel: String,
     onItemClick: (YTItem) -> Unit,
     onShuffleSongs: ((List<SongItem>) -> Unit)?,
-    onLibraryClick: (() -> Unit)?,
+    onLibraryClick: ((LibraryFilterType?) -> Unit)?,
     onLocalShelfClick: ((HomeShelf) -> Unit)?,
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean,
 ) {
     val songs = shelf.items.filterIsInstance<SongItem>().filter(isItemEnabled)
+    val isLibraryAlbums = shelf.headerAction == HomeShelfHeaderAction.LIBRARY && shelf.browseId?.startsWith("FEmusic_library") == true
     SectionTitle(
         title = shelf.headerTitle ?: shelf.title,
         label = shelf.label,
@@ -546,7 +548,7 @@ private fun HomeShelfHeader(
         artworkSeed = shelf.headerArtistId.orEmpty(),
         modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
         onClick =
-            if (shelf.headerAction == HomeShelfHeaderAction.BROWSE || shelf.items.size > 3) {
+            if (shelf.headerAction == HomeShelfHeaderAction.BROWSE || isLibraryAlbums || shelf.items.size > 3) {
                 when (shelf.headerAction) {
                     HomeShelfHeaderAction.BROWSE -> {
                         shelf.browseId?.takeIf(String::isNotBlank)?.let { id ->
@@ -555,7 +557,7 @@ private fun HomeShelfHeader(
                     }
 
                     HomeShelfHeaderAction.LIBRARY -> {
-                        onLibraryClick
+                        onLibraryClick?.let { click -> { click(LibraryFilterType.ALBUMS.takeIf { isLibraryAlbums }) } }
                     }
 
                     HomeShelfHeaderAction.LOCAL -> {

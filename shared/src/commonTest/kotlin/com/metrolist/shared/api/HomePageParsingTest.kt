@@ -1,10 +1,15 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
+import com.metrolist.shared.viewmodels.uncategorizedHomeSections
+import com.metrolist.shared.viewmodels.withoutBlockedContent
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -479,6 +484,39 @@ class HomePageParsingTest {
         }
 
     @Test
+    fun homeLibraryShelfKeepsOnlyAlbumsWithoutMatchingItsTitle() =
+        runBlocking {
+            for (endpointInTitle in listOf(false, true)) {
+                val shelves = libraryAlbumShelves(endpointInTitle)
+                val homeRepository = repository("""{"contents":{"sectionListRenderer":{"contents":[$shelves]}}}""")
+                val page = homeRepository.getHomePageData()
+                val source = page.sections.first()
+                assertEquals("FEmusic_library_landing", source.browseId)
+                assertEquals("library-params", source.params)
+                assertEquals("library-next", source.continuation)
+                assertEquals(6, source.items.size)
+                assertIs<SongItem>(source.items[0])
+                assertIs<PlaylistItem>(source.items[2])
+                assertIs<ArtistItem>(source.items[4])
+
+                val sections = uncategorizedHomeSections(page.sections)
+                assertEquals(listOf("De tu biblioteca", "From your library"), sections.map { it.title })
+                val albums = source.items.filterIsInstance<AlbumItem>()
+                assertEquals(listOf("MPREb_album", "MPREb_ep", "MPREb_single"), albums.map { it.id })
+                assertEquals(source.copy(items = albums), sections.first())
+                assertEquals(page.sections.last(), sections.last())
+
+                val continuation = repository("""{"continuationContents":{"sectionListContinuation":{"contents":[$shelves]}}}""")
+                val (nextSections, _) = continuation.getHomeSectionsContinuation("next-page", loadAllPages = false)
+                assertEquals(sections, uncategorizedHomeSections(nextSections))
+
+                val restored = HomeUiState(data = page.sections, sections = page.sections).withoutBlockedContent()
+                assertEquals(sections, restored.sections)
+                assertEquals(page.sections, restored.data)
+            }
+        }
+
+    @Test
     fun homeMarksPlaylistShelvesAsPersonalWithoutDependingOnLocalizedTitle() =
         runBlocking {
             val page = repository(HOME_PLAYLIST_SHELF_RESPONSE).getHomePageData()
@@ -512,6 +550,72 @@ class HomePageParsingTest {
     }
 
     private companion object {
+        fun libraryAlbumShelves(endpointInTitle: Boolean): String {
+            val endpoint = """{"browseEndpoint":{"browseId":"FEmusic_library_landing","params":"library-params"}}"""
+            val titleEndpoint = if (endpointInTitle) """, "navigationEndpoint":$endpoint""" else ""
+            val moreButton = if (endpointInTitle) "" else """, "moreContentButton":{"buttonRenderer":{"navigationEndpoint":$endpoint}}"""
+            return """
+                {"musicCarouselShelfRenderer":{
+                  "header":{"musicCarouselShelfBasicHeaderRenderer":{
+                    "title":{"runs":[{"text":"De tu biblioteca"$titleEndpoint}]}$moreButton,
+                    "strapline":{"simpleText":"Saved releases"}
+                  }},
+                  "contents":[$LIBRARY_MIXED_ITEMS, {"continuationItemRenderer":{
+                    "continuationEndpoint":{"continuationCommand":{"token":"library-next"}}
+                  }}]
+                }},
+                {"musicCarouselShelfRenderer":{
+                  "header":{"musicCarouselShelfBasicHeaderRenderer":{
+                    "title":{"runs":[{"text":"Empty library shelf","navigationEndpoint":{
+                      "browseEndpoint":{"browseId":"FEmusic_library"}
+                    }}]}
+                  }},
+                  "contents":[{"musicResponsiveListItemRenderer":{
+                    "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Saved song"}]}}}],
+                    "playlistItemData":{"videoId":"saved-song"}
+                  }}]
+                }},
+                {"musicCarouselShelfRenderer":{
+                  "header":{"musicCarouselShelfBasicHeaderRenderer":{
+                    "title":{"runs":[{"text":"From your library","navigationEndpoint":{
+                      "browseEndpoint":{"browseId":"FEmusic_recommendations","params":"recommendation-params"}
+                    }}]}
+                  }},
+                  "contents":[$LIBRARY_MIXED_ITEMS]
+                }}
+                """
+        }
+
+        const val LIBRARY_MIXED_ITEMS =
+            """
+            {"musicResponsiveListItemRenderer":{
+              "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Saved song"}]}}}],
+              "playlistItemData":{"videoId":"saved-song"}
+            }},
+            {"musicTwoRowItemRenderer":{
+              "title":{"runs":[{"text":"Saved album"}]},
+              "navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_album"}}
+            }},
+            {"musicTwoRowItemRenderer":{
+              "title":{"runs":[{"text":"Saved playlist"}]},
+              "navigationEndpoint":{"browseEndpoint":{"browseId":"VLPL_saved"}}
+            }},
+            {"musicTwoRowItemRenderer":{
+              "title":{"runs":[{"text":"Saved EP"}]},
+              "subtitle":{"runs":[{"text":"EP"}]},
+              "navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_ep"}}
+            }},
+            {"musicTwoRowItemRenderer":{
+              "title":{"runs":[{"text":"Saved artist"}]},
+              "navigationEndpoint":{"browseEndpoint":{"browseId":"UC_saved"}}
+            }},
+            {"musicTwoRowItemRenderer":{
+              "title":{"runs":[{"text":"Saved single"}]},
+              "subtitle":{"runs":[{"text":"Single"}]},
+              "navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_single"}}
+            }}
+            """
+
         const val EXPLORE_RESPONSE =
             """
             {
