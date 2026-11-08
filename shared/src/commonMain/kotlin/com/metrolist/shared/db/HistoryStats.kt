@@ -1,6 +1,7 @@
 package com.metrolist.shared.db
 
 import androidx.room3.RoomRawQuery
+import androidx.room3.useWriterConnection
 import com.metrolist.shared.db.entities.HistoryStatExclusion
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.HistorySortMode
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 // Group immutable credits before decoding their JSON; never split artist names on commas.
@@ -106,6 +108,34 @@ private fun historyStatsQuery(
     }
 }
 
+@Serializable
+private data class HistoryExclusionScope(
+    val sinceMs: Long,
+    val untilMs: Long,
+    val blocklist: String,
+)
+
+private suspend fun MusicDatabase.installHistoryExclusionInvalidation() {
+    useWriterConnection { connection ->
+        val installed =
+            connection.usePrepared(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'history_exclusion_*'",
+            ) {
+                it.step()
+                it.getLong(0) == 15L
+            }
+        if (installed) return@useWriterConnection
+        for (table in listOf("event", "history_snapshot", "song", "song_artist_map", "artist")) {
+            for (operation in listOf("INSERT", "UPDATE", "DELETE")) {
+                connection.usePrepared(
+                    "CREATE TRIGGER IF NOT EXISTS history_exclusion_${table}_$operation AFTER $operation ON $table " +
+                        "BEGIN DELETE FROM history_stat_exclusion WHERE kind = 'prepared'; END",
+                ) { it.step() }
+            }
+        }
+    }
+}
+
 // Population and consumption share a transaction so concurrent statistics requests cannot mix snapshots.
 private suspend fun <T> MusicDatabase.withHistoryStatExclusions(
     sinceMs: Long = Long.MIN_VALUE,
@@ -113,11 +143,18 @@ private suspend fun <T> MusicDatabase.withHistoryStatExclusions(
     block: suspend () -> T,
 ): T =
     withDatabaseTransaction {
+        installHistoryExclusionInvalidation()
         val artists = BlockedContent.artists()
+        val songIds = BlockedContent.songIds()
+        val blocklist = Json.encodeToString(listOf(Json.encodeToString(artists), Json.encodeToString(songIds.sorted())))
+        val prepared = dao().historyExclusionScope()?.let { Json.decodeFromString<HistoryExclusionScope>(it) }
+        if (prepared != null && prepared.blocklist == blocklist && prepared.sinceMs <= sinceMs && prepared.untilMs >= untilMs) {
+            return@withDatabaseTransaction block()
+        }
         val names = artists.map { it.name.trim() }.filter(String::isNotBlank)
         val entries =
             (
-                BlockedContent.songIds().map { HistoryStatExclusion("song", it) } +
+                songIds.map { HistoryStatExclusion("song", it) } +
                     artists.map { HistoryStatExclusion("artist", it.id) }
             ).toMutableList()
         if (artists.isNotEmpty()) {
@@ -144,6 +181,7 @@ private suspend fun <T> MusicDatabase.withHistoryStatExclusions(
                 }
             }
         }
+        entries += HistoryStatExclusion("prepared", "scope", Json.encodeToString(HistoryExclusionScope(sinceMs, untilMs, blocklist)))
         dao().clearHistoryStatExclusions()
         entries.chunked(250).forEach { dao().insertHistoryStatExclusions(it) }
         block()
@@ -541,7 +579,7 @@ internal suspend fun MusicDatabase.visibleHistoryRows(
     require(limit >= 0 && offset >= 0)
     if (limit == 0) return emptyList()
     return withContext(Dispatchers.Default) {
-        withHistoryStatExclusions(sinceMs ?: Long.MIN_VALUE, minOf(untilMs ?: Long.MAX_VALUE, before?.playedAt ?: Long.MAX_VALUE)) {
+        withHistoryStatExclusions(sinceMs ?: Long.MIN_VALUE, untilMs ?: Long.MAX_VALUE) {
             // Values here are typed integers; keep the range explicit so SQLite seeks to the cursor.
             val cursor =
                 before

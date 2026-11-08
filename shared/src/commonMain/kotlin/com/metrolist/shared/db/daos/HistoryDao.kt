@@ -28,6 +28,9 @@ import kotlinx.datetime.LocalDateTime
 
 @Dao
 interface HistoryDao {
+    @Query("SELECT encodedValue FROM history_stat_exclusion WHERE kind = 'prepared' AND value = 'scope'")
+    suspend fun historyExclusionScope(): String?
+
     @Query("DELETE FROM history_stat_exclusion")
     suspend fun clearHistoryStatExclusions()
 
