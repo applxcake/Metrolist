@@ -4,12 +4,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.blur.BlurRadiusSpec
 import androidx.compose.ui.graphics.blur.BlurStop
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 internal actual val renderEffectBlurSupported: Boolean = true
+
+@Composable
+actual fun rememberBlurredBackdropImage(artwork: ImageBitmap?): ImageBitmap? = artwork
 
 @Composable
 actual fun Modifier.queueVerticalBlur(
@@ -84,6 +88,8 @@ actual fun Modifier.artworkVerticalProgressiveBlur(
     bottomStartFraction: Float,
     bottomEndFraction: Float,
     maxRadius: Dp,
+    cropTop: Float?,
+    cropBottom: Float?,
     enabled: Boolean,
 ): Modifier =
     if (enabled) {
@@ -93,6 +99,7 @@ actual fun Modifier.artworkVerticalProgressiveBlur(
                 val stops = mutableListOf<BlurStop>()
                 if (topEndFraction > topStartFraction) {
                     val topMid = (topStartFraction + topEndFraction) / 2f
+                    stops.add(BlurStop(fraction = 0f, radius = maxRadius))
                     stops.add(BlurStop(fraction = topStartFraction, radius = maxRadius))
                     stops.add(BlurStop(fraction = (topStartFraction + topMid) / 2f, radius = maxRadius * 0.65f))
                     stops.add(BlurStop(fraction = topMid, radius = maxRadius * 0.35f))
@@ -105,6 +112,9 @@ actual fun Modifier.artworkVerticalProgressiveBlur(
                 stops.add(BlurStop(fraction = (bottomStartFraction + midFraction) / 2f, radius = maxRadius * 0.35f))
                 stops.add(BlurStop(fraction = midFraction, radius = maxRadius * 0.65f))
                 stops.add(BlurStop(fraction = bottomEndFraction, radius = maxRadius))
+                if (bottomEndFraction < 1f) {
+                    stops.add(BlurStop(fraction = 1f, radius = maxRadius))
+                }
 
                 blurRadiusSpec = BlurRadiusSpec.verticalGradient(stops = stops)
                 edgeTreatment = BlurredEdgeTreatment.Unbounded

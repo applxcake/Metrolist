@@ -269,8 +269,8 @@ internal fun PlayerBottomControls(
                     modifier = Modifier.size(touchTarget).focusedPlayerBorder(CircleShape).navigationPopupSource(),
                     colors =
                         IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         ),
                 ) {
                     Icon(
