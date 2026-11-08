@@ -323,6 +323,7 @@ import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.shared.ui.navigation.DesktopContentMaxWidth
 import com.metrolist.shared.ui.navigation.LocalAlbumArtworkSource
 import com.metrolist.shared.ui.navigation.LocalContentObscured
+import com.metrolist.shared.ui.navigation.LocalFloatingNavBar
 import com.metrolist.shared.ui.navigation.LocalNavVisibilityScope
 import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
 import com.metrolist.shared.ui.navigation.LocalNavigator
@@ -730,6 +731,9 @@ fun MetrolistApp(
                 }
             }
         val useNavigationRail = !navigationSuiteType.isNavigationBar
+        val useFloatingNavBar =
+            Settings.shared.floatingNavBar && !useDesktopUi && !usesDirectionalNavigation &&
+                navigationSuiteType.isNavigationBar
         val isImeVisible = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
         val shouldHideMiniPlayerForIme = isLandscape && isImeVisible
         val shouldShowMiniPlayer = hasMedia
@@ -769,6 +773,8 @@ fun MetrolistApp(
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val density = LocalDensity.current
         var navigationBarContentInset by remember { mutableStateOf(0.dp) }
+        // The floating bar is drawn over the content, so its height is reported instead of measured from the content.
+        var floatingNavBarHeight by remember { mutableStateOf(0.dp) }
         val safeBottomPadding =
             maxOf(
                 WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding(),
@@ -820,7 +826,9 @@ fun MetrolistApp(
             } else {
                 navigationBarBottomPadding
             }
-        val visibleMiniPlayerContentInset = if (shouldRenderMiniPlayer) miniPlayerHeight + miniPlayerBottomSpacing else 0.dp
+        val floatingContentInset = if (useFloatingNavBar) floatingNavBarHeight else 0.dp
+        val visibleMiniPlayerContentInset =
+            (if (shouldRenderMiniPlayer) miniPlayerHeight + miniPlayerBottomSpacing else 0.dp) + floatingContentInset
         val miniPlayerContentInset = {
             if (hasBottomNavigation) {
                 hiddenMiniPlayerContentInset +
@@ -1300,6 +1308,7 @@ fun MetrolistApp(
                             }
                         CompositionLocalProvider(
                             LocalContentObscured provides (isInPipMode || contentObscured),
+                            LocalFloatingNavBar provides useFloatingNavBar,
                             LocalPlayerExpanded provides isPlayerExpanded,
                             LocalPlayerExpandedOrExpanding provides isPlayerExpandedOrExpanding,
                             LocalImmersiveContent provides immersiveContent,
@@ -1312,6 +1321,11 @@ fun MetrolistApp(
                                 navigationVisible = shouldShowNavigationBar,
                                 containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
                                 onSearchLongClick = { navigator.navigate(Screen.Recognition) },
+                                floatingNavigation = useFloatingNavBar,
+                                onFloatingNavigationHeightChanged = {
+                                    floatingNavBarHeight = it
+                                    navigationBarContentInset = it
+                                },
                                 selectedItemFocusRequester = selectedRailFocusRequester,
                                 bottomExitFocusRequester =
                                     if (shouldRenderMiniPlayer) {
@@ -1481,7 +1495,7 @@ fun MetrolistApp(
                                             Modifier
                                                 .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
                                                 .onSizeChanged { size ->
-                                                    if (hasBottomNavigation && shouldShowNavigationBar) {
+                                                    if (hasBottomNavigation && shouldShowNavigationBar && !useFloatingNavBar) {
                                                         navigationBarContentInset =
                                                             (maxHeight - with(density) { size.height.toDp() }).coerceAtLeast(0.dp)
                                                     }

@@ -409,6 +409,14 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 ) { settings.slimNavBar = it }
                 if (host.platform == SettingsPlatform.ANDROID) {
                     switch(
+                        id = "floatingNavigation",
+                        title = stringResource(Res.string.appearance_floating_bottom_nav),
+                        description = stringResource(Res.string.appearance_floating_bottom_nav_description),
+                        checked = settings.floatingNavBar,
+                    ) { settings.floatingNavBar = it }
+                }
+                if (host.platform == SettingsPlatform.ANDROID) {
+                    switch(
                         id = "forceBottomNavBar",
                         title = stringResource(Res.string.force_bottom_navbar),
                         checked = settings.forceBottomNavBar,

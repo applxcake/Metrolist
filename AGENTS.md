@@ -31,7 +31,6 @@ Do not propose or implement these additions:
 - New-music notifications.
 - Multiple queues.
 - Listen Together profile pictures taken directly from local storage without uploading them.
-- Floating navigation bars.
 - Tizen TV support.
 - A web/browser client.
 - Audio visualizers.
