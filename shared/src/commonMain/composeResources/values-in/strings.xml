@@ -2025,4 +2025,25 @@
     <string name="foreign_import_unsupported">File ini bukan cadangan dari aplikasi musik yang didukung</string>
     <string name="foreign_import_failed">Import gagal: %1$s</string>
     <string name="player_type_expressive">Ekspresif</string>
+    <string name="tv_sign_in_warning">Halaman masuk Google mungkin sulit digunakan dengan remote. Hubungkan keyboard atau mouse jika navigasi D-pad tidak dapat mencapai kolom.</string>
+    <string name="use_suggestion">Gunakan saran</string>
+    <string name="seek_duration_description_skip_controls">Detik untuk lompat dengan kontrol lompat</string>
+    <string name="seek_feedback_seconds">%1$d d</string>
+    <string name="seek_feedback_description">%1$s, %2$s</string>
+    <string name="token_login_title">Token login</string>
+    <string name="account_picker_title">Pilih saluran YouTube</string>
+    <string name="account_picker_subtitle">Akun Google ini memiliki beberapa saluran. Pilih satu yang ingin digunakan.</string>
+    <string name="legacy_shuffle_desc">Acak semua lagu, termasuk yang sudah diputar, dengan lagu saat ini di urutan pertama. Matikan untuk memakai pengacakan KMP, yang mempertahankan posisi lagu yang sudah diputar dan mengacak lagu berikutnya.</string>
+    <string name="remember_shuffle_and_repeat_desc">Ingat acakan dan pengulangan ketika mulai ulang app</string>
+    <string name="export_playlist">Ekspor playlist</string>
+    <string name="export_failed">Gagal ekspor playlist</string>
+    <string name="clear_song_cache_dialog">Hapus semua cache lagu?</string>
+    <string name="disable">Nonaktifkan</string>
+    <string name="artist_subscriber_count">%1$s pelanggan</string>
+    <string name="beta_tag">[BETA]</string>
+    <string name="settings_ai_lyrics_translation">Terjemahan lirik AI</string>
+    <string name="update_available_title">Pembaruan tersedia</string>
+    <string name="disconnect_cast">Putus</string>
+    <string name="cast_connection_failed">Tidak dapat terhubung ke device cast.</string>
+    <string name="lyrics_romanize_as_main">Lirik romanisasi sebagai utama</string>
 </resources>
