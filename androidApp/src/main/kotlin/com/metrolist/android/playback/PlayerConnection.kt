@@ -503,11 +503,6 @@ class PlayerConnection(
         wantsPlaybackMutableState.value = player.wantsPlayback
         _shuffleModeEnabled.value = player.isShuffleEnabled
         _repeatMode.value = service.repeatMode.value
-        val restoredSpeed = normalizePlaybackTempo(Settings.shared.playbackSpeed) ?: 1f
-        val restoredPitch = normalizePlaybackTempo(Settings.shared.playbackPitch) ?: 1f
-        Settings.shared.playbackSpeed = restoredSpeed
-        Settings.shared.playbackPitch = restoredPitch
-        player.setTempoPitch(restoredSpeed, restoredPitch)
         scope.launch {
             player.isPlaying.collect {
                 if (!_castState.value.isConnected) _isPlaying.value = it

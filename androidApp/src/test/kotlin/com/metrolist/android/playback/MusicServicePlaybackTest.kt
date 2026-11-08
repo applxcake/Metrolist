@@ -7,9 +7,13 @@ import com.metrolist.shared.playback.SleepTimerController
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
@@ -17,6 +21,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -40,6 +45,41 @@ class MusicServicePlaybackTest {
     fun restoreSettings() {
         Settings.replaceSharedForTest(null)
     }
+
+    @Test
+    fun serviceRestoresSavedTempoBeforeUiAttachmentAndAttachmentPreservesActiveTempo() =
+        runTest {
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+            val service = Robolectric.buildService(MusicService::class.java).get()
+            val player = ExoPlaybackPlayer(service)
+            val observationScope = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
+            try {
+                Settings.shared.playbackSpeed = 1.5f
+                Settings.shared.playbackPitch = 0.75f
+                ReflectionHelpers.setField(service, "player", player)
+                service.restorePlaybackParameters()
+                assertEquals(1.5f, player.playbackSpeed.value, 0f)
+                assertEquals(0.75f, player.playbackPitch.value, 0f)
+                val session = MediaSessionPlayer(player, MutableStateFlow(Player.REPEAT_MODE_OFF), scope = backgroundScope)
+                assertEquals(1.5f, session.playbackParameters.speed, 0f)
+                assertEquals(0.75f, session.playbackParameters.pitch, 0f)
+                player.setTempoPitch(1.25f, 1.1f)
+                val connection = PlayerConnection(service, backgroundScope)
+                ReflectionHelpers.setField(connection, "observationScope", observationScope)
+                ReflectionHelpers.callInstanceMethod<Unit>(
+                    connection,
+                    "observeService",
+                    ReflectionHelpers.ClassParameter.from(MusicService::class.java, service),
+                )
+                assertEquals(1.25f, player.playbackSpeed.value, 0f)
+                assertEquals(1.1f, player.playbackPitch.value, 0f)
+                session.release()
+            } finally {
+                observationScope.cancel()
+                player.release()
+                Dispatchers.resetMain()
+            }
+        }
 
     @Test
     fun sleepTimerPauseCancelsMuteResumeThroughTheServiceCommandCallback() =

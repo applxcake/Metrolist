@@ -32,6 +32,8 @@ The splash and post-splash window use the same background resource. Compose repl
 
 Verify cached and cleared-cache cold launches, slow/offline avatar requests, light/dark/pure-black themes, both grid sizes and portrait/landscape layouts. Check onboarding, non-Home default tabs, incoming links, backup restore and the startup recovery handoff. Compare a recorded launch before and after, including the first visible Home frame, to confirm the grey window and empty shell no longer appear.
 
+MusicService restores normalized saved speed and pitch as soon as it creates its backend, including service-only Android Auto startup. A later phone UI connection observes active parameters without restoring preferences over temporary session parameters.
+
 ## Android Auto discovery
 
 For an app missing from the car launcher, first check the [Android Auto installation steps](install/android.md#android-auto). `App.setPlaybackServicesEnabled` disables `MusicService` and `DownloadService` until onboarding completes, then enables both. Open the phone app after installation or a force stop before testing discovery.

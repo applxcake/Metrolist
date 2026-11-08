@@ -118,6 +118,7 @@ import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.PodcastPlaybackProgress
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
@@ -401,6 +402,7 @@ class MusicService :
                 isCasting = { castManager.state.value.isConnected },
                 sabrPlaybackCache = audioCacheManager.sabrPlaybackCache,
             )
+        restorePlaybackParameters()
         queueCoordinator =
             AndroidQueueCoordinator(
                 context = this,
@@ -550,6 +552,14 @@ class MusicService :
                 }
             }
         }
+    }
+
+    internal fun restorePlaybackParameters() {
+        val speed = normalizePlaybackTempo(Settings.shared.playbackSpeed) ?: 1f
+        val pitch = normalizePlaybackTempo(Settings.shared.playbackPitch) ?: 1f
+        Settings.shared.playbackSpeed = speed
+        Settings.shared.playbackPitch = pitch
+        player.setTempoPitch(speed, pitch)
     }
 
     internal fun onPlaybackCommand() {
