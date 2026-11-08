@@ -43,7 +43,13 @@ import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.scrobble.PendingScrobble
 
-const val DATABASE_VERSION = 62
+const val DATABASE_VERSION = 63
+
+internal val MIGRATION_62_63_SQL =
+    listOf(
+        "CREATE INDEX IF NOT EXISTS index_playlist_song_map_playlistId_position ON playlist_song_map(playlistId, position)",
+        "CREATE INDEX IF NOT EXISTS index_song_inLibrary ON song(inLibrary)",
+    )
 
 internal val MIGRATION_61_62_SQL =
     listOf(

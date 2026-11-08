@@ -367,8 +367,7 @@ class PlaylistImportManager(
                                 persistSong(
                                     playlist,
                                     song,
-                                    database.dao().nextPlaylistPosition(playlist.id),
-                                    occurrence,
+                                    occurrence = occurrence,
                                 )
                             }
                         }
@@ -484,7 +483,7 @@ class PlaylistImportManager(
     private suspend fun persistSong(
         playlist: PlaylistEntity,
         song: SongItem,
-        nextPosition: Int,
+        nextPosition: Int? = null,
         occurrence: Int,
     ): Boolean {
         val dao = database.dao()
@@ -502,7 +501,14 @@ class PlaylistImportManager(
                 dao.upsert(SongArtistMap(song.id, artistId, artistIndex))
             }
         }
-        dao.insert(PlaylistSongMap(playlistId = playlist.id, songId = song.id, position = nextPosition))
+        dao.insert(
+            PlaylistSongMap(
+                playlistId = playlist.id,
+                songId = song.id,
+                position =
+                    nextPosition ?: dao.nextPlaylistPosition(playlist.id),
+            ),
+        )
         dao.updatePlaylistLastUpdated(playlist.id)
         return true
     }

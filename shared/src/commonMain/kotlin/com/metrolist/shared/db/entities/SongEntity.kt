@@ -14,6 +14,7 @@ import kotlinx.datetime.LocalDateTime
 @Entity(
     tableName = "song",
     indices = [
+        Index(value = ["inLibrary"]),
         Index(
             value = ["albumId"],
         ),
