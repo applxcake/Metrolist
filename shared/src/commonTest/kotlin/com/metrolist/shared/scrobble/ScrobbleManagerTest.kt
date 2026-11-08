@@ -31,6 +31,51 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScrobbleManagerTest {
     @Test
+    fun resolvedDurationReschedulesTheOriginalListenWithoutCountingPauses() =
+        runTest {
+            val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "account", "token")
+            ScrobbleSessions.connectLastFm(account.account, account.credential)
+            val submitted = mutableListOf<Pair<Long, Long?>>()
+            val manager =
+                ScrobbleManager(
+                    backgroundScope,
+                    { 1_000L + testScheduler.currentTime },
+                    startRetryLoop = false,
+                    accountsOverride = { listOf(account) },
+                    submitOverride = { _, _, _, timestamp, _, _, duration ->
+                        submitted += timestamp to duration
+                        Result.success(Unit)
+                    },
+                    nowPlayingOverride = { _, _ -> Result.success(Unit) },
+                    persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                )
+            val unknown = song().copy(duration = null)
+            manager.onPlayerStateChanged(true, unknown)
+            advanceTimeBy(60_000)
+            manager.onPlayerStateChanged(false, unknown)
+            advanceTimeBy(10_000)
+            manager.onPlayerStateChanged(true, unknown.copy(duration = 180))
+            assertEquals(1L, manager.startedAtForTest)
+            assertEquals(60_000L, manager.playedMsForTest)
+            advanceTimeBy(30_000)
+            runCurrent()
+            assertEquals(listOf<Pair<Long, Long?>>(1L to 180L), submitted)
+            manager.onPlayerStateChanged(true, unknown)
+            advanceTimeBy(180_000)
+            runCurrent()
+            assertEquals(1, submitted.size)
+            manager.onPlaybackInstanceStart(unknown.copy(duration = 180, musicVideoType = "MUSIC_VIDEO_TYPE_LIVE"))
+            advanceTimeBy(180_000)
+            runCurrent()
+            assertEquals(1, submitted.size)
+            manager.minSongDuration = 0
+            manager.onPlaybackInstanceStart(unknown.copy(duration = 0))
+            advanceTimeBy(180_000)
+            runCurrent()
+            assertEquals(1, submitted.size)
+        }
+
+    @Test
     fun retrySchedulingRecoversAfterStorageReadFailure() =
         runTest {
             val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "account", "token")

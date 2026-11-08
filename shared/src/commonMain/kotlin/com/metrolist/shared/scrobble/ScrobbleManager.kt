@@ -12,6 +12,7 @@ import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.listenbrainz.ListenBrainz
 import com.metrolist.shared.deviceconnect.DcScrobbleSession
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isLive
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.utils.Logger
@@ -269,6 +270,7 @@ class ScrobbleManager internal constructor(
             return
         }
         updatePlayedTime()
+        currentSong = song.copy(duration = song.duration?.takeIf { it > 0L } ?: currentSong?.duration)
         lastUpdateMs = monotonicClock()
         if (reportingEnabled) startTicker()
     }
@@ -320,7 +322,8 @@ class ScrobbleManager internal constructor(
     }
 
     private fun scrobbleThresholdMs(song: SongItem): Long? {
-        val duration = song.duration?.takeIf { it >= minSongDuration } ?: return null
+        if (song.isLive) return null
+        val duration = song.duration?.takeIf { it > 0L && it >= minSongDuration } ?: return null
         return min(
             (duration * 1000 * scrobbleDelayPercent).toLong(),
             scrobbleDelaySeconds * 1000L,
@@ -620,7 +623,12 @@ class ScrobbleManager internal constructor(
         if (isPlaying) {
             if (currentSong?.id != song.id) onSongStart(song) else onSongResume(song)
         } else {
-            if (currentSong?.id == song.id) onSongPause() else onSongStop()
+            if (currentSong?.id == song.id) {
+                currentSong = song.copy(duration = song.duration?.takeIf { it > 0L } ?: currentSong?.duration)
+                onSongPause()
+            } else {
+                onSongStop()
+            }
         }
     }
 
