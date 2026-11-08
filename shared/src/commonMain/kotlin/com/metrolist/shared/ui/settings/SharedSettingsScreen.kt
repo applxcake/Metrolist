@@ -168,11 +168,17 @@ internal fun SharedSettingsRegistryScreen(
     registryFactory: @Composable (Int) -> SettingsUiRegistry,
 ) {
     var settingsRevision by remember { mutableIntStateOf(0) }
-    val registry = registryFactory(settingsRevision)
     var pageStack by rememberSaveable {
-        mutableStateOf(host.initialPage?.let(registry::settingsPageStack).orEmpty())
+        mutableStateOf(host.initialPage?.let { listOf(it.name) }.orEmpty())
     }
     var highlightedItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    val registry = registryFactory(settingsRevision)
+    LaunchedEffect(host.initialPage, registry) {
+        val initialPage = host.initialPage
+        if (initialPage != null && pageStack == listOf(initialPage.name)) {
+            pageStack = registry.settingsPageStack(initialPage)
+        }
+    }
     val selectedPageName = pageStack.lastOrNull()
     val selectedPageId = selectedPageName?.let { runCatching { SettingsPageId.valueOf(it) }.getOrNull() }
     SideEffect { host.onPageChanged(selectedPageId) }

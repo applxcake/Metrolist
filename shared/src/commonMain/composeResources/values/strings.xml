@@ -1102,7 +1102,7 @@
     <!-- Translators: Option label for the floating bottom navigation bar in the Appearance settings. -->
     <string name="appearance_floating_bottom_nav">Floating navigation bar</string>
     <!-- Translators: Supporting text beneath the floating bottom nav option in the Appearance settings. -->
-    <string name="appearance_floating_bottom_nav_description">Show a floating bar with Home, Recognize and Library, plus a separate Search button</string>
+    <string name="appearance_floating_bottom_nav_description">Show navigation as a floating bar above the system navigation area, with Home, Library, and a separate Search button</string>
     <!-- Translators: Option or section label for swipe song gesture in the Appearance settings. -->
     <string name="appearance_swipe_song_gesture">Swipe song gesture</string>
     <!-- Translators: Supporting text beneath the swipe song gesture option in the Appearance settings. -->

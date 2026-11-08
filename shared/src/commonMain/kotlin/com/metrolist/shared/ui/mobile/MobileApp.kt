@@ -787,7 +787,7 @@ fun MobileApp(
                             SnackbarHost(snackbarHostState)
                         }
                     },
-                    modifier = Modifier.padding(bottom = floatingNavBarHeight),
+                    modifier = Modifier.padding(bottom = if (routeStack.isEmpty()) floatingNavBarHeight else 0.dp),
                     containerColor = MaterialTheme.colorScheme.surface,
                     topBar = {
                         if (isTopLevelRoute) {

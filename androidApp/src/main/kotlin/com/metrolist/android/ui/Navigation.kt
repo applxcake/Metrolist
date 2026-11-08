@@ -126,7 +126,7 @@ fun MetrolistNavigationScaffold(
 ) {
     val useDesktopUi = LocalUseDesktopUi.current
     val isTv = LocalIsTv.current
-    val useFloatingNavigation = floatingNavigation && !useDesktopUi && !isTv
+    val useFloatingNavigation = floatingNavigation && navigationVisible && !useDesktopUi && !isTv
     val screens =
         if (useDesktopUi) {
             (visibleSidebarScreens(Settings.shared.sidebarNavItems) + Screen.Search + Screen.Settings).distinct()
@@ -256,6 +256,7 @@ private fun floatingNavigationItems(): List<Screen> =
         if (Settings.shared.showBottomNavHome) add(Screen.Home)
         if (Settings.shared.showBottomNavLibrary) add(Screen.Library)
         if (Settings.shared.showBottomNavSearch) add(Screen.Search)
+        if (isEmpty()) add(Screen.EasterEgg)
     }
 
 private fun visibleNavigationItems(): List<Screen> =

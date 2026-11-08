@@ -440,6 +440,8 @@ class DeviceConnectRemote(
         controllerAnchorMs = monotonicClockMs()
         _state.value =
             DcSyncState(sessionId = sessionId, targetId = deviceId, playbackAvailable = port != null)
+        // The published session now routes commands; a failed handoff must not keep intercepting them.
+        startingDefaultPlayback = false
         port?.setExternalReportingEnabled(enabled = false, session = null)
         port?.setAudioOutputEnabled(false)
         // Retire an existing local pipeline as soon as control moves away, including during handoff.
