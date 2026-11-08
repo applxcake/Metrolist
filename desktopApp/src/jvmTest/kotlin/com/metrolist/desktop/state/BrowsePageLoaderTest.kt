@@ -1,7 +1,7 @@
 package com.metrolist.desktop.state
 
-import com.metrolist.desktop.state.content.loadBrowsePage
 import com.metrolist.innertubex.models.YouTubeDataPage
+import com.metrolist.shared.api.loadBrowsePage
 import com.metrolist.shared.model.BrowsePageData
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem

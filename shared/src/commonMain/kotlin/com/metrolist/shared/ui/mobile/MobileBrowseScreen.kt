@@ -3,15 +3,10 @@
 package com.metrolist.shared.ui.mobile
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.metrolist.shared.api.toPlaylistBrowseId
 import com.metrolist.shared.generated.resources.Res
@@ -27,10 +22,8 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.screens.BrowseContent
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import com.metrolist.shared.viewmodels.BrowseViewModel
 import org.jetbrains.compose.resources.stringResource
 
 internal data class MobileBrowseDestination(
@@ -61,72 +54,27 @@ internal fun MobileBrowseScreen(
     modifier: Modifier = Modifier,
     onSongMenu: ((YTItem) -> Unit)? = null,
 ) {
-    val scope = key(destination) { rememberCoroutineScope() }
+    val scope = rememberCoroutineScope()
+    val model = remember(destination) { BrowseViewModel(destination.id, destination.params, destination.title, scope) }
     val blockedVersion by BlockedContent.version.collectAsState()
     val loadErrorText = stringResource(Res.string.error)
-    var page by remember(destination) { mutableStateOf(BrowsePageData(title = destination.title)) }
-    var isLoading by remember(destination) { mutableStateOf(true) }
-    var isLoadingMore by remember(destination) { mutableStateOf(false) }
-    var initialError by remember(destination) { mutableStateOf<String?>(null) }
-    var loadMoreError by remember(destination) { mutableStateOf<String?>(null) }
-    var reloadKey by remember(destination) { mutableIntStateOf(0) }
-
-    LaunchedEffect(destination, reloadKey) {
-        isLoading = true
-        initialError = null
-        try {
-            page = GlobalYouTubeRepository.instance.getBrowsePageData(destination.id, destination.params, destination.title)
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (_: Exception) {
-            initialError = loadErrorText
-        } finally {
-            isLoading = false
-        }
-    }
-
-    fun loadMore() {
-        val continuation = page.continuation ?: return
-        if (isLoadingMore) return
-        isLoadingMore = true
-        loadMoreError = null
-        scope.launch {
-            try {
-                val (sections, next) =
-                    GlobalYouTubeRepository.instance.getHomeSectionsContinuation(
-                        continuation,
-                        isPersonal =
-                            destination.id.startsWith("FEmusic_library_") ||
-                                destination.id.startsWith("FEmusic_moods_and_genres") ||
-                                destination.id == "VLSE" ||
-                                destination.id == "VLRDPN",
-                    )
-                page = page.copy(sections = page.sections + sections, continuation = next)
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (_: Exception) {
-                loadMoreError = loadErrorText
-            } finally {
-                isLoadingMore = false
-            }
-        }
-    }
+    val page = model.page
 
     BrowseContent(
         page = remember(page, blockedVersion) { page.copy(sections = BlockedContent.filterSections(page.sections)) },
         browseId = destination.id,
-        isLoading = isLoading,
-        isLoadingMore = isLoadingMore,
+        isLoading = model.isLoading,
+        isLoadingMore = model.isLoadingMore,
         onBackClick = onBack,
         onItemClick = onItemClick,
         onItemLongClick = onSongMenu,
-        onLoadMore = ::loadMore,
+        onLoadMore = model::loadMore,
         modifier = modifier,
-        hasMore = page.continuation != null,
-        error = initialError,
-        onRetry = { reloadKey++ },
-        loadMoreError = loadMoreError,
-        onLoadMoreRetry = ::loadMore,
+        hasMore = model.hasMore,
+        error = loadErrorText.takeIf { model.loadFailed },
+        onRetry = model::load,
+        loadMoreError = loadErrorText.takeIf { model.loadMoreFailed },
+        onLoadMoreRetry = model::loadMore,
     )
 }
 

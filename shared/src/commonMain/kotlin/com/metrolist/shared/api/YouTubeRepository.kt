@@ -418,6 +418,10 @@ class YouTubeRepository(
         setLogin: Boolean = innerTube.useLoginForBrowse,
     ): HomePageData = browseOperations.getHomePageData(params, browseId, setLogin)
 
+    internal fun browseUsesLogin(browseId: String): Boolean =
+        innerTube.useLoginForBrowse || browseId.startsWith("FEmusic_library") ||
+            browseId.startsWith("FEmusic_moods_and_genres") || browseId == "VLSE" || browseId == "VLRDPN"
+
     suspend fun getBrowsePageData(
         browseId: String,
         params: String? = null,

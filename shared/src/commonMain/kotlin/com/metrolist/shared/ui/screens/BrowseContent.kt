@@ -84,7 +84,7 @@ fun BrowseContent(
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = page.title,
-    hasMore: Boolean = page.continuation != null,
+    hasMore: Boolean = page.continuation != null || page.sections.any { it.continuation != null },
     contentPadding: PaddingValues = PaddingValues(0.dp),
     error: String? = null,
     onRetry: () -> Unit = {},
