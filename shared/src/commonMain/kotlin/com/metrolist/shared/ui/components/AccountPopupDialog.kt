@@ -27,7 +27,7 @@ import com.metrolist.shared.ui.navigation.blockInput
 
 private val AccountPopupMaxWidth = 480.dp
 
-/** A centered account menu that transforms to and from the profile button. */
+/** A centered account menu that opens with the standard popup fade. */
 @Composable
 fun AccountPopupDialog(
     onDismiss: () -> Unit,
@@ -78,7 +78,7 @@ fun AccountPopupDialog(
     val dismissal = remember { AccountMenuDismissal() }
     val dismiss = { dismissal.dismiss() }
     val density = LocalDensity.current
-    PopupVisibility(dismissal.visible, onHidden = { dismissal.finish(onDismiss) }) {
+    PopupVisibility(dismissal.visible, onHidden = { dismissal.finish(onDismiss) }, useContainerTransform = false) {
         val interactive = checkNotNull(LocalPopupSession.current).transition.acceptsInput(true)
         val dismissRequest = { if (interactive && !isLoggingOut) dismiss() }
         Dialog(
