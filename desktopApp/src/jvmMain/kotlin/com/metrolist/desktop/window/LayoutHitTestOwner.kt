@@ -4,8 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.remember
 import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
+import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.scene.ComposeScene
 import androidx.compose.ui.util.packFloats
+import com.metrolist.desktop.utils.AppLogger
+import com.metrolist.shared.ui.navigation.PopupSourceResetHandler
 
 @Suppress("UNCHECKED_CAST")
 @OptIn(InternalComposeUiApi::class)
@@ -43,6 +47,12 @@ interface LayoutHitTestOwner {
     ): Boolean = false
 }
 
+private val Any?.isPopupSourceResetObserver: Boolean
+    get() = this is SuspendingPointerInputModifierNode && pointerInputEventHandler is PopupSourceResetHandler
+
+internal fun hasInteractivePointerInput(nodes: List<*>): Boolean =
+    nodes.any { it is PointerInputModifierNode && !it.isPopupSourceResetObserver }
+
 /*
  * reflect implementation for compose 1.8
  */
@@ -52,7 +62,6 @@ internal abstract class ReflectLayoutHitTestOwner : LayoutHitTestOwner {
     private val rootNodeOwnerClass = classLoader.loadClass("androidx.compose.ui.node.RootNodeOwner")
     private val ownerClass = classLoader.loadClass("androidx.compose.ui.node.Owner")
     private val layoutNodeClass = classLoader.loadClass("androidx.compose.ui.node.LayoutNode")
-    private val pointerInputModifierNodeClass = classLoader.loadClass("androidx.compose.ui.node.PointerInputModifierNode")
     private val hitTestResultConstructor =
         classLoader
             .loadClass("androidx.compose.ui.node.HitTestResult")
@@ -62,6 +71,8 @@ internal abstract class ReflectLayoutHitTestOwner : LayoutHitTestOwner {
     private val layoutNodeHitTestMethod =
         layoutNodeClass.declaredMethods
             .single { it.name.startsWith("hitTest-") && it.name.endsWith($$"$default") }
+    private var loggedPassiveObserver = false
+    private var loggedHitTestFailure = false
 
     protected fun getLayoutNode(rootNodeOwner: Any): Any = ownerGetRoot.invoke(rootNodeOwnerGetOwner.invoke(rootNodeOwner))
 
@@ -74,8 +85,18 @@ internal abstract class ReflectLayoutHitTestOwner : LayoutHitTestOwner {
             layoutNodeHitTestMethod.invoke(null, this, packFloats(x, y), result, 0, false, 12, null)
             // Hit testing returns the whole modifier chain. The last node may be a
             // layout/semantics node even when an interactive child handled the point.
-            return (result as List<*>).any(pointerInputModifierNodeClass::isInstance)
-        } catch (_: Exception) {
+            val nodes = result as List<*>
+            val interactive = hasInteractivePointerInput(nodes)
+            if (!interactive && !loggedPassiveObserver && nodes.any { it.isPopupSourceResetObserver }) {
+                loggedPassiveObserver = true
+                AppLogger.info("WindowsWindowFrame", "Caption hit test ignored passive popup-source observer")
+            }
+            return interactive
+        } catch (error: Exception) {
+            if (!loggedHitTestFailure) {
+                loggedHitTestFailure = true
+                AppLogger.warning("WindowsWindowFrame", "Compose caption hit test failed", error)
+            }
             // If anything goes wrong, return false to be safe
             return false
         }

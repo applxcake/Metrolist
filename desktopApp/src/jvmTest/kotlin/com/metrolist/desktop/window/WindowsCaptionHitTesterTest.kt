@@ -1,16 +1,30 @@
 package com.metrolist.desktop.window
 
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
 import com.metrolist.desktop.ui.components.DesktopTitleBarHeight
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCAPTION
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLIENT
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLOSE
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMAXBUTTON
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMINBUTTON
+import com.metrolist.shared.ui.navigation.PopupSourceResetHandler
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class WindowsCaptionHitTesterTest {
+    @Test
+    fun popupSourceObserverDoesNotClaimBlankCaption() {
+        val observer = SuspendingPointerInputModifierNode(PopupSourceResetHandler(null))
+        val control = SuspendingPointerInputModifierNode { }
+        val frame = frame()
+
+        assertEquals(HTCAPTION, frame.hitTest(200f, 16f, false) { _, _ -> hasInteractivePointerInput(listOf(observer)) })
+        for (nodes in listOf(listOf(observer, control), listOf(control, observer))) {
+            assertEquals(HTCLIENT, frame.hitTest(200f, 16f, false) { _, _ -> hasInteractivePointerInput(nodes) })
+        }
+    }
+
     @Test
     fun fullTitleBarRemainsNativeBelowTheWindowButtons() {
         for (scale in listOf(1f, 1.25f, 1.5f, 2f)) {

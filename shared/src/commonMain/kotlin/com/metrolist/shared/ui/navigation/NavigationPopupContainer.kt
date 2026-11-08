@@ -32,6 +32,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputEventHandler
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -65,7 +67,13 @@ internal fun Modifier.resetPopupSource(state: NavigationContainerState?): Modifi
             state?.pendingAlbumArtworkSource = null
         }
         false
-    }.pointerInput(state) {
+    }.pointerInput(state, block = PopupSourceResetHandler(state))
+
+/** Identifies the passive observer so native caption hit tests can ignore it. */
+class PopupSourceResetHandler(
+    private val state: NavigationContainerState?,
+) : PointerInputEventHandler {
+    override suspend fun PointerInputScope.invoke() {
         awaitPointerEventScope {
             while (true) {
                 if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) {
@@ -76,6 +84,7 @@ internal fun Modifier.resetPopupSource(state: NavigationContainerState?): Modifi
             }
         }
     }
+}
 
 @Composable
 fun Modifier.navigationPopupSource(
