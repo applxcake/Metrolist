@@ -13,9 +13,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.CoroutineScope
@@ -44,13 +47,18 @@ class ModalSheetState internal constructor(
             decayAnimationSpec = exponentialDecay(),
             confirmValueChange = confirmValueChange,
         )
-    private var dragging = false
+    var isDragging by mutableStateOf(false)
+        private set
     private var pendingAnchors: DraggableAnchors<SheetValue>? = null
     private var animation: Job? = null
     private var wheelSettling: Job? = null
 
     val isVisible: Boolean
-        get() = anchorsState.currentValue != SheetValue.Hidden || anchorsState.targetValue != SheetValue.Hidden || isAnimationRunning
+        get() =
+            isDragging || anchorsState.currentValue != SheetValue.Hidden || anchorsState.targetValue != SheetValue.Hidden ||
+                isAnimationRunning
+    internal val acceptsInput: Boolean
+        get() = !isAnimationRunning && (isDragging || anchorsState.targetValue != SheetValue.Hidden)
     internal val isAnimationRunning: Boolean get() = anchorsState.isAnimationRunning
     internal val offset: Float get() = anchorsState.offset
 
@@ -68,7 +76,7 @@ class ModalSheetState internal constructor(
                 }
             }
         // Keep anchors stable under Foundation's drag lock, including animations that target a removed anchor.
-        if (dragging || animation != null) pendingAnchors = anchors else applyAnchors(anchors)
+        if (isDragging || animation != null) pendingAnchors = anchors else applyAnchors(anchors)
     }
 
     private fun applyAnchors(anchors: DraggableAnchors<SheetValue>) {
@@ -77,12 +85,12 @@ class ModalSheetState internal constructor(
     }
 
     private fun finishDrag() {
-        dragging = false
+        isDragging = false
         applyPendingAnchors(preserveOffset = true)
     }
 
     private fun applyPendingAnchors(preserveOffset: Boolean = false) {
-        if (dragging || animation != null) return
+        if (isDragging || animation != null) return
         pendingAnchors?.let { anchors ->
             pendingAnchors = null
             val offset = anchorsState.offset
@@ -101,7 +109,7 @@ class ModalSheetState internal constructor(
         try {
             anchorsState.anchoredDrag(dragPriority) {
                 started = true
-                dragging = true
+                isDragging = true
                 val scope = this
                 block(
                     object : DragScope {
@@ -128,7 +136,7 @@ class ModalSheetState internal constructor(
     internal fun scrollBy(delta: Float): Float {
         wheelSettling?.cancel()
         animation?.cancel()
-        return anchorsState.dispatchRawDelta(delta)
+        return anchorsState.dispatchRawDelta(delta).also { if (it != 0f) isDragging = true }
     }
 
     internal fun scrollWheelBy(
@@ -151,6 +159,7 @@ class ModalSheetState internal constructor(
         wheelSettling?.cancel()
         snapshotFlow { anchorsState.anchors.size > 0 }.first { it }
         if (!confirmValueChange(value)) return
+        finishDrag()
         val job = currentCoroutineContext()[Job]
         animation = job
         try {
