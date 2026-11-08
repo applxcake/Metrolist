@@ -68,9 +68,14 @@ import timber.log.Timber
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.io.RandomAccessFile
+import java.net.ProtocolException
+import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -1135,44 +1140,71 @@ class AudioCacheManager(
         spaceBudget: DownloadSpaceBudget,
         control: AudioDownloadControl?,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
-    ): String? =
-        withCancellableAudioCall(client.newCall(buildRequest(resource, "bytes=$start-$end")), control) { response ->
-            if (response.code != 206) error("HTTP ${response.code}")
-            val body = response.body
-            val expectedBytes = end - start + 1
-            val contentRange = response.header("Content-Range") ?: error("Missing Content-Range")
-            val rangeMatch = CONTENT_RANGE.matchEntire(contentRange) ?: error("Invalid Content-Range")
-            check(rangeMatch.groupValues[1].toLong() == start)
-            check(rangeMatch.groupValues[2].toLong() == end)
-            check(rangeMatch.groupValues[3].toLong() == totalBytes)
-            check(body.contentLength().let { it < 0L || it <= expectedBytes }) { "Range response exceeded requested size" }
-            RandomAccessFile(tempFile, "rw").use { output ->
-                output.seek(start)
-                body.byteStream().use { input ->
-                    val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
-                    var lastProgressBytes = downloadedBytes.get()
-                    var chunkBytes = 0L
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        control?.awaitIfPaused()
-                        if (control?.isCancelled == true) error("Download cancelled")
-                        val read = input.read(buffer)
-                        if (read == -1) break
-                        check(chunkBytes + read <= expectedBytes) { "Range response exceeded requested size" }
-                        spaceBudget.beforeWrite(read)
-                        output.write(buffer, 0, read)
-                        chunkBytes += read
-                        val currentBytes = downloadedBytes.addAndGet(read.toLong())
-                        if (currentBytes - lastProgressBytes >= PROGRESS_STEP_BYTES) {
-                            lastProgressBytes = currentBytes
-                            onProgress(currentBytes.coerceAtMost(totalBytes), totalBytes)
+    ): String? {
+        var attempts = 0
+        var chunkProgress = 0L
+        while (true) {
+            attempts++
+            var transportFailure = true
+            try {
+                return withCancellableAudioCall(client.newCall(buildRequest(resource, "bytes=$start-$end")), control) { response ->
+                    transportFailure = false
+                    if (response.code != 206) error("HTTP ${response.code}")
+                    val body = response.body
+                    val expectedBytes = end - start + 1
+                    val contentRange = response.header("Content-Range") ?: error("Missing Content-Range")
+                    val rangeMatch = CONTENT_RANGE.matchEntire(contentRange) ?: error("Invalid Content-Range")
+                    check(rangeMatch.groupValues[1].toLong() == start)
+                    check(rangeMatch.groupValues[2].toLong() == end)
+                    check(rangeMatch.groupValues[3].toLong() == totalBytes)
+                    check(body.contentLength().let { it < 0L || it <= expectedBytes }) { "Range response exceeded requested size" }
+                    RandomAccessFile(tempFile, "rw").use { output ->
+                        output.seek(start)
+                        body.byteStream().use { input ->
+                            val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
+                            var lastProgressBytes = downloadedBytes.get()
+                            var chunkBytes = 0L
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                control?.awaitIfPaused()
+                                if (control?.isCancelled == true) error("Download cancelled")
+                                val read =
+                                    try {
+                                        input.read(buffer)
+                                    } catch (error: IOException) {
+                                        transportFailure = true
+                                        throw error
+                                    }
+                                if (read == -1) break
+                                check(chunkBytes + read <= expectedBytes) { "Range response exceeded requested size" }
+                                spaceBudget.beforeWrite(read)
+                                output.write(buffer, 0, read)
+                                chunkBytes += read
+                                // Retried prefixes overwrite bytes already counted by this chunk.
+                                val newBytes = (chunkBytes - chunkProgress).coerceAtLeast(0L)
+                                chunkProgress = maxOf(chunkProgress, chunkBytes)
+                                val currentBytes = downloadedBytes.addAndGet(newBytes)
+                                if (currentBytes - lastProgressBytes >= PROGRESS_STEP_BYTES) {
+                                    lastProgressBytes = currentBytes
+                                    onProgress(currentBytes.coerceAtMost(totalBytes), totalBytes)
+                                }
+                            }
+                            check(chunkBytes == expectedBytes) { "Incomplete range response" }
                         }
                     }
-                    check(chunkBytes == expectedBytes) { "Incomplete range response" }
+                    body.contentType()?.toString()?.substringBefore(';')
+                }
+            } catch (error: IOException) {
+                currentCoroutineContext().ensureActive()
+                if (!transportFailure || control?.isCancelled == true || attempts >= MAX_RANGE_ATTEMPTS ||
+                    error is ProtocolException || error is SSLHandshakeException || error is SSLPeerUnverifiedException ||
+                    (error is InterruptedIOException && error !is SocketTimeoutException)
+                ) {
+                    throw error
                 }
             }
-            body.contentType()?.toString()?.substringBefore(';')
         }
+    }
 
     private data class RangeProbe(
         val totalBytes: Long,
@@ -1564,6 +1596,7 @@ class AudioCacheManager(
         private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
         private const val MIN_RANGE_CHUNK_BYTES = 1024 * 1024L
         private const val PARALLEL_RANGE_DOWNLOADS = 4
+        private const val MAX_RANGE_ATTEMPTS = 3
         private const val PROGRESS_STEP_BYTES = 256 * 1024L
         private const val MIN_AUDIO_BYTES = 1024L
         private const val MAX_AUDIO_BYTES = 512L * 1024 * 1024
