@@ -1146,6 +1146,7 @@ class ExoPlaybackPlayer(
         cancelNextIfQueueTargetChanged()
     }
 
+    override var onPreloadedPlaybackCommitted: ((SongItem, PlaybackResource) -> Unit)? = null
     override var consumePreloadedNext: (() -> Boolean)? = null
     override var startPreloadedNextAtEof: ((Long) -> Unit)? = null
 
@@ -2001,6 +2002,7 @@ class ExoPlaybackPlayer(
         queue.next()
         if (effectiveSong.id != queueSong.id || (effectiveSong.isLive && !queueSong.isLive)) queue.replaceCurrent(effectiveSong)
         sabrPlaybackCache.start(effectiveSong.id, resource, activeAudioSource, candidate.isPlaying, newPlayback = true)
+        onPreloadedPlaybackCommitted?.invoke(effectiveSong, resource)
         currentSongValue = effectiveSong
         _currentSong.value = effectiveSong
         _loadError.value = null

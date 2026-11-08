@@ -175,6 +175,7 @@ interface AndroidPlaybackPlayer {
 
     fun replaceUpcomingQueue(songs: List<SongItem>)
 
+    var onPreloadedPlaybackCommitted: ((SongItem, PlaybackResource) -> Unit)?
     var consumePreloadedNext: (() -> Boolean)?
     var startPreloadedNextAtEof: ((Long) -> Unit)?
 

@@ -16,7 +16,9 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
+import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.playbackCrossfadeGains
 import com.metrolist.shared.settings.Settings
@@ -26,6 +28,7 @@ import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -186,6 +189,91 @@ class ExoPlaybackPlayerTest {
                 AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED,
                 current.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
             )
+        }
+    }
+
+    @Test
+    fun committedPreloadUpdatesVideoModeBeforeSongCollectorsForNextEofAndCrossfade() {
+        player.release()
+        Dispatchers.resetMain()
+        val audio = downloadedResource()
+        for (advance in listOf("next", "eof", "crossfade", "hidden-video")) {
+            player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
+            Settings.shared.videoViewerVisible = advance != "hidden-video"
+            val collectorScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+            try {
+                runBlocking {
+                    val first = song().copy(musicVideoType = "MUSIC_VIDEO_TYPE_OMV")
+                    val second = first.copy(id = "second")
+                    player.setQueue(listOf(first, second), preparePlayback = false)
+                    val resource = audio.copy(videoUrl = audio.url)
+                    val nextResource = resource.copy(videoId = second.id)
+                    assertTrue(player.prepareAndPlay(first, resource, resumePlayback = false))
+                    val controller =
+                        AndroidVideoModeController(
+                            RuntimeEnvironment.getApplication(),
+                            player,
+                            collectorScope,
+                            MusicVideoResolver(counterpartLookup = { null }, search = { _, _ -> SearchResultPage(emptyList()) }),
+                            { it() },
+                            { _, _ -> null },
+                            { error(it) },
+                        )
+                    controller.onQueuePlaybackStarted(first, Settings.shared.videoViewerVisible, resource)
+                    val collector = collectorScope.launch { player.currentSong.collect(controller::onSongChanged) }
+                    var commits = 0
+                    player.onPreloadedPlaybackCommitted = { song, committedResource ->
+                        assertEquals(first.id, player.currentSong.value?.id)
+                        assertSame(nextResource, committedResource)
+                        controller.onPreloadedPlaybackCommitted(song, committedResource)
+                        commits++
+                    }
+                    val preparation =
+                        async(Dispatchers.Main.immediate) {
+                            player.prepareNextTrack(nextResource, startPaused = true, queueSongId = second.id)
+                        }
+                    for (attempt in 0 until 500) {
+                        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+                        if (preparation.isCompleted) break
+                        Thread.sleep(1)
+                    }
+                    assertTrue(preparation.isCompleted)
+                    val token = checkNotNull(preparation.await())
+                    assertFalse(player.swapToPreloadedQueueNext(token.copy(generation = token.generation + 1), nextResource, second))
+                    assertEquals(0, commits)
+                    player.resume()
+                    when (advance) {
+                        "next", "hidden-video" -> {
+                            player.consumePreloadedNext = { player.swapToPreloadedQueueNext(token, nextResource, second) }
+                            player.skipToNext()
+                        }
+
+                        "eof" -> {
+                            player.startPreloadedNextAtEof = { player.swapToPreloadedQueueNext(token, nextResource, second) }
+                            ExoPlaybackPlayer::class.java
+                                .getDeclaredMethod(
+                                    "completePlaybackAtEof",
+                                ).apply { isAccessible = true }
+                                .invoke(player)
+                        }
+
+                        else -> {
+                            assertTrue(player.startNextPlayback())
+                            player.setCrossfadeVolumes(50f, 50f)
+                            assertTrue(player.swapToPreloadedQueueNext(token, nextResource, second))
+                        }
+                    }
+                    shadowOf(Looper.getMainLooper()).idle()
+                    assertEquals(1, commits)
+                    assertEquals(second.id, player.currentSong.value?.id)
+                    assertEquals(advance != "hidden-video", controller.isVideoModeActive.value)
+                    assertEquals(advance != "hidden-video", controller.isVideoViewerVisible.value)
+                    collector.cancel()
+                }
+            } finally {
+                collectorScope.cancel()
+                player.release()
+            }
         }
     }
 

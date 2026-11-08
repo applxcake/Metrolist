@@ -13,7 +13,9 @@ import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.extraction.strategy.ClientFailureKind
 import com.metrolist.innertubex.extraction.strategy.ClientHealthScope
+import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.CounterpartResolutionSource
+import com.metrolist.shared.api.musicvideo.CounterpartSegment
 import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
@@ -1014,7 +1016,7 @@ class DefaultStreamResolverTest {
                                     sourceVideoId = it.id,
                                     targetVideoId = "official-video",
                                     targetMusicVideoType = "MUSIC_VIDEO_TYPE_OMV",
-                                    positionMap = null,
+                                    positionMap = CounterpartPositionMap(listOf(CounterpartSegment(0, 4_492, 131_989))),
                                 )
                             },
                         ),
@@ -1040,6 +1042,7 @@ class DefaultStreamResolverTest {
             assertEquals("official-video", extractor.lastVideoId)
             assertEquals(song.id, resource.videoId)
             assertEquals("official-video", resource.musicVideoId)
+            assertEquals(25_508L, resource.musicVideoPositionMap?.reversed()?.mapPosition(30_000L))
             resolver.close()
         }
 

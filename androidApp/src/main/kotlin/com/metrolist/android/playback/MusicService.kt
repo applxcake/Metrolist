@@ -457,6 +457,7 @@ class MusicService :
                 fetchPlaybackResource = { song, wantVideo -> fetchPlaybackResource(song, wantVideo).resource },
                 onError = ::showPlaybackErrorToast,
             )
+        player.onPreloadedPlaybackCommitted = videoMode::onPreloadedPlaybackCommitted
         automotiveLibrary = AutomotiveMediaLibrary(this, database)
         media3Player =
             MediaSessionPlayer(
@@ -1296,7 +1297,7 @@ class MusicService :
                     recoveryPlaybackInstanceId = failedPlaybackInstanceId,
                 )
             if (recovered) {
-                videoMode.onQueuePlaybackStarted(song, freshResource.hasVideo)
+                videoMode.onQueuePlaybackStarted(song, freshResource.hasVideo, freshResource)
                 PlaybackEventLog.info(
                     kind = PlaybackEventKind.RECOVERY,
                     message = "Android playback recovered.",
@@ -1864,7 +1865,7 @@ class MusicService :
                 videoRequested = wantVideo,
                 resolvedResourceHasVideo = player.currentPlaybackResource.value?.hasVideo == true,
             )
-        videoMode.onQueuePlaybackStarted(playbackSong, hasVideo)
+        videoMode.onQueuePlaybackStarted(playbackSong, hasVideo, player.currentPlaybackResource.value)
         if (stagedShouldCommit != null) return true
         syncPlayback.onLocalTrackLoaded()
         AndroidDeviceConnect.manager.remote.localStateChanged(trackChanged = true)
