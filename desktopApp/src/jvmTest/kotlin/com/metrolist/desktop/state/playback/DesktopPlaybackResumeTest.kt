@@ -7,6 +7,26 @@ import kotlin.test.assertTrue
 
 class DesktopPlaybackResumeTest {
     @Test
+    fun resumeUsesTheLatestIntentAfterSubmittingTheSeek() {
+        var desiredPlaying = true
+        var playing = true
+        assertTrue(
+            completeDesktopPlaybackResume(
+                positionMs = 60_000L,
+                prepared = true,
+                currentTransition = true,
+                desiredPlaying = { desiredPlaying },
+                seek = { desiredPlaying = false },
+                setPlaying = { playing = it },
+            ),
+        )
+        assertFalse(playing)
+        desiredPlaying = false
+        completeDesktopPlaybackResume(0L, true, true, { desiredPlaying }, { desiredPlaying = true }, { playing = it })
+        assertTrue(playing)
+    }
+
+    @Test
     fun resumeWaitsForPreparationAndNeverSeeksASupersedingTransition() {
         val calls = mutableListOf<String>()
 
@@ -18,7 +38,7 @@ class DesktopPlaybackResumeTest {
             120_000L,
             ready,
             current,
-            paused,
+            { !paused },
             { calls += "seek:$it" },
             { calls += "playing:$it" },
         )

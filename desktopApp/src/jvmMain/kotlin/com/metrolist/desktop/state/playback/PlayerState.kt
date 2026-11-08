@@ -2827,7 +2827,7 @@ object PlayerState {
                         positionMs = pendingResumePosition?.second ?: resumePosition,
                         prepared = player.playbackReady,
                         currentTransition = isCurrentPlaybackTransition(generation),
-                        startPaused = startPaused,
+                        desiredPlaying = { desiredPlayback.value },
                         seek = player::seekTo,
                         setPlaying = player::setPlaying,
                     )
@@ -3010,7 +3010,7 @@ object PlayerState {
                 positionMs = pendingResumePosition?.second,
                 prepared = player.playbackReady,
                 currentTransition = true,
-                startPaused = !startPlaying,
+                desiredPlaying = { desiredPlayback.value },
                 seek = player::seekTo,
                 setPlaying = player::setPlaying,
             )

@@ -4,12 +4,12 @@ internal fun completeDesktopPlaybackResume(
     positionMs: Long?,
     prepared: Boolean,
     currentTransition: Boolean,
-    startPaused: Boolean,
+    desiredPlaying: () -> Boolean,
     seek: (Long) -> Unit,
     setPlaying: (Boolean) -> Unit,
 ): Boolean {
     if (positionMs == null || !prepared || !currentTransition) return false
     seek(positionMs)
-    setPlaying(!startPaused)
+    setPlaying(desiredPlaying())
     return true
 }
