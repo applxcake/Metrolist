@@ -74,6 +74,7 @@ fun SearchResultsList(
             text = searchScreenText(),
             onQueryChange = { SearchState.onQueryChange(it) },
             onSearch = { SearchState.search(it) },
+            onRemoveHistoryItem = SearchState::removeSearchQuery,
             onBack = onBack,
             onItemClick = { item ->
                 openSearchItem(item, emptyList())
