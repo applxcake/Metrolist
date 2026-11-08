@@ -120,7 +120,7 @@ object DownloadedPlaylists {
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun membership(
+    internal fun membership(
         database: MusicDatabase,
         id: String,
     ): Flow<List<SongItem>> {
@@ -129,7 +129,18 @@ object DownloadedPlaylists {
         return combine(dao.playlist(id), dao.playlistByBrowseId(id)) { local, remote -> (local ?: remote)?.id }
             .distinctUntilChanged()
             .flatMapLatest { storedId ->
-                if (storedId == null) flowOf(emptyList()) else dao.playlistSongs(storedId).map { rows -> rows.map { it.toSongItem() } }
+                if (storedId == null) {
+                    flowOf(emptyList())
+                } else {
+                    dao
+                        .playlistDownloadMembers(storedId)
+                        .map { rows -> rows.filterNot { it.isLocal }.map { it.songId }.distinct() }
+                        .distinctUntilChanged()
+                        .map { ids ->
+                            val songs = dao.getSongsByIds(ids).associateBy { it.id }
+                            ids.mapNotNull { songs[it]?.toSongItem() }
+                        }
+                }
             }
     }
 }

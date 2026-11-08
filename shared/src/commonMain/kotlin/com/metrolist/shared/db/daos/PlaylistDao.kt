@@ -28,6 +28,11 @@ data class PlaylistPreviewThumbnail(
     val thumbnailUrl: String,
 )
 
+data class PlaylistDownloadMember(
+    val songId: String,
+    val isLocal: Boolean,
+)
+
 data class PlaylistLibraryStats(
     val playlistId: String,
     val songCount: Int,
@@ -65,6 +70,12 @@ interface PlaylistDao {
     @Transaction
     @Query("SELECT * FROM playlist_song_map WHERE playlistId = :playlistId ORDER BY position")
     fun playlistSongs(playlistId: String): Flow<List<PlaylistSong>>
+
+    @Query(
+        "SELECT playlist_song_map.songId, song.isLocal FROM playlist_song_map " +
+            "JOIN song ON song.id = playlist_song_map.songId WHERE playlistId = :playlistId ORDER BY position",
+    )
+    fun playlistDownloadMembers(playlistId: String): Flow<List<PlaylistDownloadMember>>
 
     @Transaction
     @Query(
