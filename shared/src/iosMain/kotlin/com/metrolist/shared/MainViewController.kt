@@ -61,6 +61,8 @@ import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.playback.IosPlaybackController
 import com.metrolist.shared.playback.IosPlayerPlatformServices
 import com.metrolist.shared.playback.MusicPlayer
+import com.metrolist.shared.playlist.IosPlaylistCoverMapper
+import com.metrolist.shared.playlist.migrateIosPlaylistCovers
 import com.metrolist.shared.playlist.removeStoredPlaylistCover
 import com.metrolist.shared.playlist.setStoredPlaylistCover
 import com.metrolist.shared.playlist.storeIosPlaylistCover
@@ -170,6 +172,15 @@ fun MetrolistIOSApp() {
     var sessionClosed by remember { mutableStateOf(false) }
     val latestPendingDispose by rememberUpdatedState(pendingMobileDispose)
     val database = remember(koin, databaseGeneration) { koin.get<MusicDatabase>() }
+    LaunchedEffect(database) {
+        try {
+            migrateIosPlaylistCovers(database)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Logger.w("PlaylistCover", "Managed cover migration failed: ${error::class.simpleName}")
+        }
+    }
     val player = remember(koin, databaseGeneration) { koin.get<MusicPlayer>() }
     val appJob = remember(databaseGeneration) { SupervisorJob(scope.coroutineContext[Job]) }
     val appScope = remember(appJob) { CoroutineScope(scope.coroutineContext + appJob) }
@@ -572,6 +583,7 @@ internal fun configureIosImageLoader() {
             ImageLoader
                 .Builder(context)
                 .components {
+                    add(IosPlaylistCoverMapper())
                     add(ArtworkSizingInterceptor { imageLoader })
                     add(KtorNetworkFetcherFactory(concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() }))
                 }.diskCache {
