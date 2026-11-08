@@ -18,6 +18,7 @@ import coil3.request.SuccessResult
 import coil3.size.Scale
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.ui.components.PrefetchPlayerArtwork
+import com.metrolist.shared.ui.utils.configurePreparedArtwork
 import com.metrolist.shared.ui.utils.toImageBitmap
 import com.metrolist.shared.viewmodels.PlayerViewModel.SongUiModel
 import kotlinx.coroutines.CancellationException
@@ -106,6 +107,7 @@ internal fun rememberPlayerTrackPresentation(
                                 .data(url)
                                 .size(size.width.coerceAtLeast(1), size.height.coerceAtLeast(1))
                                 .scale(Scale.FILL)
+                                .configurePreparedArtwork()
                                 .build()
                         val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image
                         PlayerTrackArtwork(url, image, image?.toImageBitmap())
@@ -120,6 +122,7 @@ internal fun rememberPlayerTrackPresentation(
                 .data(presentation.artwork.url)
                 .size(size.width.coerceAtLeast(1), size.height.coerceAtLeast(1))
                 .scale(Scale.FILL)
+                .configurePreparedArtwork()
                 .build()
         }
     PrefetchPlayerArtwork(request, size, adjacentArtworkUrls.takeIf { active }.orEmpty())

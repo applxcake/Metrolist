@@ -2,6 +2,9 @@ package com.metrolist.shared.ui.utils
 
 import androidx.compose.ui.graphics.ImageBitmap
 import coil3.Image
+import coil3.request.ImageRequest
+
+internal expect fun ImageRequest.Builder.configurePreparedArtwork(): ImageRequest.Builder
 
 expect fun Image.toImageBitmap(): ImageBitmap
 
