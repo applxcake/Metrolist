@@ -6,6 +6,7 @@ import androidx.sqlite.SQLiteStatement
 import java.util.Collections
 
 internal class QueryRecordingDriver : SQLiteDriver {
+    var onQuery: (String) -> Unit = {}
     private val delegate = JdbcSQLiteDriver()
     private val queries = Collections.synchronizedList(mutableListOf<String>())
 
@@ -23,6 +24,7 @@ internal class QueryRecordingDriver : SQLiteDriver {
                         if (!started) {
                             started = true
                             queries.add(sql)
+                            onQuery(sql)
                         }
                         return statement.step()
                     }

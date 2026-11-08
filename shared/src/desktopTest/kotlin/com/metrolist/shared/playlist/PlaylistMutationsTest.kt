@@ -1,5 +1,6 @@
 package com.metrolist.shared.playlist
 
+import androidx.room3.useWriterConnection
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.PlaylistRemovalFailedException
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
@@ -434,6 +435,94 @@ class PlaylistMutationsTest {
             assertEquals(rows.drop(2).map { it.map.id }, remaining.map { it.id })
             assertEquals(listOf(0, 0, 1, 3), remaining.map { it.position })
         }
+
+    @Test
+    fun localBatchBoundsTransactionsAndReportsTheCommittedDuplicatePrefix() {
+        val driver = QueryRecordingDriver()
+        withDatabase(driver) { database ->
+            val playlist = createStoredLocalPlaylist(database, "Batch").getOrThrow()
+            val songs = List(205) { createSongItem("song-$it", "Song $it", null) }
+            database.dao().insert(SongEntity("tail", "Tail"))
+            database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "tail", position = 4))
+            val before = driver.queries().size
+            val counts = mutableListOf<Int>()
+            var completed = 0
+            while (completed < songs.size) {
+                val result = addSongsToLocalPlaylist(database, playlist.id, songs.subList(completed, songs.size))
+                assertNull(result.failure)
+                completed += result.addedCount
+                counts += result.addedCount
+            }
+            assertEquals(listOf(100, 100, 5), counts)
+            val queries = driver.queries().drop(before)
+            assertEquals(3, queries.count { it.contains("MAX(position)") })
+            var transaction = 0
+            val membershipTransactions = mutableSetOf<Int>()
+            queries.forEach { sql ->
+                if (sql.startsWith("BEGIN IMMEDIATE")) transaction++
+                if (sql.startsWith("INSERT OR IGNORE INTO `playlist_song_map`")) membershipTransactions += transaction
+            }
+            assertEquals(3, membershipTransactions.size)
+            assertEquals(3, queries.count { it.startsWith("UPDATE") && it.contains("`playlist` SET") })
+            assertEquals(listOf(4) + (5..209), database.dao().playlistSongMaps(playlist.id, 0).map { it.position })
+            val fresh = createSongItem("fresh", "Fresh", null)
+            val duplicate = addSongsToLocalPlaylist(database, playlist.id, listOf(fresh, songs[0], songs[1]))
+            assertEquals(1, duplicate.addedCount)
+            assertTrue(duplicate.failure is PlaylistSongAlreadyPresentException)
+            val approved = addSongsToLocalPlaylist(database, playlist.id, listOf(songs[0], songs[1]), allowFirstDuplicate = true)
+            assertEquals(1, approved.addedCount)
+            assertTrue(approved.failure is PlaylistSongAlreadyPresentException)
+            assertEquals(2, database.dao().checkInPlaylist(playlist.id, songs[0].id))
+        }
+    }
+
+    @Test
+    fun failedLocalChunkRollsBackItsSongsAndMetadata() =
+        withDatabase { database ->
+            val playlist = createStoredLocalPlaylist(database, "Batch").getOrThrow()
+            val original = database.dao().findPlaylistEntity(playlist.id)
+            database.useWriterConnection { connection ->
+                connection.usePrepared(
+                    "CREATE TRIGGER fail_batch BEFORE INSERT ON song WHEN NEW.id = 'bad' BEGIN SELECT RAISE(ABORT, 'write failed'); END",
+                ) { it.step() }
+            }
+            val result =
+                addSongsToLocalPlaylist(
+                    database,
+                    playlist.id,
+                    listOf(createSongItem("good", "Good", null), createSongItem("bad", "Bad", null)),
+                )
+            assertEquals(0, result.addedCount)
+            assertTrue(result.failure != null)
+            assertTrue(database.dao().playlistSongMaps(playlist.id, 0).isEmpty())
+            assertNull(database.dao().getSongById("good"))
+            assertEquals(original, database.dao().findPlaylistEntity(playlist.id))
+        }
+
+    @Test
+    fun cancellationDuringALocalChunkStillReportsItsCommittedPrefix() {
+        val driver = QueryRecordingDriver()
+        withDatabase(driver) { database ->
+            coroutineScope {
+                val playlist = createStoredLocalPlaylist(database, "Batch").getOrThrow()
+                var committed = 0
+                val caller =
+                    async(start = CoroutineStart.LAZY) {
+                        committed =
+                            addSongsToLocalPlaylist(
+                                database,
+                                playlist.id,
+                                List(200) { createSongItem("song-$it", "Song", null) },
+                            ).addedCount
+                    }
+                driver.onQuery = { sql -> if (sql.contains("INTO `song`")) caller.cancel() }
+                caller.start()
+                assertFailsWith<CancellationException> { caller.await() }
+                assertEquals(100, committed)
+                assertEquals(100, database.dao().playlistSongMaps(playlist.id, 0).size)
+            }
+        }
+    }
 
     @Test
     fun signedOutRemoteRemovalPreservesCachedMembership() =

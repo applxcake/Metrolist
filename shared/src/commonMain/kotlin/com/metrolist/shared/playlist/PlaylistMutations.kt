@@ -12,9 +12,13 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.canEdit
 import com.metrolist.shared.playlist.LibraryDeletionTracker
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -485,6 +489,62 @@ private suspend fun updateLocalPlaylist(
 
 // ponytail: serialize membership checks and additions; use per-playlist locks if parallel imports need this path.
 private val playlistAddMutex = Mutex()
+
+data class PlaylistAddBatchResult(
+    val addedCount: Int,
+    val failure: Throwable? = null,
+)
+
+suspend fun addSongsToLocalPlaylist(
+    database: MusicDatabase,
+    playlistId: String,
+    songs: List<SongItem>,
+    allowFirstDuplicate: Boolean = false,
+): PlaylistAddBatchResult {
+    currentCoroutineContext().ensureActive()
+    return playlistAddMutex.withLock {
+        currentCoroutineContext().ensureActive()
+        // Finish one bounded chunk so cancellation cannot hide a committed prefix from the caller.
+        withContext(NonCancellable) {
+            val result =
+                try {
+                    database.withDatabaseTransaction {
+                        val dao = database.dao()
+                        val entity = checkNotNull(dao.findPlaylistEntity(playlistId))
+                        check(entity.isEditable && remotePlaylistId(entity, playlistId) == null)
+                        var position = dao.nextPlaylistPosition(entity.id)
+                        val count = entity.remoteSongCount ?: dao.localPlaylistSongCount(entity.id)
+                        var added = 0
+                        var failure: Exception? = null
+                        for (song in songs.take(100)) {
+                            if (!(added == 0 && allowFirstDuplicate) && dao.checkInPlaylist(entity.id, song.id) > 0) {
+                                failure = PlaylistSongAlreadyPresentException()
+                                break
+                            }
+                            dao.upsertHistorySong(song)
+                            dao.insert(PlaylistSongMap(playlistId = entity.id, songId = song.id, position = position++))
+                            added++
+                        }
+                        if (added > 0) {
+                            dao.update(
+                                entity.copy(
+                                    remoteSongCount = count + added,
+                                    lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                                ),
+                            )
+                        }
+                        PlaylistAddBatchResult(added, failure)
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    PlaylistAddBatchResult(0, error)
+                }
+            if (result.addedCount > 0) PlaylistChanges.notifyChanged(playlistId)
+            result
+        }
+    }
+}
 
 suspend fun addSongToStoredPlaylist(
     database: MusicDatabase,

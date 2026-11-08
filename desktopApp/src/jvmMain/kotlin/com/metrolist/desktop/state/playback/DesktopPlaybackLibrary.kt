@@ -15,7 +15,9 @@ import com.metrolist.shared.db.selectablePlaylistItems
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playlist.LibraryDeletionTracker
+import com.metrolist.shared.playlist.PlaylistAddBatchResult
 import com.metrolist.shared.playlist.addSongToStoredPlaylist
+import com.metrolist.shared.playlist.addSongsToLocalPlaylist
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +26,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -72,6 +75,9 @@ internal class DesktopPlaybackLibrary(
         } else {
             GlobalYouTubeRepository.instance.playlistSongIds(playlistId)
         }
+    },
+    private val addLocalBatch: (suspend (String, List<SongItem>) -> PlaylistAddBatchResult)? = { playlistId, songs ->
+        addSongsToLocalPlaylist(database(), playlistId, songs)
     },
     private val addSong: suspend (String, SongItem, Boolean) -> Result<Unit> = { playlistId, song, local ->
         if (local) {
@@ -226,8 +232,26 @@ internal class DesktopPlaybackLibrary(
                             withTimeoutOrNull(PLAYLIST_ADD_TIMEOUT) { playlistSongIds(playlistId).toMutableSet() }
                                 ?: throw PlaylistAdditionStopped(0, songs.size, false)
                         }
-                    for (song in songs) {
+                    while (playlistAddCompleted < songs.size) {
+                        currentCoroutineContext().ensureActive()
                         if (cancelAddition) throw PlaylistAdditionStopped(playlistAddCompleted, songs.size, false)
+                        if (local && addLocalBatch != null) {
+                            val addition = addLocalBatch(playlistId, songs.subList(playlistAddCompleted, songs.size))
+                            playlistAddCompleted += addition.addedCount
+                            when (val failure = addition.failure) {
+                                null -> {}
+
+                                is PlaylistSongAlreadyPresentException -> {
+                                    playlistAddCompleted++
+                                }
+
+                                else -> {
+                                    throw failure
+                                }
+                            }
+                            continue
+                        }
+                        val song = songs[playlistAddCompleted]
                         if (existingIds?.contains(song.id) == true) {
                             playlistAddCompleted++
                             continue
