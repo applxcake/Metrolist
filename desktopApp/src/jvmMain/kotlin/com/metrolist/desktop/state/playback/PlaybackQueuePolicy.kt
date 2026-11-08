@@ -54,7 +54,7 @@ internal suspend fun <T : Any> resolveNextQueueOccurrence(
     queue: MusicQueue,
     isCurrent: () -> Boolean,
     resolve: suspend (SongItem) -> T?,
-): Pair<SongItem, T>? {
+): Pair<SongItem, T?>? {
     while (isCurrent()) {
         val state = queue.state.value
         val target = state.entries.getOrNull(state.currentIndex + 1) ?: return null
@@ -62,7 +62,6 @@ internal suspend fun <T : Any> resolveNextQueueOccurrence(
         if (!isCurrent()) return null
         val latest = queue.state.value
         if (latest.entries.getOrNull(latest.currentIndex + 1)?.key != target.key) continue
-        if (resource == null) return null
         val selected = queue.getNext() ?: return null
         return selected to resource
     }

@@ -3,6 +3,8 @@ package com.metrolist.desktop.state.playback
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.PlaybackFailureCategory
+import com.metrolist.shared.playback.shouldSkipAfterPlaybackFailure
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
@@ -11,6 +13,47 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class QueueOccurrenceResolutionTest {
+    @Test
+    fun failedNextOccurrenceStaysSelectedUnlessAutoSkipIsEnabled() =
+        runTest {
+            for (autoSkip in listOf(false, true)) {
+                val queue = MusicQueue()
+                val songs = listOf("current", "failed", "next").map { SongItem(it, it, null, emptyList(), null) }
+                queue.setQueue(songs)
+                var errorReported = false
+                val failed =
+                    resolveNextQueueOccurrence<String>(queue, { true }) {
+                        errorReported = true
+                        null
+                    }
+                assertEquals(songs[1], failed?.first)
+                assertNull(failed?.second)
+                assertEquals(true, errorReported)
+                assertEquals(1, queue.currentIndex.value)
+                if (shouldSkipAfterPlaybackFailure(autoSkip, true, true, false, PlaybackFailureCategory.UNAVAILABLE)) {
+                    resolveNextQueueOccurrence(queue, { true }) { it.id }
+                }
+                assertEquals(if (autoSkip) 2 else 1, queue.currentIndex.value)
+            }
+        }
+
+    @Test
+    fun failedResolutionCannotSelectARemovedOccurrenceOrASupersededRequest() =
+        runTest {
+            val queue = MusicQueue()
+            val songs = listOf("current", "removed", "remaining").map { SongItem(it, it, null, emptyList(), null) }
+            queue.setQueue(songs)
+            var current = true
+            val result =
+                resolveNextQueueOccurrence<String>(queue, { current }) {
+                    queue.removeAt(setOf(1))
+                    current = false
+                    null
+                }
+            assertNull(result)
+            assertEquals(0, queue.currentIndex.value)
+        }
+
     @Test
     fun removingTheOnlyNextEntryLeavesQueueEndPolicyAvailable() =
         runTest {

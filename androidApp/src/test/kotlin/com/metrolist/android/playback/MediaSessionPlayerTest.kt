@@ -348,6 +348,8 @@ class MediaSessionPlayerTest {
                 },
             )
             val error = PlaybackException("failed", null, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+            val queue = backend.player.songQueue.value
+            val index = backend.player.currentMediaItemIndex.value
             adapter.setTerminalError(error)
             assertSame(error, adapter.playerError)
             assertEquals(Player.STATE_IDLE, adapter.playbackState)
@@ -356,6 +358,8 @@ class MediaSessionPlayerTest {
             adapter.play()
             assertEquals(null, adapter.playerError)
             assertEquals(listOf(error, null), changes)
+            assertEquals(queue, backend.player.songQueue.value)
+            assertEquals(index, backend.player.currentMediaItemIndex.value)
         } finally {
             scope.cancel()
         }
