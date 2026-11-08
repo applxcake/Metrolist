@@ -101,7 +101,8 @@ class DesktopManualNextTest {
                     }
                 }
             } finally {
-                Files.deleteIfExists(file)
+                // release() closes the decoder asynchronously; Windows refuses to delete a file it still has open.
+                runCatching { Files.deleteIfExists(file) }.onFailure { file.toFile().deleteOnExit() }
                 Settings.replaceSharedForTest(null)
             }
         }
