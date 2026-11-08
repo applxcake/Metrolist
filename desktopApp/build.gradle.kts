@@ -134,7 +134,7 @@ val platformSqliteJdbc =
         }
     }
 
-// JNA and WRY bundle natives for every OS. Release jars keep only the target platform's, whatever
+// Native dependencies bundle libraries for every OS. Release jars keep only the target platform's, whatever
 // library versions resolved; ProGuard output feeds every release package.
 val jnaPlatform =
     when (platform) {
@@ -149,6 +149,9 @@ tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
         mapOf(
             "jna-5" to "com/sun/jna/$jnaPlatform/",
             "wrywebview-" to "$jnaPlatform/",
+            "nucleus." to "nucleus/native/${jnaPlatform.replace("x86-64", "x64")}/",
+            "share-jvm" to "nucleus/native/${jnaPlatform.replace("x86-64", "x64")}/",
+            "ComposeNativeTray-jvm" to "composetray/native/${jnaPlatform.replace("x86-64", "x64")}/",
         )
     val outputFiles = outputs.files
     // doLast must not read script-level values; the configuration cache cannot store the script object.

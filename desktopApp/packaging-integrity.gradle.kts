@@ -327,11 +327,37 @@ private class VerifyReleaseDistributableAction(
         val foreignNatives =
             packagedEntries.filter { entry ->
                 entry.matches(Regex(".*\\.(so|dll|dylib|jnilib)$")) &&
-                    (entry.startsWith("com/sun/jna/") || entry.startsWith("jni/") || entry.contains("composewebview_wry")) &&
+                    (
+                        entry.startsWith("com/sun/jna/") || entry.startsWith("jni/") || entry.contains("composewebview_wry") ||
+                            entry.startsWith("nucleus/native/") || entry.startsWith("composetray/native/")
+                    ) &&
                     keptNativePrefixes.none(entry::startsWith)
             }
         check(foreignNatives.isEmpty()) {
             "Release distributable must not contain other platforms' natives: ${foreignNatives.take(5)}"
+        }
+        val nucleusPlatform = keptNativePrefixes.single { it.startsWith("nucleus/native/") }
+        val trayPlatform = keptNativePrefixes.single { it.startsWith("composetray/native/") }
+        val requiredNatives =
+            when (platform) {
+                "win" -> listOf("nucleus_windows_theme.dll", "nucleus_share.dll", "nucleus_media_control_windows.dll")
+                "mac" -> listOf("libnucleus_darkmode.dylib", "libnucleus_share.dylib", "libnucleus_media_control_macos.dylib")
+                else -> listOf("libnucleus_linux_theme.so", "libnucleus_share.so", "libnucleus_media_control_linux.so")
+            }
+        requiredNatives.forEach { native ->
+            check("$nucleusPlatform$native" in packagedEntries) { "Release distributable is missing $nucleusPlatform$native" }
+        }
+        val trayNative =
+            when (platform) {
+                "win" -> "WinTray.dll"
+                "mac" -> "libMacTray.dylib"
+                else -> "libLinuxTray.so"
+            }
+        check("$trayPlatform$trayNative" in packagedEntries) { "Release distributable is missing $trayPlatform$trayNative" }
+        if (platform == "win") {
+            check("${nucleusPlatform}nucleus_launcher_windows.dll" in packagedEntries) {
+                "Release distributable is missing the Windows taskbar native library"
+            }
         }
         check(listOf("ffmpeg", "ffprobe", "ffmpeg.exe", "ffprobe.exe").none { "$expectedFfmpegPrefix$it" in packagedEntries }) {
             "Release distributable must not contain unused FFmpeg command-line tools"
@@ -366,7 +392,9 @@ val verifyReleaseDistributableJars =
         inputs.dir(sharedClasses)
 
         val expectedSqlitePrefix = "org/sqlite/native/$sqliteNativePath/"
-        val keptNativePrefixes = listOf("com/sun/jna/$jnaPlatform/", "$jnaPlatform/")
+        val nucleusPlatform = jnaPlatform.replace("x86-64", "x64")
+        val keptNativePrefixes =
+            listOf("com/sun/jna/$jnaPlatform/", "$jnaPlatform/", "nucleus/native/$nucleusPlatform/", "composetray/native/$nucleusPlatform/")
         val ffmpegPlatform =
             when (platform) {
                 "win" -> "windows-x86_64"

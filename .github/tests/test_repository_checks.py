@@ -9,6 +9,35 @@ WORKFLOW = Path(__file__).resolve().parents[1] / 'workflows/verify-repository-ch
 
 
 class RepositoryChecksTest(unittest.TestCase):
+    def test_arch_cache_belongs_to_builder_and_only_main_saves(self):
+        workflow = (WORKFLOW.parent / 'verify-aur-package.yml').read_text()
+        self.assertIn('GRADLE_USER_HOME: /home/builder/.gradle', workflow)
+        self.assertIn('GRADLE_USER_HOME="$GRADLE_USER_HOME"', workflow)
+        restore = workflow.split('- name: Restore builder Gradle cache', 1)[1].split('- name:', 1)[0]
+        save = workflow.split('- name: Save builder Gradle cache', 1)[1]
+        self.assertIn('uses: actions/cache/restore@', restore)
+        self.assertIn('uses: actions/cache/save@', save)
+        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", save)
+        for cache in (restore, save):
+            self.assertIn('/home/builder/.gradle/caches', cache)
+            self.assertIn('/home/builder/.gradle/wrapper', cache)
+            self.assertNotIn('configuration-cache', cache)
+        self.assertIn('runner.os', restore)
+        self.assertIn('runner.arch', restore)
+        self.assertIn("'gradle/libs.versions.toml'", restore)
+        self.assertLess(workflow.index('Give builder ownership'), workflow.index('Build local Arch package'))
+
+    def test_flatpak_gating_fails_open_and_keeps_translation_checks(self):
+        workflow = WORKFLOW.read_text()
+        checks, flatpak = workflow.split('\n  flatpak:', 1)
+        self.assertIn('fetch-depth: 0', checks)
+        self.assertIn('run: node .github/scripts/flatpak-paths.cjs', checks)
+        self.assertIn('python3 scripts/check_translation_mechanics.py', checks)
+        self.assertIn('needs: checks', flatpak)
+        self.assertIn("if: always() && needs.checks.outputs.flatpak != 'false'", flatpak)
+        self.assertIn('flatpak-builder --show-manifest', flatpak)
+        self.assertIn('make --dry-run flatpak-deps flatpak-build flatpak-install flatpak-bundle', flatpak)
+
     def test_android_generator_changes_trigger_its_check(self):
         workflow = (WORKFLOW.parent / 'build-android.yml').read_text()
         for event in ('push', 'pull_request'):

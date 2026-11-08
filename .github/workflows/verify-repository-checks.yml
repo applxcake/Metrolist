@@ -72,11 +72,20 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+    outputs:
+      flatpak: ${{ steps.changed-paths.outputs.flatpak }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Detect Flatpak input changes
+        id: changed-paths
+        env:
+          DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          DIFF_HEAD: ${{ github.sha }}
+        run: node .github/scripts/flatpak-paths.cjs
       - name: Check scripts and hooks
         run: |
           node --test .github/scripts/*.test.cjs
@@ -99,6 +108,8 @@ jobs:
 
   flatpak:
     name: Validate Flatpak manifest
+    needs: checks
+    if: always() && needs.checks.outputs.flatpak != 'false'
     runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 5
     permissions:

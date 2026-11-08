@@ -143,7 +143,7 @@ tasks.register<PatchDmgAppearanceTask>("patch{index}") {{
         self.assertNotEqual(0, self.result.returncode)
 
 
-class MacosTargetNativesTest(unittest.TestCase):
+class TargetNativesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         temporary = tempfile.TemporaryDirectory()
@@ -161,12 +161,12 @@ import java.nio.file.StandardCopyOption
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
-class TestOperatingSystem {
-    val isMacOsX = true
-    val isWindows = false
-    val isLinux = false
+class TestOperatingSystem(val name: String) {
+    val isMacOsX = name == "mac"
+    val isWindows = name == "win"
+    val isLinux = name == "linux"
 }
-val currentOperatingSystem = TestOperatingSystem()
+val currentOperatingSystem = TestOperatingSystem(providers.gradleProperty("test.os").get())
 """
         setup = """
 tasks.register("proguardReleaseJars") {
@@ -174,7 +174,12 @@ tasks.register("proguardReleaseJars") {
 }
 """
         cls.results = {}
-        for name, arguments in (('native', []), ('cross', ['-Pmetrolist.desktop.arch=x86_64'])):
+        for name, os_name, arch in (
+            ('native', 'mac', 'aarch64'), ('cross', 'mac', 'x86_64'),
+            ('linux-x64', 'linux', 'x86_64'), ('linux-arm64', 'linux', 'aarch64'),
+            ('win-x64', 'win', 'x86_64'), ('win-arm64', 'win', 'aarch64'),
+        ):
+            arguments = [f'-Ptest.os={os_name}', f'-Pmetrolist.desktop.arch={arch}']
             jars = cls.root / name / 'jars'
             jars.mkdir(parents=True)
             for jar, entries in {
@@ -189,6 +194,17 @@ tasks.register("proguardReleaseJars") {
                 with zipfile.ZipFile(jars / jar, 'w') as archive:
                     for entry in entries:
                         archive.writestr(entry, entry)
+            for jar, prefix in (('nucleus.darkmode-test.jar', 'nucleus/native'),
+                                ('share-jvm-test.jar', 'nucleus/native'),
+                                ('ComposeNativeTray-jvm-test.jar', 'composetray/native')):
+                with zipfile.ZipFile(jars / jar, 'w') as archive:
+                    for entry in ('example.class', 'META-INF/LICENSE', 'META-INF/MANIFEST.MF'):
+                        archive.writestr(entry, entry)
+                    for platform in ('darwin', 'linux', 'win32'):
+                        extension = {'darwin': 'dylib', 'linux': 'so', 'win32': 'dll'}[platform]
+                        for architecture in ('x64', 'aarch64'):
+                            entry = f'{prefix}/{platform}-{architecture}/native.{extension}'
+                            archive.writestr(entry, entry)
             project = jars.parent
             (project / 'settings.gradle.kts').write_text('rootProject.name = "macos-natives-test"\n')
             (project / 'build.gradle.kts').write_text(imports + setup + production)
@@ -214,6 +230,18 @@ tasks.register("proguardReleaseJars") {
         entries = self.entries('native', 'skiko-awt-runtime-all-test.jar')
         self.assertIn('libskiko-macos-arm64.dylib', entries)
         self.assertIn('libskiko-macos-x64.dylib', entries)
+
+    def test_nucleus_and_tray_follow_every_target_and_preserve_metadata(self):
+        for mode, target in (('native', 'darwin-aarch64'), ('cross', 'darwin-x64'),
+                             ('linux-x64', 'linux-x64'), ('linux-arm64', 'linux-aarch64'),
+                             ('win-x64', 'win32-x64'), ('win-arm64', 'win32-aarch64')):
+            extension = 'dylib' if target.startswith('darwin') else 'so' if target.startswith('linux') else 'dll'
+            for jar, prefix in (('nucleus.darkmode-test.jar', 'nucleus/native'),
+                                ('share-jvm-test.jar', 'nucleus/native'),
+                                ('ComposeNativeTray-jvm-test.jar', 'composetray/native')):
+                with self.subTest(mode=mode, jar=jar):
+                    self.assertEqual({'example.class', 'META-INF/LICENSE', 'META-INF/MANIFEST.MF',
+                                      f'{prefix}/{target}/native.{extension}'}, self.entries(mode, jar))
 
     def test_jna_and_webview_follow_the_target(self):
         for mode, architecture in (('native', 'aarch64'), ('cross', 'x86-64')):
