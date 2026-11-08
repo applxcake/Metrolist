@@ -41,6 +41,8 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    env:
+      GRADLE_USER_HOME: /home/builder/.gradle
     steps:
       - name: Install Arch build tools
         run: pacman -Syu --needed --noconfirm git jdk21-openjdk
@@ -60,8 +62,22 @@ jobs:
       - name: Prepare unprivileged package builder
         run: |
           useradd --create-home --shell /bin/bash builder
-          mkdir -p "$GITHUB_WORKSPACE/build/aur-tmp"
+          mkdir -p "$GITHUB_WORKSPACE/build/aur-tmp" "$GRADLE_USER_HOME"
           chown -R builder:builder "$GITHUB_WORKSPACE"
+
+      - name: Restore builder Gradle cache
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            /home/builder/.gradle/caches
+            /home/builder/.gradle/wrapper
+          key: aur-gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle.kts', 'gradle.properties', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ github.sha }}
+          restore-keys: |
+            aur-gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle.kts', 'gradle.properties', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+
+      - name: Give builder ownership of restored cache
+        run: chown -R builder:builder "$GRADLE_USER_HOME"
 
       - name: Verify local and remote recipe sources
         shell: bash
@@ -92,6 +108,7 @@ jobs:
           # shellcheck disable=SC2016
           runuser -u builder -- env \
             HOME=/home/builder \
+            GRADLE_USER_HOME="$GRADLE_USER_HOME" \
             GITHUB_WORKSPACE="$GITHUB_WORKSPACE" \
             JAVA_HOME="$JAVA_HOME" \
             PATH="$JAVA_HOME/bin:/usr/bin" \
@@ -99,3 +116,12 @@ jobs:
             JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=$GITHUB_WORKSPACE/build/aur-tmp" \
             TMPDIR="$GITHUB_WORKSPACE/build/aur-tmp" \
             bash -c 'cd "$GITHUB_WORKSPACE/aur" && makepkg --nodeps --noconfirm --noprogress'
+
+      - name: Save builder Gradle cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            /home/builder/.gradle/caches
+            /home/builder/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}

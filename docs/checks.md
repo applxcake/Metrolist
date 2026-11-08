@@ -179,6 +179,10 @@ Preserve these rules when changing workflows:
 
 Measure cache changes on hosted runners with cold and repeated warm runs. Local timings do not establish CI speedups.
 
+Arch verification restores the unprivileged builder's Gradle caches and wrapper from a separate OS, architecture and dependency-scoped cache. Only successful pushes to main save it. It does not persist the project configuration cache.
+
+Repository checks always validate translations. Flatpak validation runs for changes to `flatpak/`, `Makefile`, workflows or its changed-path script. A failed changed-path check runs Flatpak validation too.
+
 ## Automated issue and PR triage
 
 [LLM triage](../.github/workflows/llm-triage.yml) runs when an issue or PR opens or reopens. It skips bots and PRs from owners, members and collaborators. It reads only the default branch's script and AGENTS.md, never PR code. The repository secret `OPENROUTER_API_KEY` enables the OpenRouter request; missing credentials, failed reads or requests, and invalid responses leave the item unchanged.
