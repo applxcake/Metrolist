@@ -586,8 +586,16 @@
 
         <activity
             android:name=".ui.screens.CrashActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:process=":crash" />
+
+        <activity
+            android:name=".ui.screens.CrashLogsActivity"
             android:exported="true"
             android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay"
             android:process=":crash">
             <intent-filter>
                 <action android:name="com.metrolist.music.action.CRASH_LOGS" />

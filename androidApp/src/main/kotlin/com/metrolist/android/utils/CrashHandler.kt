@@ -53,6 +53,8 @@ object CrashHandler {
         )
     }
 
+    fun logsIntent(context: Context): Intent = Intent(context, CrashActivity::class.java).setAction(ACTION_LOGS)
+
     fun install(context: Context) {
         val fallback = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler(
