@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
+import com.metrolist.desktop.window.ClearWindowContentOnDispose
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear_selection
@@ -68,6 +69,7 @@ internal fun DesktopAccountPlaylistPickerDialog(
         state = rememberDialogState(width = 760.dp, height = 720.dp),
         visible = true,
     ) {
+        ClearWindowContentOnDispose(window)
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize()) {
                 Column(

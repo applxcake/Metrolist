@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
+import com.metrolist.desktop.window.ClearWindowContentOnDispose
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_import
@@ -92,6 +93,7 @@ internal fun SpotifyPlaylistPickerDialog(
         state = rememberDialogState(width = 760.dp, height = 720.dp),
         visible = true,
     ) {
+        ClearWindowContentOnDispose(window)
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize()) {
                 Column(
@@ -245,6 +247,7 @@ internal fun SpotifyPlaylistPreviewDialog(
         state = rememberDialogState(width = 980.dp, height = 760.dp),
         visible = true,
     ) {
+        ClearWindowContentOnDispose(window)
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize()) {
                 Column(
@@ -429,6 +432,7 @@ internal fun SpotifyDestinationDialog(
         state = rememberDialogState(width = 620.dp, height = 680.dp),
         visible = true,
     ) {
+        ClearWindowContentOnDispose(window)
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize()) {
                 Column(

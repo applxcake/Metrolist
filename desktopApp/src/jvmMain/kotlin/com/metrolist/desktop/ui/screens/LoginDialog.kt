@@ -43,6 +43,7 @@ import com.metrolist.desktop.ui.components.WebViewAvailabilityLoading
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
+import com.metrolist.desktop.window.ClearWindowContentOnDispose
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AccountDiscoveryAction
 import com.metrolist.shared.auth.AuthManager
@@ -172,6 +173,7 @@ fun LoginDialog(
         state = rememberDialogState(width = 600.dp, height = 700.dp),
         visible = true,
     ) {
+        ClearWindowContentOnDispose(window)
         MaterialTheme(colorScheme = colorScheme, typography = typography, shapes = shapes) {
             Surface(Modifier.fillMaxSize()) {
                 WaylandDensityProvider {
@@ -741,6 +743,7 @@ private fun WebViewPromptWindow(
             }
         },
     ) {
+        ClearWindowContentOnDispose(window)
         MaterialTheme(colorScheme = colorScheme, typography = typography, shapes = shapes) {
             WaylandDensityProvider {
                 Surface(Modifier.fillMaxWidth()) {

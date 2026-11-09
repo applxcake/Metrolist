@@ -32,6 +32,7 @@ import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
 import com.metrolist.desktop.web.LinuxWebViewCanvas
+import com.metrolist.desktop.window.ClearWindowContentOnDispose
 import com.metrolist.shared.discord.DiscordAuthSession
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
@@ -115,6 +116,7 @@ fun DiscordLoginDialog(
         state = rememberDialogState(width = 600.dp, height = 700.dp),
         visible = true,
     ) {
+        ClearWindowContentOnDispose(window)
         if (webKitAvailable == null) {
             WebViewAvailabilityLoading()
             return@DialogWindow

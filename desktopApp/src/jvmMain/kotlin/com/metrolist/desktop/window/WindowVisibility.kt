@@ -44,6 +44,7 @@ internal fun WindowVisibility(
     window: ComposeWindow,
     content: @Composable () -> Unit,
 ) {
+    ClearWindowContentOnDispose(window)
     val visibility = remember(window) { WindowVisibilityState() }
     val updateWorkspace = remember(visibility) { visibility::updateWorkspace }
     ObserveHyprlandRenderVisibility(window, updateWorkspace)

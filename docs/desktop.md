@@ -18,6 +18,8 @@ Horizontal trackpad gestures scroll carousels on desktop. Shift plus vertical wh
 
 Main-window and mini-player render callbacks retain the previous frame time when Skiko supplies an older timestamp during resize. This prevents a negative spring-animation time from producing NaN color values. Verify artwork theme changes while resizing, maximizing, restoring and moving between monitors.
 
+Native windows and dialogs detach their Compose panel when their content leaves composition. This prevents queued Swing validation from resizing a disposed panel. Check repeated mini-player, login and playlist-import dialog opening and closing while resizing the parent window, including nested login prompts. Keyboard shortcuts, mouse side buttons and window animations must keep working.
+
 The player volume popup shows the current percentage above its vertical slider, formatted for the app locale and updated while dragging. Scrolling over the volume icon or anywhere in the popup adjusts volume by five percentage points per wheel tick. These events cannot scroll the page, even at minimum or maximum volume. Check scrolling in both directions, zero, intermediate and full volume in the player bar, expanded player and fullscreen video, including locales with different digits or percent spacing.
 
 Desktop connected player controls show Queue, Lyrics, Shuffle, Repeat and Volume in that order. Overflow retains the same order and uses the inactive button colors until its menu opens. Check the bottom bar, expanded player and fullscreen video at narrow and wide widths, including connected end shapes and Listen Together guest controls. The bottom bar places the explicit badge after the artist names in both compact and wider layouts.
