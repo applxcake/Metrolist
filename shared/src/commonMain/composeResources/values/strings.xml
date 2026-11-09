@@ -2512,8 +2512,6 @@
     <string name="start_typing_to_search_music">Start typing to search YouTube Music</string>
     <!-- Translators: Label for activity in the listening statistics. -->
     <string name="statistics_activity">Activity</string>
-    <!-- Translators: Label for detailed in the listening statistics. -->
-    <string name="statistics_detailed">Detailed</string>
     <!-- Translators: Label for duration hours minutes in the listening statistics. %1$d is the hour count; %2$d is the minute count. -->
     <string name="statistics_duration_hours_minutes">%1$dh %2$dm</string>
     <!-- Translators: Label for duration minutes in the listening statistics. %1$d is the minute count. -->
@@ -5357,4 +5355,6 @@
     <string name="mini_player_progress_overlay">Artwork progress circle</string>
     <string name="mini_player_artwork_playback">Tap artwork to play or pause</string>
     <string name="mini_player_play_pause_button">Play/pause button</string>
+    <string name="statistics_continuous_mode">Continuous</string>
+    <string name="statistics_calendar_mode">Calendar</string>
 </resources>

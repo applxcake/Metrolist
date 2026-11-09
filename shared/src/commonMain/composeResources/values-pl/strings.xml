@@ -915,7 +915,6 @@
     <string name="source">Źródło</string>
     <string name="start_typing_to_search_music">Zacznij pisać, aby wyszukać w YouTube Music</string>
     <string name="statistics_activity">Aktywność</string>
-    <string name="statistics_detailed">Szczegółowo</string>
     <string name="statistics_duration_hours_minutes">%1$dh %2$dm</string>
     <string name="statistics_duration_minutes">%1$dm</string>
     <string name="statistics_lifetime">Łącznie</string>

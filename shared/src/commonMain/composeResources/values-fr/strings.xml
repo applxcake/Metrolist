@@ -943,7 +943,6 @@
     </plurals>
     <string name="device_connect_this_device_label">Cet appareil</string>
     <string name="statistics_activity">Activité</string>
-    <string name="statistics_detailed">Détails</string>
     <string name="statistics_duration_hours_minutes">%1$d h %2$d min</string>
     <string name="statistics_duration_minutes">%1$dmin</string>
     <string name="statistics_lifetime">Toujours</string>

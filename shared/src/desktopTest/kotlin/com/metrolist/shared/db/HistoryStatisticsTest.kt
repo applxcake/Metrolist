@@ -19,6 +19,44 @@ import kotlin.time.Instant
 
 class HistoryStatisticsTest {
     @Test
+    fun fullRankingLoadsInBatchesWithoutExpandingTheInitialMetadataCache() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val path = Files.createTempFile("statistics-ranking", ".db")
+            Files.delete(path)
+            val db = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val start = 1_765_000_000_000L
+                db.withDatabaseTransaction {
+                    repeat(501) { index ->
+                        val song = SongItem("song-$index", "Song $index", null, emptyList(), null)
+                        db.dao().upsertHistorySong(song)
+                        db.dao().insert(
+                            Event(
+                                songId = song.id,
+                                timestamp = Instant.fromEpochMilliseconds(start + index).toLocalDateTime(TimeZone.UTC),
+                                playTime =
+                                    index + 1L,
+                            ),
+                        )
+                    }
+                }
+                val snapshot = db.historyStatisticsSnapshot(0, Long.MAX_VALUE)
+                assertEquals(500, snapshot.songItems.size)
+                val ranking = snapshot.songs.reversed()
+                assertEquals(ranking.map { it.songId }, db.statisticsSongs(ranking).map { it.id })
+                val mobile = db.mobileHistoryStatisticsSnapshot(0, Long.MAX_VALUE)
+                assertEquals(100, mobile.songItems.size)
+                assertEquals(mobile.songs.map { it.songId }, db.statisticsSongs(mobile.songs).map { it.id })
+                assertEquals(emptyList(), db.statisticsSongs(emptyList()))
+            } finally {
+                db.close()
+                Files.deleteIfExists(path)
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
     fun snapshotBucketsUseTheSameLocalCalendarAsTheCharts() =
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()))

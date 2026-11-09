@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +18,7 @@ import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -81,10 +83,21 @@ internal fun HeaderPlaybackButtons(
     shuffleLabel: String,
     buttonHeight: Dp,
     modifier: Modifier = Modifier,
+    playFirst: Boolean = false,
+    tonalShuffle: Boolean = false,
+    enabled: Boolean = true,
 ) {
-    val labels = listOf(shuffleLabel, playLabel)
-    val icons = listOf(MetrolistIcons.Default.Shuffle, MetrolistIcons.Default.PlayArrow)
-    val callbacks = listOf(onShuffle, onPlayAll)
+    val labels = if (playFirst) listOf(playLabel, shuffleLabel) else listOf(shuffleLabel, playLabel)
+    val icons =
+        if (playFirst) {
+            listOf(
+                MetrolistIcons.Default.PlayArrow,
+                MetrolistIcons.Default.Shuffle,
+            )
+        } else {
+            listOf(MetrolistIcons.Default.Shuffle, MetrolistIcons.Default.PlayArrow)
+        }
+    val callbacks = if (playFirst) listOf(onPlayAll, onShuffle) else listOf(onShuffle, onPlayAll)
     ButtonGroup(
         overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
         modifier = modifier,
@@ -102,24 +115,37 @@ internal fun HeaderPlaybackButtons(
                         } else {
                             ButtonGroupDefaults.connectedTrailingButtonShapes()
                         }.withStaticCorners()
-                    Button(
-                        onClick = callbacks[index],
-                        interactionSource = interactionSource,
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .animateWidth(interactionSource, 12.dp)
-                                .height(buttonHeight),
-                        shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) {
+                    val buttonModifier = Modifier.weight(1f).animateWidth(interactionSource, 12.dp).height(buttonHeight)
+                    val buttonShapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape)
+                    val content: @Composable RowScope.() -> Unit = {
                         Icon(icons[index], null, Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
+                    if (tonalShuffle && index == if (playFirst) 1 else 0) {
+                        FilledTonalButton(
+                            onClick = callbacks[index],
+                            enabled = enabled,
+                            interactionSource = interactionSource,
+                            modifier = buttonModifier,
+                            shapes = buttonShapes,
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            content = content,
+                        )
+                    } else {
+                        Button(
+                            onClick = callbacks[index],
+                            enabled = enabled,
+                            interactionSource = interactionSource,
+                            modifier = buttonModifier,
+                            shapes = buttonShapes,
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            content = content,
+                        )
+                    }
                 },
                 menuContent = {
-                    DropdownMenuItem(text = { Text(label) }, onClick = callbacks[index])
+                    DropdownMenuItem(text = { Text(label) }, onClick = callbacks[index], enabled = enabled)
                 },
             )
         }

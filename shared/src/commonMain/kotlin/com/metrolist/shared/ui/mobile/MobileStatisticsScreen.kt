@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -16,21 +17,29 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.HistoryStatisticsSnapshot
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.historyChanges
+import com.metrolist.shared.db.historySong
 import com.metrolist.shared.db.mobileHistoryStatisticsSnapshot
+import com.metrolist.shared.db.statisticsSongs
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.listening_times
+import com.metrolist.shared.generated.resources.n_time
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.statistics_load_failed
-import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.generated.resources.statistics_play_count_duration
+import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.screens.StatisticsItem
 import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.screens.StatisticsScreen
 import com.metrolist.shared.ui.screens.StatisticsUiState
 import com.metrolist.shared.ui.statistics.StatisticsDateRange
+import com.metrolist.shared.ui.statistics.StatisticsPeriodMode
 import com.metrolist.shared.ui.statistics.epochRange
+import com.metrolist.shared.ui.statistics.statisticsMediaItem
+import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
@@ -41,25 +50,31 @@ internal fun MobileStatisticsScreen(
     playbackController: PlaybackController,
     onBack: () -> Unit,
     onExport: suspend (ImageBitmap) -> Boolean,
-    onSongMenu: (SongItem) -> Unit,
+    onItemMenu: (YTItem) -> Unit,
+    onError: (String) -> Unit,
     onBrowse: (MobileBrowseDestination) -> Unit,
     onAlbumClick: (String, String) -> Unit = { id, title -> onBrowse(MobileBrowseDestination(id, null, title)) },
     onArtistClick: (String, String) -> Unit = { id, name -> onBrowse(MobileBrowseDestination(id, null, name)) },
     modifier: Modifier = Modifier,
     bottomContentPadding: Dp = 0.dp,
 ) {
+    val loadFailedMessage = stringResource(Res.string.statistics_load_failed)
+    val scope = rememberCoroutineScope()
+    var menuJob by remember { mutableStateOf<Job?>(null) }
+    var playbackJob by remember { mutableStateOf<Job?>(null) }
+    var mode by remember { mutableStateOf(StatisticsPeriodMode.CONTINUOUS) }
     var period by remember { mutableStateOf(StatisticsPeriod.WEEK) }
     var dateRange by remember { mutableStateOf<StatisticsDateRange?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var snapshot by remember(database) { mutableStateOf<HistoryStatisticsSnapshot?>(null) }
     var isLoading by remember(database) { mutableStateOf(true) }
     var loadFailed by remember(database) { mutableStateOf(false) }
-    LaunchedEffect(database, period, dateRange, refreshKey) {
+    LaunchedEffect(database, period, mode, dateRange, refreshKey) {
         database.historyChanges().collectLatest {
             isLoading = true
             loadFailed = false
             try {
-                snapshot = database.loadMobileStatistics(period, dateRange = dateRange)
+                snapshot = database.loadMobileStatistics(period, dateRange = dateRange, mode = mode)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -69,8 +84,8 @@ internal fun MobileStatisticsScreen(
             }
         }
     }
-    val topSongs = snapshot?.songs.orEmpty().take(100)
-    val topArtists = snapshot?.artists.orEmpty().take(100)
+    val topSongs = snapshot?.songs.orEmpty()
+    val topArtists = snapshot?.artists.orEmpty()
     val topAlbums = snapshot?.albums.orEmpty()
 
     StatisticsScreen(
@@ -79,6 +94,7 @@ internal fun MobileStatisticsScreen(
         state =
             StatisticsUiState(
                 period = period,
+                mode = mode,
                 dateRange = dateRange,
                 isLoading = isLoading,
                 hasLoaded = snapshot != null,
@@ -95,7 +111,7 @@ internal fun MobileStatisticsScreen(
                         StatisticsItem(
                             id = "track:${song.songId}",
                             title = "${index + 1}. ${song.title}",
-                            subtitle = pluralStringResource(Res.plurals.listening_times, count, count),
+                            subtitle = statisticsPlayCountDuration(count, song.playTimeMs),
                             thumbnailUrl = song.thumbnailUrl,
                         )
                     },
@@ -106,11 +122,7 @@ internal fun MobileStatisticsScreen(
                             id = "album:$index",
                             isClickable = album.id != null,
                             title = "${index + 1}. ${album.name}",
-                            subtitle = "${album.artists} ·\u00a0${pluralStringResource(
-                                Res.plurals.listening_times,
-                                count,
-                                count,
-                            )}",
+                            subtitle = statisticsPlayCountDuration(count, album.playTimeMs),
                             thumbnailUrl = album.thumbnailUrl,
                         )
                     },
@@ -121,12 +133,34 @@ internal fun MobileStatisticsScreen(
                             id = "artist:$index",
                             isClickable = artist.id != null,
                             title = "${index + 1}. ${artist.name}",
-                            subtitle = pluralStringResource(Res.plurals.listening_times, count, count),
+                            subtitle = statisticsPlayCountDuration(count, artist.playTimeMs),
                             thumbnailUrl = artist.thumbnailUrl,
                             circularArtwork = true,
                         )
                     },
             ),
+        onModeSelected = {
+            if (mode != it || dateRange != null) {
+                isLoading = true
+                mode = it
+                dateRange = null
+            }
+        },
+        onPlayAll = { shuffle ->
+            playbackJob?.cancel()
+            val ranking = topSongs
+            playbackJob =
+                scope.launch {
+                    try {
+                        val songs = database.statisticsSongs(ranking)
+                        playbackController.playQueue(if (shuffle) songs.shuffled() else songs)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        onError(loadFailedMessage)
+                    }
+                }
+        },
         onPeriodSelected = {
             if (period != it || dateRange != null) {
                 isLoading = true
@@ -144,7 +178,21 @@ internal fun MobileStatisticsScreen(
         onItemClick = { item ->
             when {
                 item.id.startsWith("track:") -> {
-                    snapshot?.songItems?.firstOrNull { it.id == item.id.removePrefix("track:") }?.let(playbackController::play)
+                    val id = item.id.removePrefix("track:")
+                    playbackJob?.cancel()
+                    playbackJob =
+                        scope.launch {
+                            try {
+                                val song =
+                                    snapshot?.songItems?.firstOrNull { it.id == id }
+                                        ?: topSongs.firstOrNull { it.songId == id }?.let { database.historySong(it.lastEventId) }
+                                song?.let(playbackController::play)
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                onError(loadFailedMessage)
+                            }
+                        }
                 }
 
                 item.id.startsWith("album:") -> {
@@ -160,11 +208,36 @@ internal fun MobileStatisticsScreen(
                 }
             }
         },
-        onSongMenu = { item ->
-            snapshot
-                ?.songItems
-                ?.firstOrNull { it.id == item.id.removePrefix("track:") }
-                ?.let(onSongMenu)
+        onItemMenu = { item ->
+            menuJob?.cancel()
+            menuJob =
+                scope.launch {
+                    try {
+                        val mediaItem =
+                            when {
+                                item.id.startsWith("track:") -> {
+                                    val id = item.id.removePrefix("track:")
+                                    snapshot?.songItems?.firstOrNull { it.id == id }
+                                        ?: topSongs.firstOrNull { it.songId == id }?.let { database.historySong(it.lastEventId) }
+                                }
+
+                                item.id.startsWith(
+                                    "album:",
+                                ) -> {
+                                    topAlbums.getOrNull(item.id.removePrefix("album:").toInt())?.statisticsMediaItem()
+                                }
+
+                                else -> {
+                                    topArtists.getOrNull(item.id.removePrefix("artist:").toInt())?.statisticsMediaItem()
+                                }
+                            }
+                        if (mediaItem != null) onItemMenu(mediaItem) else onError(loadFailedMessage)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        onError(loadFailedMessage)
+                    }
+                }
         },
         onPlayItem = { item ->
             val id = item.id.removePrefix("track:")
@@ -183,7 +256,19 @@ internal suspend fun MusicDatabase.loadMobileStatistics(
     period: StatisticsPeriod,
     clock: Clock = Clock.System,
     dateRange: StatisticsDateRange? = null,
+    mode: StatisticsPeriodMode = StatisticsPeriodMode.CONTINUOUS,
 ): HistoryStatisticsSnapshot {
-    val range = period.epochRange(dateRange, clock)
+    val range = period.epochRange(dateRange, clock, mode = mode)
     return mobileHistoryStatisticsSnapshot(range.first, range.second)
 }
+
+@Composable
+private fun statisticsPlayCountDuration(
+    count: Int,
+    timeMs: Long,
+): String =
+    stringResource(
+        Res.string.statistics_play_count_duration,
+        pluralStringResource(Res.plurals.n_time, count, count),
+        formatDuration(timeMs),
+    )

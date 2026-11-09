@@ -11,26 +11,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.metrolist.desktop.history.AlbumStat
-import com.metrolist.desktop.history.ArtistStat
 import com.metrolist.desktop.history.HistoryRepository
-import com.metrolist.desktop.history.HistoryStat
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.ui.components.AlbumContextMenu
+import com.metrolist.desktop.ui.components.ArtistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.utils.saveImage
+import com.metrolist.shared.db.HistoryAlbumStatistic
+import com.metrolist.shared.db.HistoryArtistStatistic
+import com.metrolist.shared.db.HistoryStatGroup
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.listening_times
+import com.metrolist.shared.generated.resources.n_time
 import com.metrolist.shared.generated.resources.statistics_load_failed
+import com.metrolist.shared.generated.resources.statistics_play_count_duration
 import com.metrolist.shared.generated.resources.statistics_save_image
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
@@ -39,9 +44,14 @@ import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.screens.StatisticsScreen
 import com.metrolist.shared.ui.screens.StatisticsUiState
 import com.metrolist.shared.ui.statistics.StatisticsDateRange
+import com.metrolist.shared.ui.statistics.StatisticsPeriodMode
 import com.metrolist.shared.ui.statistics.epochRange
+import com.metrolist.shared.ui.statistics.matchingStatisticsAlbum
+import com.metrolist.shared.ui.statistics.statisticsMediaItem
+import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.pluralStringResource
@@ -50,15 +60,20 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun StatsScreen() {
     val exportLabel = stringResource(Res.string.statistics_save_image)
+    val loadFailedMessage = stringResource(Res.string.statistics_load_failed)
     val songMenu = rememberCursorContextMenuState()
-    var menuSong by remember { mutableStateOf<SongItem?>(null) }
+    var menuItem by remember { mutableStateOf<YTItem?>(null) }
+    val scope = rememberCoroutineScope()
+    var menuJob by remember { mutableStateOf<Job?>(null) }
+    var playbackJob by remember { mutableStateOf<Job?>(null) }
+    var mode by remember { mutableStateOf(StatisticsPeriodMode.CONTINUOUS) }
     var period by remember { mutableStateOf(StatisticsPeriod.WEEK) }
     var dateRange by remember { mutableStateOf<StatisticsDateRange?>(null) }
     var refreshKey by remember { mutableStateOf(0) }
     var songItems by remember { mutableStateOf<Map<String, SongItem>>(emptyMap()) }
-    var topSongs by remember { mutableStateOf<List<HistoryStat>>(emptyList()) }
-    var topArtists by remember { mutableStateOf<List<ArtistStat>>(emptyList()) }
-    var topAlbums by remember { mutableStateOf<List<AlbumStat>>(emptyList()) }
+    var topSongs by remember { mutableStateOf<List<HistoryStatGroup>>(emptyList()) }
+    var topArtists by remember { mutableStateOf<List<HistoryArtistStatistic>>(emptyList()) }
+    var topAlbums by remember { mutableStateOf<List<HistoryAlbumStatistic>>(emptyList()) }
     var totalScrobbles by remember { mutableStateOf(0) }
     var artistCount by remember { mutableStateOf(0) }
     var albumCount by remember { mutableStateOf(0) }
@@ -72,27 +87,24 @@ fun StatsScreen() {
     val artistIds = remember { mutableStateMapOf<String, String>() }
     var artistFallbacks by remember { mutableStateOf<Map<String, String?>>(emptyMap()) }
 
-    LaunchedEffect(period, dateRange, refreshKey) {
+    LaunchedEffect(period, mode, dateRange, refreshKey) {
         isLoading = true
         loadFailed = false
         try {
-            val (sinceMs, untilMs) = period.epochRange(dateRange)
+            val (sinceMs, untilMs) = period.epochRange(dateRange, mode = mode)
             val snapshot = withContext(Dispatchers.IO) { HistoryRepository.getStatisticsSnapshot(sinceMs, untilMs) }
-            val songs =
-                snapshot.songs.take(500).map {
-                    HistoryStat(it.songId, it.title, it.artists, it.album, it.thumbnailUrl, it.playCount, it.lastPlayedAt)
-                }
-            val artists = snapshot.artists.map { ArtistStat(it.name, it.playCount) }
-            val albums = snapshot.albums.map { AlbumStat(it.name, it.artists, it.thumbnailUrl, it.playCount) }
+            val songs = snapshot.songs
+            val artists = snapshot.artists
+            val albums = snapshot.albums
             val totals = snapshot.totals
             topSongs = songs
             songItems = snapshot.songItems.associateBy { it.id }
-            topArtists = artists.take(500)
+            topArtists = artists
             artistFallbacks =
                 topArtists.associate { artist ->
                     artist.name to snapshot.songs.firstOrNull { it.artists.contains(artist.name) }?.thumbnailUrl
                 }
-            topAlbums = albums.take(500)
+            topAlbums = albums
             artistCount = artists.size
             albumCount = albums.size
             totalScrobbles = totals.playCount
@@ -109,10 +121,32 @@ fun StatsScreen() {
         }
     }
 
-    menuSong?.let { song ->
-        SongContextMenu(song = song, expanded = songMenu.expanded, offset = songMenu.offset, onDismiss = {
-            songMenu.dismiss()
-        })
+    when (val item = menuItem) {
+        is SongItem -> {
+            SongContextMenu(song = item, expanded = songMenu.expanded, offset = songMenu.offset, onDismiss = songMenu::dismiss)
+        }
+
+        is AlbumItem -> {
+            AlbumContextMenu(
+                album = item,
+                expanded = songMenu.expanded,
+                offset = songMenu.offset,
+                onDismiss = songMenu::dismiss,
+            )
+        }
+
+        is ArtistItem -> {
+            ArtistContextMenu(
+                artist = item,
+                expanded = songMenu.expanded,
+                offset = songMenu.offset,
+                onDismiss = songMenu::dismiss,
+            )
+        }
+
+        else -> {
+            Unit
+        }
     }
     StatisticsScreen(
         exportLabel = exportLabel,
@@ -121,6 +155,7 @@ fun StatsScreen() {
         state =
             StatisticsUiState(
                 period = period,
+                mode = mode,
                 dateRange = dateRange,
                 totalTracks = totalScrobbles,
                 totalTimeMs = totalTimeMs,
@@ -133,7 +168,7 @@ fun StatsScreen() {
                         StatisticsItem(
                             id = "track:${item.songId}",
                             title = "${index + 1}. ${item.title}",
-                            subtitle = pluralStringResource(Res.plurals.listening_times, item.playCount, item.playCount),
+                            subtitle = statisticsPlayCountDuration(item.playCount, item.playTimeMs),
                             thumbnailUrl = item.thumbnailUrl,
                         )
                     },
@@ -142,11 +177,7 @@ fun StatsScreen() {
                         StatisticsItem(
                             id = "album:$index:${item.name}",
                             title = "${index + 1}. ${item.name}",
-                            subtitle = "${item.artists} ·\u00a0${pluralStringResource(
-                                Res.plurals.listening_times,
-                                item.playCount,
-                                item.playCount,
-                            )}",
+                            subtitle = statisticsPlayCountDuration(item.playCount, item.playTimeMs),
                             thumbnailUrl = item.thumbnailUrl,
                         )
                     },
@@ -155,7 +186,7 @@ fun StatsScreen() {
                         StatisticsItem(
                             id = "artist:$index:${item.name}",
                             title = "${index + 1}. ${item.name}",
-                            subtitle = pluralStringResource(Res.plurals.listening_times, item.playCount, item.playCount),
+                            subtitle = statisticsPlayCountDuration(item.playCount, item.playTimeMs),
                             thumbnailUrl = artistThumbnails[item.name] ?: artistFallbacks[item.name],
                             circularArtwork = true,
                         )
@@ -185,11 +216,77 @@ fun StatsScreen() {
                 match?.let { artistIds[artistName] = it.id }
             }
         },
-        onSongMenu = { item ->
-            songItems[item.id.removePrefix("track:")]?.let { song ->
-                menuSong = song
-                songMenu.open()
+        onItemMenu = { item ->
+            menuJob?.cancel()
+            menuJob =
+                scope.launch {
+                    try {
+                        menuItem =
+                            when {
+                                item.id.startsWith("track:") -> {
+                                    songItems[item.id.removePrefix("track:")]
+                                        ?: HistoryRepository
+                                            .getStatisticsSongs(
+                                                topSongs.filter {
+                                                    it.songId ==
+                                                        item.id.removePrefix("track:")
+                                                },
+                                            ).firstOrNull()
+                                }
+
+                                item.id.startsWith(
+                                    "album:",
+                                ) -> {
+                                    topAlbums
+                                        .getOrNull(
+                                            item.id
+                                                .removePrefix("album:")
+                                                .substringBefore(':')
+                                                .toInt(),
+                                        )?.statisticsMediaItem()
+                                }
+
+                                else -> {
+                                    topArtists
+                                        .getOrNull(
+                                            item.id
+                                                .removePrefix("artist:")
+                                                .substringBefore(':')
+                                                .toInt(),
+                                        )?.statisticsMediaItem()
+                                }
+                            }
+                        if (menuItem != null) songMenu.open() else AppState.snackbarHostState.showSnackbar(loadFailedMessage)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        menuItem = null
+                        AppState.snackbarHostState.showSnackbar(loadFailedMessage)
+                    }
+                }
+        },
+        onModeSelected = {
+            if (mode != it || dateRange != null) {
+                isLoading = true
+                mode = it
+                dateRange = null
             }
+        },
+        onPlayAll = { shuffle ->
+            playbackJob?.cancel()
+            val ranking = topSongs
+            playbackJob =
+                scope.launch {
+                    try {
+                        val songs = HistoryRepository.getStatisticsSongs(ranking)
+                        val queue = if (shuffle) songs.shuffled() else songs
+                        queue.firstOrNull()?.let { PlayerState.playTrack(it, queue) }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        AppState.snackbarHostState.showSnackbar(loadFailedMessage)
+                    }
+                }
         },
         onPeriodSelected = {
             if (period != it || dateRange != null) {
@@ -205,7 +302,6 @@ fun StatsScreen() {
             }
         },
         onRefresh = { refreshKey++ },
-        showHeader = false,
         onItemClick = { item ->
             when {
                 item.id.startsWith("track:") -> {
@@ -227,7 +323,7 @@ fun StatsScreen() {
                                     GlobalYouTubeRepository.instance
                                         .search(query)
                                         .filterIsInstance<AlbumItem>()
-                                        .matchingStatisticsAlbum(album)
+                                        .matchingStatisticsAlbum(album.name, album.artists)
                                         ?.id
                                 }.getOrNull()
                             }
@@ -279,3 +375,14 @@ fun StatsScreen() {
         },
     )
 }
+
+@Composable
+private fun statisticsPlayCountDuration(
+    count: Int,
+    timeMs: Long,
+): String =
+    stringResource(
+        Res.string.statistics_play_count_duration,
+        pluralStringResource(Res.plurals.n_time, count, count),
+        formatDuration(timeMs),
+    )

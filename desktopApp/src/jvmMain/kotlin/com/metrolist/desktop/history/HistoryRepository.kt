@@ -1,6 +1,7 @@
 package com.metrolist.desktop.history
 
 import com.metrolist.shared.db.HistoryCursor
+import com.metrolist.shared.db.HistoryStatGroup
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.StoredHistoryPlay
 import com.metrolist.shared.db.StoredHistoryRow
@@ -16,6 +17,7 @@ import com.metrolist.shared.db.importHistorySources
 import com.metrolist.shared.db.parseHistoryDate
 import com.metrolist.shared.db.recentVisibleHistory
 import com.metrolist.shared.db.recordHistoryPlay
+import com.metrolist.shared.db.statisticsSongs
 import com.metrolist.shared.db.syncYouTubeHistory
 import com.metrolist.shared.db.updateHistoryEntry
 import com.metrolist.shared.db.visibleHistoryIds
@@ -271,6 +273,8 @@ object HistoryRepository {
         initialize()
         return database.recentVisibleHistory(limit, sinceMs, untilMs).map(StoredHistoryRow::toHistoryEntry)
     }
+
+    suspend fun getStatisticsSongs(groups: List<HistoryStatGroup>): List<SongItem> = database.statisticsSongs(groups)
 
     suspend fun getStatisticsSnapshot(
         sinceMs: Long,

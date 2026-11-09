@@ -1,10 +1,12 @@
 package com.metrolist.shared.ui.statistics
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
 import kotlinx.datetime.toInstant
+import platform.Foundation.NSCalendar
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSLocale
@@ -49,3 +51,6 @@ internal actual class StatisticsFormatter actual constructor() {
             atTime(hour, 0).toInstant(TimeZone.currentSystemDefault()).epochSeconds.toDouble(),
         )
 }
+
+@OptIn(ExperimentalForeignApi::class)
+internal actual fun statisticsFirstDayOfWeek(): DayOfWeek = DayOfWeek.entries[(NSCalendar.currentCalendar.firstWeekday.toInt() + 5) % 7]

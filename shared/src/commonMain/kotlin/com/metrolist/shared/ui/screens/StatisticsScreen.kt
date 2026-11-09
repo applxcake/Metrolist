@@ -2,23 +2,23 @@
 
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,29 +29,31 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.ripple
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -61,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -73,24 +76,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.constants.GridRowSpacing
+import com.metrolist.shared.constants.CarouselItemCornerRadius
 import com.metrolist.shared.constants.GridTileSpacing
-import com.metrolist.shared.constants.currentGridCells
+import com.metrolist.shared.constants.ListThumbnailSize
 import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.albums
 import com.metrolist.shared.generated.resources.artists
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.more_options_for
 import com.metrolist.shared.generated.resources.n_album
 import com.metrolist.shared.generated.resources.n_artist
 import com.metrolist.shared.generated.resources.n_month
+import com.metrolist.shared.generated.resources.n_track
 import com.metrolist.shared.generated.resources.n_week
 import com.metrolist.shared.generated.resources.n_year
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.refreshing
+import com.metrolist.shared.generated.resources.see_all
+import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.generated.resources.statistics_activity
-import com.metrolist.shared.generated.resources.statistics_detailed
+import com.metrolist.shared.generated.resources.statistics_calendar_mode
+import com.metrolist.shared.generated.resources.statistics_choose_dates
+import com.metrolist.shared.generated.resources.statistics_continuous_mode
+import com.metrolist.shared.generated.resources.statistics_custom_dates
 import com.metrolist.shared.generated.resources.statistics_duration_hours_minutes
 import com.metrolist.shared.generated.resources.statistics_duration_minutes
 import com.metrolist.shared.generated.resources.statistics_lifetime
@@ -103,29 +113,31 @@ import com.metrolist.shared.generated.resources.statistics_plays_label
 import com.metrolist.shared.generated.resources.statistics_refresh
 import com.metrolist.shared.generated.resources.statistics_share
 import com.metrolist.shared.generated.resources.statistics_time
-import com.metrolist.shared.generated.resources.statistics_top_albums
-import com.metrolist.shared.generated.resources.statistics_top_artists
-import com.metrolist.shared.generated.resources.statistics_top_tracks
-import com.metrolist.shared.generated.resources.tracks
 import com.metrolist.shared.ui.components.ChipShelf
+import com.metrolist.shared.ui.components.ExpressiveFilterChip
+import com.metrolist.shared.ui.components.HeaderPlaybackButtons
 import com.metrolist.shared.ui.components.LoadingScreen
-import com.metrolist.shared.ui.components.SegmentedToggle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
+import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.navigation.acceptsInput
+import com.metrolist.shared.ui.navigation.blockInput
+import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.statistics.ActivityHeatmap
 import com.metrolist.shared.ui.statistics.HourlyActivityChart
 import com.metrolist.shared.ui.statistics.StatisticsDateRange
 import com.metrolist.shared.ui.statistics.StatisticsDateRangePicker
+import com.metrolist.shared.ui.statistics.StatisticsPeriodMode
 import com.metrolist.shared.ui.statistics.StatisticsShareDialog
+import com.metrolist.shared.ui.statistics.calendarRange
 import com.metrolist.shared.ui.statistics.canExportStatistics
 import com.metrolist.shared.ui.statistics.statisticsDateRangeLabel
-import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.DragScrollableColumn
-import com.metrolist.shared.ui.utils.DragScrollableGrid
-import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.desktopArrowScroll
+import com.metrolist.shared.ui.utils.segmentedGroupShape
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -158,6 +170,7 @@ data class StatisticsItem(
 data class StatisticsUiState(
     val period: StatisticsPeriod = StatisticsPeriod.WEEK,
     val dateRange: StatisticsDateRange? = null,
+    val mode: StatisticsPeriodMode = StatisticsPeriodMode.CONTINUOUS,
     val totalTracks: Int = 0,
     val totalTimeMs: Long = 0L,
     val artistCount: Int = 0,
@@ -176,35 +189,35 @@ data class StatisticsUiState(
 fun StatisticsScreen(
     state: StatisticsUiState,
     onPeriodSelected: (StatisticsPeriod) -> Unit,
+    onModeSelected: (StatisticsPeriodMode) -> Unit,
     onDateRangeSelected: (StatisticsDateRange) -> Unit,
+    onPlayAll: (shuffle: Boolean) -> Unit,
     onRefresh: (() -> Unit)?,
     exportLabel: String,
     onExport: suspend (ImageBitmap) -> Boolean,
     onItemClick: (StatisticsItem) -> Unit = {},
     onPlayItem: ((StatisticsItem) -> Unit)? = null,
-    onSongMenu: ((StatisticsItem) -> Unit)? = null,
+    onItemMenu: ((StatisticsItem) -> Unit)? = null,
+    onOpenDetail: ((StatisticsDetail) -> Unit)? = null,
     onNavigateBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    showHeader: Boolean = true,
     bottomContentPadding: Dp = 0.dp,
     onArtistVisible: (suspend (StatisticsItem) -> Unit)? = null,
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
-    val isRefreshing = state.isLoading && state.hasLoaded
-    val contentAlpha by animateFloatAsState(
-        targetValue = if (isRefreshing) 0.7f else 1f,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-    )
+    var detail by remember { mutableStateOf<StatisticsDetail?>(null) }
+    val openDetail: (StatisticsDetail) -> Unit = onOpenDetail ?: { detail = it }
+    val motion = rememberNavigationMotion()
+    NavigationBackHandler(enabled = detail != null, onBack = { detail = null })
     var shareSnapshot by remember { mutableStateOf<StatisticsUiState?>(null) }
     shareSnapshot?.let { snapshot ->
-        val snapshotPeriod = snapshot.dateRange?.let { statisticsDateRangeLabel(it) } ?: periodLabel(snapshot.period)
+        val period = statisticsPeriodLabel(snapshot)
         StatisticsShareDialog(
             state = snapshot,
-            period = snapshotPeriod,
+            period = period,
             summary =
                 stringResource(
                     Res.string.statistics_period_summary,
-                    snapshotPeriod,
+                    period,
                     playCount(snapshot.totalTracks),
                     statisticsDuration(snapshot.totalTimeMs),
                 ),
@@ -213,208 +226,185 @@ fun StatisticsScreen(
             onDismiss = { shareSnapshot = null },
         )
     }
-
-    Surface(modifier = modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-            if (showHeader || onRefresh != null || state.canExportStatistics()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (showHeader && onNavigateBack != null) {
-                        IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
-                            Icon(
-                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(Res.string.back),
-                            )
-                        }
-                    }
-                    if (showHeader) {
-                        Text(
-                            stringResource(Res.string.statistics),
-                            modifier = Modifier.weight(1f).semantics { heading() },
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    } else {
-                        Spacer(Modifier.weight(1f))
-                    }
-                    IconButton(
-                        onClick = { shareSnapshot = state },
-                        enabled = state.canExportStatistics(),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(MetrolistIcons.Outlined.Share, contentDescription = stringResource(Res.string.statistics_share))
-                    }
-                    if (onRefresh != null) {
-                        IconButton(onClick = onRefresh, enabled = !state.isLoading, shapes = IconButtonDefaults.shapes()) {
-                            Icon(
-                                MetrolistIcons.Outlined.Refresh,
-                                contentDescription = stringResource(Res.string.statistics_refresh),
-                            )
-                        }
-                    }
-                }
-            }
-
-            state.errorMessage?.let { message ->
-                Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
-            }
-            // Reserve the indicator's space so refreshing never moves the content or scroll position.
-            Box(Modifier.fillMaxWidth().height(10.dp)) {
-                if (isRefreshing) {
-                    val refreshing = stringResource(Res.string.refreshing)
-                    LinearWavyProgressIndicator(
-                        modifier =
-                            Modifier.fillMaxWidth().semantics {
-                                contentDescription = refreshing
-                                liveRegion = LiveRegionMode.Polite
-                            },
-                    )
-                }
-            }
-            PeriodChips(state.period.takeIf { state.dateRange == null }, onPeriodSelected)
-            StatisticsDateRangePicker(state.dateRange, onDateRangeSelected)
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val useSplitLayout = maxWidth >= 900.dp
-                if (state.isLoading && !state.hasLoaded) {
-                    LoadingScreen(Modifier.background(MaterialTheme.colorScheme.surface))
-                } else if (useSplitLayout) {
-                    Row(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
-                        OverviewPane(state, Modifier.weight(1f).fillMaxHeight(), bottomContentPadding)
-                        VerticalDivider(Modifier.fillMaxHeight().padding(vertical = 16.dp))
-                        DetailedPane(
-                            state = state,
-                            onItemClick = onItemClick,
-                            onPlayItem = onPlayItem,
-                            onSongMenu = onSongMenu,
-                            onArtistVisible = onArtistVisible,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            bottomContentPadding = bottomContentPadding,
-                        )
-                    }
-                } else {
-                    Column(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            SegmentedToggle(
-                                selectedIndex = selectedTab,
-                                labels =
-                                    listOf(
-                                        stringResource(Res.string.statistics_overview),
-                                        stringResource(Res.string.statistics_detailed),
-                                    ),
-                                onSelected = { selectedTab = it },
-                            )
-                        }
-                        if (selectedTab == 0) {
-                            OverviewPane(state, Modifier.weight(1f), bottomContentPadding)
-                        } else {
-                            DetailedPane(
-                                state = state,
-                                onItemClick = onItemClick,
-                                onPlayItem = onPlayItem,
-                                onSongMenu = onSongMenu,
-                                onArtistVisible = onArtistVisible,
-                                modifier = Modifier.weight(1f),
-                                bottomContentPadding = bottomContentPadding,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OverviewPane(
-    state: StatisticsUiState,
-    modifier: Modifier = Modifier,
-    bottomContentPadding: Dp = 0.dp,
-) {
-    val listState = rememberLazyListState()
-    DragScrollableColumn(
-        state = listState,
-        modifier = modifier.desktopArrowScroll(listState),
-        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomContentPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            StatisticsCard(stringResource(Res.string.statistics_overview)) {
-                SummaryGrid(state)
-            }
-        }
-        item {
-            StatisticsCard(stringResource(Res.string.statistics_activity)) {
-                ActivityHeatmap(state.dailyStats, state.period, state.dateRange)
-            }
-        }
-        item {
-            StatisticsCard(stringResource(Res.string.statistics_listening_habits)) {
-                HourlyActivityChart(state.hourlyStats)
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailedPane(
-    state: StatisticsUiState,
-    onItemClick: (StatisticsItem) -> Unit,
-    onPlayItem: ((StatisticsItem) -> Unit)? = null,
-    onSongMenu: ((StatisticsItem) -> Unit)? = null,
-    modifier: Modifier = Modifier,
-    bottomContentPadding: Dp = 0.dp,
-    onArtistVisible: (suspend (StatisticsItem) -> Unit)? = null,
-) {
     val listState = rememberLazyListState()
     val tracksState = rememberLazyListState()
     val albumsState = rememberLazyListState()
     val artistsState = rememberLazyListState()
     val isLoading by rememberUpdatedState(state.isLoading)
-    LaunchedEffect(state.period, state.dateRange) {
+    LaunchedEffect(state.period, state.mode, state.dateRange) {
         // Retained results must finish loading before resetting their stable item anchors.
         snapshotFlow { isLoading }.first { !it }
         tracksState.requestScrollToItem(0)
         albumsState.requestScrollToItem(0)
         artistsState.requestScrollToItem(0)
     }
-    DragScrollableColumn(
-        state = listState,
-        modifier = modifier.desktopArrowScroll(listState),
-        contentPadding = PaddingValues(start = 0.dp, top = 12.dp, end = 0.dp, bottom = 12.dp + bottomContentPadding),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        item {
-            Text(
-                stringResource(
-                    Res.string.statistics_period_summary,
-                    state.dateRange?.let { statisticsDateRangeLabel(it) } ?: periodLabel(state.period),
-                    playCount(state.totalTracks),
-                    statisticsDuration(state.totalTimeMs),
-                ),
-                modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Medium,
-            )
+    AnimatedContent(
+        targetState = detail,
+        modifier = modifier,
+        transitionSpec = { motion.transition(isPop = targetState == null) },
+        label = "statisticsDetail",
+    ) { selectedDetail ->
+        Box(Modifier.fillMaxSize().blockInput(!transition.acceptsInput(EnterExitState.Visible))) {
+            if (selectedDetail != null) {
+                StatisticsDetailScreen(
+                    detail = selectedDetail,
+                    items =
+                        when (selectedDetail) {
+                            StatisticsDetail.TRACKS -> state.tracks
+                            StatisticsDetail.ALBUMS -> state.albums
+                            StatisticsDetail.ARTISTS -> state.artists
+                        },
+                    count =
+                        when (selectedDetail) {
+                            StatisticsDetail.TRACKS -> state.tracks.size
+                            StatisticsDetail.ALBUMS -> state.albumCount
+                            StatisticsDetail.ARTISTS -> state.artistCount
+                        },
+                    onNavigateBack = { detail = null },
+                    onItemClick = onItemClick,
+                    onPlayItem = onPlayItem,
+                    onItemMenu = onItemMenu,
+                    onPlayAll = onPlayAll,
+                    isLoading = state.isLoading,
+                    errorMessage = state.errorMessage,
+                    contentPadding = PaddingValues(bottom = bottomContentPadding),
+                    onArtistVisible = onArtistVisible,
+                )
+            } else {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            onNavigateBack?.let { BackButton(it) }
+                            Spacer(Modifier.weight(1f))
+                            IconButton(
+                                onClick = { shareSnapshot = state },
+                                enabled = state.canExportStatistics(),
+                                shapes = IconButtonDefaults.shapes(),
+                            ) {
+                                Icon(MetrolistIcons.Outlined.Share, stringResource(Res.string.statistics_share))
+                            }
+                            onRefresh?.let { refresh ->
+                                IconButton(onClick = refresh, enabled = !state.isLoading, shapes = IconButtonDefaults.shapes()) {
+                                    Icon(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.statistics_refresh))
+                                }
+                            }
+                        }
+                        StatisticsRefreshIndicator(state.isLoading && state.hasLoaded)
+                        state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
+                        val alpha by animateFloatAsState(
+                            if (state.isLoading &&
+                                state.hasLoaded
+                            ) {
+                                0.7f
+                            } else {
+                                1f
+                            },
+                            MaterialTheme.motionScheme.defaultEffectsSpec(),
+                        )
+                        DragScrollableColumn(
+                            state = listState,
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .desktopArrowScroll(listState)
+                                    .graphicsLayer { this.alpha = alpha },
+                            contentPadding = PaddingValues(bottom = 16.dp + bottomContentPadding),
+                            verticalArrangement = Arrangement.spacedBy(18.dp),
+                        ) {
+                            item {
+                                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        stringResource(Res.string.statistics),
+                                        style = MaterialTheme.typography.headlineLarge,
+                                        modifier = Modifier.semantics { heading() },
+                                    )
+                                    Text(
+                                        stringResource(
+                                            Res.string.statistics_period_summary,
+                                            statisticsPeriodLabel(state),
+                                            trackCount(state.tracks.size),
+                                            statisticsDuration(state.totalTimeMs),
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Button(
+                                        onClick = { onPlayAll(true) },
+                                        enabled = !state.isLoading && state.errorMessage == null && state.tracks.isNotEmpty(),
+                                        modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
+                                        shapes = ButtonDefaults.shapes(),
+                                    ) {
+                                        Icon(MetrolistIcons.Default.Shuffle, null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(stringResource(Res.string.shuffle), style = MaterialTheme.typography.titleMedium)
+                                    }
+                                    HorizontalDivider(Modifier.padding(top = 8.dp))
+                                }
+                            }
+                            item { PeriodChips(state, onPeriodSelected, onModeSelected, onDateRangeSelected) }
+                            if (state.isLoading && !state.hasLoaded) {
+                                item { LoadingScreen(Modifier.fillMaxWidth().height(160.dp)) }
+                            } else {
+                                item {
+                                    StatisticsCarousel(trackCount(state.tracks.size), state.tracks, tracksState, onItemClick, {
+                                        openDetail(StatisticsDetail.TRACKS)
+                                    }, onItemMenu)
+                                }
+                                item {
+                                    StatisticsCarousel(albumCount(state.albumCount), state.albums, albumsState, onItemClick, {
+                                        openDetail(StatisticsDetail.ALBUMS)
+                                    }, onItemMenu)
+                                }
+                                item {
+                                    StatisticsCarousel(artistCount(state.artistCount), state.artists, artistsState, onItemClick, {
+                                        openDetail(StatisticsDetail.ARTISTS)
+                                    }, onItemMenu, onArtistVisible)
+                                }
+                                item { StatisticsCard(stringResource(Res.string.statistics_overview)) { SummaryGrid(state) } }
+                                item {
+                                    StatisticsCard(stringResource(Res.string.statistics_activity)) {
+                                        val range =
+                                            state.dateRange
+                                                ?: if (state.mode == StatisticsPeriodMode.CALENDAR) state.period.calendarRange() else null
+                                        ActivityHeatmap(state.dailyStats, state.period, range)
+                                    }
+                                }
+                                item {
+                                    StatisticsCard(
+                                        stringResource(Res.string.statistics_listening_habits),
+                                    ) { HourlyActivityChart(state.hourlyStats) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
-        item {
-            StatisticsCarousel(playCount(state.totalTracks), state.tracks, tracksState, onItemClick, onPlayItem, onSongMenu)
-        }
-        item {
-            StatisticsCarousel(albumCount(state.albumCount), state.albums, albumsState, onItemClick, onPlayItem)
-        }
-        item {
-            StatisticsCarousel(
-                artistCount(state.artistCount),
-                state.artists,
-                artistsState,
-                onItemClick,
-                onPlayItem,
-                onItemVisible = onArtistVisible,
+    }
+}
+
+@Composable
+private fun BackButton(onBack: () -> Unit) {
+    IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
+        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+    }
+}
+
+@Composable
+private fun StatisticsRefreshIndicator(refreshing: Boolean) {
+    // Keep the content in place while a retained snapshot refreshes.
+    Box(Modifier.fillMaxWidth().height(10.dp)) {
+        if (refreshing) {
+            val description = stringResource(Res.string.refreshing)
+            LinearWavyProgressIndicator(
+                Modifier.fillMaxWidth().semantics {
+                    contentDescription = description
+                    liveRegion = LiveRegionMode.Polite
+                },
             )
         }
     }
@@ -422,15 +412,70 @@ private fun DetailedPane(
 
 @Composable
 private fun PeriodChips(
-    selected: StatisticsPeriod?,
+    state: StatisticsUiState,
     onSelected: (StatisticsPeriod) -> Unit,
+    onModeSelected: (StatisticsPeriodMode) -> Unit,
+    onDateRangeSelected: (StatisticsDateRange) -> Unit,
 ) {
+    var expanded by remember { mutableStateOf(false) }
+    var showDates by remember { mutableStateOf(false) }
+    if (showDates) StatisticsDateRangePicker(state.dateRange, onDateRangeSelected, onDismiss = { showDates = false })
     ChipShelf(
         options = StatisticsPeriod.entries,
-        selectedOption = selected,
+        selectedOption = state.period.takeIf { state.dateRange == null },
         onSelectionChange = { it?.let(onSelected) },
         label = { periodLabel(it) },
         selectionRequired = true,
+        leadingContent = {
+            Box {
+                ExpressiveFilterChip(selected = false, onClick = { expanded = true }, label = {
+                    Text(
+                        stringResource(
+                            if (state.dateRange !=
+                                null
+                            ) {
+                                Res.string.statistics_custom_dates
+                            } else if (state.mode ==
+                                StatisticsPeriodMode.CALENDAR
+                            ) {
+                                Res.string.statistics_calendar_mode
+                            } else {
+                                Res.string.statistics_continuous_mode
+                            },
+                        ),
+                    )
+                    Icon(MetrolistIcons.Outlined.KeyboardArrowDown, null)
+                })
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    StatisticsPeriodMode.entries.forEach { mode ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        if (mode ==
+                                            StatisticsPeriodMode.CALENDAR
+                                        ) {
+                                            Res.string.statistics_calendar_mode
+                                        } else {
+                                            Res.string.statistics_continuous_mode
+                                        },
+                                    ),
+                                )
+                            },
+                            onClick = {
+                                expanded = false
+                                onModeSelected(mode)
+                            },
+                        )
+                    }
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.statistics_choose_dates)) }, onClick = {
+                        expanded = false
+                        showDates =
+                            true
+                    })
+                }
+            }
+        },
     )
 }
 
@@ -439,18 +484,22 @@ private fun StatisticsCard(
     title: String,
     content: @Composable () -> Unit,
 ) {
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                title,
-                modifier = Modifier.padding(bottom = 10.dp).semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            content()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier =
+                Modifier
+                    .semantics {
+                        heading()
+                    },
+        )
+        Card(
+            shape = ComponentShapes.CardShape,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        ) {
+            Column(Modifier.padding(16.dp)) { content() }
         }
     }
 }
@@ -492,7 +541,7 @@ private fun SummaryCard(
 ) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
     ) {
         Column(Modifier.padding(14.dp)) {
@@ -508,106 +557,101 @@ fun StatisticsDetailScreen(
     detail: StatisticsDetail,
     items: List<StatisticsItem>,
     onNavigateBack: () -> Unit,
+    onPlayAll: (shuffle: Boolean) -> Unit,
     onItemClick: ((StatisticsItem) -> Unit)? = null,
     onPlayItem: ((StatisticsItem) -> Unit)? = null,
-    onSongMenu: ((StatisticsItem) -> Unit)? = null,
+    onItemMenu: ((StatisticsItem) -> Unit)? = null,
+    count: Int = items.size,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
+    onArtistVisible: (suspend (StatisticsItem) -> Unit)? = null,
 ) {
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        stringResource(
+    val listState = rememberLazyListState()
+    val alpha by animateFloatAsState(if (isLoading) 0.7f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec())
+    Surface(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) { BackButton(onNavigateBack) }
+            StatisticsRefreshIndicator(isLoading)
+            errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
+            DragScrollableColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize().desktopArrowScroll(listState).graphicsLayer { this.alpha = alpha },
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                item {
+                    Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(
                             when (detail) {
-                                StatisticsDetail.TRACKS -> Res.string.statistics_top_tracks
-                                StatisticsDetail.ALBUMS -> Res.string.statistics_top_albums
-                                StatisticsDetail.ARTISTS -> Res.string.statistics_top_artists
+                                StatisticsDetail.TRACKS -> trackCount(count)
+                                StatisticsDetail.ALBUMS -> albumCount(count)
+                                StatisticsDetail.ARTISTS -> artistCount(count)
                             },
-                        ),
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
-                        Icon(
-                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(Res.string.back),
+                            style = MaterialTheme.typography.headlineLarge,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        HeaderPlaybackButtons(
+                            onPlayAll = { onPlayAll(false) },
+                            onShuffle = { onPlayAll(true) },
+                            playLabel = stringResource(Res.string.play),
+                            shuffleLabel = stringResource(Res.string.shuffle),
+                            buttonHeight = ButtonDefaults.MediumContainerHeight,
+                            modifier = Modifier.fillMaxWidth(),
+                            playFirst = true,
+                            tonalShuffle = true,
+                            enabled = !isLoading && errorMessage == null && items.isNotEmpty(),
+                        )
+                        HorizontalDivider()
+                    }
+                }
+                if (items.isEmpty() && !isLoading && errorMessage == null) {
+                    item {
+                        Text(
+                            stringResource(Res.string.statistics_no_data),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                },
-            )
-        },
-    ) { scaffoldPadding ->
-        val gridState = rememberLazyGridState()
-        DragScrollableGrid(
-            state = gridState,
-            columns = currentGridCells(),
-            modifier = Modifier.fillMaxSize().desktopArrowScroll(gridState),
-            contentPadding =
-                PaddingValues(
-                    start = 16.dp,
-                    top = scaffoldPadding.calculateTopPadding() + 16.dp,
-                    end = 16.dp,
-                    bottom = scaffoldPadding.calculateBottomPadding() + contentPadding.calculateBottomPadding() + 16.dp,
-                ),
-            horizontalArrangement = Arrangement.spacedBy(GridTileSpacing),
-            verticalArrangement = Arrangement.spacedBy(GridRowSpacing),
-        ) {
-            items(items, key = { it.id }) { item ->
-                val artworkShape = if (item.circularArtwork) artistArtworkShape(item.id) else RoundedCornerShape(uiEnhanced(6.dp, 12.dp))
-                val isTrack = item.id.startsWith("track:")
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .artworkMenuActions(if (isTrack) onSongMenu?.let { { it(item) } } else null)
-                        .then(
-                            (onItemClick ?: onPlayItem.takeIf { isTrack })?.let { click ->
-                                Modifier.combinedClickable(
-                                    enabled = item.isClickable,
-                                    onClick = { click(item) },
-                                    onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null,
-                                )
-                            } ?: Modifier,
-                        ),
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(artworkShape),
-                        contentAlignment = Alignment.Center,
+                }
+                itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+                    LaunchedEffect(item.id) { if (item.circularArtwork) onArtistVisible?.invoke(item) }
+                    val interactions = remember { MutableInteractionSource() }
+                    val pressed by interactions.collectIsPressedAsState()
+                    val shape = segmentedGroupShape(index == 0, index == items.lastIndex, pressed)
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(shape)
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .artworkMenuActions(onItemMenu?.let { { it(item) } })
+                            .combinedClickable(
+                                enabled = !isLoading && item.isClickable,
+                                interactionSource = interactions,
+                                indication = ripple(),
+                                onClick = { (onItemClick ?: onPlayItem)?.invoke(item) },
+                                onLongClick = onItemMenu?.let { { it(item) } },
+                            ).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        AsyncImage(
-                            url = item.thumbnailUrl,
-                            modifier = Modifier.fillMaxSize(),
-                            shape = artworkShape,
-                        )
-                        if (isTrack && onPlayItem != null) {
-                            FilledTonalIconButton(
-                                onClick = { onPlayItem(item) },
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(4.dp)
-                                        .size(32.dp),
-                                shapes = IconButtonDefaults.shapes(),
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Rounded.PlayArrow,
-                                    contentDescription = stringResource(Res.string.play),
-                                    modifier = Modifier.size(18.dp),
-                                )
+                        AsyncImage(item.thumbnailUrl, Modifier.size(ListThumbnailSize), shape = statisticsArtworkShape(item, index))
+                        Column(Modifier.weight(1f)) {
+                            Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                item.subtitle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        onItemMenu?.let { menu ->
+                            IconButton(onClick = { menu(item) }, enabled = !isLoading, shapes = IconButtonDefaults.shapes()) {
+                                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options_for, item.title))
                             }
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                    Text(
-                        item.subtitle,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }
@@ -637,6 +681,9 @@ private fun statisticsDuration(milliseconds: Long): String {
 }
 
 @Composable
+private fun trackCount(count: Int): String = pluralStringResource(Res.plurals.n_track, count, count)
+
+@Composable
 private fun playCount(count: Int): String = pluralStringResource(Res.plurals.statistics_plays, count, count)
 
 @Composable
@@ -646,100 +693,82 @@ private fun albumCount(count: Int): String = pluralStringResource(Res.plurals.n_
 private fun artistCount(count: Int): String = pluralStringResource(Res.plurals.n_artist, count, count)
 
 @Composable
+private fun statisticsPeriodLabel(state: StatisticsUiState): String {
+    val range = state.dateRange ?: if (state.mode == StatisticsPeriodMode.CALENDAR) state.period.calendarRange() else null
+    return range?.let { statisticsDateRangeLabel(it) } ?: periodLabel(state.period)
+}
+
+@Composable
+private fun statisticsArtworkShape(
+    item: StatisticsItem,
+    index: Int,
+): Shape =
+    if (item.circularArtwork) {
+        when (index % 3) {
+            0 -> MaterialShapes.Cookie9Sided
+            1 -> MaterialShapes.Circle
+            else -> MaterialShapes.Cookie12Sided
+        }.toShape()
+    } else {
+        RoundedCornerShape(CarouselItemCornerRadius)
+    }
+
+@Composable
 private fun StatisticsCarousel(
     title: String,
     items: List<StatisticsItem>,
     carouselState: LazyListState,
     onItemClick: (StatisticsItem) -> Unit,
-    onPlayItem: ((StatisticsItem) -> Unit)? = null,
-    onSongMenu: ((StatisticsItem) -> Unit)? = null,
+    onOpenDetail: () -> Unit,
+    onItemMenu: ((StatisticsItem) -> Unit)? = null,
     onItemVisible: (suspend (StatisticsItem) -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            title,
-            modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() },
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title,
+                modifier =
+                    Modifier.weight(1f).semantics {
+                        heading()
+                    },
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            FilledIconButton(onClick = onOpenDetail, shapes = IconButtonDefaults.shapes()) {
+                Icon(MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.see_all))
+            }
+        }
         if (items.isEmpty()) {
             Text(
                 stringResource(Res.string.statistics_no_data),
-                modifier = Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                Modifier.padding(horizontal = 16.dp).semantics {
+                    liveRegion =
+                        LiveRegionMode.Polite
+                },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
             LazyRow(
                 state = carouselState,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .semantics { role = Role.Carousel }
-                        .carouselScroll(carouselState),
+                modifier = Modifier.fillMaxWidth().semantics { role = Role.Carousel }.carouselScroll(carouselState),
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(GridTileSpacing),
             ) {
-                items(items, key = { it.id }) { item ->
+                itemsIndexed(items.take(500), key = { _, item -> item.id }) { index, item ->
                     LaunchedEffect(item.id) { onItemVisible?.invoke(item) }
-                    val thumbnailSize = currentGridThumbnailHeight()
-                    val isTrack = item.id.startsWith("track:")
+                    val size = currentGridThumbnailHeight()
+                    val shape = statisticsArtworkShape(item, index)
                     Column(
                         Modifier
-                            .width(thumbnailSize)
-                            .artworkMenuActions(if (isTrack) onSongMenu?.let { { it(item) } } else null)
+                            .width(size)
+                            .artworkMenuActions(onItemMenu?.let { { it(item) } })
                             .combinedClickable(enabled = item.isClickable, role = Role.Button, onClick = {
                                 onItemClick(item)
-                            }, onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null),
+                            }, onLongClick = onItemMenu?.let { { it(item) } }),
                     ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(
-                                        thumbnailSize,
-                                    ).clip(
-                                        if (item.circularArtwork) {
-                                            artistArtworkShape(
-                                                item.id,
-                                            )
-                                        } else {
-                                            RoundedCornerShape(uiEnhanced(8.dp, 12.dp))
-                                        },
-                                    ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            AsyncImage(
-                                url = item.thumbnailUrl,
-                                modifier = Modifier.fillMaxSize(),
-                                shape =
-                                    if (item.circularArtwork) {
-                                        artistArtworkShape(
-                                            item.id,
-                                        )
-                                    } else {
-                                        RoundedCornerShape(uiEnhanced(8.dp, 12.dp))
-                                    },
-                            )
-                            if (isTrack && onPlayItem != null) {
-                                FilledTonalIconButton(
-                                    onClick = { onPlayItem(item) },
-                                    modifier =
-                                        Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .padding(4.dp)
-                                            .size(32.dp),
-                                    shapes = IconButtonDefaults.shapes(),
-                                ) {
-                                    Icon(
-                                        MetrolistIcons.Rounded.PlayArrow,
-                                        contentDescription = stringResource(Res.string.play),
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                        }
+                        AsyncImage(item.thumbnailUrl, Modifier.size(size), shape = shape)
                         Spacer(Modifier.height(6.dp))
-                        Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                        Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                         Text(
                             item.subtitle,
                             maxLines = 1,

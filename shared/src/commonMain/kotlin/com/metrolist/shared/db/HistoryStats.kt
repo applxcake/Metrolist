@@ -422,7 +422,7 @@ suspend fun MusicDatabase.historyStatisticsSnapshot(
                 HistoryTotals(groups.sumOf { it.playCount }, groups.sumOf { it.playTimeMs }),
                 timeBuckets(sinceMs, untilMs, false, localTime, catalogArtistIds),
                 timeBuckets(sinceMs, untilMs, true, localTime, catalogArtistIds),
-                songItems = statisticSongItems(songs.take(500)),
+                songItems = statisticsSongs(songs.take(500)),
             )
         }
     }
@@ -515,15 +515,18 @@ suspend fun MusicDatabase.mobileHistoryStatisticsSnapshot(
                 HistoryTotals(groups.sumOf { it.playCount }, groups.sumOf { it.playTimeMs }),
                 timeBuckets(sinceMs, untilMs, false, true, true),
                 timeBuckets(sinceMs, untilMs, true, true, true),
-                statisticSongItems(songs.take(100)),
+                statisticsSongs(songs.take(100)),
             )
         }
     }
 
-private suspend fun MusicDatabase.statisticSongItems(groups: List<HistoryStatGroup>): List<SongItem> {
-    val rows = dao().historyEventsById(groups.map { it.lastEventId }).associateBy { it.event.id }
-    return groups.mapNotNull { rows[it.lastEventId]?.withHistoricalMetadata()?.song?.toSongItem() }
-}
+suspend fun MusicDatabase.statisticsSongs(groups: List<HistoryStatGroup>): List<SongItem> =
+    withContext(Dispatchers.Default) {
+        groups.chunked(500).flatMap { batch ->
+            val rows = dao().historyEventsById(batch.map { it.lastEventId }).associateBy { it.event.id }
+            batch.mapNotNull { rows[it.lastEventId]?.withHistoricalMetadata()?.song?.toSongItem() }
+        }
+    }
 
 suspend fun MusicDatabase.historySong(eventId: Long): SongItem? =
     dao()
@@ -549,7 +552,7 @@ fun MusicDatabase.mostPlayedHistorySongs(
                             plays.first().copy(playCount = plays.sumOf { it.playCount }, playTimeMs = plays.sumOf { it.playTimeMs })
                         }.sortedByDescending { it.playTimeMs }
                         .take(limit)
-                statisticSongItems(songs)
+                statisticsSongs(songs)
             }
         }.flowOn(Dispatchers.Default)
 

@@ -884,7 +884,6 @@
     <string name="source">Källa</string>
     <string name="start_typing_to_search_music">Börja skriva för att söka på YouTube Music</string>
     <string name="statistics_activity">Aktivitet</string>
-    <string name="statistics_detailed">Detaljerad</string>
     <string name="statistics_duration_hours_minutes">%1$dtim %2$dmin</string>
     <string name="statistics_duration_minutes">%1$dmin</string>
     <string name="statistics_lifetime">Livstid</string>

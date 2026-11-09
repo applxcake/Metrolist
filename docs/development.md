@@ -318,7 +318,9 @@ Android and desktop **Add to queue** and **Play next** respect **Prevent duplica
 
 The shared Last.fm and ListenBrainz login dialogs offer a **Create account** action that opens the provider’s registration flow in the browser. ListenBrainz also links to its user-token settings page.
 
-Statistics retains its rolling presets and also supports inclusive custom dates and calendar weeks, months and years on Android, desktop and iOS. Choose any date within a calendar period; weeks can run Monday–Sunday or Friday–Thursday. Queries use local midnight boundaries, including daylight-saving transitions, and the activity chart shows the selected calendar range.
+Statistics shares one overview and ranked detail layout on Android, desktop and iOS. The overview shows track, album and artist carousels above the summary grid, activity heatmap and listening habits. Section arrows open grouped detail lists with Play, Shuffle and item menus. Playback uses the period's ranked tracks.
+
+The period dropdown selects Continuous windows of 7, 30, 90, 180 or 365 local days, or Calendar periods starting with the current week, month, quarter, half year or year. Calendar weeks use the system locale's first weekday. All covers the full history in either mode. Custom range opens the existing inclusive date picker, including past calendar months, years and Monday or Friday weeks. Choosing custom dates clears the preset highlight; choosing a preset restores the selected mode. Queries use local boundaries across daylight-saving transitions, and the activity chart uses the same dates.
 
 Statistics can export a PNG preview with the selected period, listening totals, and the top three tracks, albums and artists from local history. Desktop saves the image through the file chooser; Android and iOS open the system share sheet. Export is unavailable while statistics are loading, after a load failure, or for an empty period. The preview keeps the snapshot selected when it was opened.
 

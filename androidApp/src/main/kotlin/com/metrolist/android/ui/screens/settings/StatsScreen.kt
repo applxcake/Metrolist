@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.screens.settings
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,30 +12,42 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.data.HistoryAlbumStat
-import com.metrolist.android.data.HistoryArtistStat
-import com.metrolist.android.data.HistorySongStat
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.ui.menu.AlbumMenu
+import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.utils.shareImage
 import com.metrolist.android.viewmodels.StatsPeriod
+import com.metrolist.android.viewmodels.StatsUiState
 import com.metrolist.android.viewmodels.StatsViewModel
+import com.metrolist.shared.db.HistoryAlbumStatistic
+import com.metrolist.shared.db.HistoryArtistStatistic
+import com.metrolist.shared.db.HistoryStatGroup
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.n_time
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.statistics_load_failed
 import com.metrolist.shared.generated.resources.statistics_play_count_duration
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.menu.MediaMenuPlaybackActions
+import com.metrolist.shared.ui.menu.loadMediaItemSongs
+import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.screens.StatisticsDetail
 import com.metrolist.shared.ui.screens.StatisticsDetailScreen
 import com.metrolist.shared.ui.screens.StatisticsItem
 import com.metrolist.shared.ui.screens.StatisticsScreen
 import com.metrolist.shared.ui.screens.StatisticsUiState
 import com.metrolist.shared.ui.statistics.StatisticsDateRange
+import com.metrolist.shared.ui.statistics.StatisticsPeriodMode
+import com.metrolist.shared.ui.statistics.statisticsMediaItem
 import com.metrolist.shared.utils.formatDuration
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -44,20 +57,21 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun StatsScreen(
     onNavigateBack: () -> Unit,
-    onOpenDetail: (detail: String, period: String, dateRange: StatisticsDateRange?) -> Unit,
+    onOpenDetail: (detail: String, period: String, dateRange: StatisticsDateRange?, mode: StatisticsPeriodMode) -> Unit,
     viewModel: StatsViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
     val shareLabel = stringResource(Res.string.share)
     val uiState by viewModel.uiState.collectAsState()
     val playItem = rememberStatisticsPlaybackAction()
-    val openSongMenu = rememberStatisticsSongMenu(uiState.songItems)
+    val openItemMenu = rememberStatisticsItemMenu(uiState, viewModel)
     StatisticsScreen(
         exportLabel = shareLabel,
         onExport = { shareImage(context, it, shareLabel) },
         state =
             StatisticsUiState(
                 period = uiState.period,
+                mode = uiState.mode,
                 dateRange = uiState.dateRange,
                 totalTracks = uiState.totalScrobbles,
                 totalTimeMs = uiState.totalTimeMs,
@@ -75,17 +89,14 @@ fun StatsScreen(
         onPeriodSelected = { viewModel.setPeriod(it) },
         onDateRangeSelected = { viewModel.setPeriod(uiState.period, it) },
         onRefresh = viewModel::refreshStats,
-        onItemClick = { item ->
-            val detail =
-                when {
-                    item.id.startsWith("track:") -> StatisticsDetail.TRACKS
-                    item.id.startsWith("album:") -> StatisticsDetail.ALBUMS
-                    else -> StatisticsDetail.ARTISTS
-                }
-            onOpenDetail(detail.name, uiState.period.name, uiState.dateRange)
+        onModeSelected = viewModel::setMode,
+        onPlayAll = rememberStatisticsQueuePlayback(viewModel),
+        onOpenDetail = { detail ->
+            onOpenDetail(detail.name, uiState.period.name, uiState.dateRange, uiState.mode)
         },
+        onItemClick = statisticsItemClick(playItem, openItemMenu),
         onPlayItem = playItem,
-        onSongMenu = openSongMenu,
+        onItemMenu = openItemMenu,
         onNavigateBack = onNavigateBack,
         bottomContentPadding = LocalMiniPlayerBottomInset.current,
     )
@@ -96,6 +107,7 @@ fun StatsDetailScreen(
     detail: String,
     period: String,
     dateRange: StatisticsDateRange?,
+    mode: StatisticsPeriodMode,
     onNavigateBack: () -> Unit,
     viewModel: StatsViewModel = koinViewModel(),
 ) {
@@ -103,10 +115,14 @@ fun StatsDetailScreen(
     val selectedPeriod = remember(period) { StatsPeriod.entries.firstOrNull { it.name == period } ?: StatsPeriod.WEEK }
     val selectedDetail = remember(detail) { StatisticsDetail.entries.firstOrNull { it.name == detail } ?: StatisticsDetail.TRACKS }
     val playItem = rememberStatisticsPlaybackAction()
-    val openSongMenu = rememberStatisticsSongMenu(uiState.songItems)
+    val openItemMenu = rememberStatisticsItemMenu(uiState, viewModel)
 
-    LaunchedEffect(selectedPeriod, dateRange) {
-        if (uiState.period != selectedPeriod || uiState.dateRange != dateRange) viewModel.setPeriod(selectedPeriod, dateRange)
+    LaunchedEffect(selectedPeriod, dateRange, mode) {
+        if (uiState.period != selectedPeriod || uiState.dateRange != dateRange ||
+            uiState.mode != mode
+        ) {
+            viewModel.setPeriod(selectedPeriod, dateRange, mode)
+        }
     }
 
     val items =
@@ -121,7 +137,11 @@ fun StatsDetailScreen(
         onNavigateBack = onNavigateBack,
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
         onPlayItem = playItem,
-        onSongMenu = openSongMenu,
+        onItemMenu = openItemMenu,
+        onPlayAll = rememberStatisticsQueuePlayback(viewModel),
+        onItemClick = statisticsItemClick(playItem, openItemMenu),
+        isLoading = uiState.isLoading,
+        errorMessage = if (uiState.loadFailed) stringResource(Res.string.statistics_load_failed) else null,
     )
 }
 
@@ -144,29 +164,29 @@ private fun rememberStatisticsPlaybackAction(): (StatisticsItem) -> Unit {
 }
 
 @Composable
-private fun HistorySongStat.toStatisticsItem(index: Int) =
+private fun HistoryStatGroup.toStatisticsItem(index: Int) =
     StatisticsItem(
         id = "track:$songId",
         title = "${index + 1}. $title",
-        subtitle = playCountDuration(playCount, totalPlayTimeMs),
+        subtitle = playCountDuration(playCount, playTimeMs),
         thumbnailUrl = thumbnailUrl,
     )
 
 @Composable
-private fun HistoryAlbumStat.toStatisticsItem(index: Int) =
+private fun HistoryAlbumStatistic.toStatisticsItem(index: Int) =
     StatisticsItem(
         id = "album:$index:$name",
         title = "${index + 1}. $name",
-        subtitle = "$artists ·\u00a0${formatDuration(totalPlayTimeMs)}",
+        subtitle = playCountDuration(playCount, playTimeMs),
         thumbnailUrl = thumbnailUrl,
     )
 
 @Composable
-private fun HistoryArtistStat.toStatisticsItem(index: Int) =
+private fun HistoryArtistStatistic.toStatisticsItem(index: Int) =
     StatisticsItem(
         id = "artist:$index:$name",
         title = "${index + 1}. $name",
-        subtitle = playCountDuration(playCount, totalPlayTimeMs),
+        subtitle = playCountDuration(playCount, playTimeMs),
         thumbnailUrl = thumbnailUrl,
         circularArtwork = true,
     )
@@ -183,20 +203,131 @@ private fun playCountDuration(
     )
 
 @Composable
-private fun rememberStatisticsSongMenu(songs: Map<String, SongItem>): (StatisticsItem) -> Unit {
-    var menuSong by remember { mutableStateOf<SongItem?>(null) }
+private fun rememberStatisticsQueuePlayback(viewModel: StatsViewModel): (Boolean) -> Unit {
+    val context = LocalContext.current
+    val loadFailedMessage = stringResource(Res.string.statistics_load_failed)
     val player = LocalPlayerConnection.current
-    PopupContent(menuSong) { song ->
-        SongMenu(
-            song = song,
-            isLiked = SongLikeState.isLiked(song.id),
-            onDismiss = { menuSong = null },
-            onPlayNext = { player?.addToQueue(song, playNext = true) },
-            onAddToQueue = { player?.addToQueue(song) },
-            onLike = { SongLikeState.toggleLike(song) },
-        )
+    val scope = rememberCoroutineScope()
+    var job by remember { mutableStateOf<Job?>(null) }
+    return { shuffle ->
+        job?.cancel()
+        job =
+            scope.launch {
+                try {
+                    val songs = viewModel.rankedSongs()
+                    val queue = if (shuffle) songs.shuffled() else songs
+                    if (queue.isNotEmpty()) player?.playQueue(queue, 0)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    Toast.makeText(context, loadFailedMessage, Toast.LENGTH_SHORT).show()
+                }
+            }
+    }
+}
+
+private fun statisticsItemClick(
+    playItem: (StatisticsItem) -> Unit,
+    openMenu: (StatisticsItem) -> Unit,
+): (StatisticsItem) -> Unit =
+    { item ->
+        if (item.id.startsWith("track:")) playItem(item) else openMenu(item)
+    }
+
+@Composable
+private fun rememberStatisticsItemMenu(
+    state: StatsUiState,
+    viewModel: StatsViewModel,
+): (StatisticsItem) -> Unit {
+    val context = LocalContext.current
+    val loadFailedMessage = stringResource(Res.string.statistics_load_failed)
+    var menuItem by remember { mutableStateOf<YTItem?>(null) }
+    val player = LocalPlayerConnection.current
+    val playback = LocalPlaybackController.current
+    val scope = rememberCoroutineScope()
+    var menuJob by remember { mutableStateOf<Job?>(null) }
+    PopupContent(menuItem) { item ->
+        val actions =
+            MediaMenuPlaybackActions(item, playback, withSongs = { action ->
+                scope.launch {
+                    try {
+                        action(loadMediaItemSongs(item))
+                        menuItem = null
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        menuItem = null
+                        Toast.makeText(context, loadFailedMessage, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            })
+        when (item) {
+            is SongItem -> {
+                SongMenu(
+                    song = item,
+                    isLiked = SongLikeState.isLiked(item.id),
+                    onDismiss = { menuItem = null },
+                    onPlayNext = { player?.addToQueue(item, playNext = true) },
+                    onAddToQueue = { player?.addToQueue(item) },
+                    onLike = { SongLikeState.toggleLike(item) },
+                )
+            }
+
+            is AlbumItem -> {
+                AlbumMenu(album = item, onDismiss = {
+                    menuItem = null
+                }, onPlay = actions::play, onShuffle = actions::shuffle, onPlayNext = actions::playNext, onAddToQueue = actions::addToQueue)
+            }
+
+            is ArtistItem -> {
+                ArtistMenu(artist = item, onDismiss = {
+                    menuItem = null
+                }, onPlay = actions::play, onShuffle = actions::shuffle, onPlayNext = actions::playNext, onAddToQueue = actions::addToQueue)
+            }
+
+            else -> {}
+        }
     }
     return { item ->
-        menuSong = songs[item.id.removePrefix("track:")]
+        menuJob?.cancel()
+        menuJob =
+            scope.launch {
+                try {
+                    menuItem =
+                        when {
+                            item.id.startsWith("track:") -> {
+                                viewModel.songItem(item.id.removePrefix("track:"))
+                            }
+
+                            item.id.startsWith(
+                                "album:",
+                            ) -> {
+                                state.topAlbums
+                                    .getOrNull(
+                                        item.id
+                                            .removePrefix("album:")
+                                            .substringBefore(':')
+                                            .toInt(),
+                                    )?.statisticsMediaItem()
+                            }
+
+                            else -> {
+                                state.topArtists
+                                    .getOrNull(
+                                        item.id
+                                            .removePrefix("artist:")
+                                            .substringBefore(':')
+                                            .toInt(),
+                                    )?.statisticsMediaItem()
+                            }
+                        }
+                    if (menuItem == null) Toast.makeText(context, loadFailedMessage, Toast.LENGTH_SHORT).show()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    menuItem = null
+                    Toast.makeText(context, loadFailedMessage, Toast.LENGTH_SHORT).show()
+                }
+            }
     }
 }

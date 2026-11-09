@@ -77,9 +77,11 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -91,13 +93,8 @@ internal fun ActivityHeatmap(
     val formatter = remember(LocalLocale.current) { StatisticsFormatter() }
     val today = dateRange?.end ?: Clock.System.todayIn(TimeZone.currentSystemDefault())
     val firstDate =
-        dateRange?.start ?: when (period) {
-            StatisticsPeriod.WEEK -> today.minus(1, DateTimeUnit.WEEK)
-            StatisticsPeriod.MONTH -> today.minus(1, DateTimeUnit.MONTH)
-            StatisticsPeriod.THREE_MONTHS -> today.minus(3, DateTimeUnit.MONTH)
-            StatisticsPeriod.SIX_MONTHS -> today.minus(6, DateTimeUnit.MONTH)
-            StatisticsPeriod.YEAR -> today.minus(1, DateTimeUnit.YEAR)
-            StatisticsPeriod.ALL -> null
+        dateRange?.start ?: period.takeUnless { it == StatisticsPeriod.ALL }?.let {
+            Instant.fromEpochMilliseconds(it.epochRange().first).toLocalDateTime(TimeZone.currentSystemDefault()).date
         }
     val weeks =
         remember(today, dailyStats, firstDate, dateRange) {

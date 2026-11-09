@@ -2,11 +2,13 @@ package com.metrolist.shared.ui.statistics
 
 import com.metrolist.shared.ui.screens.StatisticsPeriod
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlinx.datetime.todayIn
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 
@@ -50,21 +52,55 @@ internal enum class StatisticsCalendarPeriod {
     }
 }
 
+@Serializable
+enum class StatisticsPeriodMode {
+    CONTINUOUS,
+    CALENDAR,
+}
+
+internal expect fun statisticsFirstDayOfWeek(): DayOfWeek
+
+fun StatisticsPeriod.calendarRange(
+    clock: Clock = Clock.System,
+    zone: TimeZone = TimeZone.currentSystemDefault(),
+    firstDayOfWeek: DayOfWeek = statisticsFirstDayOfWeek(),
+): StatisticsDateRange? {
+    val today = clock.todayIn(zone)
+    val start =
+        when (this) {
+            StatisticsPeriod.WEEK -> today.minus((today.dayOfWeek.ordinal - firstDayOfWeek.ordinal + 7) % 7, DateTimeUnit.DAY)
+            StatisticsPeriod.MONTH -> LocalDate(today.year, today.month, 1)
+            StatisticsPeriod.THREE_MONTHS -> LocalDate(today.year, ((today.month.ordinal / 3) * 3) + 1, 1)
+            StatisticsPeriod.SIX_MONTHS -> LocalDate(today.year, ((today.month.ordinal / 6) * 6) + 1, 1)
+            StatisticsPeriod.YEAR -> LocalDate(today.year, 1, 1)
+            StatisticsPeriod.ALL -> return null
+        }
+    return StatisticsDateRange(start, today)
+}
+
 fun StatisticsPeriod.epochRange(
     dateRange: StatisticsDateRange? = null,
     clock: Clock = Clock.System,
     zone: TimeZone = TimeZone.currentSystemDefault(),
+    mode: StatisticsPeriodMode = StatisticsPeriodMode.CONTINUOUS,
+    firstDayOfWeek: DayOfWeek = statisticsFirstDayOfWeek(),
 ): Pair<Long, Long> {
     if (dateRange != null) return dateRange.epochRange(zone)
     val now = clock.now()
     val start =
-        when (this) {
-            StatisticsPeriod.WEEK -> now.minus(1, DateTimeUnit.WEEK, zone)
-            StatisticsPeriod.MONTH -> now.minus(1, DateTimeUnit.MONTH, zone)
-            StatisticsPeriod.THREE_MONTHS -> now.minus(3, DateTimeUnit.MONTH, zone)
-            StatisticsPeriod.SIX_MONTHS -> now.minus(6, DateTimeUnit.MONTH, zone)
-            StatisticsPeriod.YEAR -> now.minus(1, DateTimeUnit.YEAR, zone)
-            StatisticsPeriod.ALL -> null
+        if (mode == StatisticsPeriodMode.CALENDAR) {
+            calendarRange(clock, zone, firstDayOfWeek)?.start?.atStartOfDayIn(zone)
+        } else {
+            val days =
+                when (this) {
+                    StatisticsPeriod.WEEK -> 7
+                    StatisticsPeriod.MONTH -> 30
+                    StatisticsPeriod.THREE_MONTHS -> 90
+                    StatisticsPeriod.SIX_MONTHS -> 180
+                    StatisticsPeriod.YEAR -> 365
+                    StatisticsPeriod.ALL -> null
+                }
+            days?.let { now.minus(it, DateTimeUnit.DAY, zone) }
         }
     return (start?.toEpochMilliseconds() ?: 0L) to now.toEpochMilliseconds()
 }

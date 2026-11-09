@@ -2,14 +2,15 @@ package com.metrolist.android.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.metrolist.android.data.HistoryAlbumStat
-import com.metrolist.android.data.HistoryArtistStat
-import com.metrolist.android.data.HistorySongStat
 import com.metrolist.android.data.PlayHistoryRepository
+import com.metrolist.shared.db.HistoryAlbumStatistic
+import com.metrolist.shared.db.HistoryArtistStatistic
+import com.metrolist.shared.db.HistoryStatGroup
 import com.metrolist.shared.db.HistoryStatisticsSnapshot
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.statistics.StatisticsDateRange
+import com.metrolist.shared.ui.statistics.StatisticsPeriodMode
 import com.metrolist.shared.ui.statistics.epochRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 import com.metrolist.android.data.HistoryEntry as PlayHistoryEntry
 
 typealias StatsPeriod = StatisticsPeriod
@@ -27,10 +29,11 @@ typealias StatsPeriod = StatisticsPeriod
 data class StatsUiState(
     val period: StatsPeriod = StatsPeriod.WEEK,
     val dateRange: StatisticsDateRange? = null,
-    val topSongs: List<HistorySongStat> = emptyList(),
+    val mode: StatisticsPeriodMode = StatisticsPeriodMode.CONTINUOUS,
+    val topSongs: List<HistoryStatGroup> = emptyList(),
     val songItems: Map<String, SongItem> = emptyMap(),
-    val topArtists: List<HistoryArtistStat> = emptyList(),
-    val topAlbums: List<HistoryAlbumStat> = emptyList(),
+    val topArtists: List<HistoryArtistStatistic> = emptyList(),
+    val topAlbums: List<HistoryAlbumStatistic> = emptyList(),
     val totalScrobbles: Int = 0,
     val totalTimeMs: Long = 0L,
     val dailyStats: Map<String, Int> = emptyMap(),
@@ -46,8 +49,12 @@ data class StatsUiState(
 class StatsViewModel internal constructor(
     private val loadSnapshot: suspend (Long, Long) -> HistoryStatisticsSnapshot,
     private val loadRecent: suspend () -> List<PlayHistoryEntry>,
+    private val loadSongs: suspend (List<HistoryStatGroup>) -> List<SongItem>,
+    private val clock: Clock = Clock.System,
 ) : ViewModel() {
-    constructor(repository: PlayHistoryRepository) : this(repository::getStatisticsSnapshot, { repository.getRecentHistory(20) })
+    constructor(
+        repository: PlayHistoryRepository,
+    ) : this(repository::getStatisticsSnapshot, { repository.getRecentHistory(20) }, repository::getStatisticsSongs)
 
     private val _uiState = MutableStateFlow(StatsUiState())
     val uiState: StateFlow<StatsUiState> = _uiState.asStateFlow()
@@ -61,42 +68,42 @@ class StatsViewModel internal constructor(
     fun setPeriod(
         period: StatsPeriod,
         dateRange: StatisticsDateRange? = null,
+        mode: StatisticsPeriodMode = _uiState.value.mode,
     ) {
-        _uiState.value = _uiState.value.copy(period = period, dateRange = dateRange, isLoading = true)
-        loadStats(period, dateRange)
+        _uiState.value = _uiState.value.copy(period = period, dateRange = dateRange, mode = mode, isLoading = true)
+        loadStats(period, dateRange, mode)
     }
 
+    fun setMode(mode: StatisticsPeriodMode) {
+        _uiState.value = _uiState.value.copy(mode = mode, dateRange = null, isLoading = true)
+        refreshStats()
+    }
+
+    suspend fun rankedSongs(): List<SongItem> = loadSongs(_uiState.value.topSongs)
+
+    suspend fun songItem(id: String): SongItem? =
+        _uiState.value.songItems[id] ?: loadSongs(_uiState.value.topSongs.filter { it.songId == id }).firstOrNull()
+
     fun refreshStats() {
-        loadStats(_uiState.value.period, _uiState.value.dateRange)
+        loadStats(_uiState.value.period, _uiState.value.dateRange, _uiState.value.mode)
     }
 
     private fun loadStats(
         period: StatsPeriod,
         dateRange: StatisticsDateRange? = null,
+        mode: StatisticsPeriodMode = StatisticsPeriodMode.CONTINUOUS,
     ) {
         statsJob?.cancel()
         statsJob =
             viewModelScope.launch {
                 _uiState.value = _uiState.value.copy(isLoading = true, loadFailed = false)
                 try {
-                    val (sinceMs, untilMs) = period.epochRange(dateRange)
+                    val (sinceMs, untilMs) = period.epochRange(dateRange, clock, mode = mode)
 
                     val snapshot = loadSnapshot(sinceMs, untilMs)
-                    val songs =
-                        snapshot.songs.take(500).map {
-                            HistorySongStat(
-                                it.songId,
-                                it.title,
-                                it.artists,
-                                it.album,
-                                it.thumbnailUrl,
-                                it.playCount,
-                                it.playTimeMs,
-                                it.lastPlayedAt,
-                            )
-                        }
-                    val artists = snapshot.artists.map { HistoryArtistStat(it.name, it.playCount, it.playTimeMs, it.thumbnailUrl) }
-                    val albums = snapshot.albums.map { HistoryAlbumStat(it.name, it.artists, it.thumbnailUrl, it.playCount, it.playTimeMs) }
+                    val songs = snapshot.songs
+                    val artists = snapshot.artists
+                    val albums = snapshot.albums
                     val totals = snapshot.totals
                     val daily = snapshot.daily.associate { it.bucket to it.playCount }
                     val hourly = snapshot.hourly.associate { it.bucket.toInt() to it.playCount }
@@ -106,11 +113,12 @@ class StatsViewModel internal constructor(
                     _uiState.value =
                         StatsUiState(
                             period = period,
+                            mode = mode,
                             dateRange = dateRange,
                             topSongs = songs,
                             songItems = snapshot.songItems.associateBy { it.id },
-                            topArtists = artists.take(500),
-                            topAlbums = albums.take(500),
+                            topArtists = artists,
+                            topAlbums = albums,
                             totalScrobbles = totals.playCount,
                             totalTimeMs = totals.playTimeMs,
                             dailyStats = daily,

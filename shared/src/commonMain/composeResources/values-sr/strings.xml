@@ -541,7 +541,6 @@
     <string name="song_updated">Pesma ažurirana</string>
     <string name="source">Izvor</string>
     <string name="statistics_activity">Aktivnost</string>
-    <string name="statistics_detailed">Detaljno</string>
     <string name="statistics_duration_hours_minutes">%1$dh %2$dm</string>
     <string name="statistics_duration_minutes">%1$dm</string>
     <string name="statistics_lifetime">Oduvek</string>

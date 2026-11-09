@@ -881,7 +881,6 @@
     <string name="source">Lähde</string>
     <string name="start_typing_to_search_music">Aloita kirjoittaminen hakeaksesi YouTube Musicista</string>
     <string name="statistics_activity">Toiminta</string>
-    <string name="statistics_detailed">Yksityiskohtainen</string>
     <string name="statistics_duration_hours_minutes">%1$dh %2$dm</string>
     <string name="statistics_duration_minutes">%1$dm</string>
     <string name="statistics_lifetime">Kaikki</string>

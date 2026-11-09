@@ -50,6 +50,7 @@ fun <T> ChipShelf(
     onPinnedClick: () -> Unit = {},
     selectionRequired: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp),
+    leadingContent: (@Composable () -> Unit)? = null,
 ) {
     val scrollState = rememberScrollState()
     Row(
@@ -66,6 +67,7 @@ fun <T> ChipShelf(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        leadingContent?.invoke()
         // Marks the section the shelf lives in; stays selected and tapping it leaves that section.
         pinnedLabel?.let { text ->
             ShelfChip(

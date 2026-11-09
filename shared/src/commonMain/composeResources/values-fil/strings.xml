@@ -842,7 +842,6 @@
     <string name="source">Source</string>
     <string name="start_typing_to_search_music">Magsimulang mag-type para maghanap sa YouTube Music</string>
     <string name="statistics_activity">Aktibidad</string>
-    <string name="statistics_detailed">Detalyado</string>
     <string name="statistics_duration_hours_minutes">%1$dh %2$dm</string>
     <string name="statistics_duration_minutes">%1$dm</string>
     <string name="statistics_listening_habits">Gawi sa pakikinig</string>

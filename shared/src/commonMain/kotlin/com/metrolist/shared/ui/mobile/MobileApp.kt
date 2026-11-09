@@ -1228,9 +1228,10 @@ fun MobileApp(
 
                             MobileRoute.Statistics -> {
                                 MobileStatisticsScreen(
+                                    onError = onSwipeFeedback,
                                     bottomContentPadding = playerContentPadding,
                                     onExport = onExportStatistics,
-                                    onSongMenu = { menuItem = it to null },
+                                    onItemMenu = { menuItem = it to null },
                                     database = database,
                                     playbackController = playbackController,
                                     onBack = ::back,

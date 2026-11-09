@@ -4,6 +4,7 @@ import androidx.navigation3.runtime.NavKey
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.ui.statistics.StatisticsDateRange
+import com.metrolist.shared.ui.statistics.StatisticsPeriodMode
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -39,6 +40,7 @@ sealed class Screen : NavKey {
         val detail: String,
         val period: String,
         val dateRange: StatisticsDateRange? = null,
+        val mode: StatisticsPeriodMode = StatisticsPeriodMode.CONTINUOUS,
     ) : Screen()
 
     @Serializable

@@ -35,7 +35,6 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.statistics_calendar_hint
 import com.metrolist.shared.generated.resources.statistics_calendar_month
 import com.metrolist.shared.generated.resources.statistics_calendar_year
-import com.metrolist.shared.generated.resources.statistics_choose_dates
 import com.metrolist.shared.generated.resources.statistics_custom_dates
 import com.metrolist.shared.generated.resources.statistics_date_range
 import com.metrolist.shared.generated.resources.statistics_friday_week
@@ -61,13 +60,8 @@ internal fun statisticsDateRangeLabel(range: StatisticsDateRange): String {
 internal fun StatisticsDateRangePicker(
     selected: StatisticsDateRange?,
     onSelected: (StatisticsDateRange) -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, shapes = ButtonDefaults.shapes()) {
-        Text(selected?.let { statisticsDateRangeLabel(it) } ?: stringResource(Res.string.statistics_choose_dates))
-    }
-    if (!open) return
-
     var calendarPeriod by remember { mutableStateOf<StatisticsCalendarPeriod?>(null) }
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
     val start = selected?.start ?: today
@@ -94,15 +88,15 @@ internal fun StatisticsDateRangePicker(
             dayState.selectedDateMillis?.pickerDate()?.let { calendarPeriod?.containing(it) }
         }
     DatePickerDialog(
-        onDismissRequest = { open = false },
+        onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(enabled = selection != null, onClick = {
                 selection?.let(onSelected)
-                open = false
+                onDismiss()
             }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.apply)) }
         },
         dismissButton = {
-            TextButton(onClick = { open = false }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = { onDismiss() }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
         },
     ) {
         Column(Modifier.verticalScroll(rememberScrollState())) {

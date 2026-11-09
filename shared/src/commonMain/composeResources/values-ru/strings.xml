@@ -914,7 +914,6 @@
     <string name="source">Источник</string>
     <string name="start_typing_to_search_music">Начните вводить текст для поиска в YouTube Music</string>
     <string name="statistics_activity">Активность</string>
-    <string name="statistics_detailed">Детально</string>
     <string name="statistics_duration_hours_minutes">%1$dч %2$dм</string>
     <string name="statistics_duration_minutes">%1$dм</string>
     <string name="statistics_lifetime">За всё время</string>
