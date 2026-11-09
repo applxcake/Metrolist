@@ -167,7 +167,8 @@ fun StatsScreen() {
                     topSongs.mapIndexed { index, item ->
                         StatisticsItem(
                             id = "track:${item.songId}",
-                            title = "${index + 1}. ${item.title}",
+                            title = item.title,
+                            rankedTitle = "${index + 1}. ${item.title}",
                             subtitle = statisticsPlayCountDuration(item.playCount, item.playTimeMs),
                             thumbnailUrl = item.thumbnailUrl,
                         )
@@ -176,7 +177,8 @@ fun StatsScreen() {
                     topAlbums.mapIndexed { index, item ->
                         StatisticsItem(
                             id = "album:$index:${item.name}",
-                            title = "${index + 1}. ${item.name}",
+                            title = item.name,
+                            rankedTitle = "${index + 1}. ${item.name}",
                             subtitle = statisticsPlayCountDuration(item.playCount, item.playTimeMs),
                             thumbnailUrl = item.thumbnailUrl,
                         )
@@ -185,7 +187,8 @@ fun StatsScreen() {
                     topArtists.mapIndexed { index, item ->
                         StatisticsItem(
                             id = "artist:$index:${item.name}",
-                            title = "${index + 1}. ${item.name}",
+                            title = item.name,
+                            rankedTitle = "${index + 1}. ${item.name}",
                             subtitle = statisticsPlayCountDuration(item.playCount, item.playTimeMs),
                             thumbnailUrl = artistThumbnails[item.name] ?: artistFallbacks[item.name],
                             circularArtwork = true,

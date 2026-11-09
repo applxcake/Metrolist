@@ -110,7 +110,8 @@ internal fun MobileStatisticsScreen(
                         val count = song.playCount
                         StatisticsItem(
                             id = "track:${song.songId}",
-                            title = "${index + 1}. ${song.title}",
+                            title = song.title,
+                            rankedTitle = "${index + 1}. ${song.title}",
                             subtitle = statisticsPlayCountDuration(count, song.playTimeMs),
                             thumbnailUrl = song.thumbnailUrl,
                         )
@@ -121,7 +122,8 @@ internal fun MobileStatisticsScreen(
                         StatisticsItem(
                             id = "album:$index",
                             isClickable = album.id != null,
-                            title = "${index + 1}. ${album.name}",
+                            title = album.name,
+                            rankedTitle = "${index + 1}. ${album.name}",
                             subtitle = statisticsPlayCountDuration(count, album.playTimeMs),
                             thumbnailUrl = album.thumbnailUrl,
                         )
@@ -132,7 +134,8 @@ internal fun MobileStatisticsScreen(
                         StatisticsItem(
                             id = "artist:$index",
                             isClickable = artist.id != null,
-                            title = "${index + 1}. ${artist.name}",
+                            title = artist.name,
+                            rankedTitle = "${index + 1}. ${artist.name}",
                             subtitle = statisticsPlayCountDuration(count, artist.playTimeMs),
                             thumbnailUrl = artist.thumbnailUrl,
                             circularArtwork = true,

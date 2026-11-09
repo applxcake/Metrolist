@@ -179,6 +179,7 @@ data class StatisticsItem(
     val thumbnailUrl: String?,
     val circularArtwork: Boolean = false,
     val isClickable: Boolean = true,
+    val rankedTitle: String = title,
 )
 
 data class StatisticsUiState(
@@ -735,7 +736,12 @@ fun StatisticsDetailScreen(
                     ) {
                         AsyncImage(item.thumbnailUrl, Modifier.size(ListThumbnailSize), shape = statisticsArtworkShape(item, index))
                         Column(Modifier.weight(1f)) {
-                            Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                item.rankedTitle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
                             Text(
                                 item.subtitle,
                                 maxLines = 1,
@@ -797,7 +803,7 @@ private fun statisticsPeriodLabel(state: StatisticsUiState): String {
 }
 
 @Composable
-private fun statisticsArtworkShape(
+internal fun statisticsArtworkShape(
     item: StatisticsItem,
     index: Int,
 ): Shape =
@@ -884,7 +890,7 @@ private fun StatisticsCarousel(
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            item.title,
+                            item.rankedTitle,
                             modifier = Modifier.height(titleHeight),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

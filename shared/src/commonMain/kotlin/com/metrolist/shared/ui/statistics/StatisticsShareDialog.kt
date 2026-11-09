@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -24,23 +25,37 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.preview
 import com.metrolist.shared.generated.resources.statistics
+import com.metrolist.shared.generated.resources.statistics_plays_label
 import com.metrolist.shared.generated.resources.statistics_share
 import com.metrolist.shared.generated.resources.statistics_share_failed
+import com.metrolist.shared.generated.resources.statistics_time
 import com.metrolist.shared.generated.resources.statistics_top_albums
 import com.metrolist.shared.generated.resources.statistics_top_artists
 import com.metrolist.shared.generated.resources.statistics_top_tracks
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.screens.StatisticsUiState
+import com.metrolist.shared.ui.screens.statisticsArtworkShape
+import com.metrolist.shared.ui.screens.statisticsDuration
+import com.metrolist.shared.ui.utils.configurePreparedArtwork
+import com.metrolist.shared.ui.utils.segmentedGroupShape
+import com.metrolist.shared.ui.utils.toImageBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -62,17 +77,96 @@ internal fun StatisticsShareDialog(
             stringResource(Res.string.statistics_top_tracks) to state.tracks,
             stringResource(Res.string.statistics_top_albums) to state.albums,
             stringResource(Res.string.statistics_top_artists) to state.artists,
-        )
+        ).filter { it.second.isNotEmpty() }
+    val artworkShapes =
+        sections
+            .flatMap { (_, items) ->
+                items.take(3).mapIndexed { index, item -> item.id to statisticsArtworkShape(item, index) }
+            }.toMap()
+    val context = LocalPlatformContext.current
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val heroShape = MaterialTheme.shapes.extraLarge
+    val sectionShapes = sections.indices.map { segmentedGroupShape(it == 0, it == sections.lastIndex, false) }
+    val duration = statisticsDuration(state.totalTimeMs)
+    val playsLabel = stringResource(Res.string.statistics_plays_label)
+    val timeLabel = stringResource(Res.string.statistics_time)
     var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(state, period, summary, appName, title, sections, direction) {
+    LaunchedEffect(
+        state,
+        period,
+        summary,
+        appName,
+        title,
+        sections,
+        direction,
+        colors,
+        typography,
+        heroShape,
+        duration,
+        playsLabel,
+        timeLabel,
+    ) {
         bitmap = null
         failed = false
         try {
+            val artwork =
+                coroutineScope {
+                    sections
+                        .flatMap { it.second.take(3) }
+                        .mapNotNull { it.thumbnailUrl }
+                        .distinct()
+                        .map { url ->
+                            async {
+                                val image =
+                                    try {
+                                        withTimeoutOrNull(10_000) {
+                                            SingletonImageLoader
+                                                .get(context)
+                                                .execute(
+                                                    ImageRequest
+                                                        .Builder(context)
+                                                        .data(url)
+                                                        .size(256)
+                                                        .configurePreparedArtwork()
+                                                        .build(),
+                                                ).image
+                                                ?.toImageBitmap()
+                                        }
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (_: Exception) {
+                                        null
+                                    }
+                                image?.let { url to it }
+                            }
+                        }.awaitAll()
+                        .filterNotNull()
+                        .toMap()
+                }
             bitmap =
                 withContext(Dispatchers.Default) {
-                    renderStatisticsImage(appName, title, period, summary, sections, measurer, direction)
+                    renderStatisticsImage(
+                        appName,
+                        title,
+                        period,
+                        summary,
+                        state.totalTracks.toString(),
+                        duration,
+                        playsLabel,
+                        timeLabel,
+                        sections,
+                        artwork,
+                        artworkShapes,
+                        colors,
+                        typography,
+                        heroShape,
+                        sectionShapes,
+                        measurer,
+                        direction,
+                    )
                 }
         } catch (error: CancellationException) {
             throw error
@@ -99,11 +193,11 @@ internal fun StatisticsShareDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 enabled = bitmap != null && !busy,
                 shapes = ButtonDefaults.shapes(),
                 onClick = {
-                    val image = bitmap ?: return@TextButton
+                    val image = bitmap ?: return@Button
                     busy = true
                     failed = false
                     scope.launch {

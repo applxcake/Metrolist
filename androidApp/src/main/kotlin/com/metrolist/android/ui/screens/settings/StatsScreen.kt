@@ -167,7 +167,8 @@ private fun rememberStatisticsPlaybackAction(): (StatisticsItem) -> Unit {
 private fun HistoryStatGroup.toStatisticsItem(index: Int) =
     StatisticsItem(
         id = "track:$songId",
-        title = "${index + 1}. $title",
+        title = title,
+        rankedTitle = "${index + 1}. $title",
         subtitle = playCountDuration(playCount, playTimeMs),
         thumbnailUrl = thumbnailUrl,
     )
@@ -176,7 +177,8 @@ private fun HistoryStatGroup.toStatisticsItem(index: Int) =
 private fun HistoryAlbumStatistic.toStatisticsItem(index: Int) =
     StatisticsItem(
         id = "album:$index:$name",
-        title = "${index + 1}. $name",
+        title = name,
+        rankedTitle = "${index + 1}. $name",
         subtitle = playCountDuration(playCount, playTimeMs),
         thumbnailUrl = thumbnailUrl,
     )
@@ -185,7 +187,8 @@ private fun HistoryAlbumStatistic.toStatisticsItem(index: Int) =
 private fun HistoryArtistStatistic.toStatisticsItem(index: Int) =
     StatisticsItem(
         id = "artist:$index:$name",
-        title = "${index + 1}. $name",
+        title = name,
+        rankedTitle = "${index + 1}. $name",
         subtitle = playCountDuration(playCount, playTimeMs),
         thumbnailUrl = thumbnailUrl,
         circularArtwork = true,
