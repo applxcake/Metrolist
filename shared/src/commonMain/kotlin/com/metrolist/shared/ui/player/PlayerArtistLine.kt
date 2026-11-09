@@ -7,8 +7,6 @@ import androidx.compose.foundation.MarqueeDefaults
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,10 +21,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
@@ -39,6 +41,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.LayoutDirection
@@ -87,6 +90,17 @@ internal fun artistMarqueeFocusOffset(
         else -> offset
     }
 
+// Clips only the marquee's horizontal overflow. A full clip also cuts off the platform's extended touch target above
+// and below each name, and growing the layout to compensate pushes the line away from the title.
+private val HorizontalOverflowClip =
+    object : Shape {
+        override fun createOutline(
+            size: Size,
+            layoutDirection: LayoutDirection,
+            density: Density,
+        ): Outline = Outline.Rectangle(Rect(0f, -size.height, size.width, size.height * 2f))
+    }
+
 @Composable
 fun PlayerArtistLine(
     artists: List<ArtistTiny>?,
@@ -98,7 +112,6 @@ fun PlayerArtistLine(
     iterations: Int = 1,
     initialDelayMillis: Int = 3000,
     fallbackText: String = stringResource(Res.string.unknown_artist),
-    verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
 ) {
     var contentWidth by remember { mutableIntStateOf(0) }
     var containerWidth by remember { mutableIntStateOf(0) }
@@ -139,13 +152,13 @@ fun PlayerArtistLine(
         }
     CompositionLocalProvider(LocalViewConfiguration provides linkConfiguration) {
         Layout(
-            modifier = modifier.clipToBounds(),
+            modifier = modifier.clip(HorizontalOverflowClip),
             content = {
                 repeat(2) { copy ->
                     Row(
                         modifier = if (copy == 0) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() },
                         horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start,
-                        verticalAlignment = verticalAlignment,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (artists.isNullOrEmpty()) {
                             Text(if (artists == null) fallbackText else "", style = style, color = color, maxLines = 1, softWrap = false)
@@ -189,8 +202,7 @@ fun PlayerArtistLine(
                                                 .clickable(role = Role.Button, onClickLabel = viewArtistLabel) {
                                                     CollectionPreviews.record(artist)
                                                     onNavigateToArtist(id)
-                                                }.heightIn(min = configuration.minimumTouchTargetSize.height)
-                                                .wrapContentHeight(verticalAlignment)
+                                                }
                                         },
                                 )
                             }

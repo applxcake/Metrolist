@@ -57,7 +57,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
@@ -70,7 +69,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroup
@@ -130,7 +128,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -1808,7 +1805,6 @@ fun PlayerScreen(
                                             modifier = Modifier.weight(1f),
                                             verticalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
-                                            val metadataTouchHeight = LocalViewConfiguration.current.minimumTouchTargetSize.height
                                             val titleEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
                                             AnimatedContent(
                                                 targetState = currentSong,
@@ -1828,13 +1824,7 @@ fun PlayerScreen(
                                                         }
                                                     } else {
                                                         Modifier
-                                                    }.then(
-                                                        if (usesCanvasThumbnail) {
-                                                            Modifier.heightIn(min = metadataTouchHeight).wrapContentHeight(Alignment.Bottom)
-                                                        } else {
-                                                            Modifier
-                                                        },
-                                                    ),
+                                                    },
                                             ) { displayedSong ->
                                                 Text(
                                                     text = displayedSong?.title ?: stringResource(Res.string.unknown),
@@ -1866,7 +1856,6 @@ fun PlayerScreen(
                                             }
                                             PlayerArtistLine(
                                                 artists = currentSong?.artists,
-                                                verticalAlignment = if (usesCanvasThumbnail) Alignment.Top else Alignment.CenterVertically,
                                                 onNavigateToArtist = onNavigateToArtist,
                                                 iterations = if (LocalPlayerContentActive.current) 1 else 0,
                                                 style =
@@ -1879,15 +1868,6 @@ fun PlayerScreen(
                                                 modifier =
                                                     Modifier
                                                         .then(
-                                                            if (usesCanvasThumbnail) {
-                                                                Modifier
-                                                                    .heightIn(
-                                                                        min = metadataTouchHeight,
-                                                                    ).wrapContentHeight(Alignment.Top)
-                                                            } else {
-                                                                Modifier
-                                                            },
-                                                        ).then(
                                                             if (usesFullscreenThumbnail) {
                                                                 Modifier.onGloballyPositioned { coordinates ->
                                                                     playerRootCoordinates?.let { root ->
