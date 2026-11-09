@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -81,6 +82,7 @@ import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.expressiveMiniPlayerButtons
 import com.metrolist.shared.ui.components.PlayerSheetSurface
 import com.metrolist.shared.ui.components.WavyCircularProgressIndicator
+import com.metrolist.shared.ui.components.currentSongArtworkShape
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberTrackMarquee
 import com.metrolist.shared.ui.haptics.HapticEvent
@@ -92,9 +94,11 @@ import org.jetbrains.compose.resources.stringResource
 
 val ExpressiveMiniPlayerHeight = 64.dp
 private val ExpressiveMiniPlayerCornerRadius = 32.dp
+private val ExpressiveMiniPlayerRingedArtworkSize = 38.dp
+private val ExpressiveMiniPlayerProgressRingSize = 54.dp
 
 /**
- * Expressive mini player: a tonal pill with circular artwork, title and artist, and customizable
+ * Expressive mini player: a tonal pill with cookie or circular artwork, title and artist, and customizable
  * round controls. Horizontal swipes skip tracks, as in Metrolist.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -132,6 +136,7 @@ fun ExpressiveMiniPlayer(
     val scheme = MaterialTheme.colorScheme
     val containerColor = scheme.primaryContainer
     val onContainer = scheme.onPrimaryContainer
+    val artworkShape = if (settings.expressiveMiniPlayerCookieArtwork) currentSongArtworkShape() else CircleShape
     val marquee = rememberTrackMarquee(song.id, active, 3_000L)
     val layoutDirection = LocalLayoutDirection.current
     val scope = rememberCoroutineScope()
@@ -203,42 +208,61 @@ fun ExpressiveMiniPlayer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val showProgress = settings.showExpressiveMiniPlayerProgress && progressAvailable
+                val artworkSize = if (showProgress) ExpressiveMiniPlayerRingedArtworkSize else 44.dp
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier =
-                        if (settings.expressiveMiniPlayerArtworkPlayback) {
-                            Modifier
-                                .tvFocusHighlight(CircleShape, scale = 1f)
-                                .clip(CircleShape)
-                                .clickable(enabled = playbackEnabled, role = Role.Button, onClickLabel = playLabel, onClick = onTogglePlay)
-                                .semantics { contentDescription = playLabel }
-                        } else {
-                            Modifier
-                        },
+                    modifier = Modifier.size(44.dp),
                 ) {
-                    AsyncImage(
-                        url = song.thumbnail,
-                        contentDescription = null,
-                        modifier = Modifier.size(44.dp).clip(CircleShape),
-                        contentScale = ContentScale.Crop,
-                    )
-                    if (showProgress) {
-                        Box(Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)))
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier =
+                            Modifier
+                                .size(artworkSize)
+                                .then(
+                                    if (settings.expressiveMiniPlayerArtworkPlayback) {
+                                        Modifier
+                                            .tvFocusHighlight(artworkShape, scale = 1f)
+                                            .clip(artworkShape)
+                                            .clickable(
+                                                enabled = playbackEnabled,
+                                                role = Role.Button,
+                                                onClickLabel = playLabel,
+                                                onClick = onTogglePlay,
+                                            ).semantics { contentDescription = playLabel }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                    ) {
+                        AsyncImage(
+                            url = song.thumbnail,
+                            contentDescription = null,
+                            modifier = Modifier.size(artworkSize).clip(artworkShape),
+                            contentScale = ContentScale.Crop,
+                        )
+                        if (showProgress) {
+                            Box(
+                                Modifier
+                                    .size(artworkSize)
+                                    .clip(artworkShape)
+                                    .background(Color.Black.copy(alpha = 0.45f)),
+                            )
+                        }
+                        if (isLoading && active) {
+                            val loadingText = stringResource(Res.string.loading)
+                            LoadingIndicator(
+                                modifier = Modifier.size(24.dp).semantics { contentDescription = loadingText },
+                                color = if (showProgress) Color.White else onContainer,
+                            )
+                        }
                     }
                     if (showProgress) {
                         WavyCircularProgressIndicator(
                             progress = progress,
-                            modifier = Modifier.size(44.dp),
-                            color = Color.White,
-                            trackColor = Color.White.copy(alpha = 0.25f),
+                            modifier = Modifier.requiredSize(ExpressiveMiniPlayerProgressRingSize),
+                            color = onContainer,
+                            trackColor = onContainer.copy(alpha = 0.25f),
                             animate = active && isPlaying && !isLoading,
-                        )
-                    }
-                    if (isLoading && active) {
-                        val loadingText = stringResource(Res.string.loading)
-                        LoadingIndicator(
-                            modifier = Modifier.size(24.dp).semantics { contentDescription = loadingText },
-                            color = if (showProgress) Color.White else onContainer,
                         )
                     }
                 }

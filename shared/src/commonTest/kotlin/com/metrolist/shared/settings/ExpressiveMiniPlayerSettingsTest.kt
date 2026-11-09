@@ -31,6 +31,7 @@ class ExpressiveMiniPlayerSettingsTest {
         assertEquals(transportButtons, settings.expressiveMiniPlayerButtons)
         assertFalse(settings.showExpressiveMiniPlayerProgress)
         assertFalse(settings.expressiveMiniPlayerArtworkPlayback)
+        assertTrue(settings.expressiveMiniPlayerCookieArtwork)
         assertTrue(settings.showMiniPlayerPlaylistButton)
         assertTrue(settings.showMiniPlayerLikeButton)
         assertTrue(settings.showMiniPlayerSubscribeButton)
@@ -65,11 +66,13 @@ class ExpressiveMiniPlayerSettingsTest {
         val settings = Settings(backing)
         settings.showExpressiveMiniPlayerProgress = true
         settings.expressiveMiniPlayerArtworkPlayback = true
+        settings.expressiveMiniPlayerCookieArtwork = false
         val restored = Settings(MapSettings())
         restored.importBackupSettings(settings.exportBackupSettings())
         for (loaded in listOf(Settings(backing), restored)) {
             assertTrue(loaded.showExpressiveMiniPlayerProgress)
             assertTrue(loaded.expressiveMiniPlayerArtworkPlayback)
+            assertFalse(loaded.expressiveMiniPlayerCookieArtwork)
             assertEquals(transportButtons, loaded.expressiveMiniPlayerButtons)
             assertEquals(MiniPlayerType.MODERN, loaded.miniPlayerType)
         }

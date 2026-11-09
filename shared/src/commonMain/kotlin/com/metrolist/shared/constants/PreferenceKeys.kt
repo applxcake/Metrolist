@@ -53,6 +53,7 @@ val ShowExpressiveMiniPlayerSubscribeButtonKey = "showExpressiveMiniPlayerSubscr
 val ShowExpressiveMiniPlayerLikeButtonKey = "showExpressiveMiniPlayerLikeButton"
 val ShowExpressiveMiniPlayerProgressKey = "showExpressiveMiniPlayerProgress"
 val ExpressiveMiniPlayerArtworkPlaybackKey = "expressiveMiniPlayerArtworkPlayback"
+val ExpressiveMiniPlayerCookieArtworkKey = "expressiveMiniPlayerCookieArtwork"
 val GlobalLyricsOffsetMsKey = "globalLyricsOffsetMs"
 val ShowLyricsOnPlayerKey = "showLyricsOnPlayer"
 val LyricsOpenRouterOAuthKey = "lyricsOpenRouterOAuthKey"

@@ -866,6 +866,11 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             if (settings.miniPlayerType == MiniPlayerType.EXPRESSIVE) {
                 group("expressiveControls", stringResource(Res.string.menu_controls)) {
                     switch(
+                        id = "expressiveMiniPlayerCookieArtwork",
+                        title = stringResource(Res.string.mini_player_cookie_artwork),
+                        checked = settings.expressiveMiniPlayerCookieArtwork,
+                    ) { settings.expressiveMiniPlayerCookieArtwork = it }
+                    switch(
                         id = "showExpressiveMiniPlayerProgress",
                         title = stringResource(Res.string.mini_player_progress_overlay),
                         checked = settings.showExpressiveMiniPlayerProgress,
