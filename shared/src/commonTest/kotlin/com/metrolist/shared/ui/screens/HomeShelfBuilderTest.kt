@@ -49,7 +49,7 @@ class HomeShelfBuilderTest {
     }
 
     @Test
-    fun categorizedQuickPicksKeepSourceHeaderAndShuffle() {
+    fun categorizedQuickPicksKeepSourceHeaderAndPlayAll() {
         val section =
             HomeSection(
                 "Scelte rapide",
@@ -62,7 +62,7 @@ class HomeShelfBuilderTest {
         assertEquals(section.title, shelf.title)
         assertEquals(section.subtitle, shelf.label)
         assertEquals(section.thumbnail, shelf.thumbnail)
-        assertEquals(HomeShelfHeaderAction.SHUFFLE, shelf.headerAction)
+        assertEquals(HomeShelfHeaderAction.PLAY_ALL, shelf.headerAction)
     }
 
     @Test

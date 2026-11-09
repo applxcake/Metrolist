@@ -129,6 +129,7 @@ fun HomeScreen() {
                 }
             },
             onShuffleSongs = { songs -> songs.firstOrNull()?.let { PlayerState.playTrack(it, songs) } },
+            onPlaySongs = { songs -> songs.firstOrNull()?.let { PlayerState.playTrack(it, songs) } },
             onSpeedDialItemSecondaryClick = { item ->
                 if (item !is BrowseItem) {
                     selectedMenuItem = item

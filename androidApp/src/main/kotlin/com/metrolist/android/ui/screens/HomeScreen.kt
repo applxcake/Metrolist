@@ -328,6 +328,7 @@ fun HomeScreen(
             },
             onItemLongClick = { selectedMenuItem = it },
             onShuffleSongs = { songs -> playerConnection?.shuffleQueue(songs, queueTitle = sharedText.shuffle) },
+            onPlaySongs = { songs -> playerConnection?.playQueue(songs, queueTitle = sharedText.quickPicks) },
             onLibraryClick = onNavigateToLibrary,
             onLocalShelfClick = { shelf -> onNavigateToHomeSection(shelf.key, shelf.title) },
             onArtistClick = { artistId -> onNavigateToArtist(artistId) },

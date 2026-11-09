@@ -66,6 +66,7 @@ import com.metrolist.shared.constants.GridTileSpacing
 import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.constants.gridCaptionHeight
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.artist_play_all
 import com.metrolist.shared.generated.resources.refreshing
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -112,6 +113,7 @@ enum class HomeShelfHeaderAction {
     LOCAL,
     LIBRARY,
     SHUFFLE,
+    PLAY_ALL,
 }
 
 data class HomeShelf(
@@ -182,6 +184,7 @@ fun HomeContent(
     speedDialSurpriseAtEndOfFirstPage: Boolean = false,
     header: (LazyListScope.() -> Unit)? = null,
     shelfCache: HomeShelfCache? = null,
+    onPlaySongs: ((List<SongItem>) -> Unit)? = null,
 ) {
     val localShelfCache = remember { HomeShelfCache() }
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -204,6 +207,7 @@ fun HomeContent(
                 onVideoItemClick = onVideoItemClick,
                 onItemLongClick = onItemLongClick,
                 onShuffleSongs = onShuffleSongs,
+                onPlaySongs = onPlaySongs,
                 onLibraryClick = onLibraryClick,
                 onLocalShelfClick = onLocalShelfClick,
                 onSpeedDialItemLongClick = onSpeedDialItemLongClick,
@@ -319,6 +323,7 @@ fun LazyListScope.renderHomeShelves(
     isLandscape: Boolean = false,
     speedDialSurpriseAtEndOfFirstPage: Boolean = false,
     isWide: Boolean = false,
+    onPlaySongs: ((List<SongItem>) -> Unit)? = null,
 ) {
     shelves.forEach { shelf ->
         if (shelf.style == HomeShelfStyle.SONG_LIST && !shelf.items.isVideoShelf()) {
@@ -334,6 +339,7 @@ fun LazyListScope.renderHomeShelves(
                             onLocalShelfClick,
                             isItemEnabled,
                             isWide,
+                            onPlaySongs,
                         )
                     }
                 }
@@ -386,6 +392,7 @@ fun LazyListScope.renderHomeShelves(
                             onVideoItemClick = onVideoItemClick,
                             onItemLongClick = onItemLongClick,
                             onShuffleSongs = onShuffleSongs,
+                            onPlaySongs = onPlaySongs,
                             onLibraryClick = onLibraryClick,
                             onLocalShelfClick = onLocalShelfClick,
                             onSpeedDialItemLongClick = onSpeedDialItemLongClick,
@@ -432,6 +439,7 @@ internal fun DefaultHomeShelf(
     isLandscape: Boolean = false,
     speedDialSurpriseAtEndOfFirstPage: Boolean = false,
     isWide: Boolean = false,
+    onPlaySongs: ((List<SongItem>) -> Unit)? = null,
 ) {
     // Only the Mo style highlights the current track in home shelves.
     val activeSongId = currentSongId.takeUnless { Settings.shared.uiEnhancements }
@@ -446,6 +454,7 @@ internal fun DefaultHomeShelf(
             onLocalShelfClick,
             isItemEnabled,
             isWide,
+            onPlaySongs,
         )
 
         if (isVideoShelf) {
@@ -542,6 +551,7 @@ private fun HomeShelfHeader(
     onLocalShelfClick: ((HomeShelf) -> Unit)?,
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean,
+    onPlaySongs: ((List<SongItem>) -> Unit)?,
 ) {
     val songs = shelf.items.filterIsInstance<SongItem>().filter(isItemEnabled)
     val isLibraryAlbums = shelf.headerAction == HomeShelfHeaderAction.LIBRARY && shelf.browseId?.startsWith("FEmusic_library") == true
@@ -575,6 +585,11 @@ private fun HomeShelfHeader(
                 }
             } else {
                 null
+            },
+        playAllLabel = stringResource(Res.string.artist_play_all),
+        onPlayAllClick =
+            onPlaySongs?.takeIf { shelf.headerAction == HomeShelfHeaderAction.PLAY_ALL && songs.isNotEmpty() }?.let { play ->
+                { play(songs) }
             },
         shuffleLabel = shuffleLabel,
         onShuffleClick =

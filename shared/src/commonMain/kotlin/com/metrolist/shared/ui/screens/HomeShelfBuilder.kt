@@ -115,7 +115,7 @@ object HomeShelfBuilder {
                             title = text.quickPicks,
                             items = uniqueQuickPicks,
                             style = HomeShelfStyle.SONG_GRID,
-                            headerAction = HomeShelfHeaderAction.SHUFFLE,
+                            headerAction = HomeShelfHeaderAction.PLAY_ALL,
                             rows = 4,
                             browseId = "FEmusic_quickpicks",
                         ),
@@ -344,11 +344,13 @@ object HomeShelfBuilder {
 
                                             section.isLibrarySection(userPlaylistIds) -> HomeShelfHeaderAction.LIBRARY
 
-                                            section.title.equals(text.quickPicks, ignoreCase = true) ||
-                                                section.title.equals(
-                                                    text.forgottenFavorites,
-                                                    ignoreCase = true,
-                                                ) -> HomeShelfHeaderAction.SHUFFLE
+                                            section.browseId?.startsWith("FEmusic_quickpicks") == true ||
+                                                section.title.equals(text.quickPicks, ignoreCase = true) -> HomeShelfHeaderAction.PLAY_ALL
+
+                                            section.title.equals(
+                                                text.forgottenFavorites,
+                                                ignoreCase = true,
+                                            ) -> HomeShelfHeaderAction.SHUFFLE
 
                                             listOf(
                                                 text.keepListening,
