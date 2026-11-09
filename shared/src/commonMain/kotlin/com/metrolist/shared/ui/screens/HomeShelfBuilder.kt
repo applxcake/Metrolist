@@ -317,7 +317,7 @@ object HomeShelfBuilder {
                                             section.browseId?.startsWith("FEmusic_forgotten_favorites") == true ||
                                                 section.title.equals(text.forgottenFavorites, true) -> HomeShelfStyle.CAROUSEL
 
-                                            isShuffleShelf || section.isMultiRow -> HomeShelfStyle.SONG_GRID
+                                            isShuffleShelf || section.isMultiRow || section.isResponsiveList -> HomeShelfStyle.SONG_GRID
 
                                             isSimilar -> HomeShelfStyle.SIMILAR_TO
 
@@ -356,8 +356,9 @@ object HomeShelfBuilder {
                                         },
                                     browseId = section.browseId,
                                     params = section.params,
+                                    compactRows = section.isResponsiveList,
                                     rows =
-                                        if (isShuffleShelf) {
+                                        section.numItemsPerColumn ?: if (isShuffleShelf) {
                                             4
                                         } else if (section.isMultiRow) {
                                             2
@@ -415,6 +416,14 @@ object HomeShelfBuilder {
             } else {
                 shelf.copy(
                     title = source.title,
+                    style =
+                        if (source.isResponsiveList && shelf.key !in setOf("keep_listening", "forgotten_favorites")) {
+                            HomeShelfStyle.SONG_GRID
+                        } else {
+                            shelf.style
+                        },
+                    rows = source.numItemsPerColumn ?: shelf.rows,
+                    compactRows = source.isResponsiveList,
                     label = source.subtitle ?: shelf.label,
                     thumbnail = source.thumbnail ?: shelf.thumbnail,
                     headerArtistId = source.headerBrowseId?.takeIf { it.startsWith("UC") } ?: shelf.headerArtistId,

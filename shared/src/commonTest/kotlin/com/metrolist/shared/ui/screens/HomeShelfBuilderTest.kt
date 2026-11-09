@@ -75,6 +75,31 @@ class HomeShelfBuilderTest {
         assertEquals(section.browseId, shelf.browseId)
     }
 
+    @Test
+    fun longListenRowsKeepTheirColumnCountInsteadOfBecomingVideoCards() {
+        val section =
+            HomeSection(
+                "Ascolti di lunga durata",
+                (1..8).map { song("video-$it").copy(musicVideoType = "MUSIC_VIDEO_TYPE_UGC") },
+                isMultiRow = true,
+                numItemsPerColumn = 4,
+                isResponsiveList = true,
+            )
+        val shelf = build(HomeUiState(data = listOf(section), sections = listOf(section))).single()
+        assertEquals(HomeShelfStyle.SONG_GRID, shelf.style)
+        assertEquals(4, shelf.rows)
+        assertEquals(true, shelf.compactRows)
+    }
+
+    @Test
+    fun compactTwoRowShelvesDoNotUseArtworkCards() {
+        val section = HomeSection("Songs", listOf(song("one")), numItemsPerColumn = 2, isResponsiveList = true)
+        val shelf = build(HomeUiState(sections = listOf(section))).single()
+        assertEquals(HomeShelfStyle.SONG_GRID, shelf.style)
+        assertEquals(2, shelf.rows)
+        assertEquals(true, shelf.compactRows)
+    }
+
     private fun build(state: HomeUiState) = HomeShelfBuilder.build(state, text, 400.dp)
 
     private fun song(id: String) = SongItem(id, id, null, emptyList(), null)

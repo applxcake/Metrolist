@@ -220,6 +220,8 @@ class HomePageParsingTest {
             assertEquals("page-2", continuation)
             assertEquals(listOf("Quick picks", "One row"), sections.map { it.title })
             assertEquals(listOf("song-1"), sections.first().items.map { it.id })
+            assertEquals(4, sections.first().numItemsPerColumn)
+            assertTrue(sections.first().isResponsiveList)
             assertEquals(true, sections.first().isMultiRow)
             assertEquals(false, sections.last().isMultiRow)
             assertFalse(sections.any { it.isPersonal })

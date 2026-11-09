@@ -253,6 +253,8 @@ data class HomeSection(
     val isPersonal: Boolean = false,
     val thumbnail: String? = null,
     val headerBrowseId: String? = null,
+    val numItemsPerColumn: Int? = null,
+    val isResponsiveList: Boolean = false,
 )
 
 @Serializable

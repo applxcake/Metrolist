@@ -126,6 +126,7 @@ data class HomeShelf(
     val thumbnail: String? = null,
     val headerArtistId: String? = null,
     val visibilityKey: String = key,
+    val compactRows: Boolean = false,
 )
 
 data class HomeContentText(
@@ -430,7 +431,7 @@ internal fun DefaultHomeShelf(
 ) {
     // Only the Mo style highlights the current track in home shelves.
     val activeSongId = currentSongId.takeUnless { Settings.shared.uiEnhancements }
-    val isVideoShelf = shelf.style != HomeShelfStyle.SPEED_DIAL && shelf.items.isVideoShelf()
+    val isVideoShelf = shelf.style != HomeShelfStyle.SPEED_DIAL && !shelf.compactRows && shelf.items.isVideoShelf()
     Column(Modifier.fillMaxWidth()) {
         HomeShelfHeader(
             shelf,
@@ -683,7 +684,7 @@ private fun HomeGridShelf(
     isWide: Boolean = false,
 ) {
     val rows = shelf.rows ?: 2
-    val useCards = rows == 2
+    val useCards = rows == 2 && !shelf.compactRows
     if (useCards && shelf.items.any { it is AlbumItem || it is PlaylistItem || it is ArtistItem }) {
         HomeCarouselShelf(
             shelf,

@@ -589,6 +589,18 @@ internal object YouTubeResponseParser {
                                 ?.contentOrNull
                                 ?.toIntOrNull()
                                 ?.let { it > 1 } == true,
+                        numItemsPerColumn =
+                            shelf["numItemsPerColumn"]
+                                ?.jsonPrimitive
+                                ?.contentOrNull
+                                ?.toIntOrNull()
+                                ?.takeIf { it > 0 },
+                        isResponsiveList =
+                            !isListStyle && itemsArray?.any {
+                                it.asObject()?.containsKey(
+                                    "musicResponsiveListItemRenderer",
+                                ) == true
+                            } == true,
                         continuation = shelfContinuation,
                         hasTitle = title != null,
                         isPersonal = isPersonal && isListStyle,
