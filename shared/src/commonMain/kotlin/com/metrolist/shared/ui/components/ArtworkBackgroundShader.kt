@@ -85,8 +85,29 @@ internal val artworkBackgroundShader =
             color = over(half4(0.0,0.0,0.0,128.0/255.0), color);
             return over(half4(13.0/255.0),color);
         }
-        float y = mirror.x > 0.0 ? 2.0*mirror.x-p.y : p.y;
-        half4 color = sampleArt((float2(p.x,y)-crop.xy)/crop.zw,0.0);
+        // Below the seam the artwork is mirrored. The reflection starts identical to the sharp edge, then blurs more
+        // with distance and settles into the bottom edge's muted average colour, so elements seem to leave the frame.
+        half4 color;
+        if (mirror.x > 0.0 && p.y > mirror.x) {
+            float d = (p.y-mirror.x)/viewport.y;
+            float spread = viewport.x*0.12*d;
+            // The reflection recedes slowly, so only the strip next to the seam is reflected and distant content never bleeds in.
+            float2 m = float2(p.x, mirror.x-0.4*(p.y-mirror.x));
+            half4 reflection = half4(0.0);
+            for (int i = 0; i < 12; i++) {
+                float r = sqrt((float(i)+0.5)/12.0)*spread;
+                float a = float(i)*2.39996;
+                reflection += sampleArt((m+r*float2(cos(a),sin(a))-crop.xy)/crop.zw,0.0)*(1.0/12.0);
+            }
+            half4 edge = half4(0.0);
+            for (int i = 0; i < 5; i++) {
+                edge += sampleArt((float2(viewport.x*(0.1+0.2*float(i)),mirror.x)-crop.xy)/crop.zw,0.0)*0.2;
+            }
+            edge = half4(edge.rgb*0.88, edge.a);
+            color = reflection + (edge-reflection)*smoothstep(0.0, 0.3, d);
+        } else {
+            color = sampleArt((p-crop.xy)/crop.zw,0.0);
+        }
         color = over(half4(0.0,0.0,0.0,treatment.x),color);
         float f = p.y/viewport.y;
         if (treatment.y > 0.5) {

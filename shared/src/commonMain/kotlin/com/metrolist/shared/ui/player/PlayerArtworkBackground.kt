@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -292,6 +293,9 @@ internal fun FullscreenThumbnailBackground(
 
     var coverReady by remember(thumbnailUrl, animatedCoverUrl) { mutableStateOf(false) }
     var canvasFrame by remember(animatedCoverUrl, canvasKey, canvasContent != null) { mutableStateOf<ImageBitmap?>(null) }
+    // Only the presence of a frame matters here; reading the bitmap itself would recompose this whole background per frame.
+    val hasClipFrame by remember(animatedCoverUrl, canvasKey, canvasContent != null) { derivedStateOf { canvasFrame != null } }
+    val clipBleedAlpha by animateFloatAsState(if (hasClipFrame) 1f else 0f, tween(CANVAS_CROSSFADE_DURATION_MS))
     val videoVisible by key(thumbnailUrl, canvasKey, animatedCoverUrl) {
         animateFloatAsState(if (canvasReady || coverReady) 1f else 0f, tween(CANVAS_CROSSFADE_DURATION_MS))
     }
@@ -318,7 +322,6 @@ internal fun FullscreenThumbnailBackground(
                 1.0f to Color.Transparent,
             ),
     )
-    val artworkFadeMask = fadeMask(fadeStart, mirrorSeam)
     BoxWithConstraints(
         modifier =
             Modifier
@@ -327,13 +330,13 @@ internal fun FullscreenThumbnailBackground(
                 .alpha(alpha),
     ) {
         val density = LocalDensity.current
-        // A 3:4 clip ends at its own height, so it bleeds into the blurred mirror from there instead of from the artwork seam.
-        val clipSeam = if (canvasTall) (maxWidth * (4f / 3f) / maxHeight).coerceIn(0.3f, 0.85f) else mirrorSeam
-        val clipFadeStart = (clipSeam - (mirrorSeam - fadeStart)).coerceAtLeast(0f)
-        val clipFadeMask = if (canvasTall) fadeMask(clipFadeStart, clipSeam) else artworkFadeMask
+        // A 3:4 clip ends at its own height, so the cover and bleed use that seam from the first frame instead of moving when the clip loads.
+        val seam = if (canvasTall) (maxWidth * (4f / 3f) / maxHeight).coerceIn(0.3f, 0.85f) else mirrorSeam
+        val seamFadeStart = if (canvasTall) (seam - (mirrorSeam - fadeStart)).coerceAtLeast(0f) else fadeStart
+        val artworkFadeMask = fadeMask(seamFadeStart, seam)
         val artworkSize =
             with(density) {
-                IntSize(maxWidth.roundToPx().coerceAtLeast(1), (maxHeight * mirrorSeam).roundToPx().coerceAtLeast(1))
+                IntSize(maxWidth.roundToPx().coerceAtLeast(1), (maxHeight * seam).roundToPx().coerceAtLeast(1))
             }
         when (playerBackground) {
             PlayerBackgroundStyle.GRADIENT,
@@ -364,16 +367,9 @@ internal fun FullscreenThumbnailBackground(
 
         PlayerBackgroundArtwork(thumbnailUrl, artworkCrossfade) { currentUrl ->
             val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl, artworkSize)
-            val backdropBitmap = canvasFrame ?: artworkBitmap
-            val clipFrame = canvasFrame.takeIf { canvasTall }
-            if (clipFrame != null) {
-                FullscreenMirroredBlurCanvas(
-                    artwork = clipFrame,
-                    mirrorSeamFraction = clipSeam,
-                    mirrorFadeStart = clipFadeStart,
-                    scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
-                )
-            } else if (backdropBitmap != null && (hasVideo || playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK)) {
+            // A tall clip is bled from the cover from the first frame; its own frames fade in over that once they arrive.
+            val backdropBitmap = if (canvasTall) null else canvasFrame ?: artworkBitmap
+            if (backdropBitmap != null && (hasVideo || playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK)) {
                 FullscreenBlurredBackdropCanvas(
                     artwork = backdropBitmap,
                     scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
@@ -384,7 +380,7 @@ internal fun FullscreenThumbnailBackground(
                 Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = 1f - videoVisible }) {
                     FullscreenSharpArtworkCanvas(
                         artwork = artworkBitmap,
-                        mirrorSeamFraction = mirrorSeam,
+                        mirrorSeamFraction = seam,
                         alphaMask = artworkFadeMask,
                     )
                 }
@@ -401,7 +397,7 @@ internal fun FullscreenThumbnailBackground(
                                                 colorStops =
                                                     arrayOf(
                                                         0.0f to Color.Transparent,
-                                                        mirrorSeam to Color.Transparent,
+                                                        seam to Color.Transparent,
                                                         0.92f to Color.Black.copy(alpha = 0.18f),
                                                         1.0f to Color.Black.copy(alpha = 0.38f),
                                                     ),
@@ -411,22 +407,36 @@ internal fun FullscreenThumbnailBackground(
                     )
                 }
 
-                if (!hasVideo && (
-                        playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
-                            playerBackground == PlayerBackgroundStyle.GRADIENT ||
-                            playerBackground == PlayerBackgroundStyle.LIQUID
-                    )
-                ) {
+                val showMirroredBlur =
+                    canvasTall ||
+                        (
+                            !hasVideo &&
+                                (
+                                    playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
+                                        playerBackground == PlayerBackgroundStyle.GRADIENT ||
+                                        playerBackground == PlayerBackgroundStyle.LIQUID
+                                )
+                        )
+                if (showMirroredBlur) {
                     FullscreenMirroredBlurCanvas(
                         artwork = artworkBitmap,
-                        mirrorSeamFraction = mirrorSeam,
-                        mirrorFadeStart = fadeStart,
+                        mirrorSeamFraction = seam,
+                        mirrorFadeStart = seamFadeStart,
                         scrimAlpha =
-                            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+                            if (canvasTall || playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
                                 BLURRED_ARTWORK_SCRIM_ALPHA
                             } else {
                                 0f
                             },
+                    )
+                }
+                if (canvasTall) {
+                    // The clip's own bottom edge carries the bleed once frames arrive, fading over the cover's bleed.
+                    ClipFrameBleed(
+                        frame = { canvasFrame },
+                        alpha = { clipBleedAlpha },
+                        seam = seam,
+                        fadeStart = seamFadeStart,
                     )
                 }
             } else {
@@ -455,7 +465,7 @@ internal fun FullscreenThumbnailBackground(
                         compositingStrategy = CompositingStrategy.Offscreen
                     }.drawWithContent {
                         drawContent()
-                        drawRect(brush = clipFadeMask, blendMode = BlendMode.DstIn)
+                        drawRect(brush = artworkFadeMask, blendMode = BlendMode.DstIn)
                     }
             if (canvasContent != null && canvasTall) {
                 // A 3:4 clip fits the width at the top; the mask and blurred backdrop take over below it.
@@ -899,6 +909,25 @@ private fun FullscreenMirroredBlurCanvas(
 }
 
 @Composable
+private fun ClipFrameBleed(
+    frame: () -> ImageBitmap?,
+    alpha: () -> Float,
+    seam: Float,
+    fadeStart: Float,
+) {
+    // Read here so a new frame recomposes only this layer.
+    val bitmap = frame() ?: return
+    Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha() }) {
+        FullscreenMirroredBlurCanvas(
+            artwork = bitmap,
+            mirrorSeamFraction = seam,
+            mirrorFadeStart = fadeStart,
+            scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
+        )
+    }
+}
+
+@Composable
 private fun FullscreenSharpArtworkCanvas(
     artwork: ImageBitmap,
     mirrorSeamFraction: Float,
@@ -948,7 +977,7 @@ internal const val LANDSCAPE_ARTWORK_CONTROLS_WIDTH_FRACTION = 0.85f
 internal val PlayerArtworkCornerRadius = 12.dp
 private const val LANDSCAPE_FULLSCREEN_ARTWORK_BACKDROP_SCRIM_ALPHA = 0.48f
 private val FullscreenBackdropBlurRadius = 48.dp
-private val FullscreenBottomBlurRadius = 96.dp
+private val FullscreenBottomBlurRadius = 24.dp
 private const val BLURRED_ARTWORK_SCRIM_ALPHA = 0.12f
 internal const val BLURRED_ARTWORK_FULL_SCRIM_ALPHA = 0.5f
 internal const val LEGACY_BLUR_FALLBACK_SCRIM_ALPHA = 0.56f
