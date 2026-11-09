@@ -108,6 +108,41 @@ object LinuxSecretServiceProbe {
                 assertFalse(file.exists())
             }
 
+            "duplicate-keyrings" -> {
+                assertFalse(store.isPending)
+                assertEquals("SAPISID=last-login", settings.getStringOrNull("innerTubeCookie"))
+                settings.putString("lyricsDeepLApiKey", "fake-duplicate-keyrings")
+                assertTrue(store.recover())
+                assertFalse(file.exists())
+                assertEquals("lastfm-while-service-absent", store.get("lastFmSession"))
+                assertEquals("fake-discord", store.get("discordAccessToken"))
+            }
+
+            "interrupted-save" -> {
+                val interrupted =
+                    LinuxSecretServiceStore(file, runCommand = { command, input ->
+                        val result = runLinuxCredentialCommand(command, input)
+                        if (command[1] == "store" && result.exit == 0) Runtime.getRuntime().halt(0)
+                        result
+                    })
+                interrupted.put("visitorData", "visitor-before-halt")
+                interrupted.recover()
+                error("The credential writer must halt before verification")
+            }
+
+            "clear-duplicates" -> {
+                store.clear()
+                assertTrue(store.recover())
+                assertTrue(store.snapshot().isEmpty())
+                assertFalse(file.exists())
+            }
+
+            "cleared" -> {
+                assertFalse(store.isPending)
+                assertTrue(store.snapshot().isEmpty())
+                assertFalse(file.exists())
+            }
+
             "native-timeout" -> {
                 val started = System.nanoTime()
                 val result =

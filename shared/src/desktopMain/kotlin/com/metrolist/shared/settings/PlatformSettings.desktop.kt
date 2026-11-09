@@ -363,7 +363,8 @@ internal class DesktopFileSettings(
         if (linux != null) {
             if (!linux.isPending && !linux.needsSync) return null
             val wasPending = linux.isPending
-            if (!linux.recover()) return false
+            val synced = linux.recover()
+            if (!synced && (!wasPending || linux.isPending)) return false
             synchronized(secretWriteLock) {
                 synchronized(this) {
                     secretValues.clear()
@@ -789,13 +790,22 @@ internal class LinuxSecretServiceStore(
                                 atomicStore(legacyFile, journal, "Metrolist pending desktop secrets")
                                 pending = journal
                             }
+                            // A failed keyring sync must not hide credentials already read and committed locally.
+                            properties.clear()
+                            properties.putAll(recovered)
+                            isPending = false
                             revision to pending.isNotEmpty()
                         }
                     if (dirty) {
                         operation = "save"
                         val payload =
                             ByteArrayOutputStream().use { output ->
-                                Properties().apply { putAll(recovered) }.store(output, "Metrolist desktop secrets")
+                                Properties()
+                                    .apply {
+                                        putAll(recovered)
+                                        // Distinguish an explicit clear from a legacy header-only, truncated write.
+                                        if (isEmpty()) setProperty(CLEAR_KEY, "true")
+                                    }.store(output, "Metrolist desktop secrets")
                                 output.toString(StandardCharsets.UTF_8)
                             }
                         val result = runCommand(listOf(tool, "store", "--label=Metrolist Desktop Secrets") + attributes, payload)
@@ -881,7 +891,12 @@ internal class LinuxSecretServiceStore(
                     error("Secret Service lookup failed ($exit)")
                 }
             }
-        return Properties().apply { text.byteInputStream().use { load(it) } }.asMutableStringMap().toMap()
+        return Properties()
+            .apply {
+                text.byteInputStream().use { load(it) }
+                remove(CLEAR_KEY)
+            }.asMutableStringMap()
+            .toMap()
     }
 
     private fun checkSecretServiceAbsence() {

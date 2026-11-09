@@ -5,26 +5,74 @@ package com.metrolist.shared.settings
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.NativeLibrary
+import com.sun.jna.NativeLong
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.PointerByReference
+import java.util.Properties
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+
+internal data class LinuxCredentialRecord(
+    val payload: String,
+    val modified: Long,
+    val path: String,
+) {
+    val hasValues = Properties().apply { payload.byteInputStream().use { load(it) } }.isNotEmpty()
+}
+
+internal fun selectLinuxCredentialRecord(records: Collection<LinuxCredentialRecord>): LinuxCredentialRecord? =
+    records.maxWithOrNull(compareBy<LinuxCredentialRecord> { it.hasValues }.thenBy { it.modified }.thenBy { it.path })
 
 internal fun runLinuxCredentialCommand(
     command: List<String>,
     input: String,
 ): CredentialCommandResult {
-    if (command.getOrNull(1) != "store") return runCredentialCommand(command, input)
+    val operation = command.getOrNull(1)
+    if (operation != "store" && operation != "lookup") return runCredentialCommand(command, input)
     // secret-tool accepts at most 8192 stdin bytes, even when it reports a successful store.
     return try {
-        LinuxSecretServiceWriter.store(command.drop(3), input)
+        LinuxSecretServiceWriter.execute(command.drop(if (operation == "store") 3 else 2), if (operation == "store") input else null)
     } catch (error: LinkageError) {
         throw IllegalStateException("libsecret is unavailable", error)
     }
 }
 
 private object LinuxSecretServiceWriter {
+    private const val SEARCH_ALL = 1 shl 1
+    private const val SEARCH_UNLOCK = 1 shl 2
+    private const val SEARCH_LOAD_SECRETS = 1 shl 3
+
     private interface Secret : Library {
+        fun secret_service_search_sync(
+            service: Pointer?,
+            schema: Pointer?,
+            attributes: Pointer,
+            flags: Int,
+            cancellable: Pointer,
+            error: PointerByReference,
+        ): Pointer?
+
+        fun secret_item_set_secret_sync(
+            item: Pointer,
+            value: Pointer,
+            cancellable: Pointer,
+            error: PointerByReference,
+        ): Int
+
+        fun secret_value_new(
+            value: String,
+            length: NativeLong,
+            contentType: String,
+        ): Pointer
+
+        fun secret_value_unref(value: Pointer)
+
+        fun secret_item_get_secret(item: Pointer): Pointer?
+
+        fun secret_item_get_modified(item: Pointer): Long
+
+        fun secret_value_get_text(value: Pointer): String?
+
         fun secret_password_storev_sync(
             schema: Pointer?,
             attributes: Pointer,
@@ -55,12 +103,16 @@ private object LinuxSecretServiceWriter {
         fun g_strdup(value: String): Pointer
 
         fun g_error_free(error: Pointer)
+
+        fun g_list_free(list: Pointer)
     }
 
     private interface Gio : Library {
         fun g_cancellable_new(): Pointer
 
         fun g_cancellable_cancel(cancellable: Pointer)
+
+        fun g_dbus_proxy_get_object_path(proxy: Pointer): String
     }
 
     private interface Gobject : Library {
@@ -77,9 +129,9 @@ private object LinuxSecretServiceWriter {
             Thread(task, "DesktopCredentialTimeout").apply { isDaemon = true }
         }
 
-    fun store(
+    fun execute(
         attributes: List<String>,
-        payload: String,
+        payload: String?,
     ): CredentialCommandResult {
         val deadline = credentialDeadlineNanos()
         check(deadline > System.nanoTime()) { "Credential service timed out" }
@@ -100,13 +152,55 @@ private object LinuxSecretServiceWriter {
                 TimeUnit.NANOSECONDS,
             )
         val error = PointerByReference()
+        var items: Pointer? = null
+        val itemPointers = mutableListOf<Pointer>()
+        var value: Pointer? = null
         return try {
             attributes.chunked(2).forEach { (key, value) ->
                 glib.g_hash_table_insert(table, glib.g_strdup(key), glib.g_strdup(value))
             }
-            val saved = secret.secret_password_storev_sync(null, table, null, "Metrolist Desktop Secrets", payload, cancellable, error)
+            // Search all matches, unlock them and load their values with the same cancellable as the write.
+            items =
+                secret.secret_service_search_sync(null, null, table, SEARCH_ALL or SEARCH_UNLOCK or SEARCH_LOAD_SECRETS, cancellable, error)
+            var node = items
+            while (node != null) {
+                itemPointers += node.getPointer(0)
+                node = node.getPointer(Native.POINTER_SIZE.toLong())
+            }
+            if (error.value != null) return CredentialCommandResult(1, "", "")
+            // A legacy header-only write must not hide a populated record in another collection.
+            val readable =
+                itemPointers
+                    .mapNotNull { pointer ->
+                        val stored = secret.secret_item_get_secret(pointer) ?: return@mapNotNull null
+                        try {
+                            val text = secret.secret_value_get_text(stored) ?: error("Invalid credential content type")
+                            LinuxCredentialRecord(
+                                text,
+                                secret.secret_item_get_modified(pointer),
+                                gio.g_dbus_proxy_get_object_path(pointer),
+                            ) to
+                                pointer
+                        } finally {
+                            secret.secret_value_unref(stored)
+                        }
+                    }.toMap()
+            if (readable.size != itemPointers.size) return CredentialCommandResult(1, "", "Credential items are unreadable")
+            val record = selectLinuxCredentialRecord(readable.keys)
+            if (payload == null) return CredentialCommandResult(if (record == null) 1 else 0, record?.payload.orEmpty(), "")
+            val saved =
+                if (record != null) {
+                    val replacement = secret.secret_value_new(payload, NativeLong(-1), "text/plain")
+                    value = replacement
+                    secret.secret_item_set_secret_sync(readable.getValue(record), replacement, cancellable, error)
+                } else {
+                    secret.secret_password_storev_sync(null, table, null, "Metrolist Desktop Secrets", payload, cancellable, error)
+                }
             CredentialCommandResult(if (saved != 0) 0 else 1, "", "")
         } finally {
+            value?.let(secret::secret_value_unref)
+            itemPointers.forEach(gobject::g_object_unref)
+            items?.let(glib::g_list_free)
             error.value?.let(glib::g_error_free)
             synchronized(cancellationLock) {
                 finished = true

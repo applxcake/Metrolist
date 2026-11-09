@@ -87,6 +87,52 @@ class LinuxCredentialRecoveryTest {
     }
 
     @Test
+    fun restoredSessionsRemainAvailableWhenKeyringSyncFails() {
+        for (lockedAtStartup in listOf(false, true)) {
+            for (truncate in listOf(false, true)) {
+                val root = createTempDirectory("metrolist-restored-sync-failure").toFile()
+                try {
+                    val service =
+                        Service().apply {
+                            failure = if (lockedAtStartup) "locked" else null
+                            payload += "discordAccessToken=stored-discord\nspotifySession=stored-spotify\nlyricsDeepLApiKey=stored-deepl\n"
+                            failWrites = !truncate
+                            if (truncate) storedPayload = { it.lineSequence().first() }
+                        }
+                    val file = File(root, "secrets.properties").apply { writeText("visitorData=pending-visitor\n") }
+                    val store = service.store(file)
+                    val backing = DesktopFileSettings(File(root, "settings.properties"), migratedProperties(), store)
+                    val settings = Settings(backing)
+                    if (lockedAtStartup) {
+                        assertTrue(settings.credentialsPending)
+                        service.failure = null
+                        assertEquals(true, backing.recoverSecrets(settings::finishPendingSecretMigrations))
+                        settings.refreshStoredValues()
+                    }
+                    assertFalse(settings.credentialsPending)
+                    assertEquals("SAPISID=stored", settings.innerTubeCookie)
+                    assertEquals("stored-lastfm", settings.lastFmSession)
+                    assertEquals("stored-discord", settings.discordAccessToken)
+                    assertEquals("stored-spotify", settings.spotifySession)
+                    assertEquals("stored-deepl", settings.lyricsDeepLApiKey)
+                    assertEquals("pending-visitor", settings.visitorData)
+                    assertTrue(store.needsSync)
+                    assertTrue(file.exists())
+                    val restarted = service.store(file)
+                    assertFalse(restarted.isPending)
+                    assertEquals(store.snapshot(), restarted.snapshot())
+                    service.failWrites = false
+                    service.storedPayload = { it }
+                    assertTrue(restarted.recover())
+                    assertFalse(file.exists())
+                } finally {
+                    root.deleteRecursively()
+                }
+            }
+        }
+    }
+
+    @Test
     fun successfulStoreWithTruncatedOrStaleLookupKeepsPendingTranslatorKeysAcrossRestart() {
         for (truncate in listOf(true, false)) {
             val root = createTempDirectory("metrolist-read-back").toFile()
@@ -344,7 +390,7 @@ class LinuxCredentialRecoveryTest {
             assertFalse(store.recover())
             assertEquals("SAPISID=new", store.get("innerTubeCookie"))
             val restarted = service.store(file)
-            assertTrue(restarted.isPending)
+            assertFalse(restarted.isPending)
             service.failWrites = false
             assertTrue(restarted.recover())
             assertEquals("SAPISID=new", restarted.get("innerTubeCookie"))

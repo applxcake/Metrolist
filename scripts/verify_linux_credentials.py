@@ -110,10 +110,11 @@ def run_session(classpath, java, root):
           "visitorData=last-visitor", "lastFmSession=lastfm-while-service-absent", "discordAccessToken=fake-discord")
     probe("large-write")  # The native writer must store more than secret-tool's 8192-byte stdin limit.
     probe("large-restart")
+    probe("interrupted-save")  # Halt the JVM after the keyring write, before verification retires the journal.
+    probe("recovered", "innerTubeCookie=SAPISID=last-login", "visitorData=visitor-before-halt",
+          "lastFmSession=lastfm-while-service-absent", "discordAccessToken=fake-discord")
 
-    # Match the reporter's unlocked default collection and locked, empty Login collection.
-    run("secret-tool", "clear", "service", "com.metrolist.desktop", "schema", "metrolist-settings",
-        "account", "desktop-secrets")
+    # Changing the default must not divert writes away from the existing lookup match in Login.
     session = connection.call_sync(
         "org.freedesktop.secrets", "/org/freedesktop/secrets", "org.freedesktop.Secret.Service", "OpenSession",
         GLib.Variant("(sv)", ("plain", GLib.Variant("s", ""))), None, Gio.DBusCallFlags.NONE, 5000, None,
@@ -132,10 +133,23 @@ def run_session(classpath, java, root):
     )
     run("secret-tool", "store", "--label=Metrolist Desktop Secrets", "service", "com.metrolist.desktop",
         "schema", "metrolist-settings", "account", "desktop-secrets", input="#Metrolist desktop secrets")
+    probe("duplicate-keyrings")
+    probe("recovered", "innerTubeCookie=SAPISID=last-login", "lyricsDeepLApiKey=fake-duplicate-keyrings",
+          "lastFmSession=lastfm-while-service-absent", "discordAccessToken=fake-discord")
+    run("secret-tool", "store", "--label=Metrolist Desktop Secrets", "service", "com.metrolist.desktop",
+        "schema", "metrolist-settings", "account", "desktop-secrets", input="innerTubeCookie=SAPISID=stale-duplicate")
+    probe("clear-duplicates")
+    probe("cleared")  # A stale populated duplicate must not resurrect an explicit clear.
+
+    # Match the reporter's unlocked default collection and locked, empty Login collection.
+    run("secret-tool", "clear", "service", "com.metrolist.desktop", "schema", "metrolist-settings",
+        "account", "desktop-secrets")
+    run("secret-tool", "store", "--label=Metrolist Desktop Secrets", "service", "com.metrolist.desktop",
+        "schema", "metrolist-settings", "account", "desktop-secrets", input="#Metrolist desktop secrets")
     lock()
     probe("default-keyring")
     probe("recovered", "lyricsDeepLApiKey=fake-default-keyring")
-    print("PASS isolated Secret Service: late startup, locked startup, missing tool, concurrent login, large writes, default collection, and restarts")
+    print("PASS isolated Secret Service: late startup, locked startup, missing tool, concurrent login, large writes, interrupted save, duplicate keyrings, default collection, and restarts")
 
 
 def main():
