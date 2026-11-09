@@ -115,12 +115,10 @@
     <string name="undo">Batal</string>
     <string name="lyrics_not_found">Lirik tidak ditemukan</string>
     <string name="sleep_timer">Waktu tidur</string>
-    <string name="sleep_timer_minutes">%1$d menit</string>
     <string name="sleep_timer_end_current_song">Akhir lagu saat ini</string>
     <string name="sleep_timer_fade_out">Pudarkan audio</string>
     <string name="sleep_timer_fade_out_enabled">Audio akan pudar selama menit terakhir.</string>
     <string name="sleep_timer_remaining">Tersisa: %1$s</string>
-    <string name="sleep_timer_start">Mulai</string>
     <string name="sleep_timer_cancel">Batalkan timer</string>
     <string name="error_unknown">Terjadi kesalahan yang tidak diketahui</string>
     <string name="action_like">Suka</string>
@@ -1274,7 +1272,6 @@
     <string name="menu_download">Unduh</string>
     <string name="menu_remove_download">Hapus unduhan</string>
     <string name="menu_history">Riwayat</string>
-    <string name="fade_out_audio">Pudarkan audio</string>
     <string name="sign_in_to_add_playlists">Masuk untuk menambahkan ke playlist</string>
     <string name="sign_in">Masuk</string>
     <string name="copy_debug_info">Salin info debug</string>

@@ -2383,9 +2383,12 @@ object PlayerState {
     val sleepTimerTimeLeftMs = MutableStateFlow(0L)
     var sleepTimerStopAfterCurrentSong by mutableStateOf(false)
         private set
+    var sleepTimerFinishCurrentSong by mutableStateOf(false)
+        private set
     internal var sleepTimerJob: Job? = null
     private var sleepTimerGain = 1f
-    private var sleepTimerFadeOut by mutableStateOf(false)
+    var sleepTimerFadeOut by mutableStateOf(false)
+        private set
     private val castTimerVolume = DesktopSleepTimerCastVolume()
 
     // Related songs for expanded player
@@ -3393,33 +3396,32 @@ object PlayerState {
     }
 
     fun startSleepTimer(
-        minutes: Int,
+        durationMs: Long,
         stopAfterCurrentSong: Boolean,
         fadeOut: Boolean,
+        finishCurrentSong: Boolean = false,
     ) {
-        if (isListenTogetherGuest()) return
+        if (isListenTogetherGuest() || (!stopAfterCurrentSong && durationMs <= 0L)) return
         sleepTimerJob?.cancel()
         applySleepTimerGain(1f)
         sleepTimerStopAfterCurrentSong = stopAfterCurrentSong
+        sleepTimerFinishCurrentSong = finishCurrentSong
         sleepTimerFadeOut = fadeOut
         sleepTimerEnabled = true
         if (stopAfterCurrentSong) {
             transitions.cancel()
             sleepTimerTimeLeftMs.value = 0L
-            if (fadeOut) {
-                sleepTimerJob =
-                    scope.launch {
-                        endOfSongSleepTimerProgress(playbackPosition, playbackDuration, player.playbackSpeed).collect { (remaining, gain) ->
-                            sleepTimerTimeLeftMs.value = remaining ?: 0L
-                            applySleepTimerGain(gain)
-                        }
+            sleepTimerJob =
+                scope.launch {
+                    endOfSongSleepTimerProgress(playbackPosition, playbackDuration, player.playbackSpeed).collect { (remaining, gain) ->
+                        sleepTimerTimeLeftMs.value = remaining ?: 0L
+                        if (fadeOut) applySleepTimerGain(gain)
                     }
-            }
+                }
             return
         }
-        val totalMs = minutes * 60 * 1000L
-        val deadline = SleepTimerDeadline(totalMs)
-        sleepTimerTimeLeftMs.value = totalMs
+        val deadline = SleepTimerDeadline(durationMs)
+        sleepTimerTimeLeftMs.value = durationMs
         sleepTimerJob =
             scope.launch {
                 deadline.awaitExpiry(
@@ -3428,9 +3430,14 @@ object PlayerState {
                     playbackUiVisible,
                     playbackChanges = combine(playbackPosition, snapshotFlow { isPlaying }) { _, _ -> Unit },
                     applyGain = ::applySleepTimerGain,
+                    finishCurrentSong = finishCurrentSong,
                 )
-                if (castManager.state.value.isConnected) castManager.pause() else setPlaybackPlaying(false)
-                clearSleepTimer()
+                if (finishCurrentSong) {
+                    startSleepTimer(0L, stopAfterCurrentSong = true, fadeOut = fadeOut)
+                } else {
+                    if (castManager.state.value.isConnected) castManager.pause() else setPlaybackPlaying(false)
+                    clearSleepTimer()
+                }
             }
     }
 
@@ -3455,6 +3462,7 @@ object PlayerState {
         sleepTimerEnabled = false
         sleepTimerTimeLeftMs.value = 0L
         sleepTimerStopAfterCurrentSong = false
+        sleepTimerFinishCurrentSong = false
         sleepTimerFadeOut = false
         applySleepTimerGain(1f)
     }

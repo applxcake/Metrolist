@@ -129,12 +129,10 @@
     <string name="undo">Anular</string>
     <string name="lyrics_not_found">Letra não encontrada</string>
     <string name="sleep_timer">Temporizador</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Fim da música atual</string>
     <string name="sleep_timer_fade_out">Desvanecer áudio</string>
     <string name="sleep_timer_fade_out_enabled">O áudio irá diminuir gradualmente durante o último minuto.</string>
     <string name="sleep_timer_remaining">Restante: %1$s</string>
-    <string name="sleep_timer_start">Começar</string>
     <string name="sleep_timer_cancel">Cancelar temporizador</string>
     <string name="error_unknown">Erro desconhecido</string>
     <string name="action_like">Gostar</string>

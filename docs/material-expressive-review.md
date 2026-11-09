@@ -43,13 +43,12 @@ Desktop now retains the shared typography roles' letter spacing while applying t
 
 The desktop song and playlist pickers use the shared alert-dialog wrapper, theme small shapes and spacing tokens. Song results use title-medium and body-medium text, thumbnail shapes and surface colors from the theme. Canceling a duplicate-song prompt returns to the search results, so its action says **Cancel** instead of **Skip**.
 
-The shared cast picker uses the density-aware basic dialog and Material dialog shape, container color and elevation. Its device content and size limits remain unchanged. The shared Android/iOS sleep timer uses spacing and typography tokens, scrollable content and a single checkbox target for the fade option. An active timer has separate **Close** and **Cancel timer** actions; closing leaves the timer running.
+The shared cast picker uses the density-aware basic dialog and Material dialog shape, container color and elevation. Its device content and size limits remain unchanged. The shared Android, desktop and iOS sleep timer uses numeric duration fields, theme colors, scrollable content and single checkbox targets in its animated Advanced options group. An active timer has separate **Close** and **Cancel timer** actions; closing leaves the timer running.
 
 The shared collection-cover dialog says **Choose image** for the native image picker and **Close** for dismissal. Save failures use the theme error color. The new action has its own base key with explicit untranslated entries; existing library actions keep their wording.
 
 This source pass leaves these findings for the owning lanes or a later focused change:
 
-- The desktop sleep timer in `desktopApp/.../ui/components/Player.kt` duplicates the shared timer layout and uses separate wording keys. Consolidation needs the desktop timer state and callbacks wired into the shared component.
 - Shared media cards, mini-players and badges still use custom corner radii and font sizes. Some follow player styles or compact artwork geometry; compare those variants before replacing their values.
 - Settings, account/token login, lyrics, seek sliders, artwork overflow buttons and menu implementations were excluded from this pass. The connected-device content still has a custom grouped-row shape and dropdown.
 - The unused `useDarkTheme` overload in `shared/.../ui/theme/Theme.kt` supplies default typography and shapes. Current app roots use the configured overload in `CommonTheme.kt`.

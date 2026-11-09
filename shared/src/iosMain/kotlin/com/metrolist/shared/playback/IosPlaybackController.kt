@@ -1250,9 +1250,10 @@ internal class IosPlaybackController(
     override fun startSleepTimer(
         durationMs: Long,
         fadeOut: Boolean,
+        finishCurrentSong: Boolean,
     ) {
         if (guestLocked) return
-        sleepTimerController.start(durationMs, fadeOut)
+        sleepTimerController.start(durationMs, fadeOut, finishCurrentSong)
     }
 
     override fun stopSleepTimerAfterCurrentSong(fadeOut: Boolean) {

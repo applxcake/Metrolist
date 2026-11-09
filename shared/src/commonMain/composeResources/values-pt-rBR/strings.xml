@@ -129,12 +129,10 @@
     <string name="undo">Desfazer</string>
     <string name="lyrics_not_found">A letra não foi encontrada</string>
     <string name="sleep_timer">Temporizador de soneca</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Fim da música atual</string>
     <string name="sleep_timer_fade_out">Diminuir áudio</string>
     <string name="sleep_timer_fade_out_enabled">O áudio irá diminuir durante o minuto final.</string>
     <string name="sleep_timer_remaining">Restante: %1$s</string>
-    <string name="sleep_timer_start">Iniciar</string>
     <string name="sleep_timer_cancel">Cancelar temporizador</string>
     <string name="error_unknown">Erro desconhecido</string>
     <string name="action_like">Curtir</string>
@@ -1553,7 +1551,6 @@
     <string name="menu_seek_backward">Retroceder</string>
     <string name="menu_remove_download">Remover download</string>
     <string name="sleep_timer_end_of_song">Fim da música atual</string>
-    <string name="fade_out_audio">Desvanecer áudio</string>
     <string name="stats_for_nerds">Estatísticas para nerds</string>
     <string name="copy_debug_info">Copiar informações de depuração</string>
     <string name="copy_url_at_current_time">Copiar URL no momento atual</string>

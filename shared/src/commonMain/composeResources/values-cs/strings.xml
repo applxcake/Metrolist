@@ -136,12 +136,10 @@
     <string name="undo">Zrušit</string>
     <string name="lyrics_not_found">Texty nenalezeny</string>
     <string name="sleep_timer">Časovač spánku</string>
-    <string name="sleep_timer_minutes">%1$d minut</string>
     <string name="sleep_timer_end_current_song">Konec současné skladby</string>
     <string name="sleep_timer_fade_out">Postupné doznívání zvuku</string>
     <string name="sleep_timer_fade_out_enabled">Zvuk se postupně zeslabí při poslední minutě.</string>
     <string name="sleep_timer_remaining">Zbývající: %1$s</string>
-    <string name="sleep_timer_start">Spustit</string>
     <string name="sleep_timer_cancel">Zrušit časovač</string>
     <string name="error_unknown">Neznámá chyba</string>
     <string name="action_like">Oblíbené</string>
@@ -1467,7 +1465,6 @@
     <string name="menu_remove_download">Odstranit ze stažených</string>
     <string name="menu_history">Historie</string>
     <string name="sleep_timer_end_of_song">Konec současné skladby</string>
-    <string name="fade_out_audio">Postupné doznívání zvuku</string>
     <string name="sign_in_to_add_playlists">Přihlaste se abyste mohl přidat do playlistu</string>
     <string name="sign_in">Přihlásit se</string>
     <string name="stats_for_nerds">Statistiky pro experty</string>

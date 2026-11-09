@@ -271,7 +271,8 @@ class PlaybackControllerPlayerSession(
     override fun startSleepTimer(
         durationMs: Long,
         fadeOut: Boolean,
-    ) = controller.startSleepTimer(durationMs, fadeOut)
+        finishCurrentSong: Boolean,
+    ) = controller.startSleepTimer(durationMs, fadeOut, finishCurrentSong)
 
     override fun stopAfterCurrentSong(fadeOut: Boolean) = controller.stopSleepTimerAfterCurrentSong(fadeOut)
 

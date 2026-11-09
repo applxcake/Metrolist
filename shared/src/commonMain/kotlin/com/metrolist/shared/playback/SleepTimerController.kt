@@ -18,6 +18,7 @@ data class SleepTimerState(
     val totalDurationMs: Long? = null,
     val stopAfterCurrentSong: Boolean = false,
     val fadeOut: Boolean = false,
+    val finishCurrentSong: Boolean = false,
 )
 
 interface SleepTimerPlayer {
@@ -62,25 +63,30 @@ open class SleepTimerController(
     fun start(
         durationMs: Long,
         fadeOut: Boolean,
+        finishCurrentSong: Boolean = false,
     ) {
         if (durationMs <= 0L) return
         cancel()
         val deadline = elapsedRealtimeMs() + durationMs
         fadeDurationMs = minOf(FADE_DURATION_MS, durationMs)
-        _state.value = SleepTimerState(true, durationMs, durationMs, fadeOut = fadeOut)
+        _state.value = SleepTimerState(true, durationMs, durationMs, fadeOut = fadeOut, finishCurrentSong = finishCurrentSong)
         timerJob =
             scope.launch {
                 while (isActive) {
                     val remainingMs = (deadline - elapsedRealtimeMs()).coerceAtLeast(0L)
                     _state.value = _state.value.copy(remainingMs = remainingMs)
-                    updateFade(remainingMs)
+                    if (!finishCurrentSong) updateFade(remainingMs)
                     if (remainingMs == 0L) {
-                        player.pause()
-                        finish()
+                        if (finishCurrentSong) {
+                            stopAfterCurrentSong(fadeOut)
+                        } else {
+                            player.pause()
+                            finish()
+                        }
                         break
                     }
                     val subscribers = _state.subscriptionCount.value
-                    val untilFade = if (fadeOut) (remainingMs - FADE_DURATION_MS).coerceAtLeast(0L) else remainingMs
+                    val untilFade = if (fadeOut && !finishCurrentSong) (remainingMs - FADE_DURATION_MS).coerceAtLeast(0L) else remainingMs
                     val waitMs = if (subscribers > 0 || untilFade == 0L) updateIntervalMs.coerceAtMost(remainingMs) else untilFade
                     withTimeoutOrNull(waitMs) { _state.subscriptionCount.first { it != subscribers } }
                 }

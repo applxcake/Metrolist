@@ -129,12 +129,10 @@
     <string name="undo">Annulla</string>
     <string name="lyrics_not_found">Testo non trovato</string>
     <string name="sleep_timer">Timer per il sonno</string>
-    <string name="sleep_timer_minutes">%1$d minuti</string>
     <string name="sleep_timer_end_current_song">Alla fine del brano</string>
     <string name="sleep_timer_fade_out">Dissolvenza audio</string>
     <string name="sleep_timer_fade_out_enabled">L\u0027audio si dissolverà durante l\u0027ultimo minuto.</string>
     <string name="sleep_timer_remaining">Rimanenti: %1$s</string>
-    <string name="sleep_timer_start">Avvia</string>
     <string name="sleep_timer_cancel">Annulla timer</string>
     <string name="error_unknown">Errore sconosciuto</string>
     <string name="action_like">Mi piace</string>
@@ -1485,7 +1483,6 @@
     <string name="menu_download">Download</string>
     <string name="menu_remove_download">Rimuovi download</string>
     <string name="sleep_timer_end_of_song">Fine del brano corrente</string>
-    <string name="fade_out_audio">Dissolvenza audio</string>
     <string name="sign_in_to_add_playlists">Accedi per aggiungere alle playlist</string>
     <string name="sign_in">Accedi</string>
     <string name="stats_for_nerds">Statistiche per nerd</string>

@@ -115,12 +115,10 @@
     <string name="undo">撤销</string>
     <string name="lyrics_not_found">未找到歌词</string>
     <string name="sleep_timer">睡眠定时器</string>
-    <string name="sleep_timer_minutes">%1$d 分钟</string>
     <string name="sleep_timer_end_current_song">当前歌曲结束</string>
     <string name="sleep_timer_fade_out">音频淡出</string>
     <string name="sleep_timer_fade_out_enabled">音频将在最后一分钟淡出。</string>
     <string name="sleep_timer_remaining">剩余：%1$s</string>
-    <string name="sleep_timer_start">开始</string>
     <string name="sleep_timer_cancel">取消定时</string>
     <string name="error_unknown">未知错误</string>
     <string name="action_like">喜欢</string>

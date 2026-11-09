@@ -122,12 +122,10 @@
     <string name="undo">Pööra tegevus tagasi</string>
     <string name="lyrics_not_found">Laulusõnu ei leidu</string>
     <string name="sleep_timer">Unetaimer</string>
-    <string name="sleep_timer_minutes">%1$d minutit</string>
     <string name="sleep_timer_end_current_song">Praeguse laulu lõpp</string>
     <string name="sleep_timer_fade_out">Hajuta heli välja</string>
     <string name="sleep_timer_fade_out_enabled">Audio hajub välja viimase minuti jooksul.</string>
     <string name="sleep_timer_remaining">Jäänud: %1$s</string>
-    <string name="sleep_timer_start">Start</string>
     <string name="sleep_timer_cancel">Katkesta taimer</string>
     <string name="error_unknown">Tundmatu viga</string>
     <string name="action_like">Meeldib</string>

@@ -2410,7 +2410,9 @@ fun PlayerScreen(
                         SleepTimerDialog(
                             state = sleepTimerState,
                             onDismiss = { showSleepTimerDialog = false },
-                            onStart = { durationMs, fadeOut -> playerConnection?.startSleepTimer(durationMs, fadeOut) },
+                            onStart = { durationMs, fadeOut, finishCurrentSong ->
+                                playerConnection?.startSleepTimer(durationMs, fadeOut, finishCurrentSong)
+                            },
                             onStopAfterCurrentSong = { fadeOut -> playerConnection?.stopAfterCurrentSong(fadeOut) },
                             onCancelTimer = { playerConnection?.cancelSleepTimer() },
                         )

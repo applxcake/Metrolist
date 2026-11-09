@@ -119,6 +119,7 @@ interface PlayerSession {
     fun startSleepTimer(
         durationMs: Long,
         fadeOut: Boolean,
+        finishCurrentSong: Boolean = false,
     )
 
     fun stopAfterCurrentSong(fadeOut: Boolean)

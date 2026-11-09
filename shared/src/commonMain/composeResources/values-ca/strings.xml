@@ -129,12 +129,10 @@
     <string name="undo">Desfés</string>
     <string name="lyrics_not_found">No s’ha trobat la lletra</string>
     <string name="sleep_timer">Temporitzador</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Fi de la cançó actual</string>
     <string name="sleep_timer_fade_out">Desvaneix l\u0027àudio</string>
     <string name="sleep_timer_fade_out_enabled">L\u0027àudio es desvaneix durant l\u0027últim minut.</string>
     <string name="sleep_timer_remaining">Restant: %1$s</string>
-    <string name="sleep_timer_start">Inicia</string>
     <string name="sleep_timer_cancel">Cancel·la el temporitzador</string>
     <string name="error_unknown">Error desconegut</string>
     <string name="action_like">M’agrada</string>
@@ -1421,7 +1419,6 @@
     <string name="menu_remove_download">Eliminar descàrrega</string>
     <string name="menu_history">Historial</string>
     <string name="sleep_timer_end_of_song">Fi de la cançó actual</string>
-    <string name="fade_out_audio">Desvaneix l\u0027àudio</string>
     <string name="sign_in_to_add_playlists">Inicia sessió per afegir a les llistes de reproducció</string>
     <string name="sign_in">Inicia sessió</string>
     <string name="stats_for_nerds">Estadístiques per als experts</string>

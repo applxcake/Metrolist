@@ -150,6 +150,9 @@ import com.metrolist.shared.constants.ShowMiniPlayerPlaylistButtonKey
 import com.metrolist.shared.constants.ShowMiniPlayerSubscribeButtonKey
 import com.metrolist.shared.constants.ShowPlayerCastButtonKey
 import com.metrolist.shared.constants.ShowPlayerVideoButtonKey
+import com.metrolist.shared.constants.SleepTimerDefaultFadeOutKey
+import com.metrolist.shared.constants.SleepTimerDefaultFinishCurrentSongKey
+import com.metrolist.shared.constants.SleepTimerDefaultMinutesKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.metrolist.shared.constants.SlimNavBarKey
 import com.metrolist.shared.constants.SpeedDialArtworkRefreshTimesKey
@@ -168,6 +171,7 @@ import com.metrolist.shared.constants.YouTubeCanvasQualityKey
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.playback.SleepTimerDefaults
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.russhwolf.settings.get
@@ -231,6 +235,24 @@ class Settings(
             lastFmSession = settings.getString("lastfmSession", "")
         }
     }
+
+    private var sleepTimerDefaultMinutes by preference(SleepTimerDefaultMinutesKey, 15)
+    private var sleepTimerDefaultFinishCurrentSong by preference(SleepTimerDefaultFinishCurrentSongKey, false)
+    private var sleepTimerDefaultFadeOut by preference(SleepTimerDefaultFadeOutKey, false)
+
+    var sleepTimerDefaults: SleepTimerDefaults
+        get() =
+            if (sleepTimerDefaultMinutes in 1..1439) {
+                SleepTimerDefaults(sleepTimerDefaultMinutes, sleepTimerDefaultFinishCurrentSong, sleepTimerDefaultFadeOut)
+            } else {
+                SleepTimerDefaults()
+            }
+        set(value) {
+            require(value.durationMinutes in 1..1439)
+            sleepTimerDefaultMinutes = value.durationMinutes
+            sleepTimerDefaultFinishCurrentSong = value.finishCurrentSong
+            sleepTimerDefaultFadeOut = value.fadeOut
+        }
 
     var artistNameAliasesJson by preference(ArtistNameAliasesJsonKey, "{}")
     val artistNameAliases: Map<String, String> by derivedStateOf { ArtistNameAliases.deserialize(artistNameAliasesJson) }

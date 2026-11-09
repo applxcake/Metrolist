@@ -131,7 +131,6 @@ import com.metrolist.shared.generated.resources.detail_remove_token
 import com.metrolist.shared.generated.resources.detail_title
 import com.metrolist.shared.generated.resources.detail_video_id
 import com.metrolist.shared.generated.resources.expand
-import com.metrolist.shared.generated.resources.fade_out_audio
 import com.metrolist.shared.generated.resources.file_size
 import com.metrolist.shared.generated.resources.itag
 import com.metrolist.shared.generated.resources.library_status
@@ -152,8 +151,6 @@ import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.sample_rate
 import com.metrolist.shared.generated.resources.sample_rate_value
 import com.metrolist.shared.generated.resources.sleep_timer
-import com.metrolist.shared.generated.resources.sleep_timer_end_of_song
-import com.metrolist.shared.generated.resources.sleep_timer_minutes
 import com.metrolist.shared.generated.resources.start
 import com.metrolist.shared.generated.resources.technical_information
 import com.metrolist.shared.generated.resources.video_stats_resolution
@@ -161,6 +158,7 @@ import com.metrolist.shared.generated.resources.video_stats_video_codec
 import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
+import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
@@ -191,6 +189,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
+import com.metrolist.shared.ui.components.SleepTimerDialog as SharedSleepTimerDialog
 
 // Bound decorative playback redraws without limiting scrolling or input animations.
 internal val PlaybackAnimationFrameInterval = 16.milliseconds
@@ -276,64 +275,23 @@ private fun openCurrentTrackCollection() {
 
 @Composable
 internal fun SleepTimerDialog(onDismiss: () -> Unit) {
-    var minutes by remember { mutableIntStateOf(30) }
-    var fadeOut by remember { mutableStateOf(true) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(MetrolistIcons.Outlined.Bedtime, null) },
-        title = { Text(stringResource(Res.string.sleep_timer)) },
-        text = {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    stringResource(Res.string.sleep_timer_minutes, minutes),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                val sliderState = rememberSliderState(value = minutes.toFloat(), trackRange = 5f..120f, steps = 22)
-                sliderState.value = minutes.toFloat()
-                Slider(
-                    modifier = Modifier.retainPlaybackKeyFocus(),
-                    state = sliderState,
-                    onValueChange = { minutes = it.roundToInt() },
-                )
-                if (!PlayerState.isLiveStream) {
-                    OutlinedButton(
-                        onClick = {
-                            PlayerState.startSleepTimer(0, stopAfterCurrentSong = true, fadeOut = fadeOut)
-                            onDismiss()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shapes = ButtonDefaults.shapes(),
-                    ) {
-                        Text(stringResource(Res.string.sleep_timer_end_of_song))
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable { fadeOut = !fadeOut },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(checked = fadeOut, onCheckedChange = { fadeOut = it })
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.fade_out_audio), style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+    val remaining by PlayerState.sleepTimerTimeLeftMs.collectAsState()
+    SharedSleepTimerDialog(
+        state =
+            SleepTimerState(
+                isActive = PlayerState.sleepTimerEnabled,
+                remainingMs = remaining,
+                stopAfterCurrentSong = PlayerState.sleepTimerStopAfterCurrentSong,
+                fadeOut = PlayerState.sleepTimerFadeOut,
+                finishCurrentSong = PlayerState.sleepTimerFinishCurrentSong,
+            ),
+        onDismiss = onDismiss,
+        onStart = { durationMs, fadeOut, finishCurrentSong ->
+            PlayerState.startSleepTimer(durationMs, stopAfterCurrentSong = false, fadeOut = fadeOut, finishCurrentSong = finishCurrentSong)
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    PlayerState.startSleepTimer(minutes, stopAfterCurrentSong = false, fadeOut = fadeOut)
-                    onDismiss()
-                },
-                shapes = ButtonDefaults.shapes(),
-            ) { Text(stringResource(Res.string.start)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
-        },
+        onStopAfterCurrentSong = { fadeOut -> PlayerState.startSleepTimer(0L, stopAfterCurrentSong = true, fadeOut = fadeOut) },
+        onCancelTimer = PlayerState::clearSleepTimer,
+        allowEndOfSong = !PlayerState.isLiveStream,
     )
 }
 

@@ -122,12 +122,10 @@
     <string name="undo">Geri al</string>
     <string name="lyrics_not_found">Şarkı sözleri bulunamadı</string>
     <string name="sleep_timer">Uyku zamanlayıcısı</string>
-    <string name="sleep_timer_minutes">%1$d dak</string>
     <string name="sleep_timer_end_current_song">Çalan şarkının sonu</string>
     <string name="sleep_timer_fade_out">Sesi yavaşça azalt</string>
     <string name="sleep_timer_fade_out_enabled">Ses son dakika içinde yavaşça azalacak.</string>
     <string name="sleep_timer_remaining">Kalan: %1$s</string>
-    <string name="sleep_timer_start">Başlat</string>
     <string name="sleep_timer_cancel">Zamanlayıcıyı iptal et</string>
     <string name="error_unknown">Bilinmeyen hata</string>
     <string name="action_like">Beğen</string>
@@ -1401,7 +1399,6 @@
     <string name="menu_remove_download">İndirmeyi kaldır</string>
     <string name="menu_history">Geçmiş</string>
     <string name="sleep_timer_end_of_song">Çalan şarkının sonunda</string>
-    <string name="fade_out_audio">Sesi yavaşça azalt</string>
     <string name="sign_in_to_add_playlists">Çalma listelerine eklemek için oturum açın</string>
     <string name="sign_in">Oturum aç</string>
     <string name="stats_for_nerds">Meraklısı için istatistikler</string>

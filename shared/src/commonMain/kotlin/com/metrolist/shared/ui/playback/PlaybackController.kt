@@ -132,6 +132,7 @@ interface PlaybackController {
     fun startSleepTimer(
         durationMs: Long,
         fadeOut: Boolean,
+        finishCurrentSong: Boolean = false,
     ) = Unit
 
     fun stopSleepTimerAfterCurrentSong(fadeOut: Boolean) = Unit

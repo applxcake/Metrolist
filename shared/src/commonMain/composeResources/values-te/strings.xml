@@ -122,12 +122,10 @@
     <string name="undo">అన్డు</string>
     <string name="lyrics_not_found">సాహిత్యం కనుగొనబడలేదు</string>
     <string name="sleep_timer">నిద్ర టైమర్</string>
-    <string name="sleep_timer_minutes">%1$d నిమిషం</string>
     <string name="sleep_timer_end_current_song">ప్రస్తుత పాట చివరిలో</string>
     <string name="sleep_timer_fade_out">ఆడియోను క్రమంగా తగ్గించండి</string>
     <string name="sleep_timer_fade_out_enabled">చివరి నిమిషంలో ఆడియో క్రమంగా తగ్గుతుంది.</string>
     <string name="sleep_timer_remaining">మిగిలింది: %1$s</string>
-    <string name="sleep_timer_start">మొదలు</string>
     <string name="sleep_timer_cancel">టైమర్ రద్దు చెయ్యి</string>
     <string name="error_unknown">తేలియని లోపం</string>
     <string name="action_like">ఇష్టం</string>

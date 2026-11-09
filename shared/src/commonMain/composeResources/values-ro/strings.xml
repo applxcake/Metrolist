@@ -129,12 +129,10 @@
     <string name="undo">Anulează</string>
     <string name="lyrics_not_found">Nu s-au găsit versuri</string>
     <string name="sleep_timer">Temporizator de somn</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Sfârșitul melodiei curente</string>
     <string name="sleep_timer_fade_out">Estompare audio</string>
     <string name="sleep_timer_fade_out_enabled">Audioul va fi estompat pe durata ultimului minut.</string>
     <string name="sleep_timer_remaining">Rămase: %1$s</string>
-    <string name="sleep_timer_start">Pornește</string>
     <string name="sleep_timer_cancel">Anulează temporizatorul</string>
     <string name="error_unknown">Eroare necunoscută</string>
     <string name="action_like">Apreciază</string>
@@ -1431,7 +1429,6 @@
     <string name="menu_remove_download">Elimină descărcarea</string>
     <string name="menu_history">Istoric</string>
     <string name="sleep_timer_end_of_song">Sfârșitul melodiei curente</string>
-    <string name="fade_out_audio">Estompează audioul</string>
     <string name="sign_in_to_add_playlists">Autentifică-te pentru a adăuga în playlisturi</string>
     <string name="sign_in">Autentifică-te</string>
     <string name="stats_for_nerds">Statistici pentru pasionați</string>

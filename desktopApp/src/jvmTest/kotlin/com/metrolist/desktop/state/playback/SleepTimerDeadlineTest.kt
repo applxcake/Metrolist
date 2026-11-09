@@ -43,6 +43,29 @@ class SleepTimerDeadlineTest {
         }
 
     @Test
+    fun finishSongCountdownDoesNotFadeBeforeHandingOffAtExpiry() =
+        runTest {
+            val remaining = MutableStateFlow(0L)
+            val visible = MutableStateFlow(false)
+            val gains = mutableListOf<Float>()
+            val deadline = SleepTimerDeadline(120_000L) { testScheduler.currentTime }
+            val job =
+                backgroundScope.launch {
+                    deadline.awaitExpiry(true, remaining, visible, applyGain = gains::add, finishCurrentSong = true)
+                }
+            runCurrent()
+            advanceTimeBy(119_999L)
+            runCurrent()
+            assertTrue(job.isActive)
+            assertTrue(gains.isEmpty())
+            advanceTimeBy(1L)
+            runCurrent()
+            assertTrue(job.isCompleted)
+            assertEquals(0L, remaining.value)
+            assertTrue(gains.isEmpty())
+        }
+
+    @Test
     fun hiddenCountdownOnlyWakesForFadeAndExpiry() =
         runTest {
             val remaining = MutableStateFlow(0L)

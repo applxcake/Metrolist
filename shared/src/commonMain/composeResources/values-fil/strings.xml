@@ -120,12 +120,10 @@
     <string name="undo">Ipawalang-bisa</string>
     <string name="lyrics_not_found">Hindi mahanap ang liriko</string>
     <string name="sleep_timer">Oras ng pagtulog</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Sa katapusan ng kanta</string>
     <string name="sleep_timer_fade_out">I-fade out ang audio</string>
     <string name="sleep_timer_fade_out_enabled">Unti-unting hihina ang audio sa huling minuto.</string>
     <string name="sleep_timer_remaining">Natitira: %1$s</string>
-    <string name="sleep_timer_start">Simulan</string>
     <string name="sleep_timer_cancel">Kanselahin</string>
     <string name="error_unknown">Hindi kilalang pagkakamali</string>
     <string name="action_like">I-like</string>
@@ -1392,7 +1390,6 @@
     <string name="menu_remove_download">Tanggalin ang download</string>
     <string name="menu_history">Kasaysayan</string>
     <string name="sleep_timer_end_of_song">Sa katapusan ng kanta</string>
-    <string name="fade_out_audio">I-fade out ang audio</string>
     <string name="sign_in_to_add_playlists">Mag-sign in para magdagdag sa mga playlist</string>
     <string name="stats_for_nerds">Stats para sa mga nerds</string>
     <string name="copy_debug_info">I-kopya ang debug info</string>
