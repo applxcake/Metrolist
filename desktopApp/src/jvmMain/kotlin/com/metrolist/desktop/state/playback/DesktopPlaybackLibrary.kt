@@ -210,6 +210,9 @@ internal class DesktopPlaybackLibrary(
 
         fun addNext(index: Int) {
             val id = destinations.getOrNull(index) ?: return onResult(null, Result.success(Unit))
+            if (index > 0 && cancelAddition) {
+                return onResult(id, Result.failure(PlaylistAdditionStopped(0, songs.size, false)))
+            }
             addToPlaylist(id, songs) { result ->
                 result.fold(
                     onSuccess = {
