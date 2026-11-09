@@ -240,6 +240,13 @@ internal object YouTubeResponseParser {
 
     internal fun String?.isPodcastPageType(): Boolean = this == "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE"
 
+    private fun JsonObject.carouselHeader(): JsonObject? =
+        this["header"].asObject()?.let { header ->
+            header["musicCarouselShelfBasicHeaderRenderer"].asObject()
+                ?: header["musicImmersiveCarouselShelfBasicHeaderRenderer"].asObject()
+                ?: header["musicImmersiveCarouselShelfHeaderRenderer"].asObject()
+        }
+
     internal fun JsonObject.shelfNavigationEndpoint(): JsonObject? =
         this["title"]
             ?.jsonObject
@@ -249,10 +256,7 @@ internal object YouTubeResponseParser {
             ?.jsonObject
             ?.get("navigationEndpoint")
             ?.jsonObject
-            ?: this["header"]
-                ?.jsonObject
-                ?.get("musicCarouselShelfBasicHeaderRenderer")
-                ?.jsonObject
+            ?: carouselHeader()
                 ?.let { header ->
                     header["title"]
                         ?.jsonObject
@@ -531,41 +535,24 @@ internal object YouTubeResponseParser {
         val shelf =
             shelfObj["musicShelfRenderer"]?.jsonObject
                 ?: shelfObj["musicCarouselShelfRenderer"]?.jsonObject
+                ?: shelfObj["musicImmersiveCarouselShelfRenderer"]?.jsonObject
                 ?: shelfObj["musicPlaylistShelfRenderer"]?.jsonObject
                 ?: shelfObj["gridRenderer"]?.jsonObject
                 ?: shelfObj["musicCategoryListRenderer"]?.jsonObject
 
         if (shelf != null) {
-            val header = shelf["header"]?.jsonObject?.get("musicCarouselShelfBasicHeaderRenderer")?.jsonObject
+            val header = shelf.carouselHeader()
             val title =
-                shelf["title"]?.jsonObject.runText()
+                shelf["title"].asObject().runText()
+                    ?: header?.get("title").asObject().runText()
                     ?: shelf["header"]
-                        ?.jsonObject
-                        ?.get(
-                            "musicCarouselShelfBasicHeaderRenderer",
-                        )?.jsonObject
+                        .asObject()
+                        ?.get("gridHeaderRenderer")
+                        .asObject()
                         ?.get("title")
-                        ?.jsonObject
+                        .asObject()
                         .runText()
-                    ?: shelf["header"]
-                        ?.jsonObject
-                        ?.get(
-                            "gridHeaderRenderer",
-                        )?.jsonObject
-                        ?.get("title")
-                        ?.jsonObject
-                        .runText()
-
-            val subtitle =
-                shelf["header"]
-                    ?.jsonObject
-                    ?.get(
-                        "musicCarouselShelfBasicHeaderRenderer",
-                    )?.jsonObject
-                    ?.get(
-                        "strapline",
-                    )?.jsonObject
-                    .runText()
+            val subtitle = header?.get("strapline").asObject().runText()
 
             val endpoint = shelf.shelfNavigationEndpoint()
 
@@ -573,7 +560,7 @@ internal object YouTubeResponseParser {
             val sectionParams = endpoint.browseParams()
 
             val itemsArray = shelf["contents"]?.jsonArray ?: shelf["items"]?.jsonArray
-            val shelfContinuation = itemsArray?.findContinuationToken()
+            val shelfContinuation = shelf.continuationToken() ?: itemsArray?.findContinuationToken()
             val items =
                 itemsArray?.mapNotNull { item ->
                     val itemObj = item.jsonObject
@@ -885,6 +872,7 @@ internal object YouTubeResponseParser {
         val shelf =
             shelfObj["musicShelfRenderer"]?.jsonObject
                 ?: shelfObj["musicCarouselShelfRenderer"]?.jsonObject
+                ?: shelfObj["musicImmersiveCarouselShelfRenderer"]?.jsonObject
                 ?: shelfObj["musicPlaylistShelfRenderer"]?.jsonObject
                 ?: shelfObj["gridRenderer"]?.jsonObject
                 ?: return
