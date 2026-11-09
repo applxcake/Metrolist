@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -109,12 +110,16 @@ fun InlineSearchRow(
             enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
             exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Box(Modifier.weight(1f)) { orderControls?.invoke() }
                 if (onSearchToggle != null) {
                     FilledTonalIconButton(
                         onClick = onSearchToggle,
-                        modifier = Modifier.size(40.dp).focusRequester(searchButtonFocus),
+                        modifier = Modifier.focusRequester(searchButtonFocus),
                         shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(MetrolistIcons.Default.Search, stringResource(Res.string.search_songs))

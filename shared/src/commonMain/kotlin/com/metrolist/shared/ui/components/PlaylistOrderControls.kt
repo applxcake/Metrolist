@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -77,7 +76,7 @@ fun PlaylistOrderControls(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.trackPressPosition { sortMenuOffset = it.round() }) {
+        Box(Modifier.weight(1f).trackPressPosition { sortMenuOffset = it.round() }) {
             SplitButtonLayout(
                 leadingButton = {
                     SplitButtonDefaults.TonalLeadingButton(
@@ -151,7 +150,6 @@ fun PlaylistOrderControls(
                 onOptionSelected = { option -> onSortChange(option) },
             )
         }
-        Spacer(Modifier.weight(1f))
         if (canReorder) {
             FilledTonalButton(
                 onClick = { onReorderModeChange(!reorderMode) },
