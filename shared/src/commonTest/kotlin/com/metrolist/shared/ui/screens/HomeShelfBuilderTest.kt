@@ -100,6 +100,25 @@ class HomeShelfBuilderTest {
         assertEquals(true, shelf.compactRows)
     }
 
+    @Test
+    fun apiShelfOrderSurvivesCategorizationAndContinuationWhileSpeedDialStaysFirst() {
+        val recommendations = HomeSection("Mixtape per te", listOf(song("mix")), browseId = "mixes")
+        val quickPicks = HomeSection("Scelte rapide", listOf(song("quick")), browseId = "FEmusic_quickpicks", params = "mood")
+        val next = HomeSection("Dalla comunità", listOf(song("community")), browseId = "community")
+        val initial =
+            HomeUiState(
+                data = listOf(recommendations, quickPicks),
+                sections = listOf(recommendations),
+                quickPicks = quickPicks.items.filterIsInstance<SongItem>(),
+                speedDialItems = listOf(song("pinned")),
+            )
+        val shelves = build(initial)
+        assertEquals(listOf("Speed Dial", recommendations.title, quickPicks.title), shelves.map { it.title })
+        assertEquals("mood", shelves.last().params)
+        val continued = build(initial.copy(data = initial.data.orEmpty() + next, sections = initial.sections + next))
+        assertEquals(shelves.map { it.title } + next.title, continued.map { it.title })
+    }
+
     private fun build(state: HomeUiState) = HomeShelfBuilder.build(state, text, 400.dp)
 
     private fun song(id: String) = SongItem(id, id, null, emptyList(), null)

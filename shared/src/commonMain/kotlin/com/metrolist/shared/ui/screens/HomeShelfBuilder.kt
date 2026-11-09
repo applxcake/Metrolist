@@ -27,6 +27,18 @@ object HomeShelfBuilder {
             key: String,
             title: String,
         ) = includeHidden || Settings.shared.shouldShowHomeSection(key, title)
+        val sourceSections = state.data ?: state.sections
+
+        fun sourceFor(shelf: HomeShelf): HomeSection? =
+            sourceSections.firstOrNull { section ->
+                section.hasTitle && (
+                    (
+                        shelf.browseId != null && section.browseId == shelf.browseId &&
+                            (shelf.params == null || section.params == shelf.params)
+                    ) ||
+                        section.title == shelf.title
+                )
+            }
         return buildList {
             val seenItemKeys = mutableSetOf<String>()
             val seenShelfTitles = mutableSetOf<String>()
@@ -404,13 +416,7 @@ object HomeShelfBuilder {
                 }
             }
         }.map { shelf ->
-            val source =
-                (state.data.orEmpty() + state.sections).firstOrNull { section ->
-                    section.hasTitle && (
-                        (shelf.browseId != null && section.browseId == shelf.browseId && section.params == shelf.params) ||
-                            section.title == shelf.title
-                    )
-                }
+            val source = sourceFor(shelf)
             if (source == null) {
                 shelf
             } else {
@@ -437,6 +443,9 @@ object HomeShelfBuilder {
                     params = source.params ?: shelf.params,
                 )
             }
+        }.sortedBy { shelf ->
+            // Keep the pinned launcher first; API recommendations retain their response order.
+            if (shelf.key == "speed_dial") -1 else sourceFor(shelf)?.let(sourceSections::indexOf) ?: sourceSections.size
         }.filterRenderable(pageWidth)
             .filter { isVisible(it.visibilityKey, it.title) }
     }
