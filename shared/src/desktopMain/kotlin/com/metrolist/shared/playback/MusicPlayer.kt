@@ -703,7 +703,10 @@ class MusicPlayer(
                         fun advancing() = source.wantsPlayback && !stalled
                         while (shouldCommit()) {
                             val playing = advancing()
-                            targetPositionMs = source.getCurrentPosition() + if (playing) 1_000L else 0L
+                            val positionMs = source.getCurrentPosition()
+                            val durationMs = source.getDuration()
+                            val canSeekAhead = durationMs <= 0L || durationMs - positionMs >= 1_000L
+                            targetPositionMs = positionMs + if (playing && canSeekAhead) 1_000L else 0L
                             if (!candidate.seekToAwait(targetPositionMs, RECOVERY_SEEK_TIMEOUT_MS) || !candidate.prebuffer()) {
                                 return@withTimeoutOrNull false
                             }

@@ -907,6 +907,48 @@ class MusicPlayerRestoreTest {
     }
 
     @Test
+    fun warmReplacementNearTheEndUsesTheCurrentPosition() {
+        val file = Files.createTempFile("metrolist-player-warm-end", ".wav")
+        val output = TestPlaybackLine()
+        var created = 0
+        lateinit var sourceRenderer: AudioRenderer
+        val player =
+            MusicPlayer(rendererFactory = { rate, channels ->
+                if (++created == 1) {
+                    AudioRenderer(rate, channels, output.line).also { sourceRenderer = it }
+                } else {
+                    testAudioRenderer(rate, channels)
+                }
+            })
+        try {
+            Files.write(file, silentWav(samples = 8_000 * 10))
+            val song = SongItem("id", "Title", null, emptyList(), null)
+            val original = resource(song.id, file.toString())
+            player.play(song, original)
+            output.awaitBuffered()
+            sourceRenderer.resetPosition(9_500L)
+            val fresh = original.copy(profileId = "WEB_REMIX__po")
+            assertTrue(
+                player.playRecovered(
+                    song,
+                    fresh,
+                    positionMs = 0L,
+                    resumePlayback = true,
+                    handoffPosition = { it },
+                    recoveryPlaybackInstanceId = player.currentPlaybackInstanceId,
+                    warmReplacement = true,
+                ),
+            )
+            assertEquals(fresh.profileId, player.currentPlaybackResource.value?.profileId)
+            assertEquals(9_500L, player.currentPosition.value)
+            assertTrue(player.wantsPlayback)
+        } finally {
+            player.release()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
     fun warmReplacementPreservesThePausedSourcePosition() {
         val file = Files.createTempFile("metrolist-player-warm-paused", ".wav")
         lateinit var renderer: AudioRenderer
