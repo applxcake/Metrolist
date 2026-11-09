@@ -9,6 +9,7 @@ package com.metrolist.shared.ui.player
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -73,8 +74,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -855,6 +858,14 @@ internal fun LandscapePlayerContent(
     val repeatMode = uiState.repeatMode
     val isShuffleOn = uiState.isShuffleOn
     val isTv = LocalIsTv.current
+    val controlsColor =
+        if (isTv) {
+            val color by animateColorAsState(MaterialTheme.colorScheme.onSurface, MaterialTheme.motionScheme.defaultEffectsSpec())
+            color
+        } else {
+            textBackgroundColor
+        }
+    val controlsSurface = MaterialTheme.colorScheme.surfaceContainer
     val hapticManager = rememberMetrolistHaptics()
     val platform = LocalPlayerPlatform.current
     val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
@@ -879,6 +890,26 @@ internal fun LandscapePlayerContent(
         val isClassic = playerType == PlayerType.CLASSIC
         val isVintage = playerType == PlayerType.VINTAGE
 
+        if (isTv) {
+            // Keep the surface fade inside the pane gap so it cannot wash out artwork or lyrics.
+            Box(
+                Modifier.fillMaxSize().drawBehind {
+                    val start = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width
+                    val controlsStart = (size.width / 2 + LandscapeRightPaneStartGap.toPx()) / size.width
+                    drawRect(
+                        Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            0.5f to Color.Transparent,
+                            controlsStart to controlsSurface,
+                            1f to controlsSurface,
+                            startX = start,
+                            endX = size.width - start,
+                        ),
+                    )
+                },
+            )
+        }
+
         Box(
             modifier =
                 Modifier
@@ -890,7 +921,7 @@ internal fun LandscapePlayerContent(
             contentAlignment = Alignment.TopStart,
         ) {
             LandscapePlayerCollapseButton(
-                textColor = textBackgroundColor,
+                textColor = controlsColor,
                 buttonSize = topButtonSize,
                 onClick = {
                     hapticManager.perform(HapticEvent.PRESS)
@@ -916,14 +947,14 @@ internal fun LandscapePlayerContent(
                     Text(
                         text = stringResource(Res.string.now_playing),
                         style = MaterialTheme.typography.titleMedium,
-                        color = textBackgroundColor,
+                        color = controlsColor,
                         maxLines = 1,
                     )
                     uiState.queueTitle?.takeIf { it.isNotBlank() }?.let { playingFrom ->
                         Text(
                             text = playingFrom,
                             style = MaterialTheme.typography.titleMedium,
-                            color = textBackgroundColor.copy(alpha = 0.8f),
+                            color = controlsColor.copy(alpha = 0.8f),
                             maxLines = 1,
                             modifier =
                                 Modifier.basicMarquee(
@@ -954,7 +985,7 @@ internal fun LandscapePlayerContent(
                         videoDescription = stringResource(Res.string.video),
                         isVideoActive = isVideoModeActive,
                         isResolving = isVideoModeResolving,
-                        contentColor = textBackgroundColor,
+                        contentColor = controlsColor,
                         onSongClick = {
                             hapticManager.perform(HapticEvent.PRESS)
                             playerConnection?.setVideoMode(false)
@@ -968,7 +999,7 @@ internal fun LandscapePlayerContent(
                     LandscapePlayerModeSwitcher(
                         isVideoActive = isVideoModeActive,
                         isResolving = isVideoModeResolving,
-                        textColor = textBackgroundColor,
+                        textColor = controlsColor,
                         buttonHeight = topButtonSize,
                         onSongClick = {
                             hapticManager.perform(HapticEvent.PRESS)
@@ -986,7 +1017,7 @@ internal fun LandscapePlayerContent(
         if (!isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible) {
             LandscapePlayerCastButton(
                 isCasting = castState.isConnected,
-                textColor = textBackgroundColor,
+                textColor = controlsColor,
                 buttonSize = topButtonSize,
                 onClick = {
                     hapticManager.perform(HapticEvent.PRESS)
@@ -1176,7 +1207,7 @@ internal fun LandscapePlayerContent(
                                             } else {
                                                 MaterialTheme.typography.headlineSmall
                                             },
-                                        color = textBackgroundColor,
+                                        color = controlsColor,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
@@ -1206,7 +1237,7 @@ internal fun LandscapePlayerContent(
                                                     fontSize = 18.sp,
                                                 )
                                             },
-                                        color = textBackgroundColor.copy(alpha = 0.9f),
+                                        color = controlsColor.copy(alpha = 0.9f),
                                         modifier =
                                             Modifier
                                                 .clip(RoundedCornerShape(10.dp))
@@ -1237,8 +1268,8 @@ internal fun LandscapePlayerContent(
                                             hapticManager.perform(HapticEvent.PRESS)
                                             onShowPlayerMenu()
                                         },
-                                        buttonColor = textBackgroundColor,
-                                        onButtonColor = vintageOnButtonColor(textBackgroundColor),
+                                        buttonColor = controlsColor,
+                                        onButtonColor = vintageOnButtonColor(controlsColor),
                                         showExpandButton = false,
                                     )
                                 } else {
@@ -1261,11 +1292,11 @@ internal fun LandscapePlayerContent(
                                 viewModel = viewModel,
                                 duration = duration,
                                 isPlaying = isPlaying,
-                                textBackgroundColor = textBackgroundColor,
+                                textBackgroundColor = controlsColor,
                                 canSeek = !isListenTogetherGuest,
                                 isCasting = castState.isConnected,
                                 songId = currentSong?.id,
-                                progressColor = textBackgroundColor.takeIf { isClassic },
+                                progressColor = controlsColor.takeIf { isClassic },
                                 timerTextStyle = MaterialTheme.typography.labelLarge,
                                 isLive = uiState.isLive,
                             )
@@ -1321,9 +1352,9 @@ internal fun LandscapePlayerContent(
                                                     hapticManager.perform(HapticEvent.PRESS)
                                                     onToggleLike()
                                                 },
-                                                contentColor = textBackgroundColor,
-                                                buttonColor = textBackgroundColor,
-                                                onButtonColor = vintageOnButtonColor(textBackgroundColor),
+                                                contentColor = controlsColor,
+                                                buttonColor = controlsColor,
+                                                onButtonColor = vintageOnButtonColor(controlsColor),
                                                 modifier = Modifier.fillMaxWidth(),
                                                 buttonSize = primaryControlSize,
                                             )
@@ -1355,7 +1386,7 @@ internal fun LandscapePlayerContent(
                                                     hapticManager.perform(HapticEvent.PRESS)
                                                     viewModel.next()
                                                 },
-                                                sideButtonColor = textBackgroundColor,
+                                                sideButtonColor = controlsColor,
                                                 modifier = Modifier.fillMaxWidth(),
                                             )
                                         }
@@ -1382,8 +1413,10 @@ internal fun LandscapePlayerContent(
                                                     viewModel.next()
                                                 },
                                                 showLabels = true,
-                                                sideButtonContainerColor = sideButtonContainerColor,
-                                                sideButtonContentColor = sideButtonContentColor,
+                                                sideButtonContainerColor =
+                                                    if (isTv) MaterialTheme.colorScheme.secondaryContainer else sideButtonContainerColor,
+                                                sideButtonContentColor =
+                                                    if (isTv) MaterialTheme.colorScheme.onSecondaryContainer else sideButtonContentColor,
                                                 useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                                                 modifier = Modifier.fillMaxWidth(),
                                                 buttonHeight = primaryControlSize,
@@ -1431,7 +1464,7 @@ internal fun LandscapePlayerContent(
                                 hapticManager.perform(HapticEvent.PRESS)
                                 onIsLyricsVisibleChange(!uiState.isLyricsVisible)
                             },
-                            contentColor = textBackgroundColor,
+                            contentColor = controlsColor,
                             horizontalPadding = 0.dp,
                             verticalPadding = if (compactHeight) 0.dp else 12.dp,
                         )
