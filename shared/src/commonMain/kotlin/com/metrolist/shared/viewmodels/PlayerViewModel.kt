@@ -327,7 +327,12 @@ class PlayerViewModel(
                         },
                 )
             if (isNewSong) {
-                if (preloaded?.spotifyAnimatedCoverUrl == null && preloaded?.appleMusicAnimatedCoverUrl == null) {
+                // A cached cover can arrive before another source's lookup is cancelled by a skip.
+                if (preloaded == null ||
+                    preloaded.canvasState == CanvasArtworkState.NOT_REQUESTED ||
+                    preloaded.canvasState == CanvasArtworkState.LOADING ||
+                    preloaded.pendingCanvasSources.any { it != CanvasContentSource.YOUTUBE_MUSIC_VIDEO }
+                ) {
                     song?.let { fetchAnimatedCover(it, keepAppleCover = sameAlbum && previousAppleMusicAnimatedCoverUrl != null) }
                 }
                 if (preloaded?.musicVideoCanvas == null) song?.let { fetchMusicVideoCanvas(it) }
