@@ -36,6 +36,22 @@ internal suspend fun resolveIncomingPlaybackSong(
     )
 }
 
+internal suspend fun prefetchIncomingAudio(
+    song: SongItem,
+    wantVideo: Boolean,
+    canPlayLocally: Boolean,
+    resolve: suspend (SongItem) -> Unit,
+) {
+    if (!canPlayLocally || wantVideo || song.isUnavailable || song.canSwitchToAudioTrack) return
+    try {
+        resolve(song)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        // The playback service owns error presentation and recovery for this speculative request.
+    }
+}
+
 internal fun shouldAwaitQueueReplacementReadiness(
     prepareInBackground: Boolean,
     replaceCurrentQueueItem: Boolean,

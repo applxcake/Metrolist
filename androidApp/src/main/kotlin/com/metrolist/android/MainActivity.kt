@@ -46,11 +46,16 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
+import com.metrolist.android.deviceconnect.AndroidDeviceConnect
+import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.onboarding.OnboardingDestination
 import com.metrolist.android.onboarding.OnboardingScreen
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.playback.playbackAudioQuality
+import com.metrolist.android.playback.prefetchIncomingAudio
 import com.metrolist.android.playback.resolveIncomingPlaybackSong
+import com.metrolist.android.playback.toAndroidContentHints
 import com.metrolist.android.ui.IncomingDestination
 import com.metrolist.android.ui.MetrolistApp
 import com.metrolist.android.ui.screens.settings.DiscordLoginFlow
@@ -70,6 +75,8 @@ import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.theme.appearanceDensity
 import com.metrolist.shared.youtube.playback.AndroidTokenProvider
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import com.metrolist.shared.youtube.playback.StreamResolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -242,12 +249,28 @@ class MainActivity : ComponentActivity() {
         get<PlayerConnection>().ensureConnected()
         incomingPlaybackSong =
             lifecycleScope.async(Dispatchers.IO) {
-                resolveIncomingPlaybackSong(
-                    videoId = destination.videoId,
-                    fallbackArtist = getString(R.string.youtube_music),
-                    loadMetadata = GlobalYouTubeRepository.instance::getSongMetadata,
-                    loadPlayerInformation = GlobalYouTubeRepository.instance::getSongPlayerInformation,
-                )
+                val song =
+                    resolveIncomingPlaybackSong(
+                        videoId = destination.videoId,
+                        fallbackArtist = getString(R.string.youtube_music),
+                        loadMetadata = GlobalYouTubeRepository.instance::getSongMetadata,
+                        loadPlayerInformation = GlobalYouTubeRepository.instance::getSongPlayerInformation,
+                    )
+                prefetchIncomingAudio(
+                    song = song,
+                    wantVideo = Settings.shared.videoViewerVisible,
+                    canPlayLocally =
+                        PlaybackNetworkStateStore.current.connected &&
+                            !AndroidListenTogetherManager.isGuestPlaybackLocked && !AndroidDeviceConnect.manager.remote.isActive,
+                ) { source ->
+                    get<StreamResolver>().resolve(
+                        source.id,
+                        source.toAndroidContentHints(wantVideo = false),
+                        playbackAudioQuality(),
+                        sourceSong = source,
+                    )
+                }
+                song
             }
     }
 

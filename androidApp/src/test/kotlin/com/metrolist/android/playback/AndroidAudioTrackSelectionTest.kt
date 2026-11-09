@@ -128,6 +128,28 @@ class AndroidAudioTrackSelectionTest {
         }
 
     @Test
+    fun incomingAudioPrefetchPreservesVideoSelectionAndPropagatesCancellation() =
+        runTest {
+            val audio = audioSong()
+            var resolved = 0
+            prefetchIncomingAudio(audio, wantVideo = false, canPlayLocally = true) {
+                assertEquals(audio, it)
+                resolved++
+            }
+            prefetchIncomingAudio(audio, wantVideo = true, canPlayLocally = true) { error("Video mode must use the service") }
+            prefetchIncomingAudio(audio, wantVideo = false, canPlayLocally = false) { error("Local playback is unavailable") }
+            prefetchIncomingAudio(videoSong(), wantVideo = false, canPlayLocally = true) { error("Select the counterpart first") }
+            prefetchIncomingAudio(audio.copy(isUnavailable = true), false, true) { error("Unavailable track") }
+            prefetchIncomingAudio(audio, false, true) { throw IllegalStateException("The service must present the failure") }
+            assertEquals(1, resolved)
+            try {
+                prefetchIncomingAudio(audio, false, true) { throw CancellationException() }
+                fail("Expected cancellation")
+            } catch (_: CancellationException) {
+            }
+        }
+
+    @Test
     fun mapsDifferentLengthRecordingsAndPreservesQueueMetadata() =
         runTest {
             val source = videoSong().copy(queueSourceTitle = "album", customTitle = "Edited", customArtist = "Singer")
