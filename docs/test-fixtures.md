@@ -78,3 +78,7 @@ To refresh, POST to `https://music.youtube.com/youtubei/v1/browse` with the brow
 ## Music-video round trips
 
 `MusicVideoResolverTest.audioSwitchRetainsUgcVideoWhenNextAndVideoSearchHaveNoCounterpart` uses reduced `/next` rows from signed-out WEB_REMIX requests captured on 2026-11-08 with client version `1.20260707.12.00`. `W5ww34C76Gk` is the UGC upload of Myth In Slaughter; `olNdzTu5QYg` is its ATV audio track. Both responses contained an ordinary `playlistPanelVideoRenderer` without a counterpart wrapper. The fixture keeps the video ID and type, with a shortened containing path. Search results are supplied by the test, not captured. The authoritative timing fixture in the adjacent test is synthetic.
+
+## Home renderer projection
+
+`HomeRendererParityTest` uses reduced synthetic JSON for ordinary and immersive Home headers, mix subtitle runs and initial/shelf/page continuation tokens. Its IDs, titles and artwork strings are invented; it is not a capture of the signed-in feed shown in the November 9 screenshots. `HomeShelfBuilderTest` exercises the shared data projection without rendering UI. See [the Home audit](home-parity-audit.md) for renderer coverage and the remaining response-capture needs.
