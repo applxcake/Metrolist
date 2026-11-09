@@ -135,6 +135,7 @@ fun PlaylistContent(
     onArtistClick: ((String) -> Unit)? = null,
     header: @Composable (() -> Unit)? = null,
     orderControls: @Composable (() -> Unit)? = null,
+    aboveOrderControls: @Composable (() -> Unit)? = null,
     selectionActive: Boolean = false,
     selectionControls: @Composable (() -> Unit)? = null,
     emptyContent: @Composable (() -> Unit)? = null,
@@ -293,7 +294,15 @@ fun PlaylistContent(
                         0
                     } else {
                         1 + (if (header != null) 1 else 0) +
-                            (if (loadingHeader == null && (orderControls != null || searchEnabled || isSearchOpen)) 1 else 0)
+                            (
+                                if (loadingHeader == null &&
+                                    (orderControls != null || aboveOrderControls != null || searchEnabled || isSearchOpen)
+                                ) {
+                                    1
+                                } else {
+                                    0
+                                }
+                            )
                     }
                 LaunchedEffect(tvScrollTarget, songKeys, leadingItems) {
                     val target = tvScrollTarget ?: return@LaunchedEffect
@@ -419,7 +428,9 @@ fun PlaylistContent(
 
                             // Right Panel: Song List
                             Column(modifier = Modifier.weight(1f)) {
-                                if (loadingHeader == null && (orderControls != null || searchEnabled || isSearchOpen)) {
+                                if (loadingHeader == null &&
+                                    (orderControls != null || aboveOrderControls != null || searchEnabled || isSearchOpen)
+                                ) {
                                     InlineSearchRow(
                                         onSearchToggle = toggleSearch.takeIf { searchEnabled && !reorderMode && searchOpen == null },
                                         isSearchOpen = isSearchOpen,
@@ -427,6 +438,7 @@ fun PlaylistContent(
                                         onQueryChange = updateQuery,
                                         onClose = toggleSearch,
                                         orderControls = orderControls,
+                                        aboveOrderControls = aboveOrderControls,
                                     )
                                 }
 
@@ -609,7 +621,9 @@ fun PlaylistContent(
                                 }
                             }
 
-                            if (loadingHeader == null && (orderControls != null || searchEnabled || isSearchOpen)) {
+                            if (loadingHeader == null &&
+                                (orderControls != null || aboveOrderControls != null || searchEnabled || isSearchOpen)
+                            ) {
                                 item(key = "order_controls") {
                                     Box(itemModifier.then(controlsModifier)) {
                                         InlineSearchRow(
@@ -619,6 +633,7 @@ fun PlaylistContent(
                                             onQueryChange = updateQuery,
                                             onClose = toggleSearch,
                                             orderControls = orderControls,
+                                            aboveOrderControls = aboveOrderControls,
                                         )
                                     }
                                 }

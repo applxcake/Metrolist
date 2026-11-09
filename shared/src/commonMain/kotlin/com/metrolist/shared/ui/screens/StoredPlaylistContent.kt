@@ -320,14 +320,17 @@ fun StoredPlaylistContent(
                     }
                 }
             },
+        aboveOrderControls =
+            if (selectionEnabled && downloadFilter != null) {
+                { DownloadPlaylistFilterBar(downloadFilter, downloadFilterDatabase) }
+            } else {
+                null
+            },
         orderControls =
             when {
                 selectionEnabled -> {
                     {
                         Column {
-                            if (downloadFilter != null) {
-                                DownloadPlaylistFilterBar(downloadFilter, downloadFilterDatabase)
-                            }
                             CollectionFilterBar(
                                 showSearch = false,
                                 text = collectionFilterBarText(includeClear = true),

@@ -829,21 +829,26 @@ fun AutoPlaylistScreen(
                         )
                     },
                     cover = libraryCover(currentType).takeIf { collectionCovers[currentType] == null },
+                    aboveOrderControls =
+                        if (currentType == "downloaded") {
+                            {
+                                DownloadQueuePanel(
+                                    manager = songDownloadManager,
+                                    onSeeAll = onOpenDownloadQueue,
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                )
+                                DownloadPlaylistFilterBar(
+                                    filter = downloadFilter,
+                                    database = database,
+                                )
+                            }
+                        } else {
+                            null
+                        },
                     orderControls = {
                         when {
                             isStoredCollection -> {
                                 Column {
-                                    if (currentType == "downloaded") {
-                                        DownloadQueuePanel(
-                                            manager = songDownloadManager,
-                                            onSeeAll = onOpenDownloadQueue,
-                                            modifier = Modifier.padding(vertical = 8.dp),
-                                        )
-                                        DownloadPlaylistFilterBar(
-                                            filter = downloadFilter,
-                                            database = database,
-                                        )
-                                    }
                                     CollectionFilterBar(
                                         text = collectionFilterBarText(),
                                         query = collectionQuery,

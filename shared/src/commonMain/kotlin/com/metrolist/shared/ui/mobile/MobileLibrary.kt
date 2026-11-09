@@ -924,11 +924,16 @@ internal fun MobileSongCollectionScreen(
                     }
                 },
                 onReorderFinished = { playlistReorder.commit { onSwipeFeedback(errorText) } },
+                aboveOrderControls =
+                    if (isStoredCollection && downloadFilter != null) {
+                        { DownloadPlaylistFilterBar(downloadFilter, database) }
+                    } else {
+                        null
+                    },
                 orderControls =
                     if (isStoredCollection) {
                         {
                             Column {
-                                if (downloadFilter != null) DownloadPlaylistFilterBar(downloadFilter, database)
                                 CollectionFilterBar(
                                     showSearch = false,
                                     text = collectionFilterBarText(),
