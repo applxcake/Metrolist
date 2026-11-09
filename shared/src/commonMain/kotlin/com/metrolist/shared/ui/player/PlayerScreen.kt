@@ -100,6 +100,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -109,6 +110,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -854,6 +856,22 @@ fun PlayerScreen(
             }
 
             val queueSession = rememberQueueSession(viewModel)
+            val queueFocusRequester = remember { FocusRequester() }
+            val queueFocusModifier = if (isTv) Modifier.focusRequester(queueFocusRequester).focusGroup() else Modifier
+            var restorePlayerFocusAfterQueue by remember { mutableStateOf(false) }
+            LaunchedEffect(isTv, queueSheetState.isSettledExpanded, queueSheetState.isCollapsed) {
+                if (!isTv) return@LaunchedEffect
+                if (queueSheetState.isSettledExpanded) {
+                    // The sheet clears focus when it opens; hand it to the queue after that frame.
+                    withFrameNanos { }
+                    queueFocusRequester.requestFocus()
+                    restorePlayerFocusAfterQueue = true
+                } else if (queueSheetState.isCollapsed && restorePlayerFocusAfterQueue) {
+                    withFrameNanos { }
+                    if (bottomSheetState.isExpanded && controlsVisible) playPauseFocusRequester.requestFocus()
+                    restorePlayerFocusAfterQueue = false
+                }
+            }
             val queueOpen by remember(queueSheetState, useLandscapeLayout) {
                 derivedStateOf { !useLandscapeLayout && queueSheetState.progress > 0f }
             }
@@ -2273,7 +2291,7 @@ fun PlayerScreen(
                                                         queueSheetState.collapseSoft()
                                                         onNavigateToListenTogether()
                                                     },
-                                                    modifier = Modifier.fillMaxWidth().weight(1f),
+                                                    modifier = Modifier.fillMaxWidth().weight(1f).then(queueFocusModifier),
                                                     nestedScrollConnection = queueSheetState.preUpPostDownNestedScrollConnection,
                                                     backHandlerEnabled = isPlayerBackHandlerEnabled && queueHandlesBack,
                                                     handleDismissalBack = false,
@@ -2357,7 +2375,7 @@ fun PlayerScreen(
                                                 queueSheetState.collapseSoft()
                                                 onNavigateToListenTogether()
                                             },
-                                            modifier = Modifier.fillMaxWidth().weight(1f),
+                                            modifier = Modifier.fillMaxWidth().weight(1f).then(queueFocusModifier),
                                             nestedScrollConnection = queueSheetState.preUpPostDownNestedScrollConnection,
                                             backHandlerEnabled = isPlayerBackHandlerEnabled,
                                             handleDismissalBack = false,

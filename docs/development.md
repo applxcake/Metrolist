@@ -116,6 +116,8 @@ On Android TV, long-press a queue track and choose **Move**. Up/Down moves the g
 
 On Android TV, the lyrics **Sources** search dialog opens the keyboard only when a field is activated with OK. Up/Down moves through the title, artist, online search and Search controls. The keyboard's Search action submits the same validated query as the Search button. Check this flow with a TV remote, including dismissing the keyboard with Back and returning to each field.
 
+The TV queue takes D-pad focus after its opening animation settles and returns focus to Play/Pause after closing. Check opening, navigating and closing it with a remote in portrait and landscape, including an empty queue. Touch layouts keep their existing focus behavior.
+
 Android YouTube sign-in keeps trusted HTTPS redirects and popup handoffs inside its login WebView. Untrusted hosts and external schemes, including `intent://` and `market://`, are blocked instead of launching a browser or another app. Verify sign-in and channel switching with Chrome and YouTube Music installed.
 
 Switch Channel waits for an explicit choice before saving credentials. When account discovery returns multiple channels, use the app's channel picker. If it returns zero or one channel, including after a discovery failure, Android, iOS and the desktop embedded browser stay open: choose the account or channel in YouTube Music, then press **Complete sign-in**. Canceling leaves the stored session unchanged. Check an existing browser session, a single-channel account, multiple channels, a failed discovery request and cancellation on each platform.
