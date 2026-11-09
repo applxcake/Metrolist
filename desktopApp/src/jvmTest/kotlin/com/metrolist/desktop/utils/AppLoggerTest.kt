@@ -7,6 +7,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.OutputStream
 import java.io.PrintStream
 import java.io.RandomAccessFile
 import java.util.zip.ZipFile
@@ -101,6 +104,55 @@ class AppLoggerTest {
             assertFalse(File(directory, "app.log.6").exists())
             assertTrue(log.length() <= maxBytes)
             assertEquals(listOf("first new record", "second new record"), log.readLines().map { it.substringAfter("[Rotation] ") })
+        }
+
+    @Test
+    fun bufferedWriteFailureRetainsTheWholeBatchAheadOfNewRecords() =
+        withLogger { directory, _ ->
+            repeat(3) { AppLogger.warning("Retry", "pending-$it") }
+            var attemptedBytes = 0
+            AppLogger.flush {
+                object : OutputStream() {
+                    override fun write(b: Int) {
+                        error("Expected a buffered write")
+                    }
+
+                    override fun write(
+                        b: ByteArray,
+                        off: Int,
+                        len: Int,
+                    ) {
+                        if (attemptedBytes == 0) AppLogger.warning("Retry", "new record")
+                        attemptedBytes += len
+                        throw IOException("Disk full")
+                    }
+                }
+            }
+            assertTrue(attemptedBytes > 0)
+            AppLogger.flush()
+            assertEquals(
+                listOf("pending-0", "pending-1", "pending-2", "new record"),
+                File(directory, "app.log").readLines().map { it.substringAfter("[Retry] ") },
+            )
+        }
+
+    @Test
+    fun retryAfterRotationDoesNotReplayRecordsAlreadyFlushedToTheArchive() =
+        withLogger { directory, _ ->
+            val log = File(directory, "app.log")
+            RandomAccessFile(log, "rw").use { it.setLength(10L * 1024 * 1024 - 80) }
+            AppLogger.warning("Retry", "first record")
+            AppLogger.warning("Retry", "second record")
+            var opened = 0
+            AppLogger.flush { file ->
+                if (++opened == 2) throw IOException("Cannot open rotated log")
+                FileOutputStream(file, true)
+            }
+            assertEquals(2, opened)
+            assertTrue("first record" in readLogTail(File(directory, "app.log.1")))
+
+            AppLogger.flush()
+            assertEquals(listOf("second record"), log.readLines().map { it.substringAfter("[Retry] ") })
         }
 
     @Test

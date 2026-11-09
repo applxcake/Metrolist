@@ -324,7 +324,10 @@ object AppLogger {
     }
 
     @Synchronized
-    fun flush() {
+    fun flush() = flush { FileOutputStream(it, true) }
+
+    @Synchronized
+    internal fun flush(openOutput: (File) -> OutputStream) {
         val batch =
             synchronized(bufferLock) {
                 if (logBuffer.isEmpty()) return
@@ -334,10 +337,11 @@ object AppLogger {
             logDir.mkdirs()
             val timestampFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT)
             var size = logFile.length()
-            var output = FileOutputStream(logFile, true).buffered()
+            var output = openOutput(logFile).buffered()
+            var written = 0
             try {
-                while (batch.isNotEmpty()) {
-                    val entry = batch.first()
+                while (written < batch.size) {
+                    val entry = batch[written]
                     val formatted = formatEntry(entry, timestampFormat)
                     entry.consoleTarget?.println(sanitize(entry.message))
                     if (BuildConfig.DEBUG) {
@@ -351,13 +355,16 @@ object AppLogger {
                     val bytes = (formatted.take(MAX_LOG_SIZE / 4 - 1) + "\n").toByteArray(Charsets.UTF_8)
                     if (size + bytes.size > MAX_LOG_SIZE) {
                         output.close()
+                        // Only discard records after their buffered writes succeed.
+                        repeat(written) { batch.removeFirst() }
+                        written = 0
                         rotateLogs()
-                        output = FileOutputStream(logFile, true).buffered()
+                        output = openOutput(logFile).buffered()
                         size = 0L
                     }
                     output.write(bytes)
                     size += bytes.size
-                    batch.removeFirst()
+                    written++
                 }
             } finally {
                 output.close()
