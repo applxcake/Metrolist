@@ -58,6 +58,7 @@ import com.metrolist.shared.generated.resources.edit_playlist_cover
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.highResolutionArtworkUrl
 import org.jetbrains.compose.resources.DrawableResource
@@ -458,7 +459,7 @@ private fun PlaylistTitleAndDescription(
                     MaterialTheme.motionScheme.defaultSpatialSpec(),
                 ) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         ) {
-            SelectionContainer {
+            SelectionContainer(modifier = Modifier.retainPlaybackKeyFocus()) {
                 Text(description.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
