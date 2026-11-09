@@ -186,7 +186,7 @@ data class StatisticsUiState(
     val period: StatisticsPeriod = StatisticsPeriod.WEEK,
     val dateRange: StatisticsDateRange? = null,
     val mode: StatisticsPeriodMode = StatisticsPeriodMode.CONTINUOUS,
-    val totalTracks: Int = 0,
+    val totalPlays: Int = 0,
     val totalTimeMs: Long = 0L,
     val artistCount: Int = 0,
     val albumCount: Int = 0,
@@ -229,13 +229,7 @@ fun StatisticsScreen(
         StatisticsShareDialog(
             state = snapshot,
             period = period,
-            summary =
-                stringResource(
-                    Res.string.statistics_period_summary,
-                    period,
-                    playCount(snapshot.totalTracks),
-                    statisticsDuration(snapshot.totalTimeMs),
-                ),
+            summary = statisticsSummary(snapshot),
             exportLabel = exportLabel,
             onExport = onExport,
             onDismiss = { shareSnapshot = null },
@@ -348,12 +342,7 @@ fun StatisticsScreen(
                                                 modifier = Modifier.semantics { heading() },
                                             )
                                             Text(
-                                                stringResource(
-                                                    Res.string.statistics_period_summary,
-                                                    statisticsPeriodLabel(state),
-                                                    trackCount(state.tracks.size),
-                                                    statisticsDuration(state.totalTimeMs),
-                                                ),
+                                                statisticsSummary(state),
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
@@ -606,7 +595,7 @@ private fun StatisticsCard(
 @Composable
 private fun SummaryGrid(state: StatisticsUiState) {
     val anim = remember { Animatable(0f) }
-    LaunchedEffect(state.totalTracks, state.totalTimeMs, state.artistCount, state.albumCount) {
+    LaunchedEffect(state.totalPlays, state.totalTimeMs, state.artistCount, state.albumCount) {
         anim.snapTo(0f)
         anim.animateTo(
             targetValue = 1f,
@@ -615,7 +604,7 @@ private fun SummaryGrid(state: StatisticsUiState) {
     }
     val progress = anim.value
 
-    val animatedTracks = (state.totalTracks * progress).roundToInt()
+    val animatedTracks = (state.totalPlays * progress).roundToInt()
     val animatedTimeMs = (state.totalTimeMs * progress).toLong()
     val animatedArtists = (state.artistCount * progress).roundToInt()
     val animatedAlbums = (state.albumCount * progress).roundToInt()
@@ -783,6 +772,15 @@ internal fun statisticsDuration(milliseconds: Long): String {
         stringResource(Res.string.statistics_duration_minutes, minutes)
     }
 }
+
+@Composable
+private fun statisticsSummary(state: StatisticsUiState): String =
+    stringResource(
+        Res.string.statistics_period_summary,
+        statisticsPeriodLabel(state),
+        playCount(state.totalPlays),
+        statisticsDuration(state.totalTimeMs),
+    )
 
 @Composable
 private fun trackCount(count: Int): String = pluralStringResource(Res.plurals.n_track, count, count)

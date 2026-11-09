@@ -157,7 +157,7 @@ fun StatsScreen() {
                 period = period,
                 mode = mode,
                 dateRange = dateRange,
-                totalTracks = totalScrobbles,
+                totalPlays = totalScrobbles,
                 totalTimeMs = totalTimeMs,
                 artistCount = artistCount,
                 albumCount = albumCount,

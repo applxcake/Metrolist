@@ -4,6 +4,7 @@ import com.metrolist.shared.db.HistoryStatisticsSnapshot
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
 import com.metrolist.shared.db.historyChanges
 import com.metrolist.shared.db.historyStatisticsSnapshot
+import com.metrolist.shared.db.mobileHistoryStatisticsSnapshot
 import com.metrolist.shared.db.recordHistoryPlay
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
@@ -23,6 +24,40 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 class MobileStatisticsTest {
+    @Test
+    fun summaryTotalsCountRepeatedPlaysFromOneSnapshot() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val path = Files.createTempFile("statistics-summary", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val start = Instant.parse("2026-11-01T12:00:00Z").toEpochMilliseconds()
+                val first = SongItem("first", "First", null, emptyList(), null)
+                val second = SongItem("second", "Second", null, emptyList(), null)
+                database.recordHistoryPlay(first, start - 1, playTimeMs = 99_000)
+                database.recordHistoryPlay(first, start, playTimeMs = 1_000)
+                database.recordHistoryPlay(first, start + 1, playTimeMs = 2_000)
+                database.recordHistoryPlay(second, start + 2, playTimeMs = 3_000)
+                val mobile = database.mobileHistoryStatisticsSnapshot(start, start + 2)
+                val desktop = database.historyStatisticsSnapshot(start, start + 2)
+                database.recordHistoryPlay(second, start + 2, playTimeMs = 4_000)
+                for (snapshot in listOf(mobile, desktop)) {
+                    assertEquals(2, snapshot.songs.size)
+                    assertEquals(3, snapshot.totals.playCount)
+                    assertEquals(6_000L, snapshot.totals.playTimeMs)
+                    assertEquals(snapshot.totals.playCount, snapshot.songs.sumOf { it.playCount })
+                    assertEquals(snapshot.totals.playTimeMs, snapshot.songs.sumOf { it.playTimeMs })
+                    assertEquals(snapshot.totals.playCount, snapshot.daily.sumOf { it.playCount })
+                }
+                assertEquals(4, database.historyStatisticsSnapshot(start, start + 2).totals.playCount)
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
     @Test
     fun selectedDatesIncludeBothEndpointsAcrossAllSnapshotQueries() =
         runBlocking {

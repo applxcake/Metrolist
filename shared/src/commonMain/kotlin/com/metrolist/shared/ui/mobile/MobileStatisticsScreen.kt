@@ -99,7 +99,7 @@ internal fun MobileStatisticsScreen(
                 isLoading = isLoading,
                 hasLoaded = snapshot != null,
                 errorMessage = if (loadFailed) stringResource(Res.string.statistics_load_failed) else null,
-                totalTracks = snapshot?.totals?.playCount ?: 0,
+                totalPlays = snapshot?.totals?.playCount ?: 0,
                 totalTimeMs = snapshot?.totals?.playTimeMs ?: 0L,
                 artistCount = snapshot?.artists?.size ?: 0,
                 albumCount = topAlbums.size,

@@ -153,7 +153,7 @@ internal fun StatisticsShareDialog(
                         title,
                         period,
                         summary,
-                        state.totalTracks.toString(),
+                        state.totalPlays.toString(),
                         duration,
                         playsLabel,
                         timeLabel,

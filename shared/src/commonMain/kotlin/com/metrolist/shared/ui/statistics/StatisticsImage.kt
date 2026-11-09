@@ -31,7 +31,7 @@ import com.metrolist.shared.ui.screens.StatisticsItem
 import com.metrolist.shared.ui.screens.StatisticsUiState
 import kotlin.math.roundToInt
 
-internal fun StatisticsUiState.canExportStatistics(): Boolean = hasLoaded && !isLoading && errorMessage == null && totalTracks > 0
+internal fun StatisticsUiState.canExportStatistics(): Boolean = hasLoaded && !isLoading && errorMessage == null && totalPlays > 0
 
 internal fun renderStatisticsImage(
     appName: String,

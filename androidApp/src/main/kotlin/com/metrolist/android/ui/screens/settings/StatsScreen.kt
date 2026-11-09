@@ -73,7 +73,7 @@ fun StatsScreen(
                 period = uiState.period,
                 mode = uiState.mode,
                 dateRange = uiState.dateRange,
-                totalTracks = uiState.totalScrobbles,
+                totalPlays = uiState.totalScrobbles,
                 totalTimeMs = uiState.totalTimeMs,
                 artistCount = uiState.artistCount,
                 albumCount = uiState.albumCount,
