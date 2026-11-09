@@ -14,15 +14,21 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.semantics.Role
@@ -31,6 +37,8 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -65,6 +73,17 @@ internal fun artistMarqueeCycle(
     return ArtistMarqueeCycle(distance, ceil(distance / pixelsPerSecond * 1000).toInt())
 }
 
+internal fun artistMarqueeFocusOffset(
+    offset: Float,
+    bounds: IntRect,
+    containerWidth: Int,
+): Float =
+    when {
+        bounds.width >= containerWidth || bounds.left < offset -> bounds.left.toFloat()
+        bounds.right > offset + containerWidth -> (bounds.right - containerWidth).toFloat()
+        else -> offset
+    }
+
 @Composable
 fun PlayerArtistLine(
     artists: List<ArtistTiny>?,
@@ -80,8 +99,16 @@ fun PlayerArtistLine(
     var contentWidth by remember { mutableIntStateOf(0) }
     var containerWidth by remember { mutableIntStateOf(0) }
     val offset = remember { Animatable(0f) }
+    val layoutDirection = LocalLayoutDirection.current
+    val artistBounds = remember(artists, layoutDirection) { mutableStateMapOf<Int, IntRect>() }
+    var focusedArtist by remember { mutableStateOf<Int?>(null) }
+    val focusedBounds = focusedArtist?.let(artistBounds::get)
     val pixelsPerSecond = with(LocalDensity.current) { 30.dp.toPx() }
-    LaunchedEffect(contentWidth, containerWidth, iterations, initialDelayMillis, pixelsPerSecond) {
+    LaunchedEffect(contentWidth, containerWidth, iterations, initialDelayMillis, pixelsPerSecond, focusedArtist, focusedBounds) {
+        if (focusedArtist != null) {
+            focusedBounds?.let { offset.animateTo(artistMarqueeFocusOffset(offset.value, it, containerWidth)) }
+            return@LaunchedEffect
+        }
         offset.snapTo(0f)
         val cycle = artistMarqueeCycle(contentWidth, containerWidth, pixelsPerSecond)
         if (iterations <= 0 || cycle == null) return@LaunchedEffect
@@ -93,7 +120,7 @@ fun PlayerArtistLine(
                     offset.snapTo(0f)
                 }
             } finally {
-                offset.snapTo(0f)
+                if (focusedArtist == null) offset.snapTo(0f)
             }
         }
     }
@@ -133,7 +160,27 @@ fun PlayerArtistLine(
                                         } else {
                                             Modifier
                                                 .focusProperties { canFocus = copy == 0 }
-                                                .focusedPlayerBorder(RoundedCornerShape(10.dp))
+                                                .onFocusChanged {
+                                                    if (copy == 0) {
+                                                        if (it.isFocused) {
+                                                            focusedArtist = index
+                                                        } else if (focusedArtist == index) {
+                                                            focusedArtist = null
+                                                        }
+                                                    }
+                                                }.onPlaced {
+                                                    if (copy == 0) {
+                                                        val x = it.positionInParent().x.roundToInt()
+                                                        val start =
+                                                            if (layoutDirection == LayoutDirection.Rtl) {
+                                                                val rowWidth = it.parentLayoutCoordinates?.size?.width ?: return@onPlaced
+                                                                rowWidth - x - it.size.width
+                                                            } else {
+                                                                x
+                                                            }
+                                                        artistBounds[index] = IntRect(start, 0, start + it.size.width, it.size.height)
+                                                    }
+                                                }.focusedPlayerBorder(RoundedCornerShape(10.dp))
                                                 .clickable(role = Role.Button, onClickLabel = viewArtistLabel) {
                                                     CollectionPreviews.record(artist)
                                                     onNavigateToArtist(id)
