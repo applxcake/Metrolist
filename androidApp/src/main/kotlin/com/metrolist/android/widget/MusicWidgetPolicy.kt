@@ -19,7 +19,7 @@ internal fun musicWidgetSizePolicy(
     val playerHeight = maxOf(150, ceil(74 + 44 * scale).toInt())
     val layout =
         when {
-            height >= playerHeight && width >= 280 -> MusicWidgetLayout.PLAYER
+            height >= playerHeight && width >= 250 -> MusicWidgetLayout.PLAYER
             height < tallHeight && width < 280 -> MusicWidgetLayout.CONTROLS
             height < tallHeight -> MusicWidgetLayout.WIDE
             else -> MusicWidgetLayout.SQUARE

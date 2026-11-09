@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 class MetrolistWidgetManager(
     private val context: Context,
@@ -92,7 +93,7 @@ class MetrolistWidgetManager(
             val previous = progressLevels[id] ?: return@forEach
             if (previous == level) return@forEach
             val snapshot = musicWidgetViews[id] ?: return@forEach
-            if (snapshot.sizes != musicWidgetSizes(manager.getAppWidgetOptions(id))) return@forEach
+            if (snapshot.sizes != widgetSizes(manager.getAppWidgetOptions(id))) return@forEach
             // Android merges only top-level actions, so wrapped layouts need their complete tree.
             manager.updateAppWidget(id, snapshot.create(level))
             progressLevels[id] = level
@@ -151,7 +152,7 @@ class MetrolistWidgetManager(
                         )
                     appWidgetManager.updateAppWidget(widgetId, snapshot.create())
                     musicWidgetViews[widgetId] = snapshot
-                    if (musicWidgetSizes(options).any { (width, height) ->
+                    if (widgetSizes(options).any { (width, height) ->
                             musicWidgetSizePolicy(width, height, context.resources.configuration.fontScale).layout ==
                                 MusicWidgetLayout.PLAYER
                         }
@@ -161,8 +162,13 @@ class MetrolistWidgetManager(
                 }
 
                 if (turntableWidgetIds.isNotEmpty()) {
-                    val turntableViews = createTurntableRemoteViews(getCachedCircularAlbumArt(albumArt), isPlaying, isLiked)
-                    turntableWidgetIds.forEach { appWidgetManager.updateAppWidget(it, turntableViews) }
+                    val artwork = getCachedCircularAlbumArt(albumArt)
+                    turntableWidgetIds.forEach { widgetId ->
+                        appWidgetManager.updateAppWidget(
+                            widgetId,
+                            createTurntableRemoteViewsForSize(appWidgetManager.getAppWidgetOptions(widgetId), artwork, isPlaying, isLiked),
+                        )
+                    }
                 }
             }
 
@@ -218,8 +224,13 @@ class MetrolistWidgetManager(
     ) {
         val appWidgetManager = AppWidgetManager.getInstance(context)
         val albumArt = getCachedAlbumArt(state.artworkUri)
-        val views = createTurntableRemoteViews(getCachedCircularAlbumArt(albumArt), state.isPlaying, state.isLiked)
-        appWidgetIds.forEach { appWidgetManager.updateAppWidget(it, views) }
+        val artwork = getCachedCircularAlbumArt(albumArt)
+        appWidgetIds.forEach { widgetId ->
+            appWidgetManager.updateAppWidget(
+                widgetId,
+                createTurntableRemoteViewsForSize(appWidgetManager.getAppWidgetOptions(widgetId), artwork, state.isPlaying, state.isLiked),
+            )
+        }
     }
 
     private fun idleWidgetState() =
@@ -335,10 +346,10 @@ class MetrolistWidgetManager(
             }
             return views
         }
-        return musicRemoteViewsForSizes(options, ::create)
+        return remoteViewsForSizes(options, ::create)
     }
 
-    private fun musicWidgetSizes(options: Bundle): List<Pair<Int, Int>> {
+    private fun widgetSizes(options: Bundle): List<Pair<Int, Int>> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
             if (!sizes.isNullOrEmpty()) return sizes.map { it.width.toInt() to it.height.toInt() }.distinct()
@@ -350,11 +361,11 @@ class MetrolistWidgetManager(
         return listOf(maxWidth to minHeight, minWidth to maxHeight)
     }
 
-    private fun musicRemoteViewsForSizes(
+    private fun remoteViewsForSizes(
         options: Bundle,
         create: (Int, Int) -> RemoteViews,
     ): MusicWidgetRemoteViews {
-        val sizes = musicWidgetSizes(options)
+        val sizes = widgetSizes(options)
         val useSizeMap =
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 !options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).isNullOrEmpty()
@@ -495,6 +506,24 @@ class MetrolistWidgetManager(
             getMusicWidgetIntent(MusicWidgetReceiver.ACTION_NEXT, 32),
         )
         return views
+    }
+
+    private fun createTurntableRemoteViewsForSize(
+        options: Bundle,
+        circularAlbumArt: Bitmap?,
+        isPlaying: Boolean,
+        isLiked: Boolean,
+    ): RemoteViews {
+        val artwork = circularAlbumArt ?: getCircularDefaultIcon()
+        return remoteViewsForSizes(options) { width, height ->
+            createTurntableRemoteViews(artwork, isPlaying, isLiked).apply {
+                val (horizontal, vertical) = turntableWidgetPadding(width, height)
+                val density = context.resources.displayMetrics.density
+                val horizontalPx = (horizontal * density).roundToInt()
+                val verticalPx = (vertical * density).roundToInt()
+                setViewPadding(android.R.id.background, horizontalPx, verticalPx, horizontalPx, verticalPx)
+            }
+        }.create()
     }
 
     private fun createTurntableRemoteViews(

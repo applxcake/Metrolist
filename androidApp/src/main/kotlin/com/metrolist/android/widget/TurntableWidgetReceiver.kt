@@ -9,6 +9,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import com.metrolist.android.App
 import com.metrolist.android.playback.MusicService
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +30,16 @@ class TurntableWidgetReceiver :
         appWidgetIds: IntArray,
     ) {
         requestWidgetRefresh(context, appWidgetIds)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        requestWidgetRefresh(context, intArrayOf(appWidgetId))
     }
 
     private fun requestWidgetRefresh(

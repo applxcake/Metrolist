@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="300dp"
+        android:height="150dp"
+        android:drawable="@drawable/widget_background" />
+    <item
+        android:width="72dp"
+        android:height="72dp"
+        android:left="12dp"
+        android:top="8dp"
+        android:gravity="top|left"
+        android:drawable="@mipmap/ic_launcher" />
+    <item
+        android:width="144dp"
+        android:height="10dp"
+        android:left="96dp"
+        android:top="28dp"
+        android:gravity="top|left">
+        <shape>
+            <solid android:color="@color/widget_text_primary" />
+            <corners android:radius="5dp" />
+        </shape>
+    </item>
+    <item
+        android:width="120dp"
+        android:height="8dp"
+        android:left="96dp"
+        android:top="50dp"
+        android:gravity="top|left">
+        <shape>
+            <solid android:color="@color/widget_text_secondary" />
+            <corners android:radius="4dp" />
+        </shape>
+    </item>
+    <item
+        android:width="48dp"
+        android:height="48dp"
+        android:left="12dp"
+        android:top="86dp"
+        android:gravity="top|left"
+        android:drawable="@drawable/widget_group_start_bg" />
+    <item
+        android:width="24dp"
+        android:height="24dp"
+        android:left="24dp"
+        android:top="98dp"
+        android:gravity="top|left"
+        android:drawable="@drawable/ic_widget_skip_previous" />
+    <item
+        android:width="48dp"
+        android:height="48dp"
+        android:left="64dp"
+        android:top="86dp"
+        android:gravity="top|left"
+        android:drawable="@drawable/widget_like_button_bg" />
+    <item
+        android:width="24dp"
+        android:height="24dp"
+        android:left="76dp"
+        android:top="98dp"
+        android:gravity="top|left"
+        android:drawable="@drawable/ic_widget_heart_outline_nav" />
+    <item
+        android:width="120dp"
+        android:height="48dp"
+        android:left="116dp"
+        android:top="86dp"
+        android:gravity="top|left"
+        android:drawable="@drawable/widget_play_pill_bg" />
+    <item
+        android:width="28dp"
+        android:height="28dp"
+        android:left="162dp"
+        android:top="96dp"
+        android:gravity="top|left"
+        android:drawable="@drawable/ic_widget_play" />
+    <item
+        android:width="48dp"
+        android:height="48dp"
+        android:left="240dp"
+        android:top="86dp"
+        android:gravity="top|left"
+        android:drawable="@drawable/widget_group_end_bg" />
+    <item
+        android:width="24dp"
+        android:height="24dp"
+        android:left="252dp"
+        android:top="98dp"
+        android:gravity="top|left"
+        android:drawable="@drawable/ic_widget_skip_next" />
+    <item
+        android:width="276dp"
+        android:height="6dp"
+        android:left="12dp"
+        android:top="138dp"
+        android:gravity="top|left"
+        android:drawable="@drawable/widget_progress_track" />
+</layer-list>
