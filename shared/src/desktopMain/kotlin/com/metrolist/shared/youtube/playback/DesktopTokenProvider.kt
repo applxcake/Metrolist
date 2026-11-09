@@ -111,8 +111,10 @@ class DesktopTokenProvider internal constructor(
 
     @Volatile
     private var pageBoundFallbackActivated = false
+    private val selectedPageBoundRuntime: DesktopPoTokenJavaScriptRuntime?
+        get() = pageBoundRuntime?.takeIf { endpoint.managed && (pageBoundFallbackActivated || (!preferSidecar && it.available)) }
     private val activePageBoundRuntime: DesktopPoTokenJavaScriptRuntime?
-        get() = pageBoundRuntime?.takeIf { endpoint.managed && it.available && (!preferSidecar || pageBoundFallbackActivated) }
+        get() = selectedPageBoundRuntime?.takeIf { it.available }
     private val pageBoundTokens = linkedMapOf<String, CachedPageBoundToken>()
     private var cacheVisitorData: String? = null
     private var cacheCookie: String? = null
@@ -165,11 +167,14 @@ class DesktopTokenProvider internal constructor(
                         .now()
                         .toEpochMilliseconds()
                 try {
-                    activePageBoundRuntime?.let { runtime ->
-                        pageBoundToken(runtime, videoId, visitorData, cookie)?.let { return@withLock it }
+                    selectedPageBoundRuntime?.let { runtime ->
+                        pageBoundFallbackActivated = true
+                        // Generic sidecar tokens cannot satisfy the advertised webpage attestation capability.
+                        return@withLock pageBoundToken(runtime, videoId, visitorData, cookie)
                     }
                     if (sidecarFailureCooldown.isCoolingDown(visitorData, cookie)) {
                         return@withLock pageBoundRuntime?.takeIf { endpoint.managed && it.available }?.let {
+                            pageBoundFallbackActivated = true
                             pageBoundToken(it, videoId, visitorData, cookie)
                         }
                     }
@@ -211,7 +216,7 @@ class DesktopTokenProvider internal constructor(
                     }
                     YtLogger.d(
                         TAG,
-                        "getPoToken target=visitor+video elapsed=${Clock.System
+                        "getPoToken provider=sidecar target=visitor+video elapsed=${Clock.System
                             .now()
                             .toEpochMilliseconds() - startTime}ms",
                     )
@@ -247,7 +252,7 @@ class DesktopTokenProvider internal constructor(
         withContext(Dispatchers.IO) {
             mutex.withLock {
                 val startTime = System.currentTimeMillis()
-                if (activePageBoundRuntime != null) return@withLock
+                if (selectedPageBoundRuntime != null) return@withLock
                 if (sidecarFailureCooldown.isCoolingDown(null, cookie)) return@withLock
                 if (!ensureServerRunning()) {
                     sidecarFailureCooldown.recordFailure(null, cookie)
@@ -291,7 +296,7 @@ class DesktopTokenProvider internal constructor(
     override suspend fun invalidateAttestation() {
         mutex.withLock {
             // A working sidecar can still mint tokens that fail stream attestation.
-            pageBoundFallbackActivated = true
+            if (pageBoundRuntime?.available == true) pageBoundFallbackActivated = true
             pageBoundIdleJob?.cancel()
             pageBoundTokens.clear()
             resetPageBoundMinter()
@@ -313,12 +318,15 @@ class DesktopTokenProvider internal constructor(
             cacheCookie = cookie
         }
         cachedPageBoundToken(videoId)?.let { return it }
-        if (pageBoundFailureCooldown.isCoolingDown(visitorData, cookie)) return null
+        if (!runtime.available || pageBoundFailureCooldown.isCoolingDown(visitorData, cookie)) return null
         pageBoundIdleJob?.cancel()
         return try {
             try {
                 val minter = getOrCreatePageBoundMinter(runtime, visitorData, cookie, videoId)
-                mintPageBoundToken(minter, videoId, visitorData).also { pageBoundFailureCooldown.reset() }
+                mintPageBoundToken(minter, videoId, visitorData).also {
+                    pageBoundFailureCooldown.reset()
+                    YtLogger.d(TAG, "getPoToken provider=WEBPAGE_ATTESTATION target=visitor+video")
+                }
             } finally {
                 schedulePageBoundRelease(runtime, visitorData)
             }
@@ -329,7 +337,7 @@ class DesktopTokenProvider internal constructor(
             resetPageBoundMinter()
             pageBoundFailureCooldown.recordFailure(visitorData, cookie)
             runtime.reset()
-            YtLogger.w(TAG, "page-bound PO token minter failed, falling back to sidecar type=${e::class.simpleName}")
+            YtLogger.w(TAG, "page-bound PO token minter failed type=${e::class.simpleName}")
             null
         }
     }

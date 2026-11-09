@@ -7,19 +7,20 @@ import com.metrolist.desktop.state.playback.counterpartPlaybackPosition
 import com.metrolist.desktop.state.playback.desktopPlaybackSabrFirst
 import com.metrolist.desktop.state.playback.desktopStreamRecoveryHints
 import com.metrolist.desktop.state.playback.directPlaybackQueue
-import com.metrolist.desktop.state.playback.directPlaybackRecoveryHints
 import com.metrolist.desktop.state.playback.hasFreshVideoResource
 import com.metrolist.desktop.state.playback.isCurrentDesktopVideoLoad
 import com.metrolist.desktop.state.playback.isTokenlessSabrAttestationFailure
 import com.metrolist.desktop.state.playback.originalAudioResource
 import com.metrolist.desktop.state.playback.shouldCommitVideoCounterpartResolution
-import com.metrolist.desktop.state.playback.shouldDisableSabrForRecovery
 import com.metrolist.desktop.state.playback.shouldRecoverStalledVideo
 import com.metrolist.desktop.state.playback.shouldRequestDesktopVideo
 import com.metrolist.desktop.state.playback.shouldResolveOriginalAudio
 import com.metrolist.desktop.state.playback.shouldSwitchToCounterpartAudio
 import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.strategy.ClientSelectionRequest
+import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
+import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.metrolist.innertubex.sabr.SabrBootstrap
 import com.metrolist.innertubex.sabr.SabrFormatId
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
@@ -244,33 +245,43 @@ class DesktopVideoPlaybackPolicyTest {
         assertFalse(isTokenlessSabrAttestationFailure(PlaybackFailureCategory.SABR_PROTOCOL, resource))
         assertFalse(isTokenlessSabrAttestationFailure(category, resource.copy(sabrBootstrap = null)))
         assertFalse(isTokenlessSabrAttestationFailure(category, null))
-        assertFalse(desktopStreamRecoveryHints(hints, tokenized, category, PlaybackRecoveryAction.RETRY_CLIENT).allowSabr)
+        assertTrue(desktopStreamRecoveryHints(hints, tokenized, category, PlaybackRecoveryAction.RETRY_CLIENT).allowSabr)
     }
 
     @Test
-    fun repeatedAttestationFailureFallsBackToDirectPlayback() {
+    fun repeatedAttestationFailureKeepsOtherSabrProfilesEligible() {
+        val failed = PlaybackResource("video", "sabr://video", emptyMap(), null, null, profileId = "TVHTML5_SIMPLY_SABR__po")
+        val hints = ContentHints(sabrFirst = true, playbackClientOverrideId = "TVHTML5_SIMPLY_SABR")
+        val retryHints =
+            desktopStreamRecoveryHints(hints, failed, PlaybackFailureCategory.SABR_ATTESTATION, PlaybackRecoveryAction.RETRY_CLIENT)
+        assertFalse(retryHints.sabrFirst)
+        assertTrue(retryHints.allowSabr)
+        assertNull(retryHints.playbackClientOverrideId)
+        val candidates =
+            ContentAwareFallbackStrategy()
+                .selectClients(
+                    ClientSelectionRequest(
+                        hints = retryHints,
+                        authenticated = true,
+                        availablePoTokenProviders = setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION),
+                        javaScriptRuntimeAvailable = true,
+                        webViewAvailable = true,
+                        excludedClients = setOf(failed.profileId),
+                    ),
+                ).candidates
+                .map { it.manifest?.id }
+        assertFalse("TVHTML5_SIMPLY_SABR" in candidates)
+        assertTrue("TVHTML5_SIMPLY" in candidates)
+        assertTrue("WEB_SABR" in candidates)
+        assertTrue("MWEB_SABR" in candidates)
         assertFalse(
-            shouldDisableSabrForRecovery(
-                PlaybackFailureCategory.SABR_ATTESTATION,
-                PlaybackRecoveryAction.REFRESH_TOKEN,
-            ),
-        )
-        assertTrue(
-            shouldDisableSabrForRecovery(
+            desktopStreamRecoveryHints(
+                hints.withStreamCapabilities(allowSabr = false),
+                failed,
                 PlaybackFailureCategory.SABR_ATTESTATION,
                 PlaybackRecoveryAction.RETRY_CLIENT,
-            ),
+            ).allowSabr,
         )
-        assertFalse(
-            shouldDisableSabrForRecovery(
-                PlaybackFailureCategory.SABR_PROTOCOL,
-                PlaybackRecoveryAction.RETRY_CLIENT,
-            ),
-        )
-
-        val directHints = directPlaybackRecoveryHints(ContentHints(sabrFirst = true))
-        assertFalse(directHints.sabrFirst)
-        assertFalse(directHints.allowSabr)
     }
 
     @Test

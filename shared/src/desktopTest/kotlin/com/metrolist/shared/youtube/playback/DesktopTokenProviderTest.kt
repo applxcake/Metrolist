@@ -123,7 +123,7 @@ class DesktopTokenProviderTest {
         }
 
     @Test
-    fun failedMintersBackOffIndependentlyAndRetryAfterExpiry() =
+    fun failedPageMinterBacksOffWithoutDowngradingAttestation() =
         runBlocking {
             var now = 0L
             var pageRequests = 0
@@ -168,11 +168,11 @@ class DesktopTokenProviderTest {
                 provider.invalidateAttestation()
                 assertNull(provider.getPoToken("second", "visitor", null))
                 assertEquals(1, pageRequests)
-                assertEquals(1, bootstraps)
+                assertEquals(0, bootstraps)
                 now = 30_000
                 assertNull(provider.getPoToken("third", "visitor", null))
                 assertEquals(2, pageRequests)
-                assertEquals(2, bootstraps)
+                assertEquals(0, bootstraps)
                 now = 89_999
                 assertNull(provider.getPoToken("fourth", "visitor", null))
                 assertEquals(2, pageRequests)
@@ -180,9 +180,37 @@ class DesktopTokenProviderTest {
                 failing = false
                 assertNotNull(provider.getPoToken("fifth", "visitor", null))
                 assertEquals(3, pageRequests)
+                assertEquals(0, bootstraps)
+            } finally {
+                provider.close()
+            }
+        }
+
+    @Test
+    fun sidecarFailuresBackOffAndRetryAfterExpiry() =
+        runBlocking {
+            var now = 0L
+            var bootstraps = 0
+            val client = HttpClient(MockEngine { respond("unavailable", HttpStatusCode.ServiceUnavailable) })
+            val provider =
+                DesktopTokenProvider(
+                    client,
+                    startManagedServer = {
+                        bootstraps++
+                        false
+                    },
+                    elapsedMs = { now },
+                )
+            try {
+                assertNull(provider.getPoToken("video", "visitor", null))
+                assertNull(provider.getPoToken("video", "visitor", null))
+                assertEquals(1, bootstraps)
+                now = 30_000
+                assertNull(provider.getPoToken("video", "visitor", null))
                 assertEquals(2, bootstraps)
             } finally {
                 provider.close()
+                client.close()
             }
         }
 
@@ -318,6 +346,11 @@ class DesktopTokenProviderTest {
 
             assertEquals("token-video", tokens.streamingDataToken)
             assertTrue(runtime.scripts.isEmpty())
+            runtime.available = false
+            provider.invalidateAttestation()
+            assertEquals("token-video", provider.getPoToken("video", "visitor", null)?.streamingDataToken)
+            assertEquals(setOf(PoTokenProviderKind.WEB_BOTGUARD), provider.capabilities.providers)
+            assertTrue(runtime.scripts.isEmpty())
             provider.close()
         }
 
@@ -325,6 +358,7 @@ class DesktopTokenProviderTest {
     fun sidecarSuccessThenAttestationRejectionActivatesWebViewForRecoveryAndFollowingTracks() =
         runBlocking {
             val sidecarRequests = AtomicInteger()
+            var pageUnavailable = false
             val client =
                 HttpClient(
                     MockEngine { request ->
@@ -340,7 +374,14 @@ class DesktopTokenProviderTest {
                             }
 
                             request.url.encodedPath == "/watch" -> {
-                                respond(pageAttestation())
+                                if (pageUnavailable) {
+                                    respond(
+                                        "unavailable",
+                                        HttpStatusCode.ServiceUnavailable,
+                                    )
+                                } else {
+                                    respond(pageAttestation())
+                                }
                             }
 
                             request.url.host == "www.gstatic.com" -> {
@@ -386,6 +427,20 @@ class DesktopTokenProviderTest {
                 assertEquals("BAUG", provider.getPoToken("next-video", "visitor", null)?.streamingDataToken)
                 assertEquals(2, sidecarRequests.get())
                 assertEquals(1, runtime.minterCount)
+                runtime.available = false
+                assertEquals("BAUG", provider.getPoToken("video", "visitor", null)?.streamingDataToken)
+                runtime.available = true
+
+                provider.invalidateAttestation()
+                pageUnavailable = true
+                assertTrue(PoTokenProviderKind.WEBPAGE_ATTESTATION in provider.capabilities.providers)
+                assertNull(provider.getPoToken("video", "visitor", null))
+                assertNull(provider.getPoToken("next-video", "visitor", null))
+                runtime.available = false
+                assertFalse(PoTokenProviderKind.WEBPAGE_ATTESTATION in provider.capabilities.providers)
+                assertNull(provider.getPoToken("other-video", "visitor", null))
+                provider.prewarm(null)
+                assertEquals(2, sidecarRequests.get())
             } finally {
                 provider.close()
                 client.close()
@@ -786,7 +841,7 @@ class DesktopTokenProviderTest {
     }
 
     private class ScriptedDesktopPoTokenRuntime : DesktopPoTokenJavaScriptRuntime {
-        override val available = true
+        override var available = true
         val scripts = mutableListOf<String>()
         var resetCount = 0
         private var nextTokenValue = ""

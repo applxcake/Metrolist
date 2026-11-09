@@ -332,16 +332,12 @@ internal fun desktopStreamRecoveryHints(
                         action == PlaybackRecoveryAction.REFRESH_TOKEN && !isTokenlessSabrAttestationFailure(category, resource)
                     },
         )
-    return if (shouldDisableSabrForRecovery(category, action)) directPlaybackRecoveryHints(retryHints) else retryHints
+    return if (category == PlaybackFailureCategory.SABR_ATTESTATION && action == PlaybackRecoveryAction.RETRY_CLIENT) {
+        retryHints.copy(sabrFirst = false)
+    } else {
+        retryHints
+    }
 }
-
-internal fun shouldDisableSabrForRecovery(
-    category: PlaybackFailureCategory,
-    action: PlaybackRecoveryAction,
-): Boolean = category == PlaybackFailureCategory.SABR_ATTESTATION && action == PlaybackRecoveryAction.RETRY_CLIENT
-
-internal fun directPlaybackRecoveryHints(hints: ContentHints): ContentHints =
-    hints.copy(sabrFirst = false).withStreamCapabilities(allowSabr = false)
 
 internal fun desktopPlaybackSabrFirst(
     hints: ContentHints,
