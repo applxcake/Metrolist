@@ -12,11 +12,13 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -32,6 +34,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -232,23 +235,75 @@ class AndroidTokenProviderTest {
         }
 
     @Test
-    fun invalidationCancelsActiveAndQueuedMintsBeforeRebinding() =
+    fun invalidationAndIdleCloseRetryActiveAndQueuedCallers() =
+        runTest {
+            for (invalidate in listOf(true, false)) {
+                val context = ServiceContext().apply { respond = false }
+                val provider = AndroidTokenProvider(context)
+                val first = async { provider.getPoToken("video", "visitor", "cookie") }
+                val queued = async { provider.getPoToken("next", "visitor", "cookie") }
+                runCurrent()
+                looper.idle()
+                assertEquals(1, context.requests)
+
+                if (invalidate) provider.invalidateAttestation() else provider.close()
+                runCurrent()
+                assertFalse(first.isCancelled)
+                assertFalse(queued.isCancelled)
+                assertEquals(1, context.unbinds)
+                context.respond = true
+                looper.idle()
+                runCurrent()
+                looper.idle()
+                runCurrent()
+                assertNotNull(first.await())
+                assertNotNull(queued.await())
+                assertEquals(2, context.binds)
+                assertEquals(3, context.requests)
+                provider.close()
+            }
+        }
+
+    @Test
+    fun invalidationOnImmediateMainCompletesBeforeTheReplacementMint() =
+        runTest {
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+            val context = ServiceContext().apply { respond = false }
+            val provider = AndroidTokenProvider(context)
+            val request = async { provider.getPoToken("video", "visitor", "cookie") }
+            runCurrent()
+            looper.idle()
+            val invalidation = async { provider.invalidateAttestation() }
+            runCurrent()
+            assertTrue(invalidation.isCompleted)
+            assertFalse(request.isCompleted)
+            context.respond = true
+            looper.idle()
+            runCurrent()
+            assertNotNull(request.await())
+            assertEquals(2, context.binds)
+            provider.close()
+        }
+
+    @Test
+    fun callerCancellationAfterInvalidationStillPropagatesWithoutRetrying() =
         runTest {
             val context = ServiceContext().apply { respond = false }
             val provider = AndroidTokenProvider(context)
-            val first = async { provider.getPoToken("video", "visitor", "cookie") }
-            val queued = async { provider.getPoToken("next", "visitor", "cookie") }
+            val request = async { provider.getPoToken("video", "visitor", "cookie") }
             runCurrent()
             looper.idle()
             provider.invalidateAttestation()
             runCurrent()
-            assertTrue(first.isCancelled)
-            assertTrue(queued.isCancelled)
-            assertEquals(1, context.unbinds)
-            context.respond = true
-            assertNotNull(mint(provider))
+            assertFalse(request.isCancelled)
+            request.cancel()
+            runCurrent()
+            assertFailsWith<CancellationException> { request.await() }
             assertEquals(2, context.binds)
             provider.close()
+            runCurrent()
+            assertEquals(2, context.unbinds)
+            assertEquals(2, context.binds)
         }
 
     @Test

@@ -219,7 +219,7 @@ The shared page-bound minter requests `app=desktop` on the watch page. Mobile us
 
 A CDN 403 from an explicitly untokenized (`_nopo`) profile excludes that profile but preserves the token provider and its cached attestation for the next profile. Tokenized or unidentified profiles still invalidate attestation on CDN 403. This avoids restarting Android's token service when the rejected request used no token.
 
-Android shares pending mints by video, visitor data and cookie. Cancelling a preload releases its caller while the bounded mint finishes, so a foreground request can reuse the attestation. Explicit invalidation and provider shutdown still cancel pending mints and discard cached tokens. Binding, reply and idle deadlines remain in effect.
+Android shares pending mints by video, visitor data and cookie. Cancelling a preload releases its caller while the bounded mint finishes, so a foreground request can reuse the attestation. Explicit invalidation and provider shutdown still cancel pending mints and discard cached tokens. Active callers retry after that internal cancellation; cancelling the caller still stops its request. Binding, reply and idle deadlines remain in effect.
 
 Web SABR requires a video-bound GVS token from current webpage attestation. Pair the challenge with `EVENT_ID` from the same page. Use that token only in the SABR streamer context; profiles needing player attestation mint a separate visitor-bound token.
 

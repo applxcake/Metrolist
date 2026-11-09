@@ -7,6 +7,8 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.canSwitchToAudioTrack
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal const val ANDROID_MUSIC_TRACK_LOOKUP_TIMEOUT_MS = 10_000L
@@ -45,8 +47,8 @@ internal suspend fun prefetchIncomingAudio(
     if (!canPlayLocally || wantVideo || song.isUnavailable || song.canSwitchToAudioTrack) return
     try {
         resolve(song)
-    } catch (error: CancellationException) {
-        throw error
+    } catch (_: CancellationException) {
+        currentCoroutineContext().ensureActive()
     } catch (_: Exception) {
         // The playback service owns error presentation and recovery for this speculative request.
     }

@@ -15,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -56,8 +58,17 @@ class AndroidTokenProvider(
         cookie: String?,
     ): PoTokenResult? =
         withContext(Dispatchers.Main.immediate) {
-            cachedResult(videoId, visitorData, cookie)?.let { return@withContext it }
-            val key = MintKey(videoId, visitorData, cookie)
+            awaitPoToken(videoId, visitorData, cookie)
+        }
+
+    private suspend fun awaitPoToken(
+        videoId: String,
+        visitorData: String,
+        cookie: String?,
+    ): PoTokenResult? {
+        val key = MintKey(videoId, visitorData, cookie)
+        while (true) {
+            cachedResult(videoId, visitorData, cookie)?.let { return it }
             // A cancelled preload must not destroy the attestation needed by the next foreground request.
             val request =
                 pendingMints[key] ?: mintScope
@@ -69,8 +80,14 @@ class AndroidTokenProvider(
                             if (pendingMints[key] === request) pendingMints.remove(key)
                         }
                     }
-            request.await()
+            try {
+                return request.await()
+            } catch (_: CancellationException) {
+                // Invalidation or idle release cancels the owned mint, not its active callers.
+                currentCoroutineContext().ensureActive()
+            }
         }
+    }
 
     private suspend fun mintPoToken(
         videoId: String,

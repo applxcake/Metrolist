@@ -128,7 +128,7 @@ class AndroidAudioTrackSelectionTest {
         }
 
     @Test
-    fun incomingAudioPrefetchPreservesVideoSelectionAndPropagatesCancellation() =
+    fun incomingAudioPrefetchPreservesVideoSelectionAndIgnoresInternalFailures() =
         runTest {
             val audio = audioSong()
             var resolved = 0
@@ -142,11 +142,7 @@ class AndroidAudioTrackSelectionTest {
             prefetchIncomingAudio(audio.copy(isUnavailable = true), false, true) { error("Unavailable track") }
             prefetchIncomingAudio(audio, false, true) { throw IllegalStateException("The service must present the failure") }
             assertEquals(1, resolved)
-            try {
-                prefetchIncomingAudio(audio, false, true) { throw CancellationException() }
-                fail("Expected cancellation")
-            } catch (_: CancellationException) {
-            }
+            prefetchIncomingAudio(audio, false, true) { throw CancellationException() }
         }
 
     @Test

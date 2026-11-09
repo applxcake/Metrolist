@@ -2,9 +2,13 @@ package com.metrolist.android.playback
 
 import com.metrolist.innertubex.extraction.PoTokenResult
 import com.metrolist.innertubex.extraction.TokenProvider
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -12,6 +16,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -121,6 +126,61 @@ class IdleTokenProviderTest {
             advanceTimeBy(60_000)
             runCurrent()
             assertEquals(1, provider.closes)
+        }
+
+    @Test
+    fun idleReleaseDuringSlowIncomingPrefetchStillReachesPlaySong() =
+        runTest {
+            val resolving = CompletableDeferred<Unit>()
+            val provider = RecordingTokenProvider { resolving.cancel() }
+            backgroundScope.launch { releaseIdleTokenProvider(MutableStateFlow(false), MutableStateFlow(false), provider) }
+            val song = SongItem("incoming", "Track", null, listOf(ArtistTiny(null, "Artist")), null)
+            val prepared =
+                async {
+                    val metadata =
+                        resolveIncomingPlaybackSong(
+                            song.id,
+                            "Service",
+                            loadMetadata = {
+                                delay(45_000)
+                                null
+                            },
+                            loadPlayerInformation = { null },
+                        )
+                    prefetchIncomingAudio(metadata, wantVideo = false, canPlayLocally = true) { resolving.await() }
+                    metadata
+                }
+            var playedSong: SongItem? = null
+            val playSong: (SongItem) -> Unit = { playedSong = it }
+            val incomingIntent = launch { playSong(prepared.await()) }
+            runCurrent()
+            advanceTimeBy(45_000)
+            runCurrent()
+            assertFalse(prepared.isCompleted)
+            assertNull(playedSong)
+            advanceTimeBy(15_000)
+            runCurrent()
+            assertEquals(1, provider.closes)
+            assertTrue(incomingIntent.isCompleted)
+            assertFalse(incomingIntent.isCancelled)
+            assertEquals(song.id, playedSong?.id)
+        }
+
+    @Test
+    fun cancellingIncomingIntentDuringPrefetchDoesNotReachPlaySong() =
+        runTest {
+            val resolving = CompletableDeferred<Unit>()
+            val song = SongItem("incoming", "Track", null, listOf(ArtistTiny(null, "Artist")), null)
+            var played = false
+            val incomingIntent =
+                launch {
+                    prefetchIncomingAudio(song, wantVideo = false, canPlayLocally = true) { resolving.await() }
+                    played = true
+                }
+            runCurrent()
+            incomingIntent.cancelAndJoin()
+            assertTrue(incomingIntent.isCancelled)
+            assertFalse(played)
         }
 
     private class RecordingTokenProvider(
