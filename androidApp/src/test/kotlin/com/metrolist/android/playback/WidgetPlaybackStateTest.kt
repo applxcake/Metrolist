@@ -1,11 +1,17 @@
 package com.metrolist.android.playback
 
+import com.metrolist.shared.cast.CastConnectionStatus
+import com.metrolist.shared.cast.CastDevice
+import com.metrolist.shared.cast.CastProtocol
+import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -26,6 +32,38 @@ class WidgetPlaybackStateTest {
     fun tearDown() {
         Settings.replaceSharedForTest(null)
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun widgetActionFollowsPlaybackRequestsDuringBufferingAndCastHandoffs() =
+        runTest {
+            val wantsPlayback = MutableStateFlow(false)
+            val remote = MutableStateFlow(CastState())
+            val requests = mutableListOf<Boolean>()
+            val job = launch { widgetPlaybackRequested(wantsPlayback, remote).toList(requests) }
+            runCurrent()
+            // A request can change while actual playback stays stopped by buffering or audio focus.
+            wantsPlayback.value = true
+            runCurrent()
+            wantsPlayback.value = false
+            runCurrent()
+            val connected =
+                CastState(
+                    status = CastConnectionStatus.CONNECTED,
+                    device = CastDevice("device", "Receiver", CastProtocol.FCAST, "192.0.2.1", 46899),
+                    isPlaying = true,
+                )
+            remote.value = connected
+            runCurrent()
+            wantsPlayback.value = true
+            runCurrent()
+            remote.value = connected.copy(isPlaying = false)
+            runCurrent()
+            remote.value = CastState()
+            runCurrent()
+            assertEquals(listOf(false, true, false, true, false, true), requests)
+            job.cancel()
+        }
 
     @Test
     fun dismissalClearsMetadataArtworkAndTransportEvenBeforePlayerFlowsReset() {

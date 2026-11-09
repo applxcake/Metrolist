@@ -28,4 +28,16 @@ class PlayerConnectionPolicyTest {
         assertFalse(canSkipToNext(true, true, first, Player.REPEAT_MODE_OFF, true))
         assertFalse(canSkipToNext(true, false, first.copy(currentIndex = -1), Player.REPEAT_MODE_ALL, false))
     }
+
+    @Test
+    fun unfinishedPlaylistKeepsNextAvailableWithoutBypassingLocksOrAnInvalidQueue() {
+        val last = MusicQueueSnapshot(displayedItems = songs, currentIndex = songs.lastIndex)
+        assertTrue(canSkipToNext(true, false, last, Player.REPEAT_MODE_OFF, false, hasPlaylistContinuation = true))
+        assertTrue(canSkipToNext(true, false, last, Player.REPEAT_MODE_ONE, false, hasPlaylistContinuation = true))
+        assertFalse(canSkipToNext(true, false, last, Player.REPEAT_MODE_OFF, true, hasPlaylistContinuation = true))
+        assertFalse(canSkipToNext(false, false, last, Player.REPEAT_MODE_OFF, false, hasPlaylistContinuation = true))
+        assertFalse(canSkipToNext(true, false, MusicQueueSnapshot(), Player.REPEAT_MODE_OFF, false, hasPlaylistContinuation = true))
+        assertFalse(canSkipToNext(true, false, last.copy(currentIndex = -1), Player.REPEAT_MODE_OFF, false, hasPlaylistContinuation = true))
+        assertFalse(canSkipToNext(true, false, last, Player.REPEAT_MODE_OFF, false, hasPlaylistContinuation = false))
+    }
 }

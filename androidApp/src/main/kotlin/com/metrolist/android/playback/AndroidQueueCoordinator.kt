@@ -98,8 +98,13 @@ internal class AndroidQueueCoordinator(
     var recommendationBootstrapJob: Job? = null
         private set
     private var autoLoadMoreJob: Job? = null
-    var playlistPage: PlaylistPage? = null
-        private set
+    private val _playlistPage = MutableStateFlow<PlaylistPage?>(null)
+    val playlistPageState = _playlistPage.asStateFlow()
+    var playlistPage: PlaylistPage?
+        get() = _playlistPage.value
+        private set(value) {
+            _playlistPage.value = value
+        }
     private var playlistPageJob: Job? = null
     private var lastAutoLoadedSongId: String? = null
 

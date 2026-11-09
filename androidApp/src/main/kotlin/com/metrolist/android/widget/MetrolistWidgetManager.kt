@@ -50,6 +50,7 @@ class MetrolistWidgetManager(
     internal val hasProgressWidgets = progressDemand.asStateFlow()
     private var publishedPlayback: Pair<String?, Long>? = null
     private val progressLevels = mutableMapOf<Int, Int>()
+    private val musicWidgetViews = mutableMapOf<Int, MusicWidgetRemoteViews>()
 
     internal fun refreshProgressDemand() {
         val manager = AppWidgetManager.getInstance(context)
@@ -85,18 +86,15 @@ class MetrolistWidgetManager(
         val manager = AppWidgetManager.getInstance(context)
         val ids = manager.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java))
         progressLevels.keys.retainAll(ids.toSet())
+        musicWidgetViews.keys.retainAll(ids.toSet())
         val level = progressLevel(duration, position)
         ids.forEach { id ->
             val previous = progressLevels[id] ?: return@forEach
             if (previous == level) return@forEach
-            val views =
-                musicRemoteViewsForSizes(manager.getAppWidgetOptions(id)) { width, height ->
-                    val policy = musicWidgetSizePolicy(width, height, context.resources.configuration.fontScale)
-                    RemoteViews(context.packageName, musicWidgetLayoutResource(policy.layout)).apply {
-                        if (policy.layout == MusicWidgetLayout.PLAYER) setInt(R.id.widget_progress_fill, "setImageLevel", level)
-                    }
-                }
-            manager.partiallyUpdateAppWidget(id, views)
+            val snapshot = musicWidgetViews[id] ?: return@forEach
+            if (snapshot.sizes != musicWidgetSizes(manager.getAppWidgetOptions(id))) return@forEach
+            // Android merges only top-level actions, so wrapped layouts need their complete tree.
+            manager.updateAppWidget(id, snapshot.create(level))
             progressLevels[id] = level
         }
         playlistWidgetManager.updateProgress(duration, position)
@@ -127,20 +125,32 @@ class MetrolistWidgetManager(
         songId: String? = null,
         playbackInstanceId: Long = 0,
     ) = updateMutex.withLock {
+        publishedPlayback = null
         withContext(Dispatchers.IO) {
             lastWidgetState = WidgetState(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition)
             val appWidgetManager = AppWidgetManager.getInstance(context)
             val musicWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java))
             val turntableWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, TurntableWidgetReceiver::class.java))
+            musicWidgetViews.keys.retainAll(musicWidgetIds.toSet())
             if (musicWidgetIds.isNotEmpty() || turntableWidgetIds.isNotEmpty()) {
                 val albumArt = getCachedAlbumArt(artworkUri)
                 progressLevels.clear()
                 musicWidgetIds.forEach { widgetId ->
                     val options = appWidgetManager.getAppWidgetOptions(widgetId)
-                    appWidgetManager.updateAppWidget(
-                        widgetId,
-                        createRemoteViewsForSize(options, title, artist, albumArt, isPlaying, isLiked, duration, currentPosition, controls),
-                    )
+                    val snapshot =
+                        createRemoteViewsForSize(
+                            options,
+                            title,
+                            artist,
+                            albumArt,
+                            isPlaying,
+                            isLiked,
+                            duration,
+                            currentPosition,
+                            controls,
+                        )
+                    appWidgetManager.updateAppWidget(widgetId, snapshot.create())
+                    musicWidgetViews[widgetId] = snapshot
                     if (musicWidgetSizes(options).any { (width, height) ->
                             musicWidgetSizePolicy(width, height, context.resources.configuration.fontScale).layout ==
                                 MusicWidgetLayout.PLAYER
@@ -165,6 +175,7 @@ class MetrolistWidgetManager(
     suspend fun updateIdleMusicWidgets(appWidgetIds: IntArray) =
         updateMutex.withLock {
             if (appWidgetIds.isEmpty()) return@withLock
+            publishedPlayback = null
             withContext(Dispatchers.IO) {
                 updateMusicWidgets(appWidgetIds, idleWidgetState())
             }
@@ -177,8 +188,7 @@ class MetrolistWidgetManager(
         val appWidgetManager = AppWidgetManager.getInstance(context)
         val albumArt = getCachedAlbumArt(state.artworkUri)
         appWidgetIds.forEach { widgetId ->
-            appWidgetManager.updateAppWidget(
-                widgetId,
+            val snapshot =
                 createRemoteViewsForSize(
                     appWidgetManager.getAppWidgetOptions(widgetId),
                     state.title,
@@ -188,8 +198,9 @@ class MetrolistWidgetManager(
                     state.isLiked,
                     state.duration,
                     state.currentPosition,
-                ),
-            )
+                )
+            appWidgetManager.updateAppWidget(widgetId, snapshot.create())
+            musicWidgetViews[widgetId] = snapshot
         }
     }
 
@@ -232,7 +243,7 @@ class MetrolistWidgetManager(
         duration: Long,
         currentPosition: Long,
         controls: WidgetControls = WidgetControls(),
-    ): RemoteViews {
+    ): MusicWidgetRemoteViews {
         fun create(
             width: Int,
             height: Int,
@@ -316,7 +327,7 @@ class MetrolistWidgetManager(
                         intArrayOf(R.id.widget_play_pause, R.id.widget_prev, R.id.widget_next)
                     }
                 }
-            bindControl(views, ids[0], if (isPlaying) R.string.pause else R.string.play, controls.canPlayPause, icons[0])
+            bindControl(views, ids[0], if (controls.playbackRequested) R.string.pause else R.string.play, controls.canPlayPause, icons[0])
             bindControl(views, ids[1], R.string.previous, controls.canPrevious, icons[1])
             bindControl(views, ids[2], R.string.next, controls.canNext, icons[2])
             if (policy.layout == MusicWidgetLayout.PLAYER) {
@@ -326,14 +337,6 @@ class MetrolistWidgetManager(
         }
         return musicRemoteViewsForSizes(options, ::create)
     }
-
-    private fun musicWidgetLayoutResource(layout: MusicWidgetLayout): Int =
-        when (layout) {
-            MusicWidgetLayout.CONTROLS -> R.layout.widget_compact_controls
-            MusicWidgetLayout.WIDE -> R.layout.widget_compact_wide
-            MusicWidgetLayout.SQUARE -> R.layout.widget_compact_square
-            MusicWidgetLayout.PLAYER -> R.layout.widget_music_player
-        }
 
     private fun musicWidgetSizes(options: Bundle): List<Pair<Int, Int>> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -350,14 +353,12 @@ class MetrolistWidgetManager(
     private fun musicRemoteViewsForSizes(
         options: Bundle,
         create: (Int, Int) -> RemoteViews,
-    ): RemoteViews {
+    ): MusicWidgetRemoteViews {
         val sizes = musicWidgetSizes(options)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            !options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).isNullOrEmpty()
-        ) {
-            return RemoteViews(sizes.associate { (width, height) -> SizeF(width.toFloat(), height.toFloat()) to create(width, height) })
-        }
-        return RemoteViews(create(sizes[0].first, sizes[0].second), create(sizes[1].first, sizes[1].second))
+        val useSizeMap =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                !options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).isNullOrEmpty()
+        return MusicWidgetRemoteViews(sizes, sizes.map { (width, height) -> create(width, height) }, useSizeMap)
     }
 
     private fun bindControl(

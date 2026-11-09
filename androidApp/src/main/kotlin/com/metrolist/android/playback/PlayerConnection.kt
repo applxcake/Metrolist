@@ -81,10 +81,11 @@ internal fun canSkipToNext(
     queue: MusicQueueSnapshot,
     repeatMode: Int,
     isPlaybackLocked: Boolean,
+    hasPlaylistContinuation: Boolean = false,
 ): Boolean =
     (isServiceConnected || isDeviceConnectActive) && !isPlaybackLocked &&
         queue.currentIndex in queue.displayedItems.indices &&
-        (queue.currentIndex < queue.displayedItems.lastIndex || repeatMode == Player.REPEAT_MODE_ALL)
+        (queue.currentIndex < queue.displayedItems.lastIndex || repeatMode == Player.REPEAT_MODE_ALL || hasPlaylistContinuation)
 
 internal fun canSkipToPrevious(
     isServiceConnected: Boolean,

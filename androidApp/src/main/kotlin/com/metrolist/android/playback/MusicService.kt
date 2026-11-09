@@ -2189,15 +2189,19 @@ class MusicService :
         serviceScope.launch {
             combine(
                 combine(
-                    widgetSongState(player.currentSong, SongLikeState.likedSongsFlow),
+                    combine(
+                        widgetSongState(player.currentSong, SongLikeState.likedSongsFlow),
+                        widgetPlaybackRequested(player.wantsPlaybackState, castManager.state),
+                    ) { (song, liked), requested -> Triple(song, liked, requested) },
                     player.queueSnapshots,
                     _repeatMode,
                     AndroidListenTogetherManager.isGuestPlaybackLockedFlow,
                     combine(
                         player.currentPlaybackResource,
                         player.playbackInstanceId,
+                        queueCoordinator.playlistPageState,
                         castManager.state.map { Triple(it.isConnected, it.isPlaying, it.durationMs) }.distinctUntilChanged(),
-                    ) { resource, _, _ -> resource },
+                    ) { resource, _, _, _ -> resource },
                 ) { songState, _, _, _, _ -> songState },
                 player.isPlaying,
                 player.duration,
@@ -2206,7 +2210,7 @@ class MusicService :
                     Settings.shared.artistNameAliasesJson
                 },
             ) { songState, _, _, _, _ -> songState }
-                .collectLatest { (song, liked) -> updateWidgetsSnapshot(song, liked) }
+                .collectLatest { (song, liked, requested) -> updateWidgetsSnapshot(song, liked, requested) }
         }
     }
 
@@ -2217,6 +2221,7 @@ class MusicService :
     private suspend fun updateWidgetsSnapshot(
         currentSong: SongItem? = player.currentSong.value,
         isLiked: Boolean = currentSong?.let { SongLikeState.isLiked(it.id) } == true,
+        playbackRequested: Boolean = media3Player?.playWhenReady == true,
     ) {
         val state =
             playbackWidgetState(
@@ -2258,8 +2263,10 @@ class MusicService :
                             player.queueSnapshot(),
                             _repeatMode.value,
                             AndroidListenTogetherManager.isGuestPlaybackLocked,
+                            hasPlaylistContinuation = queueCoordinator.playlistPage?.hasMore == true,
                         ),
                     canLike = currentSong != null,
+                    playbackRequested = playbackRequested,
                 ),
         )
     }
