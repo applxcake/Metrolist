@@ -16,6 +16,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.playback_unable_to_play_queued_track
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
@@ -166,7 +167,11 @@ internal class AndroidDeviceConnectPlayback(
                         )
                     video.onQueuePlaybackStarted(song, hasVideo, player.currentPlaybackResource.value)
                 } else {
-                    if (abs(player.getRealtimePositionMs() - targetPosition()) > 150L) player.seekTo(targetPosition())
+                    if (abs(player.getRealtimePositionMs() - targetPosition()) >
+                        150L
+                    ) {
+                        player.seekTo(targetPosition(), PlaybackSeekSource("device_connect"))
+                    }
                     if (desired.playing) player.resume() else player.pause()
                 }
                 if (playbackReleased || !shouldCommit()) return@withContext
@@ -246,7 +251,7 @@ internal class AndroidDeviceConnectPlayback(
 
             override suspend fun seekTo(positionMs: Long) =
                 withContext(Dispatchers.Main.immediate) {
-                    if (!playbackReleased) player.seekTo(positionMs)
+                    if (!playbackReleased) player.seekTo(positionMs, PlaybackSeekSource("device_connect"))
                 }
 
             override suspend fun setVolume(volume: Float) =

@@ -2,6 +2,7 @@ package com.metrolist.android.playback
 
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackUiState
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +71,11 @@ class AndroidPlaybackController(
     override fun togglePlayPause() = connection.togglePlayPause()
 
     override fun seekTo(positionMs: Long) = connection.seekTo(positionMs)
+
+    override fun seekTo(
+        position: Long,
+        source: PlaybackSeekSource,
+    ) = connection.seekTo(position, source)
 
     override fun skipToNext() = connection.skipToNext()
 

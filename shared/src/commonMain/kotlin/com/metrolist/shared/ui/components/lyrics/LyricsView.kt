@@ -117,6 +117,7 @@ import com.metrolist.shared.generated.resources.lyrics_written_by
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.zoomedLyricsTextSize
@@ -227,8 +228,9 @@ fun LyricsView(
     positionReader: (() -> Long)? = null,
     playbackSpeed: Float = Settings.shared.playbackSpeed,
     timingOffsetMs: Int = 0,
+    lyricsRetimed: Boolean = false,
     isPlaying: Boolean = false,
-    onSeek: (Long) -> Unit,
+    onSeek: (Long, PlaybackSeekSource) -> Unit,
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
     selectionState: LyricsSelectionState? = null,
@@ -242,7 +244,8 @@ fun LyricsView(
     isLiquidBackground: Boolean = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.LIQUID,
 ) {
     val textColor = resolveLyricsTextColor(textColor)
-    val effectiveOffsetMs = LyricsUtils.combinedLyricsOffsetMs(timingOffsetMs, Settings.shared.globalLyricsOffsetMs)
+    val globalOffsetMs = Settings.shared.globalLyricsOffsetMs
+    val effectiveOffsetMs = LyricsUtils.combinedLyricsOffsetMs(timingOffsetMs, globalOffsetMs)
     val isPlusLighter = isLiquidBackground && Settings.shared.lyricsPlusLighter
     val selection = selectionState ?: remember(songId, lyrics) { LyricsSelectionState() }
     val selectedIndices = selection.selectedIndices
@@ -1335,6 +1338,11 @@ fun LyricsView(
                                                         entry.time,
                                                         entry.text,
                                                         effectiveOffsetMs,
+                                                        timingOffsetMs,
+                                                        globalOffsetMs,
+                                                        lyricsRetimed,
+                                                        provider,
+                                                        index,
                                                         onSeek,
                                                         onToggleSelection,
                                                         onShareSelection,
@@ -1351,6 +1359,19 @@ fun LyricsView(
                                                                     lyricsSeekPositionForOffset(
                                                                         entry.time,
                                                                         effectiveOffsetMs,
+                                                                    ),
+                                                                    PlaybackSeekSource(
+                                                                        "lyrics_tap",
+                                                                        mapOf(
+                                                                            "lineIndex" to idx.toString(),
+                                                                            "listIndex" to index.toString(),
+                                                                            "lineStartMs" to entry.time.toString(),
+                                                                            "offsetMs" to effectiveOffsetMs.toString(),
+                                                                            "songOffsetMs" to timingOffsetMs.toString(),
+                                                                            "globalOffsetMs" to globalOffsetMs.toString(),
+                                                                            "lyricsRetimed" to lyricsRetimed.toString(),
+                                                                            "lyricsProvider" to provider.orEmpty(),
+                                                                        ),
                                                                     ),
                                                                 )
                                                             } else if (onShareSelection != null) {

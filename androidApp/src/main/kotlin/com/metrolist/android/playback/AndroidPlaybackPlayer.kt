@@ -7,6 +7,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.MusicQueueState
 import com.metrolist.shared.playback.PlaybackFailure
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SeekableMediaSource
@@ -75,6 +76,13 @@ interface AndroidPlaybackPlayer {
     fun stop()
 
     fun seekTo(position: Long)
+
+    fun seekTo(
+        position: Long,
+        source: PlaybackSeekSource,
+    ) {
+        seekTo(position)
+    }
 
     fun setVolume(level: Float)
 
@@ -247,6 +255,7 @@ interface AndroidPlaybackPlayer {
         replaceInForeground: Boolean = false,
         freshAudioSession: Boolean = false,
         stageQueueReplacement: Boolean = false,
+        seekSource: PlaybackSeekSource? = null,
     ): Boolean
 
     suspend fun prepareNextTrack(

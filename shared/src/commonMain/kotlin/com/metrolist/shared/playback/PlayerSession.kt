@@ -51,6 +51,14 @@ interface PlayerSession {
 
     fun seekTo(position: Long)
 
+    fun seekTo(
+        position: Long,
+        source: PlaybackSeekSource,
+    ) {
+        source.record(currentPositionMs(), position, currentSong.value?.id)
+        seekTo(position)
+    }
+
     fun setVolume(volume: Float)
 
     fun setPlaybackSpeed(speed: Float)

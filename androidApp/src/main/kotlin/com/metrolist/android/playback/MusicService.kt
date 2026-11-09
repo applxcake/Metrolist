@@ -105,6 +105,7 @@ import com.metrolist.shared.playback.PlaybackNetworkRecovery
 import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.SleepTimerController
 import com.metrolist.shared.playback.TokenlessStreamRenewal
@@ -764,7 +765,7 @@ class MusicService :
         resumePlayback: Boolean,
     ) {
         if (player.retryPendingQueuePlayback(positionMs, resumePlayback)) return
-        player.seekTo(positionMs)
+        player.seekTo(positionMs, PlaybackSeekSource("queue_restore", mapOf("reason" to "cast_disconnect")))
         if (resumePlayback) player.resume() else player.pause()
     }
 
@@ -785,10 +786,13 @@ class MusicService :
         }
     }
 
-    fun seekTo(positionMs: Long) {
+    fun seekTo(
+        positionMs: Long,
+        source: PlaybackSeekSource = PlaybackSeekSource.Other,
+    ) {
         if (player.currentSong.value?.isLive == true) return
         transitions.cancelAndroidCrossfade()
-        player.seekTo(positionMs)
+        player.seekTo(positionMs, source)
     }
 
     fun setCastVolume(volume: Float) {
@@ -922,7 +926,7 @@ class MusicService :
                 },
                 seekTo = { position ->
                     updatePendingRestorePosition(position)
-                    player.seekTo(position)
+                    player.seekTo(position, PlaybackSeekSource("sponsorblock"))
                 },
                 onSkipped = { PlaybackSnackbarEvents.emit(getString(R.string.sponsorblock_skipped)) },
             )
@@ -1017,6 +1021,7 @@ class MusicService :
                         playWhenReadyProvider = { player.wantsPlayback },
                         shouldCommit = isCurrent,
                         recoveryPlaybackInstanceId = instance,
+                        seekSource = PlaybackSeekSource("recovery", mapOf("reason" to "tokenless_renewal")),
                     )
                 }
             }
@@ -1177,6 +1182,7 @@ class MusicService :
                         },
                         recoveryPlaybackInstanceId = failedPlaybackInstanceId,
                         freshAudioSession = true,
+                        seekSource = PlaybackSeekSource("recovery", mapOf("reason" to failure.message)),
                     )
                 } catch (error: CancellationException) {
                     throw error
@@ -1349,6 +1355,7 @@ class MusicService :
                     },
                     onPrepareFailure = { prepareFailure = it },
                     recoveryPlaybackInstanceId = failedPlaybackInstanceId,
+                    seekSource = PlaybackSeekSource("recovery", mapOf("reason" to failure.stage, "category" to failure.category.name)),
                 )
             if (recovered) {
                 videoMode.onQueuePlaybackStarted(song, freshResource.hasVideo, freshResource)
@@ -1422,6 +1429,11 @@ class MusicService :
                             },
                             onPrepareFailure = { it?.let { error -> lastFailure = error } },
                             recoveryPlaybackInstanceId = failedPlaybackInstanceId,
+                            seekSource =
+                                PlaybackSeekSource(
+                                    "recovery",
+                                    mapOf("reason" to failure.stage, "category" to failure.category.name),
+                                ),
                         )
                     } catch (cancelled: CancellationException) {
                         throw cancelled

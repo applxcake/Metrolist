@@ -47,6 +47,7 @@ import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProviderResult
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.repository.LYRICS_PREVIEW_DURATION_MS
 import com.metrolist.shared.repository.LYRICS_PREVIEW_VIDEO_ID
 import com.metrolist.shared.repository.LyricsRepository
@@ -89,6 +90,7 @@ fun PlayerLyricsSettingsPreview(
         positionReader = viewModel::currentPositionMs,
         playbackSpeed = viewModel.playbackSpeed.collectAsState().value,
         timingOffsetMs = state.lyricsOffsetMs,
+        lyricsRetimed = state.mvLyricsRetimed,
         isPlaying = state.isPlaying,
         isCasting = isCasting,
         onSeek = viewModel::seekToPosition,
@@ -107,9 +109,10 @@ fun LyricsSettingsPreview(
     positionReader: (() -> Long)? = null,
     playbackSpeed: Float = Settings.shared.playbackSpeed,
     timingOffsetMs: Int = 0,
+    lyricsRetimed: Boolean = false,
     isPlaying: Boolean = false,
     isCasting: Boolean = false,
-    onSeek: (Long) -> Unit = {},
+    onSeek: (Long, PlaybackSeekSource) -> Unit = { _, _ -> },
 ) {
     val useCurrentLyrics = useCurrentLyricsForPreview(songId, isPlaying, currentLyrics)
     val repository = remember { KoinPlatform.getKoin().get<LyricsRepository>() }
@@ -212,11 +215,12 @@ fun LyricsSettingsPreview(
                             isPlaying = if (useCurrentLyrics) isPlaying else previewPlaying,
                             isCasting = useCurrentLyrics && isCasting,
                             isVisible = lifecycleState == Lifecycle.State.RESUMED,
-                            onSeek = {
+                            lyricsRetimed = useCurrentLyrics && lyricsRetimed,
+                            onSeek = { positionMs, source ->
                                 if (useCurrentLyrics) {
-                                    if (Settings.shared.lyricsClickToSeek) onSeek(it)
+                                    if (Settings.shared.lyricsClickToSeek) onSeek(positionMs, source)
                                 } else {
-                                    seekPosition = it
+                                    seekPosition = positionMs
                                 }
                             },
                             textColor = MaterialTheme.colorScheme.onSurface,

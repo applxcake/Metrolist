@@ -46,6 +46,7 @@ import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.lyricsProviderLabel
 import com.metrolist.shared.model.previewAspectRatio
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.PlayerSession
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.isRecommendedQueueSource
@@ -1135,16 +1136,27 @@ class PlayerViewModel(
             return
         }
         val position = (progress.coerceIn(0f, 1f).toDouble() * durationMs).toLong()
-        playerConnection.seekTo(position)
+        playerConnection.seekTo(
+            position,
+            PlaybackSeekSource("seek_bar", mapOf("fraction" to progress.toString(), "durationMs" to durationMs.toString())),
+        )
     }
 
-    fun seekToPosition(positionMs: Long) {
-        playerConnection.seekTo(positionMs)
+    fun seekToPosition(positionMs: Long) = seekToPosition(positionMs, PlaybackSeekSource.Other)
+
+    fun seekToPosition(
+        positionMs: Long,
+        source: PlaybackSeekSource,
+    ) {
+        playerConnection.seekTo(positionMs, source)
     }
 
     fun seekBy(deltaMs: Long) {
         val duration = _uiState.value.duration
-        playerConnection.seekTo(computeSeekTarget(playerConnection.currentPositionMs(), duration, deltaMs))
+        playerConnection.seekTo(
+            computeSeekTarget(playerConnection.currentPositionMs(), duration, deltaMs),
+            PlaybackSeekSource("player_skip", mapOf("deltaMs" to deltaMs.toString())),
+        )
     }
 
     fun retry() {

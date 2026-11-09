@@ -30,6 +30,7 @@ import com.metrolist.shared.model.isLive
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.MusicQueueState
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.PlayerSession
 import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QueueRemoval
@@ -984,24 +985,30 @@ class PlayerConnection(
         }
     }
 
-    override fun seekTo(position: Long) {
+    override fun seekTo(position: Long) = seekTo(position, PlaybackSeekSource.Other)
+
+    override fun seekTo(
+        position: Long,
+        source: PlaybackSeekSource,
+    ) {
         if (_currentSong.value?.isLive == true || _currentPlaybackResource.value?.isLive == true) return
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         if (AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SEEK, positionMs = position))) return
-        seekToInternal(position, publishToRoom = true)
+        seekToInternal(position, publishToRoom = true, source = source)
     }
 
     private fun seekToInternal(
         position: Long,
         publishToRoom: Boolean = false,
+        source: PlaybackSeekSource = PlaybackSeekSource.Other,
     ) {
-        if (deferUntilConnected { seekToInternal(position, publishToRoom) }) return
+        if (deferUntilConnected { seekToInternal(position, publishToRoom, source) }) return
         val service = musicService ?: return
         if (_castState.value.isConnected) {
             service.seekCastTo(position)
         } else {
             service.updatePendingRestorePosition(position)
-            service.seekTo(position)
+            service.seekTo(position, source)
         }
         if (publishToRoom) AndroidListenTogetherManager.currentManager?.sendSeek(position)
     }
@@ -1588,7 +1595,7 @@ class PlayerConnection(
     }
 
     fun seekToFromRemote(positionMs: Long) {
-        seekToInternal(positionMs)
+        seekToInternal(positionMs, source = PlaybackSeekSource("listen_together"))
     }
 
     fun setPlaybackSpeedFromRemote(speed: Float) {

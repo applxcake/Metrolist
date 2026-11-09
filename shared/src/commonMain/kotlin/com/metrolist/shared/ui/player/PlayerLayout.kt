@@ -131,6 +131,7 @@ import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.playback.LocalPlayerSession
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.PlayerType
@@ -1755,7 +1756,7 @@ internal fun LyricsViewWithPosition(
     agents: Map<String, AgentInfo> = emptyMap(),
     provider: String?,
     timingOffsetMs: Int,
-    onSeek: (Long) -> Unit,
+    onSeek: (Long, PlaybackSeekSource) -> Unit,
     isLoading: Boolean,
     textColor: Color,
     isCasting: Boolean,
@@ -1780,6 +1781,7 @@ internal fun LyricsViewWithPosition(
         positionReader = viewModel::currentPositionMs,
         playbackSpeed = viewModel.playbackSpeed.collectAsState().value,
         timingOffsetMs = timingOffsetMs,
+        lyricsRetimed = uiState.mvLyricsRetimed,
         isPlaying = uiState.isPlaying,
         // Outgoing AnimatedContent remains visible until its exit transition finishes.
         isVisible = LocalPlayerPositionActive.current,

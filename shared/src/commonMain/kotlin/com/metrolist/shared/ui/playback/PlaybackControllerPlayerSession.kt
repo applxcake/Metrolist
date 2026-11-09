@@ -7,6 +7,7 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.playback.MusicQueueState
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.PlayerSession
 import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
 import com.metrolist.shared.playback.QueueRemoval
@@ -133,6 +134,11 @@ class PlaybackControllerPlayerSession(
     override fun togglePlayPause() = controller.togglePlayPause()
 
     override fun seekTo(position: Long) = controller.seekTo(position)
+
+    override fun seekTo(
+        position: Long,
+        source: PlaybackSeekSource,
+    ) = controller.seekTo(position, source)
 
     // PlaybackController has no volume control; the system volume applies.
     override fun setVolume(volume: Float) = Unit

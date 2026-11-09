@@ -30,6 +30,7 @@ import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.artistShelfQueue
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsRepository
@@ -41,6 +42,7 @@ import com.metrolist.shared.ui.playback.PlaybackUiState
 import com.metrolist.shared.ui.player.PlayerTrackArtwork
 import com.metrolist.shared.ui.player.PlayerTrackPresentation
 import com.metrolist.shared.ui.player.withPlayerTrackArtwork
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -1296,6 +1298,41 @@ class PlayerLyricsRetryTest {
                 Files.deleteIfExists(path)
                 Settings.replaceSharedForTest(null)
             }
+        }
+
+    @Test
+    fun lyricsSeeksKeepTheirTimestampOffsetAndSourceOnAudio() =
+        withLyricsPlayer { vm, controller, database, _ ->
+            val raw = "[00:29.006]First\n[00:51.363]Second\n[01:14.474]Third\n[01:34.947]Fourth"
+            database.dao().saveLyrics(LyricsEntity("song", raw, "LRCLIB", offsetMs = 500))
+            vm.loadLyrics("song", "Song")
+            vm.uiState.first { it.rawLyrics == raw && !it.isLyricsLoading }
+            vm.setLyricsOffset("song", 500)
+            val state = vm.uiState.value
+            assertFalse(state.isVideoModeActive)
+            assertFalse(state.mvLyricsRetimed)
+            PlaybackEventLog.clear()
+            for (index in listOf(0, 1, 2, 0, 3)) {
+                val entry = state.lyrics[index]
+                vm.seekToPosition(
+                    LyricsUtils.lyricsSeekPositionForOffset(entry.time, state.lyricsOffsetMs),
+                    PlaybackSeekSource(
+                        "lyrics_tap",
+                        mapOf(
+                            "lineIndex" to index.toString(),
+                            "lineStartMs" to entry.time.toString(),
+                            "offsetMs" to state.lyricsOffsetMs.toString(),
+                            "lyricsRetimed" to state.mvLyricsRetimed.toString(),
+                        ),
+                    ),
+                )
+            }
+            assertEquals(listOf(28_506L, 50_863L, 73_974L, 28_506L, 94_447L), controller.seekPositions)
+            val exported = PlaybackEventLog.exportText()
+            assertTrue(exported.contains("seekSource=lyrics_tap"))
+            assertTrue(exported.contains("lineStartMs=51363"))
+            assertTrue(exported.contains("offsetMs=500"))
+            assertTrue(exported.contains("lyricsRetimed=false"))
         }
 
     @Test

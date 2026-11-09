@@ -23,6 +23,7 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.selectRadioQueueChip
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
@@ -209,7 +210,7 @@ internal class AndroidQueueCoordinator(
             player.restoreQueue(restoredQueue)
             _shuffleModeEnabled.value = player.isShuffleEnabled
             _repeatMode.value = if (restoreModes) state.repeatMode else Player.REPEAT_MODE_OFF
-            player.seekTo(restoredPosition)
+            player.seekTo(restoredPosition, PlaybackSeekSource("queue_restore", mapOf("reason" to "saved_queue")))
             true
         }
 

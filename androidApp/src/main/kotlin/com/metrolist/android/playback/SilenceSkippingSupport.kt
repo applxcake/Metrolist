@@ -19,6 +19,7 @@ import androidx.media3.exoplayer.audio.ForwardingAudioOutputProvider
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
 import com.metrolist.shared.playback.InstantSilenceDetector
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.instantSilenceSeekTarget
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.CoroutineScope
@@ -131,7 +132,13 @@ internal class SilenceSkippingSupport(
                                 isPlaying = { player.isPlaying },
                                 positionMs = { player.currentPosition },
                                 durationMs = { player.duration },
-                                seekTo = player::seekTo,
+                                seekTo = { position ->
+                                    PlaybackSeekSource(
+                                        "silence_skip",
+                                        mapOf("playerId" to Integer.toHexString(System.identityHashCode(player))),
+                                    ).record(player.currentPosition, position, player.currentMediaItem?.mediaId)
+                                    player.seekTo(position)
+                                },
                             )
                         }
                     }

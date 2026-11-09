@@ -39,6 +39,7 @@ import com.metrolist.shared.deviceconnect.DcPlaybackCommand
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.playback.MusicQueueSnapshot
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.asManuallyAddedQueueItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -590,6 +591,12 @@ class MediaSessionPlayer(
     override fun seekTo(
         mediaItemIndex: Int,
         positionMs: Long,
+    ) = seekTo(mediaItemIndex, positionMs, PlaybackSeekSource("media_session", mapOf("command" to "seek_to")))
+
+    private fun seekTo(
+        mediaItemIndex: Int,
+        positionMs: Long,
+        source: PlaybackSeekSource,
     ) {
         if (isPlaybackLockedProvider()) return
         if (mediaItemIndex !in 0 until mediaItemCount) return
@@ -611,7 +618,7 @@ class MediaSessionPlayer(
         } else if (remotePlaybackState?.value?.isConnected == true) {
             onRemoteSeek(position)
         } else {
-            musicPlayer.seekTo(position)
+            musicPlayer.seekTo(position, source)
         }
     }
 
@@ -996,12 +1003,12 @@ class MediaSessionPlayer(
 
     override fun seekToDefaultPosition() {
         if (isPlaybackLockedProvider()) return
-        seekTo(getCurrentMediaItemIndex(), 0)
+        seekTo(getCurrentMediaItemIndex(), 0, PlaybackSeekSource("media_session", mapOf("command" to "seek_to_default")))
     }
 
     override fun seekToDefaultPosition(mediaItemIndex: Int) {
         if (isPlaybackLockedProvider()) return
-        seekTo(mediaItemIndex, 0)
+        seekTo(mediaItemIndex, 0, PlaybackSeekSource("media_session", mapOf("command" to "seek_to_default")))
     }
 
     override fun seekTo(positionMs: Long) {
@@ -1336,14 +1343,22 @@ class MediaSessionPlayer(
     override fun getSeekBackIncrement(): Long = Settings.shared.seekDurationSeconds * 1000L
 
     override fun seekBack() {
-        seekTo(maxOf(0, getCurrentPosition() - getSeekBackIncrement()))
+        seekTo(
+            getCurrentMediaItemIndex(),
+            maxOf(0, getCurrentPosition() - getSeekBackIncrement()),
+            PlaybackSeekSource("media_session", mapOf("command" to "seek_back")),
+        )
     }
 
     override fun getSeekForwardIncrement(): Long = Settings.shared.seekDurationSeconds * 1000L
 
     override fun seekForward() {
         val position = getCurrentPosition() + getSeekForwardIncrement()
-        seekTo(getDuration().takeIf { it > 0L }?.let { minOf(it, position) } ?: position)
+        seekTo(
+            getCurrentMediaItemIndex(),
+            getDuration().takeIf { it > 0L }?.let { minOf(it, position) } ?: position,
+            PlaybackSeekSource("media_session", mapOf("command" to "seek_forward")),
+        )
     }
 
     override fun getMaxSeekToPreviousPosition(): Long = 3000L

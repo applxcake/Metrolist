@@ -20,6 +20,7 @@ import com.metrolist.shared.generated.resources.music_video_unavailable
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -144,6 +145,7 @@ internal class AndroidVideoModeController(
             val upswitch = next.height > currentHeight
             val committed =
                 player.prepareAndPlay(
+                    seekSource = PlaybackSeekSource("replacement", mapOf("reason" to "video_mode")),
                     song = song,
                     resource = resource.withSabrVideoVariant(next),
                     positionMs = player.getRealtimePositionMs(),
@@ -467,6 +469,7 @@ internal class AndroidVideoModeController(
 
                     val committed =
                         player.prepareAndPlay(
+                            seekSource = PlaybackSeekSource("replacement", mapOf("reason" to "video_mode")),
                             song = playbackSong,
                             resource = resource,
                             positionMs = targetPositionMs,

@@ -87,6 +87,7 @@ import com.metrolist.shared.playback.PlaybackNetworkRecovery
 import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.TokenlessStreamRenewal
 import com.metrolist.shared.playback.VideoFrame
@@ -3923,6 +3924,14 @@ object PlayerState {
         if (current.isConnected && current.device?.id == remote.device?.id && current.mediaGeneration == remote.mediaGeneration) {
             mediaPositionDiscontinuities.emit(targetMs)
         }
+    }
+
+    fun seekToPosition(
+        positionMs: Long,
+        source: PlaybackSeekSource,
+    ) {
+        source.record(currentMediaPositionMs(), positionMs, currentTrack?.id)
+        seekToPosition(positionMs)
     }
 
     fun seekToPosition(positionMs: Long) {

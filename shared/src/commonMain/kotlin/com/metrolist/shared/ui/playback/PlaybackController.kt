@@ -6,6 +6,7 @@ import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -86,6 +87,14 @@ interface PlaybackController {
     fun togglePlayPause()
 
     fun seekTo(positionMs: Long)
+
+    fun seekTo(
+        positionMs: Long,
+        source: PlaybackSeekSource,
+    ) {
+        source.record(currentPositionMs(), positionMs, state.value.currentSong?.id)
+        seekTo(positionMs)
+    }
 
     fun skipToNext()
 

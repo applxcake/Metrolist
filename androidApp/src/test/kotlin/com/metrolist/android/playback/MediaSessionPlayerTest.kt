@@ -28,6 +28,7 @@ import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueEntry
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.settings.Settings
@@ -1872,6 +1873,35 @@ class MediaSessionPlayerTest {
     }
 
     @Test
+    fun mediaSessionSeeksKeepTheirCommandAndDirection() {
+        val backend = RecordingPlaybackPlayer(listOf(song("track")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    scope = scope,
+                )
+            Settings.shared.seekDurationSeconds = 10
+            backend.duration.value = 120_000L
+            backend.currentPosition.value = 50_000L
+            adapter.seekBack()
+            assertEquals(40_000L, backend.currentPosition.value)
+            adapter.seekForward()
+            assertEquals(50_000L, backend.currentPosition.value)
+            adapter.seekTo(34_000L)
+            assertEquals(34_000L, backend.currentPosition.value)
+            assertEquals(listOf("seek_back", "seek_forward", "seek_to"), backend.seekSources.map { it.details["command"] })
+            assertTrue(backend.seekSources.all { it.name == "media_session" })
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun unknownDurationSeekForwardPreservesProgressAndKnownDurationClamps() {
         val backend = RecordingPlaybackPlayer(listOf(song("track")))
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
@@ -2042,6 +2072,8 @@ private class RecordingPlaybackPlayer(
     initialQueue: List<SongItem>,
     val playbackTransitionPending: StateFlow<Boolean> = MutableStateFlow(false),
 ) : InvocationHandler {
+    val seekSources = mutableListOf<PlaybackSeekSource>()
+
     private val coreQueue = MusicQueue().apply { setQueue(initialQueue) }
     val currentSong = MutableStateFlow(coreQueue.currentSong())
     val isPlaying = MutableStateFlow(false)
@@ -2265,6 +2297,7 @@ private class RecordingPlaybackPlayer(
 
             "seekTo" -> {
                 currentPosition.value = args!![0] as Long
+                (args.getOrNull(1) as? PlaybackSeekSource)?.let(seekSources::add)
             }
 
             "toString" -> {

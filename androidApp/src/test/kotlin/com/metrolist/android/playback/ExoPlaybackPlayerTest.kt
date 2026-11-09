@@ -21,6 +21,7 @@ import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.playbackCrossfadeGains
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
@@ -445,6 +446,53 @@ class ExoPlaybackPlayerTest {
     }
 
     @Test
+    fun freshSessionRecoveryFollowsSeeksMadeWhileTheReplacementPrepares() {
+        player.releaseAndAwaitScope()
+        Dispatchers.resetMain()
+        player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
+        runBlocking {
+            val resource = downloadedResource()
+            player.setQueue(listOf(song()), preparePlayback = false)
+            assertTrue(player.prepareAndPlay(song(), resource, positionMs = 6_183L, resumePlayback = false))
+            for (target in listOf(12_000L, 2_000L)) {
+                val previous = underlyingPlayer()
+                val replacement =
+                    async(Dispatchers.Main.immediate) {
+                        player.prepareAndPlay(
+                            song(),
+                            resource,
+                            positionMs = 6_183L,
+                            resumePlayback = false,
+                            positionMsProvider = { 6_183L },
+                            recoveryPlaybackInstanceId = player.currentPlaybackInstanceId,
+                            freshAudioSession = true,
+                            seekSource = PlaybackSeekSource("recovery", mapOf("reason" to "Bluetooth audio output failure: user_seek")),
+                        )
+                    }
+                assertFalse("The seek must happen during preparation", replacement.isCompleted)
+                player.seekTo(target)
+                for (attempt in 0 until 500) {
+                    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+                    if (replacement.isCompleted) break
+                    Thread.sleep(1)
+                }
+                assertTrue("The recovery must finish", replacement.isCompleted)
+                assertTrue(replacement.await())
+                assertNotSame(previous, underlyingPlayer())
+                assertEquals(target, underlyingPlayer().currentPosition)
+                assertEquals(target, player.getRealtimePositionMs())
+                assertTrue(
+                    PlaybackEventLog.events.value.any {
+                        it.message == "Android seek requested." && it.details["seekSource"] == "recovery" &&
+                            it.details["reason"] == "Bluetooth audio output failure: user_seek" &&
+                            it.details["toPositionMs"] == target.toString()
+                    },
+                )
+            }
+        }
+    }
+
+    @Test
     fun failedFreshSessionPreparationKeepsOnlyTheOutgoingPlayer() {
         player.releaseAndAwaitScope()
         Dispatchers.resetMain()
@@ -555,7 +603,13 @@ class ExoPlaybackPlayerTest {
             val instance = player.currentPlaybackInstanceId.toString()
             PlaybackEventLog.clear()
 
-            player.seekTo(34_000L)
+            player.seekTo(
+                34_000L,
+                PlaybackSeekSource(
+                    "lyrics_tap",
+                    mapOf("lineIndex" to "7", "lineStartMs" to "34500", "offsetMs" to "500", "lyricsRetimed" to "false"),
+                ),
+            )
             underlyingPlayer().seekTo(66_000L)
 
             val events = PlaybackEventLog.events.value
@@ -564,6 +618,11 @@ class ExoPlaybackPlayerTest {
             assertEquals(instance, request.details["playbackInstanceId"])
             assertEquals("49000", request.details["fromPositionMs"])
             assertEquals("34000", request.details["toPositionMs"])
+            assertEquals("lyrics_tap", request.details["seekSource"])
+            assertEquals("7", request.details["lineIndex"])
+            assertEquals("34500", request.details["lineStartMs"])
+            assertEquals("500", request.details["offsetMs"])
+            assertEquals("false", request.details["lyricsRetimed"])
             val discontinuities = events.filter { it.message == "Android native position discontinuity." }
             assertEquals(listOf("34000", "66000"), discontinuities.map { it.details["toPositionMs"] })
             assertTrue(discontinuities.all { it.details["reason"] == Player.DISCONTINUITY_REASON_SEEK.toString() })
