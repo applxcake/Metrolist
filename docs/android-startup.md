@@ -172,6 +172,8 @@ Successful storage reconciliation is reused for a day and tracked-playlist recon
 
 Recognition status is observed in the application scope after database initialization. Independent observers refresh installed widgets and request state updates for the active Quick Settings tile, including terminal and cancellation states. The tile initializes its state when added; exposing an initialized tile does not require passive listening. Widget microphone taps pass through the recognition launch activity to recheck permission before starting the microphone foreground service. Identified songs are published before optional playback lookup; history is saved before the recognition service ends, and playback enrichment continues in the application scope. A failed history write leaves the match visible with a warning.
 
+Recognition screen requests, including automatic start and permission results, wait for the screen lifecycle to resume before requesting microphone access. Leaving the screen cancels a pending request. Screen, widget and tile starts handle Android denying service start or foreground promotion without crashing; a denied request can be retried from the recognition screen. The microphone service retains its foreground notification throughout recording and recognition.
+
 ## Verification
 
 Run the [Android checks](checks.md#platform-checks). On a device, cover cold browse without service creation, rapid play/seek/pause, process-death resumption, Android Auto, widgets, pending backup restore and remote playback. Backend tests cannot verify Android's actual service and media-button lifecycle.

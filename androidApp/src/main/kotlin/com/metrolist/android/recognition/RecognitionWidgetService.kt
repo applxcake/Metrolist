@@ -1,5 +1,6 @@
 package com.metrolist.android.recognition
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -11,6 +12,7 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.metrolist.android.App
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
@@ -48,8 +50,9 @@ class RecognitionWidgetService : Service() {
         }
         try {
             startInForeground()
-        } catch (error: SecurityException) {
-            Timber.w(error, "Microphone foreground service permission unavailable")
+        } catch (error: RuntimeException) {
+            if (!isRecognitionStartDenied(error)) throw error
+            Timber.w(error, "Microphone foreground promotion denied")
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -113,6 +116,19 @@ class RecognitionWidgetService : Service() {
     }
 
     companion object {
+        fun start(
+            context: Context,
+            action: String = ACTION_START,
+        ): Boolean =
+            try {
+                ContextCompat.startForegroundService(context, Intent(context, RecognitionWidgetService::class.java).setAction(action)) !=
+                    null
+            } catch (error: RuntimeException) {
+                if (!isRecognitionStartDenied(error)) throw error
+                Timber.w(error, "Microphone foreground service start denied")
+                false
+            }
+
         fun stop(context: Context) {
             context.startService(Intent(context, RecognitionWidgetService::class.java).setAction(ACTION_STOP))
             MusicRecognitionService.reset()
@@ -125,3 +141,7 @@ class RecognitionWidgetService : Service() {
         private const val NOTIFICATION_ID = 1500
     }
 }
+
+private fun isRecognitionStartDenied(error: RuntimeException): Boolean =
+    error is SecurityException ||
+        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && error is ForegroundServiceStartNotAllowedException)

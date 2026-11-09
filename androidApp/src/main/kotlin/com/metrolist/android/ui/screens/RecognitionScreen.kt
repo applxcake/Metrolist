@@ -120,12 +120,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
 import coil3.compose.AsyncImage
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -233,28 +233,29 @@ fun RecognitionScreen(
         }
     }
     val addToPlaylist = LocalPlaylistAdder.current
+    var recognitionRequested by remember { mutableStateOf(false) }
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             hasPermission = granted
             showPermissionDialog = !granted
-            if (granted) {
-                ContextCompat.startForegroundService(
-                    context,
-                    Intent(context, RecognitionWidgetService::class.java).setAction(RecognitionWidgetService.ACTION_START),
-                )
-            }
+            if (granted) recognitionRequested = true
         }
 
-    fun startRecognition() {
-        if (!hasMicrophone) return
-        if (hasPermission) {
-            ContextCompat.startForegroundService(
-                context,
-                Intent(context, RecognitionWidgetService::class.java).setAction(RecognitionWidgetService.ACTION_START),
-            )
-        } else {
-            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    LaunchedEffect(recognitionRequested, lifecycle) {
+        if (recognitionRequested) {
+            lifecycle.withResumed {
+                recognitionRequested = false
+                if (MusicRecognitionService.hasRecordPermission(context)) {
+                    RecognitionWidgetService.start(context)
+                } else {
+                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }
         }
+    }
+
+    fun startRecognition() {
+        if (hasMicrophone) recognitionRequested = true
     }
 
     if (showPermissionDialog) {
