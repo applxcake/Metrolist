@@ -98,6 +98,7 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LiquidBackground
+import com.metrolist.shared.ui.components.lyrics.LyricsContrastScrim
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.player.PlayerGradientBackground
 import com.metrolist.shared.ui.theme.getGradientColors
@@ -186,6 +187,18 @@ fun FullscreenPlayerView(
 
             PlayerBackgroundStyle.SOLID -> {
             }
+        }
+        if (UiState.showLyricsDrawer && !isSolid) {
+            val hasArtwork =
+                playerBackgroundStyle == PlayerBackgroundStyle.BLURRED_ARTWORK ||
+                    playerBackgroundStyle == PlayerBackgroundStyle.LIQUID
+            LyricsContrastScrim(
+                backgroundColors = if (hasArtwork) listOf(Color.Black) else getGradientColors(seedColor),
+                artworkUrl = PlayerState.currentArtworkUrl.takeIf { hasArtwork },
+                artworkScrimAlpha = if (playerBackgroundStyle == PlayerBackgroundStyle.LIQUID) 128f / 255f else 0.5f,
+                artworkWhiteAlpha = if (playerBackgroundStyle == PlayerBackgroundStyle.LIQUID) 13f / 255f else 0f,
+                artworkColorScale = if (playerBackgroundStyle == PlayerBackgroundStyle.BLURRED_ARTWORK) 1.25f else 1f,
+            )
         }
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize().windowInsetsPadding(captionInsets),

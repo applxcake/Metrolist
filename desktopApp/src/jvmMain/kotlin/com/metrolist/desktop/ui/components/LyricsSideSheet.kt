@@ -61,6 +61,7 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.lyrics.LyricsContrastScrim
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
@@ -141,6 +142,16 @@ internal fun DesktopLyricsContent(
         tonalElevation = 1.dp,
     ) {
         val drawerContent = @Composable {
+            if (isImmersiveBg) {
+                val style = Settings.shared.playerBackgroundStyle
+                val hasArtwork = style == PlayerBackgroundStyle.BLURRED_ARTWORK || style == PlayerBackgroundStyle.LIQUID
+                LyricsContrastScrim(
+                    backgroundColors = if (hasArtwork) listOf(Color.Black) else getGradientColors(activeSeedColor),
+                    artworkUrl = PlayerState.currentArtworkUrl.takeIf { hasArtwork },
+                    artworkScrimAlpha = if (style == PlayerBackgroundStyle.LIQUID) 128f / 255f else 0.45f,
+                    artworkWhiteAlpha = if (style == PlayerBackgroundStyle.LIQUID) 13f / 255f else 0f,
+                )
+            }
             Column(modifier = Modifier.fillMaxSize()) {
                 var showLyricsMenu by remember { mutableStateOf(false) }
                 Surface(

@@ -113,6 +113,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -199,6 +200,7 @@ import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.adjacentArtworkUrls
 import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.lyrics.LyricsContrastScrim
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.components.rememberTrackMarquee
@@ -970,6 +972,28 @@ fun PlayerScreen(
                                     alpha = 1f,
                                     artworkCrossfade = artworkCrossfade,
                                 )
+                            }
+                            if (uiState.isLyricsVisible && playerBackground != PlayerBackgroundStyle.SOLID) {
+                                val hasArtwork =
+                                    playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
+                                        playerBackground == PlayerBackgroundStyle.LIQUID
+                                val isLiquid = playerBackground == PlayerBackgroundStyle.LIQUID
+                                if (!hasArtwork || currentSong?.displayThumbnail != null) {
+                                    LyricsContrastScrim(
+                                        backgroundColors =
+                                            if (!hasArtwork) {
+                                                gradientColorStops
+                                                    .map { (_, color) ->
+                                                        Color.Black.copy(alpha = 0.2f).compositeOver(color)
+                                                    }.ifEmpty { listOf(backgroundColor) }
+                                            } else {
+                                                listOf(backgroundColor)
+                                            },
+                                        artworkUrl = currentSong?.displayThumbnail.takeIf { hasArtwork },
+                                        artworkScrimAlpha = if (isLiquid) 128f / 255f else 0.3f,
+                                        artworkWhiteAlpha = if (isLiquid) 13f / 255f else 0.12f,
+                                    )
+                                }
                             }
                             // Canvas overlays are independent of the selected background.
                             if (!uiState.isLyricsVisible) {
