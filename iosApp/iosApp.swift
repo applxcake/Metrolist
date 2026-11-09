@@ -93,6 +93,13 @@ private func startSentryReporting() {
         options.environment = "production"
         options.sendDefaultPii = false
         options.tracesSampleRate = 0.0
+        options.failedRequestTargets = [
+            try? NSRegularExpression(
+                pattern: #"^https://(?:(?:[a-z0-9-]+\.)*metrolist\.cc|metroserverx\.meowery\.eu)(?::443)?(?:[/?#]|$)"#,
+                options: .caseInsensitive
+            )
+        ].compactMap { $0 }
+        options.failedRequestStatusCodes = [HttpStatusCodeRange(min: 500, max: 599)]
         options.attachScreenshot = false
         options.attachViewHierarchy = false
         options.releaseName = IosSentryKt.iosSentryRelease()
