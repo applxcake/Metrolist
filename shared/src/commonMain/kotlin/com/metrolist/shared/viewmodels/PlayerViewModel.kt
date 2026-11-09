@@ -633,7 +633,9 @@ class PlayerViewModel(
     private fun fetchAlbum(song: SongItem) {
         albumFetchJob =
             viewModelScope.launch {
-                val album = GlobalYouTubeRepository.instance.getSongAlbum(song.id) ?: return@launch
+                val album =
+                    GlobalYouTubeRepository.instance.resolveSongAlbum(song)?.takeIf { !it.id.isNullOrBlank() }
+                        ?: return@launch
                 if (_uiState.value.currentSong?.id == song.id) {
                     _uiState.value =
                         _uiState.value.copy(

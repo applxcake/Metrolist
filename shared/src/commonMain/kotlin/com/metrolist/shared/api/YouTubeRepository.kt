@@ -2393,6 +2393,13 @@ class YouTubeRepository(
         return videoIds.distinct().mapNotNull { songs[it]?.toSongItem() }
     }
 
+    suspend fun resolveSongAlbum(song: SongItem): AlbumTiny? {
+        if (!song.album?.id.isNullOrBlank() || song.isLocal || song.isUploaded || song.isPodcast) return song.album
+        return getSongAlbum(song.id)?.takeIf { !it.id.isNullOrBlank() }
+            ?: getSongMetadata(song.id)?.album?.takeIf { !it.id.isNullOrBlank() }
+            ?: song.album
+    }
+
     /** Fetches album metadata for a single videoId via the /next endpoint.
      *  Songs from homepage carousels and artist pages often have album = null;
      *  this call fills it in without requiring a full album page browse. */

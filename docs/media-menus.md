@@ -2,6 +2,8 @@
 
 Menu action definitions belong in `shared/src/commonMain/kotlin/com/metrolist/shared/ui/menu/`. Platform hosts supply playback, navigation, download, sharing and dialog callbacks. A missing callback hides an unavailable action. Keep those capability checks when adding a caller.
 
+Android search song menus and shared mobile song menus resolve missing album links when opened. Menu and mobile player lookups keep the existing watch-next lookup and try song metadata if it omits the album. Known albums, local songs, uploads and podcast episodes do not need menu lookups. Failed lookups preserve the original row metadata.
+
 Episodes marked unavailable by YouTube Music keep that status through parsing and song conversion. Their rows remain visible and their menus retain save, removal, editing and sharing actions. Playback, queue insertion and new downloads are disabled; existing downloads can still be removed. Older serialized episodes without an availability field retain their available default.
 
 Shared cursor and sheet headers place the explicit badge after the artist text. When the artist is missing, the badge follows the title. Desktop connected-player overflow actions use the same Expressive menu groups and item shapes as song menus, with a group per overflow action. The action model, checkmarks and dismissal behavior stay with the platform renderer.

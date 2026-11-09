@@ -147,6 +147,7 @@ import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
+import com.metrolist.shared.ui.menu.rememberSongWithAlbum
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
 import com.metrolist.shared.ui.navigation.Screen
@@ -599,7 +600,8 @@ fun SearchScreen(
         }
     }
 
-    PopupContent(showSongMenu) { song ->
+    PopupContent(showSongMenu) { selectedSong ->
+        val song = rememberSongWithAlbum(selectedSong)
         SongMenu(
             song = song,
             isLiked = SongLikeState.isLiked(song.id),
@@ -617,7 +619,7 @@ fun SearchScreen(
                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivitySafely(chooser)
             },
-            onGoToAlbum = { song.album?.id?.let { navigator.navigate(Screen.Album(it)) } },
+            onGoToAlbum = song.album?.id?.let { albumId -> { navigator.navigate(Screen.Album(albumId)) } },
             onGoToArtist = { navigator.navigate(Screen.Artist(it)) },
         )
     }
