@@ -24,6 +24,7 @@ import com.metrolist.shared.viewmodels.LibraryViewModel
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.datetime.LocalDateTime
@@ -46,6 +47,34 @@ class HistoryPlayTimeTest {
     fun restoreSettings() {
         Settings.replaceSharedForTest(null)
     }
+
+    @Test
+    fun songDetailsTotalsCountHistoryWithoutInventingUnknownPlaytime() =
+        runBlocking {
+            val root = Files.createTempDirectory("song-details-totals").toFile()
+            val db = getDesktopDatabaseBuilder(root.resolve("room.db")).build()
+            try {
+                val dao = db.dao()
+                assertEquals(HistoryTotals(0, 0), dao.songListeningTotals("a").first())
+                db.recordHistoryPlay(song("a"), 1_000, playTimeMs = 8_000)
+                db.recordHistoryPlay(song("a"), 2_000, source = "YOUTUBE", token = "remote", remoteSynced = true)
+                db.recordHistoryPlay(song("a"), 3_000, playTimeMs = 0)
+                db.recordHistoryPlay(song("b"), 4_000, playTimeMs = 90_000)
+                assertEquals(HistoryTotals(3, 8_000), dao.songListeningTotals("a").first())
+                val ids =
+                    db
+                        .history()
+                        .filter { it.songId == "a" }
+                        .map { it.id }
+                        .toSet()
+                db.deleteHistoryEntries(ids)
+                assertEquals(HistoryTotals(0, 0), dao.songListeningTotals("a").first())
+                assertEquals(HistoryTotals(1, 90_000), dao.songListeningTotals("b").first())
+            } finally {
+                db.close()
+                root.deleteRecursively()
+            }
+        }
 
     @Test
     fun acceptedLocalPlaysUpdateAllCollectionPlaytimeSorts() =

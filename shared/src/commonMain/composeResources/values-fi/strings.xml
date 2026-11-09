@@ -1565,7 +1565,6 @@
     <string name="manual_translate_this_track">Manuaalinen: Käännä tämä kappale</string>
     <string name="make_available_offline">Lataa offline-tilaa varten</string>
     <string name="media_details">Median tiedot</string>
-    <string name="no_media_information_available">Median tietoja ei ole saatavilla</string>
     <string name="no_provider_results_found">Sanoituspalveluista ei löytynyt tuloksia</string>
     <string name="remove_from_saved_podcasts">Poista tallennetuista podcasteista</string>
     <string name="romanize_track">Latinalaista sanat</string>
@@ -1578,19 +1577,10 @@
     <string name="stopping_after_current_song">Keskeytetään nykyisen kappaleen jälkeen</string>
     <string name="stop_music_after_set_time">Keskeytä musiikki annetun ajan jälkeen</string>
     <string name="unsubscribe">Peru tilaus</string>
-    <string name="basic_information">Yleistiedot</string>
     <string name="detail_add_token">Lisää tokeni</string>
-    <string name="detail_album">Albumi</string>
-    <string name="detail_artist">Artisti</string>
     <string name="detail_available">Saatavilla</string>
-    <string name="detail_content">Sisältö</string>
-    <string name="detail_duration">Kesto</string>
-    <string name="detail_explicit">Sopimaton</string>
     <string name="detail_in_library">Kirjastossa</string>
     <string name="detail_remove_token">Poista tokeni</string>
-    <string name="detail_title">Otsikko</string>
-    <string name="detail_video_id">Videon tunnus</string>
-    <string name="library_status">Kirjaston tila</string>
     <string name="technical_information">Tekniset tiedot</string>
     <plurals name="n_song">
         <item quantity="one">%1$d kappale</item>

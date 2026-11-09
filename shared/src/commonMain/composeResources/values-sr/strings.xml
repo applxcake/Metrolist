@@ -766,13 +766,7 @@
     <string name="remove_from_playlist">Ukloni iz plejliste</string>
     <string name="sleep_label">Spavaj</string>
     <string name="unsubscribe">Otkaži pretplatu</string>
-    <string name="detail_album">Album</string>
-    <string name="detail_artist">Izvođač</string>
     <string name="detail_available">Dostupno</string>
-    <string name="detail_content">Sadržaj</string>
-    <string name="detail_duration">Trajanje</string>
-    <string name="detail_explicit">Eksplicitno</string>
-    <string name="detail_title">Naslov</string>
     <string name="discord_disconnected">Nije povezano</string>
     <string name="update_failed">Ažuriranje nije uspelo</string>
     <string name="update_available">Ažuriranje je dostupno</string>

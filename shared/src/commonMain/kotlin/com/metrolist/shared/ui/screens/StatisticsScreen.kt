@@ -683,7 +683,7 @@ private fun periodLabel(period: StatisticsPeriod): String =
     }
 
 @Composable
-private fun statisticsDuration(milliseconds: Long): String {
+internal fun statisticsDuration(milliseconds: Long): String {
     val hours = milliseconds / 3_600_000
     val minutes = (milliseconds % 3_600_000) / 60_000
     return if (hours > 0) {

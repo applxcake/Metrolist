@@ -1774,14 +1774,8 @@ fun MobileApp(
             PopupContent(detailsSong) { song ->
                 val state by playbackController.state.collectAsState()
                 MobileSongDetailsSheet(
-                    state =
-                        if (state.currentSong?.id ==
-                            song.id
-                        ) {
-                            state
-                        } else {
-                            PlaybackUiState(currentSong = song, durationMs = (song.duration ?: 0) * 1000)
-                        },
+                    state = state,
+                    song = song,
                     database = database,
                     onDismiss = { detailsSong = null },
                 )

@@ -26,6 +26,7 @@ import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBot
 @Composable
 internal fun MediaMenuBottomSheet(
     onDismissRequest: () -> Unit,
+    expanded: Boolean = true,
     scrollContent: Boolean = true,
     model: MediaMenuModel? = null,
     canDismiss: () -> Boolean = { true },
@@ -36,9 +37,10 @@ internal fun MediaMenuBottomSheet(
     val dismiss = { if (canDismiss()) onDismissRequest() }
     val anchor = LocalContextMenuAnchor.current
     if (anchor.isMouseInput && model != null) {
-        MediaContextMenu(model = model, expanded = true, offset = anchor.offset, onDismiss = dismiss)
+        MediaContextMenu(model = model, expanded = expanded, offset = anchor.offset, onDismiss = dismiss)
         return
     }
+    if (!expanded) return
     val bottomPadding = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
 
     AdaptiveModalBottomSheet(

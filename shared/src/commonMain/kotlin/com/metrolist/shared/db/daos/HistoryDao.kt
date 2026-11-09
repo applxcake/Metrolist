@@ -47,6 +47,11 @@ interface HistoryDao {
     @RawQuery
     suspend fun historyStatGroups(query: RoomRawQuery): List<HistoryStatGroup>
 
+    @Query(
+        "SELECT COUNT(*) AS playCount, COALESCE(SUM(CASE WHEN playTimeKnown THEN playTime ELSE 0 END), 0) AS playTimeMs FROM event WHERE songId = :songId",
+    )
+    fun songListeningTotals(songId: String): Flow<HistoryTotals>
+
     @RawQuery
     suspend fun historyStatsTotals(query: RoomRawQuery): HistoryTotals
 

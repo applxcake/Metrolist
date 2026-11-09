@@ -444,7 +444,15 @@ internal class MobilePlayerPlatform(
     ) {
         val isDownloaded = song.id in downloadedSongIds()
         val playerSession = LocalPlayerSession.current
-        MenuSheet(onDismiss) {
+        val menuSheetState = rememberModalSheetState()
+        val scope = rememberCoroutineScope()
+        var showDetails by remember(song.id) { mutableStateOf(false) }
+        if (showDetails) {
+            val playbackState by LocalPlaybackController.current.state.collectAsState()
+            MobileSongDetailsSheet(state = playbackState, song = song, database = database, onDismiss = onDismiss)
+            return
+        }
+        MenuSheet(onDismiss, sheetState = menuSheetState) {
             MediaMenuSheetContent(
                 songMediaMenuModel(
                     song = song,
@@ -463,6 +471,9 @@ internal class MobilePlayerPlatform(
                     onAddToQueue = onAddToQueue,
                     downloadState = downloadState(isDownloaded),
                     onDownload = { if (isDownloaded) onRemoveDownloads(listOf(song.id)) else onDownload() },
+                    onShowDetails = {
+                        scope.launch { if (menuSheetState.hide()) showDetails = true }
+                    },
                     onRemove = onRemoveFromQueue,
                     onGoToArtist = onGoToArtist,
                     onGoToAlbum = onGoToAlbum,

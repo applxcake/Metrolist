@@ -1642,10 +1642,16 @@ class YouTubeRepository(
             null
         }
 
-    suspend fun getSongWatchInformation(videoId: String): SongWatchInformation? =
-        try {
+    suspend fun getSongWatchInformation(
+        videoId: String,
+        languageTag: String,
+    ): SongWatchInformation? {
+        val session = innerTube.sessionSnapshot()
+        val requestTube = innerTube.createIsolatedSession(true)
+        requestTube.locale = requestTube.locale.copy(hl = languageTag)
+        return try {
             val response =
-                innerTube.next(YouTubeClient.WEB, videoId = videoId).bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
+                requestTube.next(YouTubeClient.WEB, videoId = videoId).bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
             val secondaryInfo = response.findFirstObject("videoSecondaryInfoRenderer")
             val owner =
                 secondaryInfo
@@ -1689,12 +1695,15 @@ class YouTubeRepository(
                             .asObject()
                             .runText()
                             ?.takeIf { it.isNotBlank() },
-            )
+            ).also { requireCurrentSession(session) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             null
+        } finally {
+            requestTube.close()
         }
+    }
 
     suspend fun likeVideo(videoId: String): Boolean =
         runSongVote { session -> innerTube.likeVideo(YouTubeClient.WEB_REMIX, videoId, session) }

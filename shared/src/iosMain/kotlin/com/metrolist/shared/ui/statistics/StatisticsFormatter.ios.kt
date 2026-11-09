@@ -17,17 +17,20 @@ import platform.Foundation.currentLocale
 import platform.Foundation.dateWithTimeIntervalSince1970
 
 @OptIn(ExperimentalForeignApi::class)
-internal actual class StatisticsFormatter actual constructor() {
+internal actual class StatisticsFormatter actual constructor(
+    languageTag: String?,
+) {
+    private val selectedLocale = languageTag?.let { NSLocale(localeIdentifier = it) } ?: NSLocale.currentLocale
     private val numbers =
         NSNumberFormatter().apply {
-            locale = NSLocale.currentLocale
+            locale = selectedLocale
             numberStyle = NSNumberFormatterDecimalStyle
             maximumFractionDigits = 0u
         }
 
     private fun formatter(template: String) =
         NSDateFormatter().apply {
-            locale = NSLocale.currentLocale
+            locale = selectedLocale
             setLocalizedDateFormatFromTemplate(template)
         }
 

@@ -1,6 +1,7 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.models.YouTubeLocale
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -22,6 +23,9 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -46,6 +50,36 @@ class YouTubeNextRequestsTest {
                 addHandler(handler)
             }
             install(ContentNegotiation) { json() }
+        }
+
+    @Test
+    fun songDetailsRequestsUseAppLanguageWithoutChangingContentLocale() =
+        runTest {
+            val requestedLanguages = mutableListOf<String>()
+            val client =
+                mockClient { request ->
+                    val body = Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject
+                    val context =
+                        body
+                            .getValue("context")
+                            .jsonObject
+                            .getValue("client")
+                            .jsonObject
+                    requestedLanguages += context.getValue("hl").jsonPrimitive.content
+                    assertEquals("PL", context.getValue("gl").jsonPrimitive.content)
+                    respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            val tube = InnerTube(client, retryDelay = {}).apply { locale = YouTubeLocale(gl = "PL", hl = "pl") }
+            try {
+                val repository = YouTubeRepository(tube)
+                repository.getSongWatchInformation("video", "fr-FR")
+                repository.getSongWatchInformation("video", "ar")
+                assertEquals(listOf("fr-FR", "ar"), requestedLanguages)
+                assertEquals(YouTubeLocale(gl = "PL", hl = "pl"), tube.locale)
+            } finally {
+                tube.close()
+                client.close()
+            }
         }
 
     @Test

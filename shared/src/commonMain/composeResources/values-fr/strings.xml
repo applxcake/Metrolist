@@ -922,19 +922,12 @@
     </plurals>
     <string name="stored_clear_cache_title">Nettoyer tous les titres mis en cache?</string>
     <string name="stored_remove_all_downloads_title">Supprimer tous les téléchargements?</string>
-    <string name="detail_title">Titre</string>
     <string name="song_details">Détails du titre</string>
     <string name="details_desc">Affiche les informations du titre</string>
     <string name="media_details">Détails du fichier multimédia</string>
-    <string name="detail_album">Album</string>
-    <string name="detail_artist">Artiste</string>
     <string name="detail_available">Disponible</string>
-    <string name="detail_content">Contenu</string>
-    <string name="detail_duration">Durée</string>
-    <string name="detail_explicit">Explicite</string>
     <string name="detail_in_library">Dans la bibliothèque</string>
     <string name="detail_remove_token">Retirer le jeton</string>
-    <string name="detail_video_id">Identifiant de la vidéo</string>
     <string name="views">Nombre de vues</string>
     <plurals name="remove_songs_from_device_confirm">
         <item quantity="one">Supprimer %1$d titre de cet appareil?</item>
@@ -1732,7 +1725,6 @@
     <string name="hide_lyrics">Masquer les paroles</string>
     <string name="hide_queue">Masquer la file d\u0027attente</string>
     <string name="lyrics_menu">Menu des paroles</string>
-    <string name="no_media_information_available">Informations du média indisponibles</string>
     <string name="remove_from_saved_podcasts">Retirer des podcasts sauvegardés</string>
     <string name="romanize_track">Romanisation</string>
     <string name="save_podcast">Sauvegarder le podcast</string>
@@ -1740,7 +1732,6 @@
     <string name="show_queue">Afficher la file d\u0027attente</string>
     <string name="stopping_after_current_song">Mise en veille à la fin du titre</string>
     <string name="unsubscribe">Se désabonner</string>
-    <string name="library_status">État de la bibliothèque</string>
     <string name="technical_information">Informations techniques</string>
     <plurals name="n_song">
         <item quantity="one">%1$d titre</item>
@@ -1984,7 +1975,6 @@
     <string name="mini_player_subscribe_artist">S\u0027abonner à l\u0027artiste</string>
     <string name="mini_player_unsubscribe_artist">Se désabonner de l\u0027artiste</string>
     <string name="detail_add_token">Ajouter un jeton</string>
-    <string name="basic_information">Informations de base</string>
     <string name="sleep_label">Veille</string>
     <string name="settings_layout_stage">Scène</string>
     <string name="settings_floating_search">Barre de recherche flottante</string>

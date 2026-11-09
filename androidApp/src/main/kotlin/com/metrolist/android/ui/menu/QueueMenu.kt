@@ -11,14 +11,22 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import com.metrolist.android.ui.component.Material3CardItem
 import com.metrolist.android.ui.component.Material3CardsGroup
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.rememberModalSheetState
 import com.metrolist.shared.ui.menu.QueueMenuSheetContent
 import com.metrolist.shared.ui.menu.queueMediaMenuModel
 import com.metrolist.shared.ui.menu.rememberDeleteUploadAction
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,6 +58,22 @@ fun QueueMenu(
     isDisliked: Boolean = false,
     onDislike: (() -> Unit)? = null,
 ) {
+    var showDetails by remember(song.id) { mutableStateOf(false) }
+    val isTv = LocalIsTv.current
+    val menuSheetState = rememberModalSheetState()
+    val scope = rememberCoroutineScope()
+    val showSongDetails: () -> Unit = {
+        if (onShowInfo != null) {
+            onShowInfo()
+            onDismiss()
+        } else {
+            scope.launch { if (isTv || menuSheetState.hide()) showDetails = true }
+        }
+    }
+    if (showDetails) {
+        SongDetailsSheet(song = song, onDismiss = onDismiss)
+        return
+    }
     val model =
         queueMediaMenuModel(
             songTitle = songTitle,
@@ -70,12 +94,12 @@ fun QueueMenu(
             onShare = onShare,
             onAltShare = onAltShare,
             onRefetch = onRefetch,
-            onShowInfo = onShowInfo,
+            onShowInfo = showSongDetails,
             onRemoveFromQueue = onRemoveFromQueue,
             onNavigateToListenTogether = onNavigateToListenTogether,
             onDislike = onDislike,
         )
-    MediaMenuBottomSheet(onDismissRequest = onDismiss, scrollContent = false) {
+    MediaMenuBottomSheet(onDismissRequest = onDismiss, scrollContent = false, sheetState = menuSheetState) {
         QueueMenuSheetContent(model, duration, isLiked, onLike) { actions ->
             Material3CardsGroup(
                 items =

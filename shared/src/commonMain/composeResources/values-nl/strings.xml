@@ -1043,8 +1043,6 @@
     <string name="settings_swap_player_controls">Verwissel afspeelknoppen en informatie over het lied</string>
     <string name="downloading">Wordt gedownload</string>
     <string name="remove_from_playlist">Uit afspeellijst verwijderen</string>
-    <string name="detail_explicit">Expliciet</string>
-    <string name="detail_title">Naam</string>
     <string name="radio">Radio</string>
     <string name="tray_settings">Instellingen</string>
     <string name="imported_playlist">Afspeellijst geimporteerd</string>

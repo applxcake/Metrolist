@@ -161,6 +161,7 @@ import com.metrolist.shared.ui.components.Material3MenuGroup
 import com.metrolist.shared.ui.components.Material3MenuItemData
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.localizedBuiltinPlaylist
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -210,6 +211,7 @@ fun SongContextMenu(
     additionalActions: List<PlayerMenuAction> = emptyList(),
     onDismiss: () -> Unit,
 ) {
+    var showDetails by remember(song.id) { mutableStateOf(false) }
     var showEditDialog by remember(song.id) { mutableStateOf(false) }
     val deleteUploadAction =
         if (expanded) rememberDeleteUploadAction(song, remember { GlobalContext.get().get<MusicDatabase>() }, onDismiss) else null
@@ -223,7 +225,13 @@ fun SongContextMenu(
             onDismiss = { showEditDialog = false },
         )
     }
-    MediaContextMenu(expanded = expanded && !showEditDialog, offset = offset, onDismiss = onDismiss) {
+    PopupVisibility(visible = showDetails) {
+        MediaDetailsDialog(song, onDismiss = {
+            showDetails = false
+            onDismiss()
+        })
+    }
+    MediaContextMenu(expanded = expanded && !showEditDialog && !showDetails, offset = offset, onDismiss = onDismiss) {
         val playback = LocalPlaybackController.current
         val isLiked = PlayerState.isLiked(song.id)
         val isDisliked = PlayerState.isDisliked(song.id)
@@ -274,6 +282,7 @@ fun SongContextMenu(
             onMoveDown = onMoveDown,
             onRemove = onRemoveFromPlaylist,
             removeLabel = removeLabel ?: stringResource(Res.string.remove_from_playlist),
+            onShowDetails = { showDetails = true },
             onEdit = { showEditDialog = true },
             onGoToArtist = ArtistState::fetchArtistData,
             onGoToAlbum =

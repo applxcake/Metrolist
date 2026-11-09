@@ -1324,13 +1324,7 @@
     <string name="remove_from_playlist">Remover da playlist</string>
     <string name="sleep_label">Timer</string>
     <string name="unsubscribe">Desinscrever</string>
-    <string name="detail_album">Álbum</string>
-    <string name="detail_artist">Artista</string>
     <string name="detail_available">Disponível</string>
-    <string name="detail_content">Conteúdo</string>
-    <string name="detail_duration">Duração</string>
-    <string name="detail_explicit">Explícito</string>
-    <string name="detail_title">Título</string>
     <string name="dislike_this_song_on_youtube_music">Marca essa música como \u0027Não gostei\u0027</string>
     <string name="listen_together_how_it_works_body">Escute música em sincronia com seus amigos. O anfitrião controla a reprodução e os convidados seguem automaticamente.</string>
     <string name="listen_together_how_it_works_bullets">• Crie uma sala para se tornar o anfitrião\n• Compartilhe o código da sala com amigos\n• Convidados podem entrar usando o código da sala\n• Apenas o anfitrião pode controlar a reprodução</string>
@@ -1858,7 +1852,6 @@
     <string name="manual_translate_this_track">Manual: traduzir essa faixa</string>
     <string name="make_available_offline">Disponibilizar para reprodução offline</string>
     <string name="media_details">Detalhes da mídia</string>
-    <string name="no_media_information_available">Nenhuma informação da mídia está disponível</string>
     <string name="no_provider_results_found">Nenhum resultado do provedor foi encontrado</string>
     <string name="remove_from_saved_podcasts">Remover dos podcasts salvos</string>
     <string name="romanize_track">Romanizar faixa</string>
@@ -1869,7 +1862,6 @@
     <string name="show_queue">Mostrar fila</string>
     <string name="stopping_after_current_song">Parar depois da música atual</string>
     <string name="stop_music_after_set_time">Parar a música depois de um certo tempo</string>
-    <string name="basic_information">Informação básica</string>
     <string name="detail_add_token">Adicionar token</string>
     <string name="shortcut_volume_step">Aumentar / diminuir volume</string>
     <string name="shortcut_developer_log">Visualizador de log do desenvolvedor</string>
@@ -1882,8 +1874,6 @@
     <string name="display_gaps_between_sections">Exibir espaços entre seções da letra</string>
     <string name="detail_in_library">Na biblioteca</string>
     <string name="detail_remove_token">Remover token</string>
-    <string name="detail_video_id">ID do vídeo</string>
-    <string name="library_status">Status da biblioteca</string>
     <string name="technical_information">Informações técnicas</string>
     <plurals name="n_song">
         <item quantity="one">%1$d música</item>

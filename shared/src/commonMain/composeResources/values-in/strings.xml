@@ -1038,19 +1038,10 @@
     <string name="show_queue">Tampilkan antrean</string>
     <string name="stopping_after_current_song">Berhenti setelah lagu ini</string>
     <string name="unsubscribe">Berhenti berlangganan</string>
-    <string name="basic_information">Informasi dasar</string>
     <string name="detail_add_token">Tambah token</string>
-    <string name="detail_album">Album</string>
-    <string name="detail_artist">Artis</string>
     <string name="detail_available">Tersedia</string>
-    <string name="detail_content">Konten</string>
-    <string name="detail_duration">Durasi</string>
-    <string name="detail_explicit">Eksplisit</string>
     <string name="detail_remove_token">Hapus token</string>
-    <string name="detail_title">Judul</string>
-    <string name="detail_video_id">ID Video</string>
     <string name="dislike_this_song_on_youtube_music">Tidak sukai lagu ini di YouTube Music</string>
-    <string name="library_status">Status koleksi</string>
     <string name="technical_information">Informasi teknis</string>
     <plurals name="n_song">
         <item quantity="other">%1$d lagu</item>
@@ -1541,7 +1532,6 @@
     <string name="hide_lyrics">Sembunyikan lirik</string>
     <string name="hide_queue">Sembunyikan antrean</string>
     <string name="lyrics_menu">Menu lirik</string>
-    <string name="no_media_information_available">Tidak ada informasi media tersedia</string>
     <string name="no_provider_results_found">Tidak ditemukan hasil penyedia</string>
     <string name="remove_from_saved_podcasts">Hapus dari podcast tersimpan</string>
     <string name="romanize_track">Romanisasi lagu</string>

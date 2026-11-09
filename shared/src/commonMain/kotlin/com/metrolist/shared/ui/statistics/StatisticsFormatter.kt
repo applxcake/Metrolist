@@ -2,8 +2,10 @@ package com.metrolist.shared.ui.statistics
 
 import kotlinx.datetime.LocalDate
 
-/** Platform formatters use the system locale for calendar labels and exact counts. */
-internal expect class StatisticsFormatter() {
+/** Platform formatters use the selected locale, or the system locale when none is supplied. */
+internal expect class StatisticsFormatter(
+    languageTag: String? = null,
+) {
     fun number(value: Long): String
 
     fun date(value: LocalDate): String

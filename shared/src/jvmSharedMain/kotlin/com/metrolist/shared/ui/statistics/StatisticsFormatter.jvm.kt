@@ -12,8 +12,10 @@ import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
 
-internal actual class StatisticsFormatter actual constructor() {
-    private val locale = Locale.getDefault()
+internal actual class StatisticsFormatter actual constructor(
+    languageTag: String?,
+) {
+    private val locale = languageTag?.let(Locale::forLanguageTag) ?: Locale.getDefault()
     private val numbers = NumberFormat.getIntegerInstance(locale)
     private val dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).withDecimalStyle(DecimalStyle.of(locale))
     private val hours = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).withDecimalStyle(DecimalStyle.of(locale))

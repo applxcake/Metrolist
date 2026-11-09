@@ -1405,15 +1405,9 @@
     <string name="save_podcast">Spara podcast</string>
     <string name="stopping_after_current_song">Stoppar efter nuvarande sång</string>
     <string name="unsubscribe">Avprenumerera</string>
-    <string name="basic_information">Grundläggande information</string>
-    <string name="detail_album">Album</string>
-    <string name="detail_artist">Artist</string>
     <string name="detail_available">Tillgänglig</string>
     <string name="detail_in_library">I biblioteket</string>
-    <string name="detail_title">Titel</string>
-    <string name="detail_video_id">Video ID</string>
     <string name="dislike_this_song_on_youtube_music">Ogilla denna sång på YouTube Music</string>
-    <string name="library_status">Biblioteksstatus</string>
     <string name="technical_information">Teknisk information</string>
     <plurals name="n_song">
         <item quantity="one">%1$d sång</item>

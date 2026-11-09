@@ -37,7 +37,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,13 +50,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -111,51 +107,23 @@ import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.basic_information
-import com.metrolist.shared.generated.resources.bitrate
-import com.metrolist.shared.generated.resources.bitrate_value
 import com.metrolist.shared.generated.resources.cancel
-import com.metrolist.shared.generated.resources.client
 import com.metrolist.shared.generated.resources.close
-import com.metrolist.shared.generated.resources.codecs
-import com.metrolist.shared.generated.resources.detail_add_token
-import com.metrolist.shared.generated.resources.detail_album
-import com.metrolist.shared.generated.resources.detail_artist
-import com.metrolist.shared.generated.resources.detail_available
-import com.metrolist.shared.generated.resources.detail_content
-import com.metrolist.shared.generated.resources.detail_duration
-import com.metrolist.shared.generated.resources.detail_explicit
-import com.metrolist.shared.generated.resources.detail_in_library
-import com.metrolist.shared.generated.resources.detail_remove_token
-import com.metrolist.shared.generated.resources.detail_title
-import com.metrolist.shared.generated.resources.detail_video_id
 import com.metrolist.shared.generated.resources.expand
-import com.metrolist.shared.generated.resources.file_size
-import com.metrolist.shared.generated.resources.itag
-import com.metrolist.shared.generated.resources.library_status
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.media_details
-import com.metrolist.shared.generated.resources.mime_type
 import com.metrolist.shared.generated.resources.more
 import com.metrolist.shared.generated.resources.next
-import com.metrolist.shared.generated.resources.no
-import com.metrolist.shared.generated.resources.no_media_information_available
 import com.metrolist.shared.generated.resources.not_playing
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_pause
 import com.metrolist.shared.generated.resources.playback_reconnecting
 import com.metrolist.shared.generated.resources.previous
-import com.metrolist.shared.generated.resources.profile
-import com.metrolist.shared.generated.resources.sample_rate
-import com.metrolist.shared.generated.resources.sample_rate_value
 import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.start
-import com.metrolist.shared.generated.resources.technical_information
-import com.metrolist.shared.generated.resources.video_stats_resolution
-import com.metrolist.shared.generated.resources.video_stats_video_codec
-import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.playback.SleepTimerState
@@ -174,18 +142,18 @@ import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
 import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.SongDetailsContent
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.theme.uiEnhanced
-import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
-import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.ShareUrls
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import org.koin.core.context.GlobalContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -1259,7 +1227,6 @@ internal fun MediaDetailsDialog(
     song: SongItem?,
     onDismiss: () -> Unit,
 ) {
-    val formatFileSize = rememberFileSizeFormatter()
     val playbackResource by PlayerState.player.currentPlaybackResource.collectAsState()
     val stream = playbackResource?.takeIf { it.videoId == song?.id }
 
@@ -1272,90 +1239,13 @@ internal fun MediaDetailsDialog(
             )
         },
         text = {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 400.dp)
-                        .verticalScrollWithDrag(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (song != null) {
-                    // Basic Information
-                    DetailSection(stringResource(Res.string.basic_information)) {
-                        DetailRow(stringResource(Res.string.detail_title), song.title)
-                        DetailRow(stringResource(Res.string.detail_artist), song.artists.joinToString(", ") { it.displayName })
-                        song.album?.let { album ->
-                            DetailRow(stringResource(Res.string.detail_album), album.name)
-                        }
-                        song.duration?.let { duration ->
-                            val minutes = duration / 60
-                            val seconds = duration % 60
-                            DetailRow(stringResource(Res.string.detail_duration), "$minutes:${seconds.toString().padStart(2, '0')}")
-                        }
-                        DetailRow(stringResource(Res.string.detail_video_id), song.id)
-                        if (song.isExplicit) {
-                            DetailRow(stringResource(Res.string.detail_content), stringResource(Res.string.detail_explicit))
-                        }
-                    }
-
-                    // Library Status
-                    DetailSection(stringResource(Res.string.library_status)) {
-                        DetailRow(
-                            stringResource(Res.string.detail_in_library),
-                            if (song.libraryAddToken != null ||
-                                song.libraryRemoveToken != null
-                            ) {
-                                stringResource(Res.string.yes)
-                            } else {
-                                stringResource(Res.string.no)
-                            },
-                        )
-                        if (song.libraryAddToken != null) {
-                            DetailRow(stringResource(Res.string.detail_add_token), stringResource(Res.string.detail_available))
-                        }
-                        if (song.libraryRemoveToken != null) {
-                            DetailRow(stringResource(Res.string.detail_remove_token), stringResource(Res.string.detail_available))
-                        }
-                    }
-
-                    stream?.let { resource ->
-                        DetailSection(stringResource(Res.string.technical_information)) {
-                            resource.clientName.takeUnless { it == "unknown" }?.let {
-                                DetailRow(stringResource(Res.string.client), it)
-                            }
-                            resource.profileId.takeUnless { it == "unknown" }?.let {
-                                DetailRow(stringResource(Res.string.profile), it)
-                            }
-                            resource.itag?.let { DetailRow(stringResource(Res.string.itag), it.toString()) }
-                            resource.mimeType?.let { DetailRow(stringResource(Res.string.mime_type), it) }
-                            resource.codecs?.let { DetailRow(stringResource(Res.string.codecs), it) }
-                            resource.bitrate?.let {
-                                DetailRow(stringResource(Res.string.bitrate), stringResource(Res.string.bitrate_value, it / 1000))
-                            }
-                            resource.sampleRate?.let {
-                                DetailRow(stringResource(Res.string.sample_rate), stringResource(Res.string.sample_rate_value, it))
-                            }
-                            resource.contentLengthBytes?.let { DetailRow(stringResource(Res.string.file_size), formatFileSize(it)) }
-                            if (resource.videoWidth != null && resource.videoHeight != null) {
-                                DetailRow(
-                                    stringResource(Res.string.video_stats_resolution),
-                                    "${resource.videoWidth} × ${resource.videoHeight}",
-                                )
-                            }
-                            resource.videoCodecs?.let {
-                                DetailRow(stringResource(Res.string.video_stats_video_codec), it)
-                            }
-                        }
-                    }
-                } else {
-                    Text(
-                        stringResource(Res.string.no_media_information_available),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            SongDetailsContent(
+                song = song,
+                database = remember { GlobalContext.get().get<MusicDatabase>() },
+                playbackResource = stream,
+                volume = PlayerState.volume,
+                modifier = Modifier.heightIn(max = 400.dp),
+            )
         },
         confirmButton = {
             TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
@@ -1363,60 +1253,6 @@ internal fun MediaDetailsDialog(
             }
         },
     )
-}
-
-@Composable
-private fun DetailSection(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors =
-                CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                ),
-        ) {
-            Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                content()
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailRow(
-    label: String,
-    value: String,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(2f),
-            textAlign = TextAlign.End,
-        )
-    }
 }
 
 /**

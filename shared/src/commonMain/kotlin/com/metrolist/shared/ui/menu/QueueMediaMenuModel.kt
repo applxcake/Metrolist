@@ -91,12 +91,11 @@ fun queueMediaMenuModel(
                         )
                     },
                     onShowInfo?.let {
-                        action(
+                        PlayerMenuAction(
                             MetrolistIcons.Outlined.Info,
                             stringResource(Res.string.details),
-                            onDismiss,
-                            it,
                             stringResource(Res.string.details_desc),
+                            onClick = it,
                         )
                     },
                 ),

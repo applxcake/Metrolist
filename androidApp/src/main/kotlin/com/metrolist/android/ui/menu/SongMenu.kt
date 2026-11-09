@@ -7,11 +7,13 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.LocalListenTogetherManager
@@ -22,7 +24,6 @@ import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.blocked_artists_count
-import com.metrolist.shared.generated.resources.details
 import com.metrolist.shared.generated.resources.disliked_song
 import com.metrolist.shared.generated.resources.refetch
 import com.metrolist.shared.generated.resources.refetch_desc
@@ -36,15 +37,19 @@ import com.metrolist.shared.model.editSongMetadata
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.rememberModalSheetState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.EditSongDialog
+import com.metrolist.shared.ui.menu.LocalContextMenuAnchor
 import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.rememberDeleteUploadAction
 import com.metrolist.shared.ui.menu.songMediaMenuModel
 import com.metrolist.shared.utils.ShareUrls
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -96,6 +101,21 @@ fun SongMenu(
         ?: remember { mutableStateOf(false) }
     val isGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
     var showEditDialog by remember { mutableStateOf(false) }
+    var showDetails by remember(song.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val menuSheetState = rememberModalSheetState(confirmValueChange = { it != SheetValue.Hidden || !downloadAction.isConfirming() })
+    val isTv = LocalIsTv.current
+    val isMouseInput = LocalContextMenuAnchor.current.isMouseInput
+    val showSongDetails: () -> Unit = {
+        if (onShowInfo != null) {
+            onShowInfo()
+            onDismiss()
+        } else {
+            scope.launch {
+                if (isTv || isMouseInput || menuSheetState.hide()) showDetails = true
+            }
+        }
+    }
 
     val model =
         songMediaMenuModel(
@@ -173,6 +193,7 @@ fun SongMenu(
             onHideFromLibrary = onHideFromLibrary,
             onRemove = onRemove,
             removeLabel = removeLabel,
+            onShowDetails = showSongDetails,
             onEdit = if (showEditAction) ({ showEditDialog = true }) else null,
             onGoToArtist = onGoToArtist,
             onGoToAlbum = onGoToAlbum,
@@ -180,12 +201,6 @@ fun SongMenu(
             trailingPrimaryActions = trailingPrimaryActions,
             additionalActions =
                 listOfNotNull(
-                    onShowInfo?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Info, stringResource(Res.string.details)) {
-                            it()
-                            onDismiss()
-                        }
-                    },
                     onRefetch?.let {
                         PlayerMenuAction(
                             MetrolistIcons.Outlined.Refresh,
@@ -198,7 +213,9 @@ fun SongMenu(
                     },
                 ),
         )
-    if (showEditDialog) {
+    if (showDetails) {
+        SongDetailsSheet(song = song, onDismiss = onDismiss)
+    } else if (showEditDialog) {
         val effectiveSong = SongMetadataState.apply(song)
         EditSongDialog(
             title = effectiveSong.title,
@@ -217,8 +234,15 @@ fun SongMenu(
             },
             onDismiss = { showEditDialog = false },
         )
-    } else {
-        MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !downloadAction.isConfirming() }) {
+    }
+    if (!showEditDialog) {
+        MediaMenuBottomSheet(
+            model = model,
+            expanded = !showDetails,
+            onDismissRequest = onDismiss,
+            sheetState = menuSheetState,
+            canDismiss = { !downloadAction.isConfirming() },
+        ) {
             MediaMenuSheetContent(model)
         }
     }
