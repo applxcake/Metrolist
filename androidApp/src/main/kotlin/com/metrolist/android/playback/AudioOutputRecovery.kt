@@ -88,7 +88,8 @@ internal fun decideAudioOutputRecovery(
                 eligible && routed.bluetooth &&
                     (signal?.stalled == true || (a2dpPlaying == false && (signal?.pcmAccepted == true || a2dpStateChanged)))
             )
-    val canRequestUserRecovery = routed.bluetooth && (suspect || a2dpPlaying == null)
+    // Unknown A2DP state (no BLUETOOTH_CONNECT grant) is not evidence: rebuilding healthy output pops and doubles audio.
+    val canRequestUserRecovery = routed.bluetooth && suspect
     val userRecoveryReason =
         when {
             !routed.bluetooth -> null

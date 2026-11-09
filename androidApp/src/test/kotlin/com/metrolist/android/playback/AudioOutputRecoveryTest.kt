@@ -33,7 +33,7 @@ class AudioOutputRecoveryTest {
     }
 
     @Test
-    fun longResumeRebuildsSuspectOrUnobservableBluetoothButHealthyAndBriefResumesStayCheap() {
+    fun longResumeRebuildsOnlySuspectBluetoothSessions() {
         for (suspect in listOf(false, true)) {
             for (playing in listOf(true, false, null)) {
                 for (pauseMs in listOf(999L, 1_000L)) {
@@ -42,7 +42,7 @@ class AudioOutputRecoveryTest {
                         decideAudioOutputRecovery(initial, null, false, 0, playing, userAction = AudioOutputUserAction.PAUSE).state
                     val resumed =
                         decideAudioOutputRecovery(paused, null, true, pauseMs, playing, userAction = AudioOutputUserAction.RESUME)
-                    assertEquals(pauseMs >= 1_000 && (suspect || playing == null), resumed.rebuild)
+                    assertEquals(pauseMs >= 1_000 && suspect, resumed.rebuild)
                     assertEquals(null, resumed.state.pausedAtMs)
                 }
             }
@@ -67,9 +67,18 @@ class AudioOutputRecoveryTest {
     }
 
     @Test
+    fun healthyOrUnobservableBluetoothSeeksDoNotRebuild() {
+        val healthy = AudioOutputRecoveryState(routeId = 2, bluetooth = true)
+        for (playing in listOf(true, null)) {
+            val seek = decideAudioOutputRecovery(healthy, null, true, 0, playing, userAction = AudioOutputUserAction.SEEK)
+            assertFalse(seek.rebuild)
+            assertEquals(null, seek.state.userRecoveryReason)
+        }
+    }
+
+    @Test
     fun seekDefersUntilPlayingAndManualRetriesRespectBackoffWithoutRearmingAutomaticRecovery() {
-        val initial = AudioOutputRecoveryState(routeId = 2, bluetooth = true)
-        assertFalse(decideAudioOutputRecovery(initial, null, true, 0, a2dpPlaying = true, userAction = AudioOutputUserAction.SEEK).rebuild)
+        val initial = AudioOutputRecoveryState(routeId = 2, bluetooth = true, sessionSuspect = true)
         val seeking = decideAudioOutputRecovery(initial, null, false, 0, userAction = AudioOutputUserAction.SEEK)
         assertEquals("user_seek", seeking.state.userRecoveryReason)
         val first = decideAudioOutputRecovery(seeking.state, null, true, 1_000)
