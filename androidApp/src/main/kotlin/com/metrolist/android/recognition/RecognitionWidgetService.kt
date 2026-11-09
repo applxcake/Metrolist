@@ -121,8 +121,8 @@ class RecognitionWidgetService : Service() {
             action: String = ACTION_START,
         ): Boolean =
             try {
-                ContextCompat.startForegroundService(context, Intent(context, RecognitionWidgetService::class.java).setAction(action)) !=
-                    null
+                ContextCompat.startForegroundService(context, Intent(context, RecognitionWidgetService::class.java).setAction(action))
+                true
             } catch (error: RuntimeException) {
                 if (!isRecognitionStartDenied(error)) throw error
                 Timber.w(error, "Microphone foreground service start denied")
