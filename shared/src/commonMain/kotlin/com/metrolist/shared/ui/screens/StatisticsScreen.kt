@@ -280,7 +280,20 @@ fun StatisticsScreen(
                             onNavigateBack?.let { BackButton(it) }
                             Spacer(Modifier.weight(1f))
                             IconButton(
-                                onClick = { shareSnapshot = state },
+                                onClick = {
+                                    shareSnapshot =
+                                        state.copy(
+                                            dateRange =
+                                                state.dateRange
+                                                    ?: if (state.mode ==
+                                                        StatisticsPeriodMode.CALENDAR
+                                                    ) {
+                                                        state.period.calendarRange()
+                                                    } else {
+                                                        null
+                                                    },
+                                        )
+                                },
                                 enabled = state.canExportStatistics(),
                                 shapes = IconButtonDefaults.shapes(),
                             ) {
