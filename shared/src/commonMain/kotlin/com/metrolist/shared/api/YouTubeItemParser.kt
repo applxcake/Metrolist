@@ -258,7 +258,8 @@ internal object YouTubeItemParser {
                 ?: endpoint.watchEndpoint()?.string("playlistSetVideoId")
         val thumbnail = item.musicThumbnail()
 
-        if (videoId != null) {
+        val isAlbum = browseId != null && (pageType.isAlbumPageType() || browseId.isAlbumBrowseId())
+        if (videoId != null && !isAlbum) {
             val metadataRuns = flexColumns.drop(1).flatMap { it.flexColumnRuns().orEmpty() }
             val metadata = extractMetadata(JsonArray(metadataRuns))
             val artists = metadata.artists

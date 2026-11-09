@@ -16,6 +16,28 @@ import kotlin.test.assertNull
 
 class YouTubeItemParserTest {
     @Test
+    fun albumNavigationTakesPriorityOverTheThumbnailPlayAction() {
+        val item =
+            renderer(
+                """{
+                  "musicResponsiveListItemRenderer": {
+                    "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {
+                      "text": {"runs": [{"text": "Album"}]}
+                    }}],
+                    "navigationEndpoint": {"browseEndpoint": {"browseId": "MPREb_album"}},
+                    "overlay": {"musicItemThumbnailOverlayRenderer": {"content": {
+                      "musicPlayButtonRenderer": {"playNavigationEndpoint": {"watchEndpoint": {"videoId": "first-track"}}}
+                    }}}
+                  }
+                }""",
+            )
+
+        val album = assertIs<AlbumItem>(YouTubeItemParser.parseItem(item))
+        assertEquals("MPREb_album", album.id)
+        assertEquals("Album", album.title)
+    }
+
+    @Test
     fun greyedSongsWithWatchEndpointsRemainPlayableWithoutDurationOrArtwork() {
         val watch = """{"watchEndpoint":{"videoId":"track"}}"""
         val title = """"title":{"runs":[{"text":"Track"}]}"""

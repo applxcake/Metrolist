@@ -200,6 +200,8 @@ The shared mobile player shows only the song/video toggle spinner during a visib
 
 The song Save action in search's top result opens the existing playlist picker on Android, desktop and iOS. The three-dot action opens the song menu. Verify both actions in compact and wide layouts.
 
+Search album rows keep their browse destination when the thumbnail also provides a song playback endpoint. Check that tapping an Albums result opens the album on Android, desktop and iOS.
+
 In the stacked search Top results card, the artist row uses the same 8 dp row padding, 56 dp thumbnail and 16 dp text gap as the related songs. The artist keeps its configured artwork shape on Android, desktop and iOS.
 
 The shared Library screen offers a Tracks category for saved local and synced library songs. It excludes podcast episodes and collection shortcuts, remembers its selection and sorting, and uses the existing song playback and menu actions. The unfiltered library continues to show collections; library search can also return matching songs. Tapping a track or song search result queues the displayed songs in their current order on Android, desktop and iOS. List and grid views show the current song with the existing artwork playback indicator. Playlist subtitles show the known song count before the author, including zero for empty playlists. They use available metadata without making extra requests and omit unknown counts.
