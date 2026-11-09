@@ -385,7 +385,7 @@ internal class MobilePlayerPlatform(
             },
             onSelectProvider = { result -> viewModel.selectLyricsProviderResult(current.id, result) },
             onShowLyricsOffset = onShowLyricsOffset,
-            onSaveCustomLyrics = { text -> viewModel.saveCustomLyrics(current.id, text) },
+            onLyricsChanged = { viewModel.refreshEditedLyrics(current.id) },
             onManualAiTranslationChange = viewModel::setManualLyricsTranslation,
         )
     }

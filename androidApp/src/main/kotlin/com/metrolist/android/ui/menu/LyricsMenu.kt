@@ -67,6 +67,7 @@ import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.PopupVisibility
+import com.metrolist.shared.ui.components.lyrics.LyricsEditorScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
 import com.metrolist.shared.ui.menu.LyricsProviderDialog
@@ -79,6 +80,7 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LyricsMenu(
+    songId: String,
     lyrics: List<LyricsEntry>,
     rawLyrics: String? = null,
     songTitle: String,
@@ -95,7 +97,7 @@ fun LyricsMenu(
     onSelectProviderResult: ((LyricsProviderResult) -> Unit)? = null,
     onShowLyricsOffset: (() -> Unit)? = null,
     onManualAiTranslationChange: (Boolean) -> Unit = {},
-    onEditLyrics: ((String) -> Unit)? = null,
+    onLyricsChanged: (() -> Unit)? = null,
     onNewAiTranslation: () -> Unit = {},
 ) {
     val clipboard = LocalClipboard.current
@@ -103,6 +105,7 @@ fun LyricsMenu(
     val scope = rememberCoroutineScope()
     val copiedMessage = stringResource(Res.string.copied)
     var showSearchDialog by rememberSaveable { mutableStateOf(false) }
+    var editorSong by remember { mutableStateOf(songId to songTitle) }
     var showEditDialog by rememberSaveable { mutableStateOf(false) }
     var editText by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text = rawLyrics.orEmpty())) }
     var showProviderDialog by rememberSaveable { mutableStateOf(false) }
@@ -124,34 +127,15 @@ fun LyricsMenu(
     var romanizationEnabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
     var manualAiTranslationChecked by remember(manualAiTranslationEnabled) { mutableStateOf(manualAiTranslationEnabled) }
 
-    // --- Edit Lyrics Dialog ---
     PopupVisibility(visible = showEditDialog) {
-        AlertDialog(
-            onDismissRequest = { showEditDialog = false },
-            title = { Text(songTitle) },
-            text = {
-                OutlinedTextField(
-                    value = editText,
-                    onValueChange = { editText = it },
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
-                    singleLine = false,
-                    label = { Text(stringResource(Res.string.edit_lyrics)) },
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onEditLyrics?.invoke(editText.text)
-                        showEditDialog = false
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) { Text(stringResource(Res.string.save)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showEditDialog = false },
-                    shapes = ButtonDefaults.shapes(),
-                ) { Text(stringResource(Res.string.cancel)) }
+        LyricsEditorScreen(
+            songId = editorSong.first,
+            songTitle = editorSong.second,
+            rawLyrics = editText.text,
+            onChanged = { onLyricsChanged?.invoke() },
+            onDismiss = {
+                showEditDialog = false
+                onDismiss()
             },
         )
     }
@@ -205,12 +189,13 @@ fun LyricsMenu(
                 PlayerMenuPrimaryActions(
                     actions =
                         listOfNotNull(
-                            onEditLyrics?.let {
+                            onLyricsChanged?.let {
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Edit,
                                     title = stringResource(Res.string.edit),
                                     onClick = {
                                         editText = TextFieldValue(LyricsUtils.lyricsForEditing(rawLyrics, lyrics))
+                                        editorSong = songId to songTitle
                                         showEditDialog = true
                                     },
                                 )

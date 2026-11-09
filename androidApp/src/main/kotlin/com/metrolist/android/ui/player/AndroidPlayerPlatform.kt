@@ -366,6 +366,7 @@ class AndroidPlayerPlatform(
         val uiState by viewModel.uiState.collectAsState()
         val currentSong = uiState.currentSong
         AndroidLyricsMenu(
+            songId = currentSong?.id.orEmpty(),
             lyrics = uiState.lyrics,
             rawLyrics = uiState.rawLyrics,
             songTitle = currentSong?.title ?: stringResource(Res.string.unknown),
@@ -424,9 +425,8 @@ class AndroidPlayerPlatform(
                 currentSong?.let { song -> viewModel.selectLyricsProviderResult(song.id, result) }
             },
             onShowLyricsOffset = onShowLyricsOffset,
-            onEditLyrics = { editedText ->
-                currentSong?.let { song -> viewModel.saveCustomLyrics(song.id, editedText) }
-                onDismiss()
+            onLyricsChanged = {
+                currentSong?.let { song -> viewModel.refreshEditedLyrics(song.id) }
             },
             onNewAiTranslation = {
                 viewModel.setManualLyricsTranslation(true)

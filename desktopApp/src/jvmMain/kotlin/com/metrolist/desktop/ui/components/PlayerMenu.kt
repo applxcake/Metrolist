@@ -97,6 +97,7 @@ import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.TempoPitchControls
+import com.metrolist.shared.ui.components.lyrics.LyricsEditorScreen
 import com.metrolist.shared.ui.equalizer.EqualizerDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.CursorDropdownMenu
@@ -134,38 +135,22 @@ fun LyricsActionsMenuCard(
     var aiTranslationChecked by remember(LyricsState.manualAiTranslationEnabled) { mutableStateOf(LyricsState.manualAiTranslationEnabled) }
     var showTranslationsChecked by remember { mutableStateOf(Settings.shared.lyricsShowTranslations) }
 
-    // --- Edit Lyrics Dialog ---
     var showEditDialog by remember { mutableStateOf(false) }
     var editText by remember { mutableStateOf("") }
-    PopupVisibility(visible = showEditDialog) {
-        AlertDialog(
-            onDismissRequest = { showEditDialog = false },
-            title = { Text(PlayerState.currentTrack?.title ?: stringResource(Res.string.edit_lyrics)) },
-            text = {
-                OutlinedTextField(
-                    value = editText,
-                    onValueChange = { editText = it },
-                    modifier = Modifier.fillMaxWidth().height(360.dp),
-                    singleLine = false,
-                    label = { Text(stringResource(Res.string.edit_lyrics)) },
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        PlayerState.currentTrack?.let { LyricsState.saveCustomLyrics(it, editText) }
-                        showEditDialog = false
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) { Text(stringResource(Res.string.save)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showEditDialog = false },
-                    shapes = ButtonDefaults.shapes(),
-                ) { Text(stringResource(Res.string.cancel)) }
-            },
-        )
+    var editingTrack by remember { mutableStateOf<SongItem?>(null) }
+    PopupVisibility(visible = showEditDialog && editingTrack != null) {
+        editingTrack?.let { track ->
+            LyricsEditorScreen(
+                songId = track.id,
+                songTitle = track.title,
+                rawLyrics = editText,
+                onChanged = { LyricsState.refreshEditedLyrics(track) },
+                onDismiss = {
+                    showEditDialog = false
+                    onDismiss()
+                },
+            )
+        }
     }
 
     var showSearchDialog by remember { mutableStateOf(false) }
@@ -221,6 +206,7 @@ fun LyricsActionsMenuCard(
                     modifier = Modifier.weight(1f),
                 ) {
                     editText = LyricsUtils.lyricsForEditing(LyricsState.currentLyrics, LyricsState.currentLyricsEntries)
+                    editingTrack = PlayerState.currentTrack
                     showEditDialog = true
                 }
                 LyricsActionChip(

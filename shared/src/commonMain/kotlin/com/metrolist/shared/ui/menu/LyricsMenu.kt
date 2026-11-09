@@ -52,7 +52,6 @@ import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
-import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.Material3MenuGroup
 import com.metrolist.shared.ui.components.Material3MenuItemData
@@ -60,6 +59,7 @@ import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.PopupVisibility
+import com.metrolist.shared.ui.components.lyrics.LyricsEditorScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.setText
@@ -78,12 +78,13 @@ fun LyricsMenu(
     onLoadProviders: (customTitle: String?, customArtist: String?) -> Unit,
     onSelectProvider: (LyricsProviderResult) -> Unit,
     onShowLyricsOffset: () -> Unit,
-    onSaveCustomLyrics: (String) -> Unit,
+    onLyricsChanged: () -> Unit,
     onManualAiTranslationChange: ((Boolean) -> Unit)? = null,
 ) {
     val clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
 
+    var editorSong by remember { mutableStateOf(song.id to song.title) }
     var showEditDialog by remember { mutableStateOf(false) }
     var showProviderDialog by remember { mutableStateOf(false) }
     var showSearchDialog by remember { mutableStateOf(false) }
@@ -98,34 +99,15 @@ fun LyricsMenu(
         mutableStateOf(lyricsUiState.manualAiTranslationEnabled)
     }
 
-    // --- Edit Dialog ---
     PopupVisibility(visible = showEditDialog) {
-        AlertDialog(
-            onDismissRequest = { showEditDialog = false },
-            title = { Text(stringResource(Res.string.edit_lyrics)) },
-            text = {
-                OutlinedTextField(
-                    value = editText,
-                    onValueChange = { editText = it },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 360.dp),
-                    label = { Text(song.title) },
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onSaveCustomLyrics(editText.text)
-                        showEditDialog = false
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(stringResource(Res.string.save))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEditDialog = false }, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(Res.string.cancel))
-                }
+        LyricsEditorScreen(
+            songId = editorSong.first,
+            songTitle = editorSong.second,
+            rawLyrics = editText.text,
+            onChanged = onLyricsChanged,
+            onDismiss = {
+                showEditDialog = false
+                onDismiss()
             },
         )
     }
@@ -186,6 +168,7 @@ fun LyricsMenu(
                             title = stringResource(Res.string.edit),
                             onClick = {
                                 editText = TextFieldValue(LyricsUtils.lyricsForEditing(lyricsUiState.rawLyrics, lyricsUiState.lyrics))
+                                editorSong = song.id to song.title
                                 showEditDialog = true
                             },
                         ),
