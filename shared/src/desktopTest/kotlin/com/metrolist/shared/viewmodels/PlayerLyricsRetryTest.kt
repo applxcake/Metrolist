@@ -1298,6 +1298,29 @@ class PlayerLyricsRetryTest {
             }
         }
 
+    @Test
+    fun seekBarUsesTheDisplayedDurationAndRejectsStaleGestures() =
+        withLyricsPlayer { vm, controller, _, _ ->
+            controller.state.value = controller.state.value.copy(durationMs = 120_000L, positionMs = 10_000L)
+            vm.uiState.first { it.duration == 120_000L }
+            vm.seekTo(0.75f, 120_000L, "song")
+            assertEquals(listOf(90_000L), controller.seekPositions)
+
+            controller.state.value = controller.state.value.copy(durationMs = 180_000L)
+            vm.uiState.first { it.duration == 180_000L }
+            vm.seekTo(0.75f, 120_000L, "song")
+            vm.seekTo(0.25f, 180_000L, "previous-song")
+            vm.seekTo(Float.NaN, 180_000L, "song")
+            assertEquals(listOf(90_000L), controller.seekPositions)
+
+            vm.seekTo(0.25f, 180_000L, "song")
+            assertEquals(listOf(90_000L, 45_000L), controller.seekPositions)
+            controller.state.value = controller.state.value.copy(durationMs = 0L)
+            vm.uiState.first { it.duration == 0L }
+            vm.seekTo(0.75f, 0L, "song")
+            assertEquals(listOf(90_000L, 45_000L), controller.seekPositions)
+        }
+
     private fun withLyricsPlayer(
         onRepository: (LyricsRepository) -> Unit = {},
         audioResponse: (suspend (LyricsProvider) -> LyricsWithProvider?)? = null,
@@ -1416,7 +1439,12 @@ class PlayerLyricsRetryTest {
 
         override fun togglePlayPause() = Unit
 
-        override fun seekTo(positionMs: Long) = Unit
+        val seekPositions = mutableListOf<Long>()
+
+        override fun seekTo(positionMs: Long) {
+            seekPositions.add(positionMs)
+            state.value = state.value.copy(positionMs = positionMs)
+        }
 
         override fun skipToNext() = Unit
 

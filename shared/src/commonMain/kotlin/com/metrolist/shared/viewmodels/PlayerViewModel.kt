@@ -1124,8 +1124,17 @@ class PlayerViewModel(
         playerConnection.skipToQueueEntry(entryKey)
     }
 
-    fun seekTo(progress: Float) {
-        val position = (progress * _uiState.value.duration).toLong()
+    fun seekTo(
+        progress: Float,
+        durationMs: Long,
+        songId: String?,
+    ) {
+        if (!progress.isFinite() || durationMs <= 0L || durationMs != playerConnection.duration.value ||
+            songId != playerConnection.currentSong.value?.id
+        ) {
+            return
+        }
+        val position = (progress.coerceIn(0f, 1f).toDouble() * durationMs).toLong()
         playerConnection.seekTo(position)
     }
 

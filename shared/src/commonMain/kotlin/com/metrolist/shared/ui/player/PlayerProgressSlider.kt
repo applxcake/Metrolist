@@ -119,8 +119,8 @@ internal fun PlayerProgressSlider(
     val bufferedProgress by viewModel.bufferedProgress.collectPlaybackDisplayState(positionActive) {
         progressAtPixel(it, progressWidthPx)
     }
-    var sliderValue by remember(songId) { mutableFloatStateOf(0f) }
-    var isDraggingSlider by remember(songId) { mutableStateOf(false) }
+    var sliderValue by remember(songId, duration, isLive) { mutableFloatStateOf(0f) }
+    var isDraggingSlider by remember(songId, duration, isLive) { mutableStateOf(false) }
     val hapticManager = rememberMetrolistHaptics()
     val displayedSecond = if (isDraggingSlider) (sliderValue * duration).toLong() / 1_000L else currentSecond
     val elapsedText = remember(displayedSecond) { formatDuration(displayedSecond * 1_000L) }
@@ -155,20 +155,20 @@ internal fun PlayerProgressSlider(
                 }
             },
             onValueChange = { newValue ->
-                if (canSeek && !isLive) {
+                if (canSeek && !isLive && duration > 0L) {
                     isDraggingSlider = true
                     sliderValue = newValue
                 }
             },
             onValueChangeFinished = {
-                if (canSeek && !isLive) {
+                if (isDraggingSlider && canSeek && !isLive && duration > 0L) {
                     Logger.d("Haptics", "Trigger PlayerScreen slider release value=$sliderValue")
                     hapticManager.perform(HapticEvent.CONFIRM)
-                    viewModel.seekTo(sliderValue)
-                    isDraggingSlider = false
+                    viewModel.seekTo(sliderValue, duration, songId)
                 }
+                isDraggingSlider = false
             },
-            enabled = canSeek && !isLive,
+            enabled = canSeek && !isLive && duration > 0L,
             showThumb = true,
             isPlaying = isPlaying && !isPlaybackLoading,
             bufferedFraction = if (isLive) 1f else bufferedProgress,
