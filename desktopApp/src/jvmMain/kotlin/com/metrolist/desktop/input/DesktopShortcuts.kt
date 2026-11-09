@@ -394,7 +394,7 @@ internal fun handleShortcut(
                 true
             }
 
-            PlayerState.isFullscreen -> {
+            PlayerState.isFullscreen || UiState.isNativeFullscreen -> {
                 toggleWindowFullscreen()
                 true
             }

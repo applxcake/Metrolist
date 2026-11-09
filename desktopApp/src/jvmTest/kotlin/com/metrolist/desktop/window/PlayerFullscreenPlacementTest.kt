@@ -14,7 +14,7 @@ class PlayerFullscreenPlacementTest {
     @Test
     fun restoresPlacementAndBoundsAcrossRepeatedFullscreenSessions() {
         val fullscreen = PlayerFullscreenPlacement()
-        for (placement in WindowPlacement.entries) {
+        for (placement in listOf(WindowPlacement.Floating, WindowPlacement.Maximized)) {
             val state =
                 WindowState(
                     placement = placement,
@@ -36,6 +36,24 @@ class PlayerFullscreenPlacementTest {
             assertEquals(placement, restored.placement)
             assertEquals(DpSize(1100.dp, 720.dp), restored.size)
             assertEquals(WindowPosition((-1400).dp, 120.dp), restored.position)
+        }
+    }
+
+    @Test
+    fun nativeFullscreenExitsWithOrWithoutATrack() {
+        for (hasTrack in listOf(false, true)) {
+            val fullscreen = PlayerFullscreenPlacement()
+            val state =
+                WindowState(
+                    placement = WindowPlacement.Fullscreen,
+                    size = DpSize(1100.dp, 720.dp),
+                    position = WindowPosition((-1400).dp, 120.dp),
+                )
+            val transition = fullscreen.toggle(state, false, hasTrack, WindowPlacement.Maximized)
+            assertFalse(transition.playerFullscreen)
+            assertEquals(WindowPlacement.Maximized, transition.windowState.placement)
+            assertEquals(state.size, transition.windowState.size)
+            assertEquals(state.position, transition.windowState.position)
         }
     }
 

@@ -28,7 +28,7 @@ internal class PlayerFullscreenPlacement {
             cancel()
             return PlayerFullscreenTransition(restore, playerFullscreen = false)
         }
-        if (!hasTrack) {
+        if (!hasTrack || from.placement == WindowPlacement.Fullscreen) {
             return PlayerFullscreenTransition(
                 WindowState(
                     placement = if (from.placement == WindowPlacement.Fullscreen) normalPlacement else from.placement,
