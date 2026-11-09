@@ -10,8 +10,27 @@ import java.util.zip.CRC32
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class PlaylistCoverImageTest {
+    @Test
+    fun coverPickerFiltersImagesAndRetainsDirectoryNavigation() {
+        val root = Files.createTempDirectory("playlist-cover-filter").toFile()
+        try {
+            root.resolve("pictures").mkdir()
+            assertTrue(playlistCoverFilenameFilter.accept(root, "pictures"))
+            listOf("cover.PNG", "cover.jpeg", "cover.webp", "cover.gif", "cover.avif", "cover.heic").forEach {
+                assertTrue(playlistCoverFilenameFilter.accept(root, it), it)
+            }
+            listOf("shell.qml", "cover.png.txt", "cover", "cover.svg").forEach {
+                assertFalse(playlistCoverFilenameFilter.accept(root, it), it)
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test
     fun validatesImageAndRejectsOversizedOrInvalidFiles() {
         val root = Files.createTempDirectory("playlist-cover").toFile()

@@ -59,6 +59,7 @@ import com.metrolist.desktop.ui.components.AddSongDialog
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.SongSwipeActions
+import com.metrolist.desktop.utils.playlistCoverFilenameFilter
 import com.metrolist.desktop.utils.readPlaylistCover
 import com.metrolist.innertubex.InnerTubeHttpException
 import com.metrolist.shared.api.PlaylistNotFoundException
@@ -329,7 +330,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     }
 
     fun pickDesktopCover() {
-        val dialog = FileDialog(null as Frame?, editCoverLabel, FileDialog.LOAD)
+        val dialog = FileDialog(null as Frame?, editCoverLabel, FileDialog.LOAD).apply { filenameFilter = playlistCoverFilenameFilter }
         dialog.isVisible = true
         val chosen =
             dialog.directory?.let { dir -> dialog.file?.let { file -> File(dir, file) } }?.takeIf { it.exists() }

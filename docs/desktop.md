@@ -56,6 +56,8 @@ The expanded player's queue keeps an 8 dp margin below the caption area and alon
 
 Player style hides the mobile-only Thumbnail choice on desktop. The desktop expanded player sizes artwork from its window; Android and iOS retain Compact rounded and Full screen choices.
 
+Desktop playlist and automatic-collection cover pickers filter image filenames and retain directory navigation. Selected files still pass the existing decoder, size and pixel-count validation before saving. Check native pickers on Linux, Windows and macOS, including cancellation, uppercase extensions and invalid image contents.
+
 Desktop and mobile use the same playlist chooser header, sort controls, grouped rows, checkboxes and Add button. Desktop keeps its sign-in, loading, cancellation and partial-add messages. Selected destinations run in order; a failed or cancelled add stops the batch, and completed destinations stay disabled on retry.
 
 ## Navigation defaults
