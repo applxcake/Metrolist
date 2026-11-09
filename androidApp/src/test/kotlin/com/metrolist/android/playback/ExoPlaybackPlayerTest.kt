@@ -26,13 +26,16 @@ import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -55,6 +58,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.Duration
@@ -76,9 +80,30 @@ class ExoPlaybackPlayerTest {
 
     @After
     fun releasePlayer() {
-        if (::player.isInitialized) player.release()
+        if (::player.isInitialized) player.releaseAndAwaitScope()
         Dispatchers.resetMain()
         Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun releaseWaitsForMainScopeCancellationBeforeRestoringTheDispatcher() {
+        player.releaseAndAwaitScope()
+        Dispatchers.resetMain()
+        player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
+        val scope = ReflectionHelpers.getField<CoroutineScope>(player, "scope")
+        var cleanupFinished = false
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                cleanupFinished = true
+            }
+        }
+
+        player.releaseAndAwaitScope()
+
+        assertTrue(cleanupFinished)
+        assertTrue(scope.coroutineContext.job.isCompleted)
     }
 
     @Test
@@ -141,7 +166,7 @@ class ExoPlaybackPlayerTest {
     fun ordinaryWarmReplacementKeepsItsOwnSessionAndRetainsPausedQueuePositionAndGains() = verifyReplacement(freshAudioSession = false)
 
     private fun verifyReplacement(freshAudioSession: Boolean) {
-        player.release()
+        player.releaseAndAwaitScope()
         Dispatchers.resetMain()
         player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
         runBlocking {
@@ -194,7 +219,7 @@ class ExoPlaybackPlayerTest {
 
     @Test
     fun committedPreloadUpdatesVideoModeBeforeSongCollectorsForNextEofAndCrossfade() {
-        player.release()
+        player.releaseAndAwaitScope()
         Dispatchers.resetMain()
         val audio = downloadedResource()
         for (advance in listOf("next", "eof", "crossfade", "hidden-video")) {
@@ -272,14 +297,14 @@ class ExoPlaybackPlayerTest {
                 }
             } finally {
                 collectorScope.cancel()
-                player.release()
+                player.releaseAndAwaitScope()
             }
         }
     }
 
     @Test
     fun preloadedTrackKeepsItsOwnEffectsSessionDuringOverlapAndAfterPromotion() {
-        player.release()
+        player.releaseAndAwaitScope()
         Dispatchers.resetMain()
         player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
         runBlocking {
@@ -380,7 +405,7 @@ class ExoPlaybackPlayerTest {
 
     @Test
     fun repeatedRecoveriesIgnoreStalePositionsButAllowUserSeeks() {
-        player.release()
+        player.releaseAndAwaitScope()
         Dispatchers.resetMain()
         player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
         runBlocking {
@@ -693,7 +718,7 @@ class ExoPlaybackPlayerTest {
 
     @Test
     fun transientFocusLossPausesCrossfadeAndFocusGainResumesBothPlayers() {
-        player.release()
+        player.releaseAndAwaitScope()
         Dispatchers.resetMain()
         player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
         runBlocking {

@@ -1,6 +1,7 @@
 package com.metrolist.android.viewmodels
 
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewModelScope
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.metrolist.android.db.executeTestSql
@@ -15,6 +16,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -147,7 +150,10 @@ class PlaylistAutoDownloadTest {
                 awaitPlaylistState { model.songs.value.size == 3 }
                 test(model, database)
             } finally {
+                val viewModelJob = store["playlist"]?.viewModelScope?.coroutineContext?.job
                 store.clear()
+                viewModelJob?.join()
+                backgroundScope.coroutineContext.job.cancelAndJoin()
                 database.close()
                 Dispatchers.resetMain()
                 Settings.replaceSharedForTest(null)

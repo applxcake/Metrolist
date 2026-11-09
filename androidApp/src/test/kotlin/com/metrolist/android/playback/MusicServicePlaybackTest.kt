@@ -74,7 +74,7 @@ class MusicServicePlaybackTest {
                 assertEquals(1.5f, player.playbackSpeed.value, 0f)
                 assertEquals(1.5f, player.playbackPitch.value, 0f)
             } finally {
-                player.release()
+                player.releaseAndAwaitScope()
                 Dispatchers.resetMain()
             }
         }
@@ -109,7 +109,7 @@ class MusicServicePlaybackTest {
                 session.release()
             } finally {
                 observationScope.cancel()
-                player.release()
+                player.releaseAndAwaitScope()
                 Dispatchers.resetMain()
             }
         }
@@ -153,7 +153,7 @@ class MusicServicePlaybackTest {
                 assertTrue(resumes == 1)
             } finally {
                 session.release()
-                player.release()
+                player.releaseAndAwaitScope()
                 Dispatchers.resetMain()
             }
         }
