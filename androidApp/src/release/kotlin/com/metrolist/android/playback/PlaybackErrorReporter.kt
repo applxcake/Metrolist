@@ -75,8 +75,7 @@ internal object PlaybackErrorReporter {
         error: Throwable,
         context: PlaybackErrorContext,
     ) {
-        if (context.recovered == true) return
-        if (!error.shouldReportPlaybackFailure()) return
+        if (!error.shouldReportPlaybackFailure(context)) return
 
         Sentry.captureException(error) { scope ->
             scope.level = SentryLevel.ERROR

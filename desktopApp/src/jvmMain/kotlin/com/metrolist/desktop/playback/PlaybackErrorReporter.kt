@@ -10,6 +10,7 @@ import com.metrolist.shared.utils.redactDiagnosticText
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.shouldReportPlaybackFailure
+import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import io.sentry.Attachment
 import io.sentry.Breadcrumb
 import io.sentry.Sentry
@@ -80,8 +81,7 @@ internal object PlaybackErrorReporter {
         context: PlaybackErrorContext,
     ) {
         if (!SentryManager.isEnabled) return
-        if (context.recovered == true) return
-        if (!error.shouldReportPlaybackFailure()) return
+        if (!error.shouldReportPlaybackFailure(context)) return
         capture(error, context)
     }
 
@@ -90,10 +90,9 @@ internal object PlaybackErrorReporter {
         context: PlaybackErrorContext,
     ) {
         if (!SentryManager.isEnabled) return
-        if (context.recovered == true) return
         if (!failure.isReportable) return
         val error = failure.cause ?: DesktopPlaybackException(failure.message)
-        if (!error.shouldReportPlaybackFailure()) return
+        if (!error.shouldReportPlaybackFailure(context)) return
         capture(
             error = error,
             context =
@@ -101,18 +100,21 @@ internal object PlaybackErrorReporter {
                     sourceName = failure.sourceName ?: context.sourceName,
                     code = failure.code ?: context.code,
                 ),
+            failure = failure,
         )
     }
 
     private fun capture(
         error: Throwable,
         context: PlaybackErrorContext,
+        failure: PlaybackFailure? = null,
     ) {
         Sentry.captureException(error) { scope ->
             scope.level = SentryLevel.ERROR
             scope.setTag("error.domain", "playback")
             scope.setTag("playback.stage", context.stage)
             error.message?.let { scope.setExtra("playback.failure_detail", redactDiagnosticText(it)) }
+            failure?.toPlaybackLogDetails()?.forEach { (key, value) -> scope.setExtra("playback.$key", value) }
             context.videoId?.let {
                 scope.setTag("playback.video_id", it)
                 scope.setExtra("playback.video_id", it)

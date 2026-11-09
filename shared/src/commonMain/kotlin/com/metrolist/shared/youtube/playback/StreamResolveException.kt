@@ -1,6 +1,7 @@
 package com.metrolist.shared.youtube.playback
 
 import com.metrolist.innertubex.extraction.StreamResolveException
+import com.metrolist.shared.playback.PlaybackErrorContext
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
@@ -22,7 +23,23 @@ fun StreamResolveException.playbackFailureCategory(): PlaybackFailureCategory =
         StreamResolveException.Reason.UNKNOWN -> PlaybackFailureCategory.UNKNOWN
     }
 
-fun Throwable.shouldReportPlaybackFailure(): Boolean {
+fun Throwable.shouldReportPlaybackFailure(context: PlaybackErrorContext): Boolean {
+    if (context.recovered == true) {
+        PlaybackEventLog.debug(
+            kind = PlaybackEventKind.RECOVERY,
+            message = "Playback failure recovered.",
+            videoId = context.videoId,
+            clientName = context.clientName,
+            profileId = context.profileId,
+            details =
+                buildMap {
+                    put("stage", context.stage)
+                    context.retryCount?.let { put("retryCount", it.toString()) }
+                },
+            error = this,
+        )
+        return false
+    }
     var current: Throwable? = this
     while (current != null) {
         if (current is CancellationException) return false
