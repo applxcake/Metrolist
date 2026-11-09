@@ -10,6 +10,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -31,9 +32,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -49,6 +54,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ripple
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -114,11 +120,11 @@ import com.metrolist.shared.generated.resources.statistics_plays_label
 import com.metrolist.shared.generated.resources.statistics_refresh
 import com.metrolist.shared.generated.resources.statistics_share
 import com.metrolist.shared.generated.resources.statistics_time
-import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ExpressiveFilterChip
 import com.metrolist.shared.ui.components.HeaderPlaybackButtons
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.withStaticCorners
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
@@ -359,7 +365,7 @@ fun StatisticsScreen(
                                     HorizontalDivider(Modifier.padding(top = 8.dp))
                                 }
                             }
-                            item { PeriodChips(state, onPeriodSelected, onModeSelected, onDateRangeSelected) }
+                            item { PeriodButtons(state, onPeriodSelected, onModeSelected, onDateRangeSelected) }
                             if (state.isLoading && !state.hasLoaded) {
                                 item { LoadingScreen(Modifier.fillMaxWidth().height(160.dp)) }
                             } else {
@@ -425,7 +431,7 @@ private fun StatisticsRefreshIndicator(refreshing: Boolean) {
 }
 
 @Composable
-private fun PeriodChips(
+private fun PeriodButtons(
     state: StatisticsUiState,
     onSelected: (StatisticsPeriod) -> Unit,
     onModeSelected: (StatisticsPeriodMode) -> Unit,
@@ -434,63 +440,97 @@ private fun PeriodChips(
     var expanded by remember { mutableStateOf(false) }
     var showDates by remember { mutableStateOf(false) }
     if (showDates) StatisticsDateRangePicker(state.dateRange, onDateRangeSelected, onDismiss = { showDates = false })
-    ChipShelf(
-        options = StatisticsPeriod.entries,
-        selectedOption = state.period.takeIf { state.dateRange == null },
-        onSelectionChange = { it?.let(onSelected) },
-        label = { periodLabel(it) },
-        selectionRequired = true,
-        leadingContent = {
-            Box {
-                ExpressiveFilterChip(selected = false, onClick = { expanded = true }, label = {
-                    Text(
-                        stringResource(
-                            if (state.dateRange !=
-                                null
-                            ) {
-                                Res.string.statistics_custom_dates
-                            } else if (state.mode ==
-                                StatisticsPeriodMode.CALENDAR
-                            ) {
-                                Res.string.statistics_calendar_mode
-                            } else {
-                                Res.string.statistics_continuous_mode
-                            },
-                        ),
+    val scrollState = rememberScrollState()
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .carouselScroll(scrollState)
+                .horizontalScroll(scrollState)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box {
+            ExpressiveFilterChip(selected = false, onClick = { expanded = true }, label = {
+                Text(
+                    stringResource(
+                        if (state.dateRange !=
+                            null
+                        ) {
+                            Res.string.statistics_custom_dates
+                        } else if (state.mode ==
+                            StatisticsPeriodMode.CALENDAR
+                        ) {
+                            Res.string.statistics_calendar_mode
+                        } else {
+                            Res.string.statistics_continuous_mode
+                        },
+                    ),
+                )
+                Icon(MetrolistIcons.Outlined.KeyboardArrowDown, null)
+            })
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                StatisticsPeriodMode.entries.forEach { mode ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (mode ==
+                                        StatisticsPeriodMode.CALENDAR
+                                    ) {
+                                        Res.string.statistics_calendar_mode
+                                    } else {
+                                        Res.string.statistics_continuous_mode
+                                    },
+                                ),
+                            )
+                        },
+                        onClick = {
+                            expanded = false
+                            onModeSelected(mode)
+                        },
                     )
-                    Icon(MetrolistIcons.Outlined.KeyboardArrowDown, null)
-                })
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    StatisticsPeriodMode.entries.forEach { mode ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    stringResource(
-                                        if (mode ==
-                                            StatisticsPeriodMode.CALENDAR
-                                        ) {
-                                            Res.string.statistics_calendar_mode
-                                        } else {
-                                            Res.string.statistics_continuous_mode
-                                        },
-                                    ),
-                                )
-                            },
-                            onClick = {
-                                expanded = false
-                                onModeSelected(mode)
-                            },
-                        )
-                    }
-                    DropdownMenuItem(text = { Text(stringResource(Res.string.statistics_choose_dates)) }, onClick = {
-                        expanded = false
-                        showDates =
-                            true
-                    })
                 }
+                DropdownMenuItem(text = { Text(stringResource(Res.string.statistics_choose_dates)) }, onClick = {
+                    expanded = false
+                    showDates =
+                        true
+                })
             }
-        },
-    )
+        }
+        val labels = StatisticsPeriod.entries.map { periodLabel(it) }
+        ButtonGroup(
+            overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        ) {
+            StatisticsPeriod.entries.forEachIndexed { index, period ->
+                customItem(
+                    buttonGroupContent = {
+                        val interactions = remember { MutableInteractionSource() }
+                        ToggleButton(
+                            checked = state.dateRange == null && state.period == period,
+                            onCheckedChange = { onSelected(period) },
+                            interactionSource = interactions,
+                            shapes =
+                                when (index) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    StatisticsPeriod.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                }.withStaticCorners(),
+                            modifier = Modifier.animateWidth(interactions),
+                        ) {
+                            Text(labels[index], maxLines = 1, softWrap = false)
+                        }
+                    },
+                    menuContent = {
+                        DropdownMenuItem(text = { Text(labels[index]) }, onClick = { onSelected(period) })
+                    },
+                )
+            }
+        }
+    }
 }
 
 @Composable
