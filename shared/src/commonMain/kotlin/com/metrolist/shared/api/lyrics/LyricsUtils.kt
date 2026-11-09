@@ -73,6 +73,34 @@ object LyricsUtils {
         MusicVideoMatcher.normalizeTitle(queryTitle) != MusicVideoMatcher.normalizeTitle(songTitle) ||
             MusicVideoMatcher.normalizeName(queryArtist) != MusicVideoMatcher.normalizeName(songArtist)
 
+    /**
+     * Whether a lyrics result's artist plausibly names the requested artist. Services can return a different song
+     * with the same title by an artist sharing only one word, such as "Baby J." for "Baby Jane".
+     */
+    fun lyricsArtistsMatch(
+        requestedArtist: String,
+        resultArtist: String,
+    ): Boolean {
+        val requested = lyricsArtistNames(requestedArtist)
+        val result = lyricsArtistNames(resultArtist)
+        if (requested.isEmpty() || result.isEmpty()) return true
+        // Romanized and native-script spellings of one artist cannot be compared by spelling.
+        if ((requested + result).any { name -> name.any { it.isLetter() && it.code > LAST_LATIN_LETTER } }) return true
+        return requested.any { name -> result.any { MusicVideoMatcher.levenshteinSimilarity(name, it) >= ARTIST_NAME_SIMILARITY } }
+    }
+
+    private fun lyricsArtistNames(artist: String): Set<String> =
+        artist
+            .split(ARTIST_SEPARATOR)
+            .map { MusicVideoMatcher.normalizeName(it).removePrefix("the ").trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+    private val ARTIST_SEPARATOR =
+        Regex("""\s*(?:,|&|\+|/|;|\bx\b|\band\b|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwith\b|\bvs\.?)\s*""", RegexOption.IGNORE_CASE)
+    private const val LAST_LATIN_LETTER = 0x24F
+    private const val ARTIST_NAME_SIMILARITY = 0.8
+
     // Playback
 
     fun combinedLyricsOffsetMs(

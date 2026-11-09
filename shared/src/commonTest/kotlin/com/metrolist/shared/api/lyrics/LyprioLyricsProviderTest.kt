@@ -256,6 +256,43 @@ class LyprioLyricsProviderTest {
         }
 
     @Test
+    fun resultsNamingAnotherArtistAreSkipped() =
+        runBlocking {
+            // Reduced from a live response: the offline catalog matched "SAVIOR" by "Baby J." for Baby Jane's "Savior".
+            val otherSong =
+                MlxBuilder()
+                    .meta(
+                        "Lyprio",
+                    ).song(title = "SAVIOR", artist = "Baby J.")
+                    .line(1_000, "A lot of things weighing on my mind")
+                    .build()
+            val requestedSong =
+                MlxBuilder()
+                    .meta("Lyprio")
+                    .song(title = "Savior", artist = "Baby Jane")
+                    .line(1_000, "Shine down on me")
+                    .build()
+            var onlyOtherArtist = false
+            HttpClient(
+                MockEngine {
+                    val results =
+                        if (onlyOtherArtist) {
+                            result(otherSong, "APPLE_MUSIC_OFFLINE")
+                        } else {
+                            result(otherSong, "APPLE_MUSIC_OFFLINE") + "," + result(requestedSong, "BETTERLYRICS")
+                        }
+                    respond(v2Response("ready", true, result = results), HttpStatusCode.OK, headersOf("X-Lyprio-Protocol", "2"))
+                },
+            ).use { client ->
+                val provider = provider(client)
+                assertEquals(requestedSong, assertNotNull(provider.getLyrics("Savior", "Baby Jane", 187_000, "Savior")).lyrics)
+                assertEquals(listOf(requestedSong), provider.getLyricsResults("Savior", "Baby Jane", 187_000, "Savior"))
+                onlyOtherArtist = true
+                assertNull(provider.getLyrics("Savior 2", "Baby Jane", 187_000))
+            }
+        }
+
+    @Test
     fun automaticMissRecoversTheSameLyricsAsTheSourcePicker() =
         runBlocking {
             val mlx = MlxBuilder().meta("Lyprio").line(1_000, "Recovered lyrics").build()

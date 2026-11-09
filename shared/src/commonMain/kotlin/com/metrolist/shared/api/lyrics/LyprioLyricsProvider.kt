@@ -200,13 +200,16 @@ class LyprioLyricsProvider internal constructor(
             when (response.status) {
                 HttpStatusCode.OK -> {
                     check(responseStatus == "ready") { "Lyprio returned an invalid ready response" }
+                    check(payload.results.isNotEmpty()) { "Lyprio returned no usable lyrics" }
+                    val matching = payload.results.filter { it.namesArtist(artist) }
                     val conversions =
-                        payload.results.distinct().associateWith { result ->
+                        matching.distinct().associateWith { result ->
                             if (result in previousConversions) previousConversions[result] else result.toMlx(title, artist)
                         }
                     previousConversions = conversions
-                    check(conversions.values.any { it != null }) { "Lyprio returned no usable lyrics" }
-                    for (result in payload.results) {
+                    // A result for another artist is a miss, not a malformed response.
+                    check(matching.isEmpty() || conversions.values.any { it != null }) { "Lyprio returned no usable lyrics" }
+                    for (result in matching) {
                         val lyrics = conversions[result] ?: continue
                         val previous = results[result.subprovider]
                         val quality = result.syncQuality()
@@ -328,8 +331,15 @@ class LyprioLyricsProvider internal constructor(
         artist: String,
     ): List<String> =
         this
+            .filter { it.namesArtist(artist) }
             .sortedByDescending { it.syncQuality() }
             .mapNotNull { result -> result.toMlx(title, artist) }
+
+    private fun LyprioLyricsResult.namesArtist(artist: String): Boolean {
+        if (!format.equals("mlx", ignoreCase = true)) return true
+        val resultArtist = LyricsUtils.parseMlxDocument(lyrics)?.song?.artist ?: return true
+        return LyricsUtils.lyricsArtistsMatch(artist, resultArtist)
+    }
 
     private fun LyprioLyricsResult.syncQuality(): Int =
         when (syncType.lowercase().replace('_', '-')) {
