@@ -3,7 +3,9 @@ package com.metrolist.shared.utils
 import coil3.ImageLoader
 import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
+import coil3.network.HttpException
 import coil3.request.CachePolicy
+import coil3.request.ErrorResult
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
 import coil3.size.Dimension
@@ -65,8 +67,9 @@ class ArtworkSizingInterceptor(
             return sizedRequest.withVideoArtworkFallback(result)
         }
         val loader = imageLoader()
-        // Coil never refetches a cached entry, so one it can't decode (CDNs can answer 200 with an empty body) fails forever.
-        if (connected && withContext(Dispatchers.IO) { loader.diskCache?.remove(sizedUrl) == true }) {
+        // Retry unreadable bodies, including empty HTTP 200 responses, but retain cached HTTP failures.
+        val isHttpFailure = (result as? ErrorResult)?.throwable is HttpException
+        if (connected && !isHttpFailure && withContext(Dispatchers.IO) { loader.diskCache?.remove(sizedUrl) == true }) {
             result = sizedRequest.proceed()
             if (result is SuccessResult) return result
         }

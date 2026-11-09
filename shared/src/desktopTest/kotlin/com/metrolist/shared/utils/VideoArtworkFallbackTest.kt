@@ -33,7 +33,13 @@ class VideoArtworkFallbackTest {
     @Test
     fun undecodableLargeArtworkFallsBackWithoutPoisoningItsCache() = checkArtwork(200)
 
-    private fun checkArtwork(initialStatus: Int) {
+    @Test
+    fun ordinaryRequestsKeepTheCached404AndReuseTheFallback() = checkArtwork(404, explicitCacheKeys = false)
+
+    private fun checkArtwork(
+        initialStatus: Int,
+        explicitCacheKeys: Boolean = true,
+    ) {
         val smallUrl = "https://i.ytimg.com/vi/video/mqdefault.jpg"
         val largeUrl = "https://i.ytimg.com/vi/video/maxresdefault.jpg"
         val smallImage = png(320, 180)
@@ -61,6 +67,7 @@ class VideoArtworkFallbackTest {
                         .protocol(Protocol.HTTP_1_1)
                         .code(code)
                         .message(if (code == 200) "OK" else "Not Found")
+                        .header("Cache-Control", "max-age=3600")
                         .body(bytes.toResponseBody())
                         .build()
                 }.build()
@@ -82,15 +89,26 @@ class VideoArtworkFallbackTest {
                     .data(smallUrl)
                     .size(720, 720)
                     .precision(Precision.INEXACT)
-                    .memoryCacheKey(largeUrl)
-                    .diskCacheKey(largeUrl)
-                    .build()
+                    .apply {
+                        if (explicitCacheKeys) {
+                            memoryCacheKey(largeUrl)
+                            diskCacheKey(largeUrl)
+                        }
+                    }.build()
             val fallback = assertIs<SuccessResult>(runBlocking { requireNotNull(loader).execute(request) })
             assertEquals(320, fallback.image.width)
             assertEquals(180, fallback.image.height)
             assertEquals(listOf(largeUrl, smallUrl), fetched)
             assertNull(loader.memoryCache?.get(MemoryCache.Key(largeUrl)))
             assertNotNull(loader.memoryCache?.get(MemoryCache.Key(smallUrl)))
+
+            if (!explicitCacheKeys) {
+                repeat(2) {
+                    loader.memoryCache?.clear()
+                    assertIs<SuccessResult>(runBlocking { requireNotNull(loader).execute(request) })
+                    assertEquals(listOf(largeUrl, smallUrl), fetched)
+                }
+            }
 
             // A cache-only lookup can still use the fallback without another network request.
             val offlineRequest = request.newBuilder().networkCachePolicy(CachePolicy.DISABLED).build()

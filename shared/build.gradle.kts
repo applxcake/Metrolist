@@ -417,6 +417,7 @@ kotlin {
                 implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}") {
                     exclude(group = "org.jetbrains.skiko", module = "skiko")
                 }
+                implementation("io.coil-kt.coil3:coil-network-core:${libs.versions.coil.get()}")
             }
         }
         getByName("commonTest") {
