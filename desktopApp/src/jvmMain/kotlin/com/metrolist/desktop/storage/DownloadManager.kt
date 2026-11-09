@@ -204,6 +204,7 @@ object DownloadManager {
     private val transcodeSemaphore = Semaphore(2)
     private val enrichmentSemaphore = Semaphore(6)
     private val activeJobs = ConcurrentHashMap<String, Job>()
+    private val pendingSongs = mutableMapOf<String, SongItem>()
     private val enrichmentJobs = ConcurrentHashMap<String, Job>()
     private val lyricsEnricher by lazy {
         DownloadLyricsEnricher(
@@ -232,8 +233,6 @@ object DownloadManager {
 
     private val _sessionCompletedCount = MutableStateFlow(0)
     val sessionCompletedCount: StateFlow<Int> = _sessionCompletedCount.asStateFlow()
-    private val _sessionTotalCount = MutableStateFlow(0)
-    val sessionTotalCount: StateFlow<Int> = _sessionTotalCount.asStateFlow()
     private val _downloadTitles = MutableStateFlow<Map<String, String>>(emptyMap())
     val downloadTitles: StateFlow<Map<String, String>> = _downloadTitles.asStateFlow()
 
@@ -693,9 +692,9 @@ object DownloadManager {
             scope.launch(start = CoroutineStart.LAZY) {
                 var audioPath: String? = null
                 var thumbnailPath: String? = null
+                var failed = false
                 try {
                     synchronized(metadataLock) { _downloadedFiles.value = metadataStore.load().filter { isValidSongId(it.songId) } }
-                    updateState(song.id, DownloadState.QUEUED)
                     downloadSemaphore.withPermit {
                         updateState(song.id, DownloadState.DOWNLOADING)
                         updateProgress(song.id, 0f)
@@ -864,27 +863,52 @@ object DownloadManager {
                 } catch (e: Exception) {
                     audioPath?.let { safePersistedFile(it)?.delete() }
                     thumbnailPath?.let { safePersistedFile(it)?.delete() }
-                    updateState(song.id, DownloadState.FAILED)
+                    failed = true
                     println("[DownloadManager] Download failed for ${song.id}: ${e.message}")
                 } finally {
-                    activeJobs.remove(song.id, coroutineContext[Job])
-                    updateProgress(song.id, null)
+                    synchronized(metadataLock) {
+                        if (activeJobs.remove(song.id, coroutineContext[Job])) {
+                            updateProgress(song.id, null)
+                            if (failed) {
+                                updateState(song.id, DownloadState.FAILED)
+                            } else {
+                                pendingSongs.remove(song.id)
+                            }
+                        }
+                    }
                 }
             }
         synchronized(metadataLock) {
             removedDownloadIds.remove(song.id)
-            val startsSession = activeJobs.isEmpty()
+            val startsSession = activeJobs.isEmpty() && _downloadStates.value.values.none { it == DownloadState.FAILED }
             if (isDownloaded(song.id) || activeJobs.putIfAbsent(song.id, job) != null) {
                 job.cancel()
                 return
             }
             if (startsSession) {
                 _sessionCompletedCount.value = 0
-                _sessionTotalCount.value = 0
             }
-            _sessionTotalCount.update { it + 1 }
+            pendingSongs[song.id] = song
+            updateState(song.id, DownloadState.QUEUED)
             _downloadTitles.update { it + (song.id to song.title) }
             job.start()
+        }
+    }
+
+    fun retryFailedDownload(songId: String) {
+        synchronized(metadataLock) {
+            if (_downloadStates.value[songId] == DownloadState.FAILED) {
+                pendingSongs[songId]?.let(::download)
+            }
+        }
+    }
+
+    fun dismissFailedDownload(songId: String) {
+        synchronized(metadataLock) {
+            if (_downloadStates.value[songId] != DownloadState.FAILED) return
+            pendingSongs.remove(songId)
+            _downloadStates.update { it - songId }
+            _downloadTitles.update { it - songId }
         }
     }
 
@@ -917,6 +941,7 @@ object DownloadManager {
             lyricsEnricher.cancel(ids)
             val failed = _downloadedFiles.value.filter { it.songId in ids && !deleteStoredFiles(it) }.mapTo(mutableSetOf()) { it.songId }
             val removed = ids - failed
+            removed.forEach(pendingSongs::remove)
             mutateMetadata { files -> files.removeAll { it.songId in removed } }
             _downloadStates.update { it - removed }
             _downloadProgress.update { it - ids }
@@ -942,14 +967,14 @@ object DownloadManager {
         synchronized(metadataLock) {
             activeJobs.values.forEach { it.cancel() }
             activeJobs.clear()
+            pendingSongs.clear()
+            _downloadStates.update { map ->
+                map.filterValues { it == DownloadState.DOWNLOADED }
+            }
+            _downloadProgress.value = emptyMap()
+            _downloadTitles.value = emptyMap()
+            _sessionCompletedCount.value = 0
         }
-        _downloadStates.update { map ->
-            map.filterValues { it == DownloadState.DOWNLOADED }
-        }
-        _downloadProgress.value = emptyMap()
-        _downloadTitles.value = emptyMap()
-        _sessionCompletedCount.value = 0
-        _sessionTotalCount.value = 0
     }
 
     fun clearAllDownloads() {

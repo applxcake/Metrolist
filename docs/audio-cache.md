@@ -64,6 +64,8 @@ Android provides completed download IDs from the database to shared song rows, i
 
 Desktop remembers approved download directories when the destination changes or resets, so existing files remain playable and removable in their original folders. New destinations must pass an actual write probe; an inaccessible configured folder never silently redirects downloads. Audio becomes available before lyrics enrichment, which runs independently of audio download slots and optional artwork. Startup checks stored lyrics IDs in batches and queues only missing results. Pending fetches retry with exponential backoff from one minute to one hour; successful results and confirmed provider misses leave the retry queue. Missing rows preserve pending work across restart.
 
+Desktop keeps failed downloads in the top-bar queue with a localized error and Retry and Dismiss actions. The queue counts completed, active and failed songs separately; failures and cancellations never count as completed. Retry uses the original song metadata and the existing transfer path. Failure feedback does not change HTTP recovery.
+
 Desktop downloaded and cached collection removals run off the UI thread and persist one catalog update per batch. Failed file deletions retain their entries for retry and report an error. Downloaded collection song metadata and file sizes are prepared on the I/O dispatcher when the catalog changes.
 
 The desktop Downloaded collection menu asks for confirmation before removing all downloads, from both the Library tile and the Downloaded screen. Canceling or dismissing the dialog preserves downloads; confirming removes only the downloads counted when the dialog opened.

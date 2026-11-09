@@ -30,7 +30,6 @@ object LibraryState {
         private set
     var isDownloadManagerLoaded by mutableStateOf(false)
     var sessionCompletedCount by mutableStateOf(DownloadManager.sessionCompletedCount.value)
-    var sessionTotalCount by mutableStateOf(DownloadManager.sessionTotalCount.value)
     var downloadTitles by mutableStateOf(DownloadManager.downloadTitles.value)
 
     init {
@@ -53,11 +52,6 @@ object LibraryState {
         AppState.scope.launch {
             DownloadManager.sessionCompletedCount.collectLatest { count ->
                 sessionCompletedCount = count
-            }
-        }
-        AppState.scope.launch {
-            DownloadManager.sessionTotalCount.collectLatest { count ->
-                sessionTotalCount = count
             }
         }
         AppState.scope.launch {
