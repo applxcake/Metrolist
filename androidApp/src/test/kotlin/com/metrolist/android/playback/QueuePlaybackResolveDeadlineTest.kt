@@ -1,6 +1,5 @@
 package com.metrolist.android.playback
 
-import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
@@ -14,7 +13,37 @@ class QueuePlaybackResolveDeadlineTest {
     @Test
     fun automaticResolveRetainsThirtySecondQueueDeadline() =
         runTest {
-            val budget = PlaybackRecoveryBudget.starting(0L)
+            val budget = queuePlaybackResolveBudget(0L, null)
+            val result =
+                withQueuePlaybackResolveDeadline(budget.deadlineAtMs, { testScheduler.currentTime }) {
+                    delay(31_000L)
+                    "resolved"
+                }
+
+            assertNull(result)
+            assertEquals(30_000L, testScheduler.currentTime)
+        }
+
+    @Test
+    fun explicitSamsungOverrideAllowsRequestTimeAndThirtySecondPreRoll() =
+        runTest {
+            val budget = queuePlaybackResolveBudget(testScheduler.currentTime, "TVHTML5_SAMSUNG")
+            val result =
+                withQueuePlaybackResolveDeadline(budget.deadlineAtMs, { testScheduler.currentTime }) {
+                    delay(5_000L)
+                    delay(30_000L)
+                    "resolved"
+                }
+
+            assertEquals("resolved", result)
+            assertEquals(35_000L, testScheduler.currentTime)
+            assertEquals(55_000L, budget.deadlineAtMs)
+        }
+
+    @Test
+    fun otherExplicitClientsRetainTheNormalDeadline() =
+        runTest {
+            val budget = queuePlaybackResolveBudget(testScheduler.currentTime, "WEB_REMIX")
             val result =
                 withQueuePlaybackResolveDeadline(budget.deadlineAtMs, { testScheduler.currentTime }) {
                     delay(31_000L)

@@ -1641,7 +1641,7 @@ class MusicService :
                     )
                 }
                 var hints = playbackSong.toAndroidContentHints(wantVideo = wantVideo)
-                var resolveBudget = PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime())
+                var resolveBudget = queuePlaybackResolveBudget(SystemClock.elapsedRealtime(), hints.playbackClientOverrideId)
                 val resolveTimeoutMessage = getString(Res.string.playback_unable_to_play_queued_track)
 
                 suspend fun resolveWithinBudget(video: Boolean = wantVideo): PlaybackFetchResult =
