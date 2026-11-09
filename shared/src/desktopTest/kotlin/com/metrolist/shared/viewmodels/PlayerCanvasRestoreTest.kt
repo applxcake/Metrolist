@@ -30,6 +30,7 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,6 +46,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -100,6 +102,46 @@ class PlayerCanvasRestoreTest {
                 runCurrent()
                 assertEquals(1, lookups)
                 assertEquals(url ?: "apple-album", selectedUrl(assertNotNull(vm.uiState.value.currentSong)))
+            }
+        }
+    }
+
+    @Test
+    fun skipRetriesEmptyNeighborPreload() {
+        for (failPreload in listOf(false, true)) {
+            val lookups = AtomicInteger()
+            val platform =
+                TestPlatform(
+                    apple = null,
+                    neighborSpotify = {
+                        if (lookups.incrementAndGet() == 1) {
+                            if (failPreload) error("Spotify preload failed") else null
+                        } else {
+                            "spotify-second"
+                        }
+                    },
+                )
+            withPlayer(platform) { vm, controller ->
+                vm.setCanvasVisible(true)
+                val preloaded =
+                    vm.uiState
+                        .first { "second" in it.preloadedCanvases }
+                        .preloadedCanvases
+                        .getValue("second")
+                assertNull(preloaded.spotifyAnimatedCoverUrl)
+                assertNull(preloaded.appleMusicAnimatedCoverUrl)
+                assertEquals(CanvasArtworkState.UNAVAILABLE, preloaded.canvasState)
+                assertTrue(preloaded.pendingCanvasSources.isEmpty())
+                assertEquals(1, lookups.get())
+
+                controller.select(1)
+                vm.uiState.first { it.currentSong?.id == "second" }
+                runCurrent()
+                val current = assertNotNull(vm.uiState.value.currentSong)
+                assertTrue(current.spotifyAnimatedCoverUrl != null || CanvasContentSource.SPOTIFY_CANVAS in current.pendingCanvasSources)
+                val ready = vm.uiState.first { it.currentSong?.spotifyAnimatedCoverUrl != null }.currentSong!!
+                assertEquals("spotify-second", selectedUrl(ready))
+                assertEquals(2, lookups.get())
             }
         }
     }
@@ -162,7 +204,17 @@ class PlayerCanvasRestoreTest {
         Settings.shared.youtubeCanvasMode = mode
         val dispatcher = StandardTestDispatcher(testScheduler)
         val scope = CoroutineScope(SupervisorJob() + dispatcher)
-        val client = HttpClient(MockEngine { error("Unexpected HTTP request") })
+        val client =
+            HttpClient(
+                MockEngine {
+                    if (platform.apple == null && it.url.host == "itunes.apple.com") {
+                        respond("""{"results":[]}""")
+                    } else {
+                        error("Unexpected HTTP request")
+                    }
+                },
+            )
+        val artwork = AnimatedArtworkService(client, dispatcher)
         val loader = ImageLoader.Builder(PlatformContext.INSTANCE).build()
         val path = Files.createTempFile("canvas-restore", ".db")
         Files.delete(path)
@@ -176,7 +228,7 @@ class PlayerCanvasRestoreTest {
                     PlatformContext.INSTANCE,
                     platform,
                     LyricsRepository(UnusedLyricsFetcher, LyricsTranslationClient(client), database.dao()),
-                    AnimatedArtworkService(client),
+                    artwork,
                     MusicVideoResolver(),
                     scope,
                 )
@@ -185,6 +237,7 @@ class PlayerCanvasRestoreTest {
             withContext(dispatcher) { block(this@runTest, vm, controller) }
         } finally {
             scope.coroutineContext.job.cancelAndJoin()
+            artwork.dispose()
             loader.shutdown()
             client.close()
             database.close()
@@ -208,6 +261,8 @@ class PlayerCanvasRestoreTest {
     private class TestPlatform(
         val video: MusicVideoCanvas? = null,
         val spotify: suspend () -> String? = { null },
+        val neighborSpotify: suspend () -> String? = { null },
+        val apple: String? = "apple-album",
     ) : PlayerPlatformServices {
         override val supportsCanvasPreloading = true
         val videoLookups = ConcurrentLinkedQueue<Pair<String, YouTubeCanvasMode>>()
@@ -226,7 +281,7 @@ class PlayerCanvasRestoreTest {
             source: CanvasContentSource,
             resolution: AnimatedCoverResolution,
             tall: Boolean,
-        ): String? = if (source == CanvasContentSource.APPLE_MUSIC) "apple-album" else null
+        ): String? = if (source == CanvasContentSource.APPLE_MUSIC) apple else null
 
         override suspend fun spotifyCanvas(
             title: String,
@@ -234,7 +289,7 @@ class PlayerCanvasRestoreTest {
             album: String?,
             durationMs: Long?,
             primaryArtist: String?,
-        ): String? = if (title == "first") spotify() else null
+        ): String? = if (title == "first") spotify() else neighborSpotify()
 
         override suspend fun extractArtworkColors(
             songId: String,

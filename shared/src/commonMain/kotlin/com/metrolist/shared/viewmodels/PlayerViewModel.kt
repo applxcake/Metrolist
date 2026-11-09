@@ -329,6 +329,7 @@ class PlayerViewModel(
             if (isNewSong) {
                 // A cached cover can arrive before another source's lookup is cancelled by a skip.
                 if (preloaded == null ||
+                    (preloaded.spotifyAnimatedCoverUrl == null && preloaded.appleMusicAnimatedCoverUrl == null) ||
                     preloaded.canvasState == CanvasArtworkState.NOT_REQUESTED ||
                     preloaded.canvasState == CanvasArtworkState.LOADING ||
                     preloaded.pendingCanvasSources.any { it != CanvasContentSource.YOUTUBE_MUSIC_VIDEO }
