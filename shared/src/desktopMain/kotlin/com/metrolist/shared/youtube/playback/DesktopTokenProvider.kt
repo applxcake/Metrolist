@@ -167,8 +167,7 @@ class DesktopTokenProvider internal constructor(
                         .now()
                         .toEpochMilliseconds()
                 try {
-                    selectedPageBoundRuntime?.let { runtime ->
-                        pageBoundFallbackActivated = true
+                    activePageBoundRuntime?.let { runtime ->
                         // Generic sidecar tokens cannot satisfy the advertised webpage attestation capability.
                         return@withLock pageBoundToken(runtime, videoId, visitorData, cookie)
                     }
@@ -252,7 +251,7 @@ class DesktopTokenProvider internal constructor(
         withContext(Dispatchers.IO) {
             mutex.withLock {
                 val startTime = System.currentTimeMillis()
-                if (selectedPageBoundRuntime != null) return@withLock
+                if (activePageBoundRuntime != null) return@withLock
                 if (sidecarFailureCooldown.isCoolingDown(null, cookie)) return@withLock
                 if (!ensureServerRunning()) {
                     sidecarFailureCooldown.recordFailure(null, cookie)

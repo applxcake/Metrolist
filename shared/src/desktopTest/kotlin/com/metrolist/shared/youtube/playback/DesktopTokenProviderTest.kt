@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
@@ -369,7 +370,11 @@ class DesktopTokenProviderTest {
 
                             request.url.encodedPath == "/get_pot" -> {
                                 sidecarRequests.incrementAndGet()
-                                val binding = if ("visitor" in (request.body as TextContent).text) "visitor" else "video"
+                                val binding =
+                                    Json
+                                        .decodeFromString<Map<String, String>>(
+                                            (request.body as TextContent).text,
+                                        ).getValue("content_binding")
                                 respond("""{"poToken":"token-$binding","contentBinding":"$binding"}""")
                             }
 
@@ -428,7 +433,8 @@ class DesktopTokenProviderTest {
                 assertEquals(2, sidecarRequests.get())
                 assertEquals(1, runtime.minterCount)
                 runtime.available = false
-                assertEquals("BAUG", provider.getPoToken("video", "visitor", null)?.streamingDataToken)
+                assertEquals("token-video", provider.getPoToken("video", "visitor", null)?.streamingDataToken)
+                assertEquals(4, sidecarRequests.get())
                 runtime.available = true
 
                 provider.invalidateAttestation()
@@ -436,11 +442,82 @@ class DesktopTokenProviderTest {
                 assertTrue(PoTokenProviderKind.WEBPAGE_ATTESTATION in provider.capabilities.providers)
                 assertNull(provider.getPoToken("video", "visitor", null))
                 assertNull(provider.getPoToken("next-video", "visitor", null))
+                provider.prewarm(null)
+                assertEquals(4, sidecarRequests.get())
                 runtime.available = false
                 assertFalse(PoTokenProviderKind.WEBPAGE_ATTESTATION in provider.capabilities.providers)
-                assertNull(provider.getPoToken("other-video", "visitor", null))
+                assertFalse(provider.capabilities.usesWebView)
                 provider.prewarm(null)
-                assertEquals(2, sidecarRequests.get())
+                assertEquals(5, sidecarRequests.get())
+                assertEquals("token-other-video", provider.getPoToken("other-video", "visitor", null)?.streamingDataToken)
+                assertEquals(7, sidecarRequests.get())
+            } finally {
+                provider.close()
+                client.close()
+            }
+        }
+
+    @Test
+    fun pageFirstProviderResumesSidecarPrewarmAndMintingAfterRuntimeFailure() =
+        runBlocking {
+            val sidecarRequests = AtomicInteger()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        when (request.url.encodedPath) {
+                            "/ping" -> {
+                                respond("pong")
+                            }
+
+                            "/get_pot" -> {
+                                sidecarRequests.incrementAndGet()
+                                val binding =
+                                    Json
+                                        .decodeFromString<Map<String, String>>(
+                                            (request.body as TextContent).text,
+                                        ).getValue("content_binding")
+                                respond("""{"poToken":"token-$binding","contentBinding":"$binding"}""")
+                            }
+
+                            "/watch" -> {
+                                respond(pageAttestation())
+                            }
+
+                            "/botguard.js" -> {
+                                respond("interpreter-source")
+                            }
+
+                            "/api/jnn/v1/GenerateIT" -> {
+                                respond("[\"AQID\",1200]")
+                            }
+
+                            else -> {
+                                error("Unexpected request: ${request.url}")
+                            }
+                        }
+                    },
+                )
+            val runtime = ScriptedDesktopPoTokenRuntime()
+            val provider = DesktopTokenProvider(client, providerUrl = null, pageBoundRuntime = runtime)
+            try {
+                assertEquals("BAUG", provider.getPoToken("video", "visitor", null)?.streamingDataToken)
+                provider.prewarm(null)
+                assertEquals(0, sidecarRequests.get())
+
+                runtime.beforeEvaluate = {
+                    runtime.available = false
+                    error("WebView evaluation timed out")
+                }
+                assertNull(provider.getPoToken("next-video", "visitor", null))
+                assertFalse(runtime.available)
+                assertFalse(PoTokenProviderKind.WEBPAGE_ATTESTATION in provider.capabilities.providers)
+
+                provider.prewarm(null)
+                assertEquals(1, sidecarRequests.get())
+                val tokens = assertNotNull(provider.getPoToken("video", "visitor", null))
+                assertEquals("token-visitor", tokens.playerRequestToken)
+                assertEquals("token-video", tokens.streamingDataToken)
+                assertEquals(3, sidecarRequests.get())
             } finally {
                 provider.close()
                 client.close()
