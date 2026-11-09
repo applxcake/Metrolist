@@ -1,6 +1,7 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
@@ -13,6 +14,7 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -28,6 +30,31 @@ class HomeRendererParityTest {
     @AfterTest
     fun tearDown() {
         Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun cardShelfKeepsTheCollectionAndItsPreviewRows() {
+        val shelf =
+            Json
+                .parseToJsonElement(
+                    """{"musicCardShelfRenderer":{
+                    "header":{"musicCardShelfHeaderBasicRenderer":{"title":{"simpleText":"Dalla community"}}},
+                    "title":{"runs":[{"text":"Workout music"}]},
+                    "subtitle":{"runs":[{"text":"Creator"},{"text":" • "},{"text":"28 brani"}]},
+                    "onTap":{"browseEndpoint":{"browseId":"VLPLworkout"}},
+                    "contents":[{"musicResponsiveListItemRenderer":{
+                        "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Track"}]}}}],
+                        "playlistItemData":{"videoId":"preview"}
+                    }}]
+                }}""",
+                ).jsonObject
+        val sections = mutableListOf<HomeSection>()
+        YouTubeResponseParser.processShelfToSections(shelf, sections)
+        val section = sections.single()
+        assertEquals("Dalla community", section.title)
+        assertEquals("VLPLworkout", section.browseId)
+        assertEquals(listOf("VLPLworkout", "preview"), section.items.map { it.id })
+        assertEquals("Creator •\u00a028 brani", assertIs<PlaylistItem>(section.items.first()).subtitle)
     }
 
     @Test

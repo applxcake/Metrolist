@@ -531,6 +531,36 @@ internal object YouTubeResponseParser {
             return
         }
 
+        val card = shelfObj["musicCardShelfRenderer"].asObject()
+        if (card != null) {
+            val endpoint = card["onTap"].asObject() ?: card.shelfNavigationEndpoint()
+            val parent =
+                parseItem(
+                    buildJsonObject {
+                        card.forEach { (key, value) -> put(key, value) }
+                        endpoint?.let { put("navigationEndpoint", it) }
+                    },
+                )
+            val contents = card["contents"].asArray()
+            val items = listOfNotNull(parent) + contents.orEmpty().mapNotNull { parseItem(it.asObject()) }
+            val header = card["header"].asObject()?.get("musicCardShelfHeaderBasicRenderer").asObject()
+            val title = header?.get("title").asObject().runText() ?: parent?.title
+            if (items.isNotEmpty()) {
+                sections +=
+                    HomeSection(
+                        title = title.orEmpty(),
+                        items = items,
+                        subtitle = header?.get("strapline").asObject().runText(),
+                        browseId = endpoint.browseId(),
+                        params = endpoint.browseParams(),
+                        continuation = card.continuationToken() ?: contents.findContinuationToken(),
+                        hasTitle = title != null,
+                        thumbnail = header?.thumbnailUrl(),
+                    )
+            }
+            return
+        }
+
         val isListStyle = shelfObj.containsKey("musicShelfRenderer") || shelfObj.containsKey("musicPlaylistShelfRenderer")
         val shelf =
             shelfObj["musicShelfRenderer"]?.jsonObject
