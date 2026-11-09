@@ -15,20 +15,27 @@
 
     <FrameLayout
         android:id="@+id/widget_controls_prev_container"
+            android:contentDescription="@string/previous"
+            android:focusable="true"
+            android:clickable="true"
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:background="@drawable/widget_group_start_bg">
 
         <ImageView
+            android:id="@+id/widget_controls_prev"
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_gravity="center"
-            android:contentDescription="@string/previous"
+            android:importantForAccessibility="no"
             android:src="@drawable/ic_widget_skip_previous" />
     </FrameLayout>
 
     <FrameLayout
         android:id="@+id/widget_controls_play_container"
+            android:contentDescription="@string/play"
+            android:focusable="true"
+            android:clickable="true"
         android:layout_width="64dp"
         android:layout_height="48dp"
         android:layout_marginStart="2dp"
@@ -40,21 +47,25 @@
             android:layout_width="26dp"
             android:layout_height="26dp"
             android:layout_gravity="center"
-            android:contentDescription="@string/play_pause"
+            android:importantForAccessibility="no"
             android:src="@drawable/ic_widget_play" />
     </FrameLayout>
 
     <FrameLayout
         android:id="@+id/widget_controls_next_container"
+            android:contentDescription="@string/next"
+            android:focusable="true"
+            android:clickable="true"
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:background="@drawable/widget_group_end_bg">
 
         <ImageView
+            android:id="@+id/widget_controls_next"
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_gravity="center"
-            android:contentDescription="@string/next"
+            android:importantForAccessibility="no"
             android:src="@drawable/ic_widget_skip_next" />
     </FrameLayout>
 </LinearLayout>

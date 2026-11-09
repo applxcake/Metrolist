@@ -15,7 +15,10 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.Build
 import android.os.Bundle
+import android.util.SizeF
+import android.view.View
 import android.widget.RemoteViews
 import androidx.core.graphics.createBitmap
 import coil3.ImageLoader
@@ -52,7 +55,7 @@ class MetrolistWidgetManager(
             currentPosition = 0,
         )
 
-    suspend fun updateWidgets(
+    internal suspend fun updateWidgets(
         title: String,
         artist: String,
         artworkUri: String?,
@@ -60,6 +63,7 @@ class MetrolistWidgetManager(
         isLiked: Boolean,
         duration: Long = 0,
         currentPosition: Long = 0,
+        controls: WidgetControls = WidgetControls(),
     ) = updateMutex.withLock {
         withContext(Dispatchers.IO) {
             lastWidgetState = WidgetState(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition)
@@ -72,7 +76,7 @@ class MetrolistWidgetManager(
                     val options = appWidgetManager.getAppWidgetOptions(widgetId)
                     appWidgetManager.updateAppWidget(
                         widgetId,
-                        createRemoteViewsForSize(options, title, artist, albumArt, isPlaying, isLiked, duration, currentPosition),
+                        createRemoteViewsForSize(options, title, artist, albumArt, isPlaying, isLiked, duration, currentPosition, controls),
                     )
                 }
 
@@ -155,15 +159,122 @@ class MetrolistWidgetManager(
         isLiked: Boolean,
         duration: Long,
         currentPosition: Long,
+        controls: WidgetControls = WidgetControls(),
     ): RemoteViews {
+        fun create(
+            width: Int,
+            height: Int,
+        ): RemoteViews {
+            val policy = musicWidgetSizePolicy(width, height, context.resources.configuration.fontScale)
+            val views =
+                when (policy.layout) {
+                    MusicWidgetLayout.CONTROLS -> {
+                        createCompactControlsRemoteViews(isPlaying)
+                    }
+
+                    MusicWidgetLayout.WIDE -> {
+                        createCompactWideRemoteViews(title, artist, albumArt, isPlaying).apply {
+                            setViewVisibility(R.id.widget_wide_artwork, if (policy.showArtwork) View.VISIBLE else View.GONE)
+                        }
+                    }
+
+                    MusicWidgetLayout.SQUARE -> {
+                        createCompactSquareRemoteViews(title, artist, albumArt, isPlaying).apply {
+                            setViewVisibility(R.id.widget_square_album_art, if (policy.showArtwork) View.VISIBLE else View.GONE)
+                        }
+                    }
+
+                    MusicWidgetLayout.PLAYER -> {
+                        createRemoteViews(title, artist, albumArt, isPlaying, isLiked, duration, currentPosition)
+                    }
+                }
+            val ids =
+                when (policy.layout) {
+                    MusicWidgetLayout.CONTROLS -> {
+                        intArrayOf(
+                            R.id.widget_controls_play_container,
+                            R.id.widget_controls_prev_container,
+                            R.id.widget_controls_next_container,
+                        )
+                    }
+
+                    MusicWidgetLayout.WIDE -> {
+                        intArrayOf(
+                            R.id.widget_wide_play_container,
+                            R.id.widget_wide_prev_container,
+                            R.id.widget_wide_next_container,
+                        )
+                    }
+
+                    MusicWidgetLayout.SQUARE -> {
+                        intArrayOf(
+                            R.id.widget_square_play_container,
+                            R.id.widget_square_prev_container,
+                            R.id.widget_square_next_container,
+                        )
+                    }
+
+                    MusicWidgetLayout.PLAYER -> {
+                        intArrayOf(
+                            R.id.widget_play_pause_container,
+                            R.id.widget_prev_container,
+                            R.id.widget_next_container,
+                        )
+                    }
+                }
+            val icons =
+                when (policy.layout) {
+                    MusicWidgetLayout.CONTROLS -> {
+                        intArrayOf(
+                            R.id.widget_controls_play_pause,
+                            R.id.widget_controls_prev,
+                            R.id.widget_controls_next,
+                        )
+                    }
+
+                    MusicWidgetLayout.WIDE -> {
+                        intArrayOf(R.id.widget_wide_play_pause, R.id.widget_wide_prev, R.id.widget_wide_next)
+                    }
+
+                    MusicWidgetLayout.SQUARE -> {
+                        intArrayOf(R.id.widget_square_play_pause, R.id.widget_square_prev, R.id.widget_square_next)
+                    }
+
+                    MusicWidgetLayout.PLAYER -> {
+                        intArrayOf(R.id.widget_play_pause, R.id.widget_prev, R.id.widget_next)
+                    }
+                }
+            bindControl(views, ids[0], if (isPlaying) R.string.pause else R.string.play, controls.canPlayPause, icons[0])
+            bindControl(views, ids[1], R.string.previous, controls.canPrevious, icons[1])
+            bindControl(views, ids[2], R.string.next, controls.canNext, icons[2])
+            if (policy.layout == MusicWidgetLayout.PLAYER) {
+                bindControl(views, R.id.widget_like_button, if (isLiked) R.string.unlike else R.string.action_like, controls.canLike)
+            }
+            return views
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+            if (!sizes.isNullOrEmpty()) {
+                return RemoteViews(sizes.distinct().associateWith { create(it.width.toInt(), it.height.toInt()) })
+            }
+        }
         val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
         val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-        return when {
-            minHeight < 150 && minWidth < 280 -> createCompactControlsRemoteViews(isPlaying)
-            minHeight < 150 -> createCompactWideRemoteViews(title, artist, albumArt, isPlaying)
-            minWidth < 360 -> createCompactSquareRemoteViews(title, artist, albumArt, isPlaying)
-            else -> createRemoteViews(title, artist, albumArt, isPlaying, isLiked, duration, currentPosition)
-        }
+        val maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, minWidth)
+        val maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, minHeight)
+        return RemoteViews(create(maxWidth, minHeight), create(minWidth, maxHeight))
+    }
+
+    private fun bindControl(
+        views: RemoteViews,
+        id: Int,
+        label: Int,
+        enabled: Boolean,
+        iconId: Int = id,
+    ) {
+        views.setContentDescription(id, context.getString(label))
+        views.setBoolean(id, "setEnabled", enabled)
+        views.setInt(iconId, "setImageAlpha", if (enabled) 255 else 97)
     }
 
     private fun createRemoteViews(

@@ -52,6 +52,7 @@ import com.metrolist.android.widget.EXTRA_WIDGET_COMMAND_TOKEN
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.MusicWidgetReceiver
 import com.metrolist.android.widget.WIDGET_COMMAND_TOKEN
+import com.metrolist.android.widget.WidgetControls
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.sabr.findSabrProtocolException
@@ -2174,7 +2175,13 @@ class MusicService :
     private fun startWidgetUpdates() {
         serviceScope.launch {
             combine(
-                widgetSongState(player.currentSong, SongLikeState.likedSongsFlow),
+                combine(
+                    widgetSongState(player.currentSong, SongLikeState.likedSongsFlow),
+                    player.queueSnapshots,
+                    _repeatMode,
+                    AndroidListenTogetherManager.isGuestPlaybackLockedFlow,
+                    player.currentPlaybackResource,
+                ) { songState, _, _, _, _ -> songState },
                 player.isPlaying,
                 player.duration,
                 SongMetadataState.revision,
@@ -2212,6 +2219,29 @@ class MusicService :
             isLiked = state.isLiked,
             duration = state.duration,
             currentPosition = state.currentPosition,
+            controls =
+                WidgetControls(
+                    canPlayPause = !AndroidListenTogetherManager.isGuestPlaybackLocked,
+                    canPrevious =
+                        currentSong != null &&
+                            canSkipToPrevious(
+                                true,
+                                false,
+                                player.queueSnapshot(),
+                                _repeatMode.value,
+                                AndroidListenTogetherManager.isGuestPlaybackLocked,
+                                currentSong.isLive || player.currentPlaybackResource.value?.isLive == true,
+                            ),
+                    canNext =
+                        canSkipToNext(
+                            true,
+                            false,
+                            player.queueSnapshot(),
+                            _repeatMode.value,
+                            AndroidListenTogetherManager.isGuestPlaybackLocked,
+                        ),
+                    canLike = currentSong != null,
+                ),
         )
     }
 
