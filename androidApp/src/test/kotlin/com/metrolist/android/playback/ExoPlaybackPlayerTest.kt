@@ -24,6 +24,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.playbackCrossfadeGains
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
@@ -41,7 +42,9 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -86,6 +89,87 @@ class ExoPlaybackPlayerTest {
         Dispatchers.resetMain()
         Settings.replaceSharedForTest(null)
     }
+
+    @Test
+    fun crossfadeVolumeLogsRetainEarlierDiagnosticsAndTheLatestGains() =
+        runTest {
+            val incoming =
+                ExoPlaybackPlayer::class.java
+                    .getDeclaredMethod("createPlayer", Int::class.javaPrimitiveType, AndroidPlaybackPlayerRole::class.java)
+                    .apply { isAccessible = true }
+                    .invoke(player, 2_000, AndroidPlaybackPlayerRole.SECONDARY) as ExoPlayer
+            ReflectionHelpers.setField(player, "nextPlayer", incoming)
+            player.setCrossfadeVolumes(100f, 0f)
+            runCurrent()
+            shadowOf(Looper.getMainLooper()).idle()
+            PlaybackEventLog.clear()
+            PlaybackEventLog.info(PlaybackEventKind.PLAYER, "Seek before crossfade.")
+
+            for (step in 1..625) {
+                val progress = step / 625f
+                player.setCrossfadeVolumes((1f - progress) * 100f, progress * 100f)
+                advanceTimeBy(16L)
+                runCurrent()
+                shadowOf(Looper.getMainLooper()).idle()
+            }
+            advanceTimeBy(501L)
+            runCurrent()
+
+            val events = PlaybackEventLog.events.value
+            assertTrue(events.any { it.message == "Seek before crossfade." })
+            val outputEvents = events.filter { it.message.startsWith("Android player output") }
+            assertTrue("A ten-second ramp must not flood the event buffer", outputEvents.size <= 44)
+            val latest = outputEvents.groupBy { it.details["playerId"] }.mapValues { it.value.last().details["playerVolume"] }
+            assertEquals(2, latest.size)
+            assertEquals("0.0", latest[Integer.toHexString(System.identityHashCode(underlyingPlayer()))])
+            assertEquals("1.0", latest[Integer.toHexString(System.identityHashCode(incoming))])
+        }
+
+    @Test
+    fun muteRestoreAndLifecycleLogsBypassVolumeSamplingAndReleaseCancelsPendingSamples() =
+        runTest {
+            runCurrent()
+            shadowOf(Looper.getMainLooper()).idle()
+            PlaybackEventLog.clear()
+            val native = underlyingPlayer()
+            native.volume = 0.8f
+            native.volume = 0.7f
+            assertTrue(PlaybackEventLog.events.value.none { it.message == "Android player output volume." })
+            native.volume = 0f
+            assertEquals(
+                "0.0",
+                PlaybackEventLog.events.value
+                    .last()
+                    .details["playerVolume"],
+            )
+            native.volume = 0.6f
+            assertEquals(
+                "0.6",
+                PlaybackEventLog.events.value
+                    .last()
+                    .details["playerVolume"],
+            )
+            native.volume = 0.5f
+            native.playWhenReady = true
+            shadowOf(Looper.getMainLooper()).idle()
+            val playing = PlaybackEventLog.events.value.last { it.message.startsWith("Android player output") }
+            assertEquals("true", playing.details["playWhenReady"])
+            assertEquals("0.5", playing.details["playerVolume"])
+            native.pause()
+            shadowOf(Looper.getMainLooper()).idle()
+            val paused = PlaybackEventLog.events.value.last { it.message.startsWith("Android player output") }
+            assertEquals("false", paused.details["playWhenReady"])
+            native.volume = 0.4f
+            ExoPlaybackPlayer::class.java
+                .getDeclaredMethod("releasePlayer", ExoPlayer::class.java)
+                .apply { isAccessible = true }
+                .invoke(player, native)
+            val count = PlaybackEventLog.events.value.size
+            assertTrue(PlaybackEventLog.events.value.any { it.message == "Android player output released." })
+            advanceTimeBy(1_000L)
+            runCurrent()
+            assertEquals(count, PlaybackEventLog.events.value.size)
+        }
 
     @Test
     fun releaseWaitsForMainScopeCancellationBeforeRestoringTheDispatcher() {

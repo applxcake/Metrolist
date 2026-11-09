@@ -352,6 +352,7 @@ class ExoPlaybackPlayer(
     private val normalizationProcessors = WeakHashMap<ExoPlayer, NormalizationAudioProcessor>()
     private val audioTrackConfigurations = WeakHashMap<ExoPlayer, AudioTrackConfig>()
     private val playerInstanceIds = WeakHashMap<Player, Long>()
+    private val pendingVolumeLogs = mutableMapOf<Player, Job>()
     private val systemAudioEffects = SystemAudioEffects(this.context)
     private var exo = createPlayer()
     private val _playbackState = MutableStateFlow(exo.playbackState)
@@ -417,6 +418,24 @@ class ExoPlaybackPlayer(
                 )
                 addListener(
                     object : Player.Listener {
+                        private var lastVolume = player.volume
+
+                        override fun onVolumeChanged(volume: Float) {
+                            val muteChanged = (lastVolume == 0f) != (volume == 0f)
+                            lastVolume = volume
+                            if (muteChanged) {
+                                pendingVolumeLogs.remove(player)?.cancel()
+                                recordPlayerOutput(player, "volume")
+                            } else if (player !in pendingVolumeLogs) {
+                                pendingVolumeLogs[player] =
+                                    scope.launch {
+                                        delay(500L.milliseconds)
+                                        pendingVolumeLogs.remove(player)
+                                        recordPlayerOutput(player, "volume")
+                                    }
+                            }
+                        }
+
                         override fun onEvents(
                             player: Player,
                             events: Player.Events,
@@ -425,10 +444,10 @@ class ExoPlaybackPlayer(
                                     Player.EVENT_PLAY_WHEN_READY_CHANGED,
                                     Player.EVENT_IS_PLAYING_CHANGED,
                                     Player.EVENT_PLAYBACK_STATE_CHANGED,
-                                    Player.EVENT_VOLUME_CHANGED,
                                     Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
                                 )
                             ) {
+                                pendingVolumeLogs.remove(player)?.cancel()
                                 val changes =
                                     buildList {
                                         if (events.contains(
@@ -483,6 +502,7 @@ class ExoPlaybackPlayer(
     }
 
     private fun releasePlayer(player: ExoPlayer) {
+        pendingVolumeLogs.remove(player)?.cancel()
         recordPlayerOutput(player, "release requested")
         systemAudioEffects.detach(player)
         silenceSupport.remove(player)?.close()
