@@ -794,7 +794,7 @@ fun MetrolistApp(
         // Keep the Expressive mini player visually separated from the attached rounded nav bar.
         val miniPlayerBottomSpacing =
             when {
-                isExpressiveMiniPlayer -> 12.dp
+                isExpressiveMiniPlayer -> ModernMiniPlayerBottomSpacing
                 isModernMiniPlayer -> ModernMiniPlayerBottomSpacing
                 else -> 0.dp
             }
