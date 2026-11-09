@@ -498,6 +498,7 @@ fun List<YTItem>.filterPodcasts(hidePodcasts: Boolean): List<YTItem> = if (hideP
 
 enum class LyricsProvider {
     AUTO,
+    USER,
     LYPRIO,
     BETTERLYRICS,
     LRCRED,
@@ -539,6 +540,7 @@ enum class LyricsProvider {
             if (t.isEmpty()) return null
             entries.find { it.name == t }?.let { return it }
             return when (t) {
+                "User" -> USER
                 "Lyprio" -> LYPRIO
                 "BetterLyrics" -> BETTERLYRICS
                 "lrc.red" -> LRCRED

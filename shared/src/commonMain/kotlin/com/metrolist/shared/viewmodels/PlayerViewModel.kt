@@ -31,6 +31,7 @@ import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.LyricsWithProvider
@@ -48,9 +49,9 @@ import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.playback.PlayerSession
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.isRecommendedQueueSource
-import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsProviderSearch
 import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.repository.USER_LYRICS_PROVIDER
 import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.repository.prefersLyrics
 import com.metrolist.shared.settings.AnimatedCoverResolution
@@ -1829,7 +1830,7 @@ class PlayerViewModel(
         val search =
             LyricsProviderSearch(viewModelScope, providerOrder) { provider ->
                 lyricsRepository.getProviderResults(
-                    videoId = songId.takeUnless { isCustomQuery },
+                    videoId = songId.takeUnless { isCustomQuery && provider != LyricsProvider.USER },
                     title = title,
                     artist = artist,
                     duration = resolvedDuration,
@@ -1867,16 +1868,16 @@ class PlayerViewModel(
                 previousFetchJob?.join()
                 previousRetimeJob?.join()
                 if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-                lyricsRepository.selectProviderResult(songId, result)
+                val effectiveResult = lyricsRepository.selectProviderResult(songId, result)
                 if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                 val document =
                     withContext(Dispatchers.Default) {
-                        LyricsUtils.parseMlxDocument(result.lyrics)
+                        LyricsUtils.parseMlxDocument(effectiveResult.lyrics)
                     }
                 val parsed =
                     document?.lines
                         ?: withContext(Dispatchers.Default) {
-                            LyricsUtils.parseLyrics(result.lyrics)
+                            LyricsUtils.parseLyrics(effectiveResult.lyrics)
                         }
                 val mlxSongwriters = document?.song?.songwriters.orEmpty()
                 _uiState.value =
@@ -1884,10 +1885,10 @@ class PlayerViewModel(
                         lyrics = parsed,
                         lyricsAgents = document?.agents ?: emptyMap(),
                         lyricsSongwriters = mlxSongwriters,
-                        rawLyrics = result.lyrics,
-                        rawLyricsProvider = result.providerName,
+                        rawLyrics = effectiveResult.lyrics,
+                        rawLyricsProvider = effectiveResult.providerName,
                         lyricsUserSelected = true,
-                        lyricsProvider = lyricsProviderLabel(result.providerName, document),
+                        lyricsProvider = lyricsProviderLabel(effectiveResult.providerName, document),
                         manualAiTranslationEnabled = false,
                         mvLyricsRetimed = false,
                     )
@@ -1974,6 +1975,12 @@ class PlayerViewModel(
             }
     }
 
+    fun refreshEditedLyrics(songId: String) {
+        val song = _uiState.value.currentSong?.takeIf { it.id == songId } ?: return
+        lyricsRequestKey = null
+        loadLyrics(song)
+    }
+
     /**
      * Persists user-edited lyrics text directly to the Room database and immediately
      * updates [uiState] so the player reflects the changes without a network re-fetch.
@@ -2012,9 +2019,9 @@ class PlayerViewModel(
                         lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
                         lyricsSongwriters = mlxSongwriters,
                         rawLyrics = lyricsText,
-                        rawLyricsProvider = LOCAL_LYRICS_PROVIDER,
+                        rawLyricsProvider = USER_LYRICS_PROVIDER,
                         lyricsUserSelected = true,
-                        lyricsProvider = LOCAL_LYRICS_PROVIDER,
+                        lyricsProvider = USER_LYRICS_PROVIDER,
                         mvLyricsRetimed = false,
                     )
                 if (mlxSongwriters.isEmpty()) {

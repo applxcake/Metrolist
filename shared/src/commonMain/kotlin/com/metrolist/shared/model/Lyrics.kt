@@ -186,7 +186,7 @@ val LyricsProvider.supportedTimingKinds: Set<LyricsTimingKind>
                 setOf(LyricsTimingKind.LINE_SYNCED, LyricsTimingKind.UNSYNCED)
             }
 
-            LyricsProvider.LYPRIO, LyricsProvider.UNISON -> {
+            LyricsProvider.USER, LyricsProvider.LYPRIO, LyricsProvider.UNISON -> {
                 setOf(LyricsTimingKind.LINE_SYNCED, LyricsTimingKind.WORD_SYNCED, LyricsTimingKind.UNSYNCED)
             }
 

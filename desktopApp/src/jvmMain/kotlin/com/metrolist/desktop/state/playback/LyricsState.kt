@@ -23,9 +23,9 @@ import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
-import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsProviderSearch
 import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.repository.USER_LYRICS_PROVIDER
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
@@ -438,7 +438,7 @@ open class DesktopLyricsState internal constructor(
         providerSearch =
             LyricsProviderSearch(scope, Settings.shared.lyricsProviderOrder) { provider ->
                 lyricsRepository.getProviderResults(
-                    videoId = song.id.takeUnless { isCustomQuery },
+                    videoId = song.id.takeUnless { isCustomQuery && provider != LyricsProvider.USER },
                     title = resolvedTitle,
                     artist = resolvedArtist,
                     duration = song.durationMillis().takeUnless { isCustomQuery },
@@ -472,17 +472,17 @@ open class DesktopLyricsState internal constructor(
                         previousRetimeJob?.join()
                     }
                     if (currentTrack()?.id != song.id || requestId != lyricsRequestId) return@launch
-                    withContext(Dispatchers.IO) { lyricsRepository.selectProviderResult(song.id, result) }
+                    val effectiveResult = withContext(Dispatchers.IO) { lyricsRepository.selectProviderResult(song.id, result) }
                     if (currentTrack()?.id != song.id || requestId != lyricsRequestId) return@launch
-                    val document = withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(result.lyrics) }
-                    val parsed = document?.lines ?: withContext(Dispatchers.Default) { LyricsUtils.parseLyrics(result.lyrics) }
+                    val document = withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(effectiveResult.lyrics) }
+                    val parsed = document?.lines ?: withContext(Dispatchers.Default) { LyricsUtils.parseLyrics(effectiveResult.lyrics) }
                     if (currentTrack()?.id != song.id || requestId != lyricsRequestId) return@launch
-                    currentLyrics = result.lyrics
+                    currentLyrics = effectiveResult.lyrics
                     currentLyricsAgents = document?.agents ?: emptyMap()
                     val mlxSongwriters = document?.song?.songwriters.orEmpty()
                     currentLyricsSongwriters = mlxSongwriters
                     currentLyricsEntries = parsed
-                    currentLyricsProvider = result.providerName
+                    currentLyricsProvider = effectiveResult.providerName
                     mvLyricsRetimed = false
 
                     if (mlxSongwriters.isEmpty()) {
@@ -523,6 +523,12 @@ open class DesktopLyricsState internal constructor(
             }
     }
 
+    fun refreshEditedLyrics(song: SongItem) {
+        if (currentTrack()?.id != song.id) return
+        lyricsRequestKey = null
+        fetchLyrics(song)
+    }
+
     fun saveCustomLyrics(
         song: SongItem,
         lyricsText: String,
@@ -553,7 +559,7 @@ open class DesktopLyricsState internal constructor(
                 currentLyricsAgents = document?.agents ?: emptyMap()
                 currentLyricsSongwriters = document?.song?.songwriters ?: emptyList()
                 currentLyricsEntries = parsed
-                currentLyricsProvider = LOCAL_LYRICS_PROVIDER
+                currentLyricsProvider = USER_LYRICS_PROVIDER
                 mvLyricsRetimed = false
                 val enriched = enrichLyrics(song.id, parsed, requestId)
                 if (currentTrack()?.id != song.id || requestId != lyricsRequestId) return@launch

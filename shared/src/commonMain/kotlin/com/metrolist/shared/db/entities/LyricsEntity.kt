@@ -22,6 +22,8 @@ data class LyricsEntity(
     @ColumnInfo(defaultValue = "0") val translationNotNeeded: Boolean = false,
     @ColumnInfo(defaultValue = "0") val offsetMs: Int = 0,
     @ColumnInfo(defaultValue = "0") val isUserSelected: Boolean = false,
+    val userLyrics: String? = null,
+    val userLyricsDraft: String? = null,
     val missLookupKey: String? = null,
     val missExpiresAt: Long? = null,
 ) {

@@ -91,15 +91,20 @@ internal fun prefersLyrics(
     current: LyricsWithProviderModel,
     providers: List<LyricsProvider> = configuredLyricsProviders(),
 ): Boolean {
+    if (candidate.provider == USER_LYRICS_PROVIDER && current.provider != USER_LYRICS_PROVIDER) return true
+    if (current.provider == USER_LYRICS_PROVIDER && candidate.provider != USER_LYRICS_PROVIDER) return false
     val candidatePriority = providerPriority(candidate.provider, providers)
     val currentPriority = providerPriority(current.provider, providers)
     if (candidatePriority != currentPriority) return candidatePriority < currentPriority
     return lyricsTimingKind(LyricsUtils.parseLyrics(candidate.lyrics)) > lyricsTimingKind(LyricsUtils.parseLyrics(current.lyrics))
 }
 
+const val USER_LYRICS_PROVIDER = "User"
+
 const val LOCAL_LYRICS_PROVIDER = "METROLIST_LOCAL"
 
-fun isLocalLyricsProvider(provider: String?): Boolean = provider == LOCAL_LYRICS_PROVIDER || provider == "Local"
+fun isLocalLyricsProvider(provider: String?): Boolean =
+    provider == USER_LYRICS_PROVIDER || provider == LOCAL_LYRICS_PROVIDER || provider == "Local"
 
 internal fun translationSourceLine(entry: LyricsEntry): String {
     if (entry.isBackground) return ""
@@ -314,7 +319,7 @@ class LyricsRepository(
         entity: LyricsEntity?,
         providers: List<LyricsProvider>,
     ): LyricsWithProviderModel? =
-        entity
+        entity?.userLyrics?.let { LyricsWithProviderModel(it, USER_LYRICS_PROVIDER, isUserSelected = true) } ?: entity
             ?.takeIf {
                 it.provider != LyricsEntity.LYRICS_NOT_FOUND && it.lyrics.isNotBlank() &&
                     (
@@ -341,6 +346,7 @@ class LyricsRepository(
         ignoreVideoIdentity: Boolean = false,
         onLyricsAvailable: suspend (LyricsWithProviderModel) -> Unit = {},
     ): LyricsWithProviderModel? {
+        getUserLyrics(videoId)?.let { return LyricsWithProviderModel(it, USER_LYRICS_PROVIDER, isUserSelected = true) }
         val lookupVideoId = videoId.takeUnless { ignoreVideoIdentity }
         val providers =
             (preferredProviders + if (isVideoContext) listOf(LyricsProvider.SIMPMUSIC) else emptyList())
@@ -452,7 +458,7 @@ class LyricsRepository(
             return cachedLyricsResult(stored, providers)
         }
 
-        return selectedResult
+        return getUserLyrics(videoId)?.let { LyricsWithProviderModel(it, USER_LYRICS_PROVIDER, isUserSelected = true) } ?: selectedResult
     }
 
     fun getProviderResultsFlow(
@@ -477,7 +483,7 @@ class LyricsRepository(
                         for (result in results) {
                             val document = LyricsUtils.parseMlxDocument(result.lyrics)
                             val parsed = document?.lines ?: LyricsUtils.parseLyrics(result.lyrics)
-                            if (!usableProviderLyrics(parsed)) continue
+                            if (provider != LyricsProvider.USER && !usableProviderLyrics(parsed)) continue
 
                             send(
                                 LyricsProviderResult(
@@ -571,6 +577,13 @@ class LyricsRepository(
         provider: LyricsProvider,
         failOnError: Boolean,
     ): List<LyricsWithProviderModel> {
+        if (provider ==
+            LyricsProvider.USER
+        ) {
+            return listOfNotNull(
+                videoId?.let { getUserLyrics(it) }?.let { LyricsWithProviderModel(it, USER_LYRICS_PROVIDER, isUserSelected = true) },
+            )
+        }
         val result = fetchProviderLyrics(videoId, title, artist, duration, album, provider, allSources = true)
         check(!failOnError || !result.failed) { "Lyrics provider search failed: $provider" }
         return result.lyrics
@@ -640,7 +653,8 @@ class LyricsRepository(
     suspend fun selectProviderResult(
         videoId: String,
         result: LyricsProviderResult,
-    ) {
+    ): LyricsProviderResult {
+        getUserLyrics(videoId)?.let { return userProviderResult(it) }
         databaseDao?.saveLyrics(
             LyricsEntity(
                 id = videoId,
@@ -649,7 +663,17 @@ class LyricsRepository(
                 isUserSelected = true,
             ),
         )
+        return getUserLyrics(videoId)?.let(::userProviderResult) ?: result
     }
+
+    private fun userProviderResult(lyrics: String): LyricsProviderResult =
+        LyricsProviderResult(
+            LyricsProvider.USER,
+            USER_LYRICS_PROVIDER,
+            lyrics,
+            lyricsTimingKind(LyricsUtils.parseLyrics(lyrics)),
+            preview = lyricsResultPreview(LyricsUtils.parseLyrics(lyrics)),
+        )
 
     suspend fun getLyricsOffset(videoId: String): Int = savedLyricsOffset(videoId)
 
@@ -663,6 +687,7 @@ class LyricsRepository(
         skipCache: Boolean = false,
         onLyricsAvailable: suspend (LyricsWithProviderModel) -> Unit = {},
     ): LyricsWithProviderModel? {
+        getUserLyrics(videoId)?.let { return LyricsWithProviderModel(it, USER_LYRICS_PROVIDER, isUserSelected = true) }
         val providers = (configuredLyricsProviders() + LyricsProvider.SIMPMUSIC).filter { it in VIDEO_SPECIFIC_LYRICS_PROVIDERS }
         val cached =
             databaseDao
@@ -1277,6 +1302,7 @@ class LyricsRepository(
         notNeeded: Boolean,
     ) {
         val current = databaseDao?.lyrics(videoId)?.firstOrNull() ?: return
+        if (current.userLyrics != null) return
         val serialized =
             if (notNeeded) {
                 ""
@@ -1388,31 +1414,20 @@ class LyricsRepository(
             }
         }
 
-    /**
-     * Persists a user-edited lyrics string directly to the database, overwriting any
-     * previously cached or fetched lyrics for [videoId]. Translation fields are reset
-     * because the edited text may differ from what was originally translated.
-     */
+    suspend fun getUserLyrics(videoId: String): String? = databaseDao?.cachedLyrics(videoId)?.userLyrics
+
+    suspend fun getUserLyricsDraft(videoId: String): String? = databaseDao?.cachedLyrics(videoId)?.userLyricsDraft
+
     suspend fun saveCustomLyrics(
         videoId: String,
         lyricsText: String,
+        draft: String? = null,
     ) {
-        databaseDao?.saveLyrics(
-            LyricsEntity(
-                id = videoId,
-                lyrics = lyricsText,
-                provider = LOCAL_LYRICS_PROVIDER,
-                isUserSelected = true,
-                // Clear stale translation cache so it is re-evaluated if the user later
-                // re-enables AI translation.
-                translatedLyrics = "",
-                translationLanguage = "",
-                translationMode = "",
-                translationSourceHash = "",
-                translationConfigKey = "",
-                translationNotNeeded = false,
-            ),
-        )
+        checkNotNull(databaseDao).saveUserLyrics(videoId, lyricsText, draft)
+    }
+
+    suspend fun revertUserLyrics(videoId: String) {
+        checkNotNull(databaseDao).saveUserLyrics(videoId, null, null)
     }
 
     private companion object {

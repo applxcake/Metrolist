@@ -28,11 +28,12 @@ class LyricsProviderSearchTest {
                     listOf(LyricsProviderResult(provider, provider.name, "Lyrics", LyricsTimingKind.UNSYNCED))
                 }
             assertEquals(
-                LyricsProvider.parseUserOrderFromStoredCsv("LRCLIB,BETTERLYRICS") + LyricsProvider.afterUserLyricsFallbacks,
+                listOf(LyricsProvider.USER) + LyricsProvider.parseUserOrderFromStoredCsv("LRCLIB,BETTERLYRICS") +
+                    LyricsProvider.afterUserLyricsFallbacks,
                 search.groups.value.map { it.provider },
             )
             assertTrue(calls.isEmpty())
-            assertEquals(LyricsProvider.userConfigurable.size + LyricsProvider.afterUserLyricsFallbacks.size, search.groups.value.size)
+            assertEquals(1 + LyricsProvider.userConfigurable.size + LyricsProvider.afterUserLyricsFallbacks.size, search.groups.value.size)
             search.toggle(LyricsProvider.BETTERLYRICS)
             search.toggle(LyricsProvider.LRCLIB)
             runCurrent()
@@ -45,7 +46,7 @@ class LyricsProviderSearchTest {
             assertEquals(
                 1,
                 search.groups.value
-                    .first()
+                    .first { it.provider == LyricsProvider.LRCLIB }
                     .results
                     ?.size,
             )
@@ -77,7 +78,7 @@ class LyricsProviderSearchTest {
             runCurrent()
             assertTrue(
                 search.groups.value
-                    .first()
+                    .first { it.provider == LyricsProvider.LRCLIB }
                     .failed,
             )
             search.toggle(LyricsProvider.LRCLIB)
@@ -155,7 +156,7 @@ class LyricsProviderSearchTest {
             assertEquals(
                 emptyList(),
                 search.groups.value
-                    .first()
+                    .first { it.provider == LyricsProvider.LRCLIB }
                     .results,
             )
             search.cancel()

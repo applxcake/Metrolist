@@ -59,7 +59,12 @@ interface CacheDao {
         ) {
             return current
         }
-        val updated = lyrics.copy(offsetMs = current?.offsetMs ?: lyrics.offsetMs)
+        val updated =
+            lyrics.copy(
+                offsetMs = current?.offsetMs ?: lyrics.offsetMs,
+                userLyrics = current?.userLyrics,
+                userLyricsDraft = current?.userLyricsDraft,
+            )
         upsert(updated)
         return updated
     }
@@ -79,7 +84,8 @@ interface CacheDao {
     @Transaction
     suspend fun saveLyrics(lyrics: LyricsEntity) {
         val offsetMs = lyricsOffset(lyrics.id) ?: legacyLyricsOffset(lyrics.id) ?: lyrics.offsetMs
-        upsert(lyrics.copy(offsetMs = offsetMs))
+        val current = cachedLyrics(lyrics.id)
+        upsert(lyrics.copy(offsetMs = offsetMs, userLyrics = current?.userLyrics, userLyricsDraft = current?.userLyricsDraft))
     }
 
     @Transaction
@@ -90,6 +96,16 @@ interface CacheDao {
         if (updateLyricsOffset(id, offsetMs) == 0) {
             upsert(LyricsEntity(id = id, lyrics = "", offsetMs = offsetMs))
         }
+    }
+
+    @Transaction
+    suspend fun saveUserLyrics(
+        id: String,
+        lyrics: String?,
+        draft: String?,
+    ) {
+        val current = cachedLyrics(id) ?: LyricsEntity(id = id, lyrics = "", offsetMs = legacyLyricsOffset(id) ?: 0)
+        upsert(current.copy(userLyrics = lyrics, userLyricsDraft = draft))
     }
 
     // Complete album mappings are authoritative; song metadata can point to alternate video versions.

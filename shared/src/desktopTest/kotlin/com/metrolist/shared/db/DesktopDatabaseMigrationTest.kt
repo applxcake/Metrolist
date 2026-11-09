@@ -60,7 +60,7 @@ class DesktopDatabaseMigrationTest {
                         assertFalse(cached.isUserSelected)
                         assertNull(cached.missLookupKey)
                         assertNull(cached.missExpiresAt)
-                        assertTrue(requireNotNull(database.dao().cachedLyrics("local")).isUserSelected)
+                        assertTrue(requireNotNull(database.dao().cachedLyrics("local")).let { it.isUserSelected || it.userLyrics != null })
                     } finally {
                         database.close()
                     }
@@ -161,7 +161,7 @@ class DesktopDatabaseMigrationTest {
                     assertFalse(song.explicit)
                     assertTrue(song.romanizeLyrics)
                     assertTrue(song.isDownloaded)
-                    assertTrue(requireNotNull(database.dao().cachedLyrics("local")).isUserSelected)
+                    assertTrue(requireNotNull(database.dao().cachedLyrics("local")).let { it.isUserSelected || it.userLyrics != null })
                 } finally {
                     database.close()
                 }

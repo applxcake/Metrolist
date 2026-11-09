@@ -43,7 +43,14 @@ import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.scrobble.PendingScrobble
 
-const val DATABASE_VERSION = 63
+const val DATABASE_VERSION = 64
+
+internal val MIGRATION_63_64_SQL =
+    listOf(
+        "ALTER TABLE lyrics ADD COLUMN userLyrics TEXT",
+        "ALTER TABLE lyrics ADD COLUMN userLyricsDraft TEXT",
+        "UPDATE lyrics SET userLyrics = lyrics, lyrics = '', provider = 'Unknown', isUserSelected = 0 WHERE provider IN ('METROLIST_LOCAL', 'Local')",
+    )
 
 internal val MIGRATION_62_63_SQL =
     listOf(

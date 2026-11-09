@@ -66,6 +66,10 @@ class LyricsClient(
         val durationMs = duration ?: 0L
         val durationSec = durationMs / 1000
         return when (provider) {
+            LyricsProvider.USER -> {
+                null
+            }
+
             LyricsProvider.LYPRIO -> {
                 val lyprio = checkNotNull(lyprioLyricsProvider) { "Lyprio is not configured" }
                 lyprio.getLyrics(title, artist, duration, album, videoId)

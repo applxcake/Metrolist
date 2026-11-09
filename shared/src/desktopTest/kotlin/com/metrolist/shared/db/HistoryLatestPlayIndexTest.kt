@@ -40,6 +40,8 @@ class HistoryLatestPlayIndexTest {
                     fun exec(sql: String) = connection.prepare(sql).use { it.step() }
                     exec("DROP INDEX index_event_songId_timestamp_remoteOrder_id")
                     exec("ALTER TABLE event DROP COLUMN remoteAccountKey")
+                    exec("ALTER TABLE lyrics DROP COLUMN userLyrics")
+                    exec("ALTER TABLE lyrics DROP COLUMN userLyricsDraft")
                     val schema =
                         sequenceOf(Path.of("schemas"), Path.of("shared/schemas"))
                             .map { it.resolve("com.metrolist.shared.db.MusicDatabase/61.json") }

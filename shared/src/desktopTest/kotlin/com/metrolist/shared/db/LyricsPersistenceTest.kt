@@ -16,6 +16,7 @@ import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.repository.USER_LYRICS_PROVIDER
 import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
@@ -236,16 +237,17 @@ class LyricsPersistenceTest {
                 database = getDesktopDatabaseBuilder(path.toFile()).build()
                 val reopened = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), database.dao())
                 val saved = database.dao().cachedLyrics("song")!!
-                assertEquals(edited, saved.lyrics)
+                assertEquals(edited, saved.userLyrics)
+                assertEquals(raw, saved.lyrics)
                 assertEquals(250, saved.offsetMs)
-                assertEquals(LOCAL_LYRICS_PROVIDER, saved.provider)
-                assertEquals("", saved.translatedLyrics)
-                val parsed = LyricsUtils.parseLyrics(saved.lyrics)
+                assertEquals("Provider", saved.provider)
+                assertTrue(saved.translatedLyrics.isNotBlank())
+                val parsed = LyricsUtils.parseLyrics(saved.userLyrics!!)
                 assertEquals(listOf("Salut", "Monde"), parsed.map { it.translatedText })
                 assertEquals(parsed, reopened.enrichLyricsEntries("song", parsed, forceAiTranslation = true))
-                assertEquals(2, requests)
+                assertEquals(1, requests)
                 assertEquals(parsed, reopened.enrichLyricsEntries("song", parsed))
-                assertEquals(2, requests)
+                assertEquals(1, requests)
             } finally {
                 Settings.replaceSharedForTest(null)
                 client.close()
@@ -382,9 +384,13 @@ class LyricsPersistenceTest {
                 reopened.saveCustomLyrics("song", "Edited source")
                 assertTrue(requireNotNull(database.dao().cachedLyrics("song")).isUserSelected)
                 val edited = requireNotNull(database.dao().cachedLyrics("song"))
-                assertNull(reopened.getLyrics("song", "Song", "Artist", null, preferredProviders = emptyList(), skipCache = true))
+                assertEquals(
+                    "Edited source",
+                    reopened.getLyrics("song", "Song", "Artist", null, preferredProviders = emptyList(), skipCache = true)?.lyrics,
+                )
                 assertEquals(edited, database.dao().cachedLyrics("song"))
-                // A successful refresh returns control to automatic selection.
+                reopened.revertUserLyrics("song")
+                // Reverting allows a successful refresh to return to automatic selection.
                 val refreshed = LyricsRepository(StaticLyricsFetcher, LyricsTranslationClient(client), database.dao())
                 assertEquals(
                     StaticLyricsFetcher.lyrics,
@@ -543,7 +549,7 @@ class LyricsPersistenceTest {
                 assertEquals(response, dao.cachedLyrics("cached")?.lyrics)
                 repository.saveCustomLyrics("custom", placeholder)
                 assertEquals(placeholder, fetch("custom")?.lyrics)
-                assertEquals(LOCAL_LYRICS_PROVIDER, fetch("custom")?.provider)
+                assertEquals(USER_LYRICS_PROVIDER, fetch("custom")?.provider)
             } finally {
                 client.close()
                 database.close()
@@ -589,9 +595,10 @@ class LyricsPersistenceTest {
                 nextOffset = -400
                 repository.saveCustomLyrics("video", "custom")
                 val custom = database.dao().lyrics("video").first()!!
-                assertEquals(-400, custom.offsetMs)
-                assertEquals(LOCAL_LYRICS_PROVIDER, custom.provider)
-                assertTrue(isLocalLyricsProvider(custom.provider))
+                assertEquals(1200, custom.offsetMs)
+                assertEquals("YouTube Music", custom.provider)
+                assertEquals("custom", custom.userLyrics)
+                assertTrue(isLocalLyricsProvider(USER_LYRICS_PROVIDER))
                 assertTrue(isLocalLyricsProvider("Local"))
             } finally {
                 client.close()

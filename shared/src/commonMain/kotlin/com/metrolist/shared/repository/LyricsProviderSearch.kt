@@ -30,8 +30,10 @@ class LyricsProviderSearch(
     private val jobs = mutableMapOf<LyricsProvider, Job>()
     private val _groups =
         MutableStateFlow(
-            (LyricsProvider.parseUserOrderFromStoredCsv(providerOrder) + LyricsProvider.afterUserLyricsFallbacks)
-                .map { LyricsProviderGroup(it) },
+            (
+                listOf(LyricsProvider.USER) + LyricsProvider.parseUserOrderFromStoredCsv(providerOrder) +
+                    LyricsProvider.afterUserLyricsFallbacks
+            ).map { LyricsProviderGroup(it) },
         )
     val groups = _groups.asStateFlow()
 

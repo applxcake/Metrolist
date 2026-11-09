@@ -58,6 +58,7 @@ import com.metrolist.shared.generated.resources.lyrics_capability_line_syllable
 import com.metrolist.shared.generated.resources.lyrics_capability_line_syllable_unsynced
 import com.metrolist.shared.generated.resources.lyrics_capability_line_unsynced
 import com.metrolist.shared.generated.resources.lyrics_capability_unsynced
+import com.metrolist.shared.generated.resources.lyrics_provider_user
 import com.metrolist.shared.generated.resources.lyrics_providers_loading
 import com.metrolist.shared.generated.resources.lyrics_timing_line_synced
 import com.metrolist.shared.generated.resources.lyrics_timing_unsynced
@@ -279,6 +280,7 @@ private fun ProviderLoadingRows() {
 private fun providerName(provider: LyricsProvider): String =
     stringResource(
         when (provider) {
+            LyricsProvider.USER -> Res.string.lyrics_provider_user
             LyricsProvider.LYPRIO -> Res.string.brand_lyprio
             LyricsProvider.BETTERLYRICS -> Res.string.brand_better_lyrics
             LyricsProvider.LRCRED -> Res.string.brand_lrcred

@@ -206,6 +206,14 @@ internal fun LyricsProviderOrderSetting() {
         settings.lyricsProviderOrder = providerOrder.toMutableList().apply { add(to, removeAt(from)) }.joinToString(",") { it.name }
     }
 
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        Text(stringResource(Res.string.lyrics_provider_user), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            stringResource(Res.string.lyrics_provider_user_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     ReorderableColumn(
         list = providerOrder,
         onSettle = { from, to -> move(from, to, feedback = false) },

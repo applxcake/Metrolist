@@ -5343,4 +5343,24 @@
     <string name="mini_player_play_pause_button">Play/pause button</string>
     <string name="statistics_continuous_mode">Continuous</string>
     <string name="statistics_calendar_mode">Calendar</string>
+    <string name="lyrics_provider_user">User</string>
+    <string name="lyrics_provider_user_description">Your edits always take priority. Revert in the lyrics editor to use provider lyrics.</string>
+    <string name="lyrics_editor_title">Edit %1$s</string>
+    <string name="lyrics_editor_earlier">-0.5s</string>
+    <string name="lyrics_editor_later">+0.5s</string>
+    <string name="lyrics_editor_delete_line">Delete selected lines</string>
+    <string name="lyrics_editor_undo">Undo</string>
+    <string name="lyrics_editor_redo">Redo</string>
+    <string name="lyrics_editor_more">More editor actions</string>
+    <string name="lyrics_editor_shift_all_earlier">Shift all lines -0.5s</string>
+    <string name="lyrics_editor_shift_all_later">Shift all lines +0.5s</string>
+    <string name="lyrics_editor_sync">Insert timestamp at current playback position</string>
+    <string name="lyrics_editor_revert">Revert to provider lyrics</string>
+    <string name="lyrics_editor_revert_message">Delete your lyrics and draft for this song? The provider lyrics will return.</string>
+    <string name="lyrics_editor_export">Export/Copy as MLX JSON</string>
+    <string name="lyrics_editor_import">Import/Paste JSON or LRC</string>
+    <string name="lyrics_editor_import_error">Could not import these lyrics. Use MLX v2 JSON or LRC.</string>
+    <string name="lyrics_editor_invalid_timestamp">Invalid timestamp on line %1$d. Use [mm:ss.cc]. Your draft is kept until you correct it.</string>
+    <string name="lyrics_editor_save_error">Could not save your lyrics. Retry before leaving the editor.</string>
+    <string name="lyrics_editor_limit_error">These lyrics exceed the supported size. Your draft is kept. Shorten it before exporting or syncing.</string>
 </resources>

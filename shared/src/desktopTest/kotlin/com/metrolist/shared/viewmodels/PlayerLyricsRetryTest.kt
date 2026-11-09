@@ -33,6 +33,7 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.artistShelfQueue
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.repository.USER_LYRICS_PROVIDER
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackControllerPlayerSession
@@ -877,15 +878,16 @@ class PlayerLyricsRetryTest {
 
     @Test
     fun localEditsAndIgnoreRetimingKeepTheirSourceInVideoMode() =
-        withLyricsPlayer { vm, controller, _, requests ->
+        withLyricsPlayer { vm, controller, database, requests ->
             val song = requireNotNull(controller.state.value.currentSong)
             controller.state.value = controller.state.value.copy(isVideoModeActive = true)
             vm.uiState.first { it.isVideoModeActive }
             vm.saveCustomLyrics(song.id, "My plain edit")
             vm.uiState.first { it.rawLyrics == "My plain edit" }
             delay(150)
-            assertEquals(LOCAL_LYRICS_PROVIDER, vm.uiState.value.lyricsProvider)
+            assertEquals(USER_LYRICS_PROVIDER, vm.uiState.value.lyricsProvider)
             assertEquals(LyricsTimingKind.UNSYNCED, lyricsTimingKind(vm.uiState.value.lyrics))
+            database.dao().saveUserLyrics(song.id, null, null)
             val ignored = MlxBuilder().meta("Chosen", ignoreRetiming = true).line(1_000, "Keep this timing").build()
             vm.selectLyricsProviderResult(
                 song.id,
@@ -1271,14 +1273,14 @@ class PlayerLyricsRetryTest {
                     search.toggle(LyricsProvider.BETTERLYRICS)
                     search.toggle(LyricsProvider.LRCLIB)
                     val streaming = search.groups.first { groups -> groups.any { it.results?.isNotEmpty() == true } }
-                    assertEquals(listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.LRCLIB), streaming.take(2).map { it.provider })
-                    assertTrue(streaming.first().loading)
-                    assertEquals("LrcLib", streaming[1].results?.single()?.providerName)
+                    assertEquals(listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.LRCLIB), streaming.drop(1).take(2).map { it.provider })
+                    assertTrue(streaming.first { it.provider == LyricsProvider.BETTERLYRICS }.loading)
+                    assertEquals("LrcLib", streaming[2].results?.single()?.providerName)
 
                     slowRelease.complete(Unit)
                     val completed = search.groups.first { groups -> groups.none { it.loading } }
-                    assertEquals(listOf("BetterLyrics", "LrcLib"), completed.take(2).map { it.results?.single()?.providerName })
-                    val selected = requireNotNull(completed[1].results).single()
+                    assertEquals(listOf("BetterLyrics", "LrcLib"), completed.drop(1).take(2).map { it.results?.single()?.providerName })
+                    val selected = requireNotNull(completed[2].results).single()
                     vm.selectLyricsProviderResult(song.id, selected)
                     vm.uiState.first { it.rawLyrics == selected.lyrics }
                     assertTrue(vm.uiState.value.lyricsUserSelected)

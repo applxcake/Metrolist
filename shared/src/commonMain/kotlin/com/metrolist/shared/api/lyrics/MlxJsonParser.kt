@@ -63,6 +63,7 @@ internal object MlxJsonParser {
                 meta =
                     MlxMeta(
                         version = source.version.toString(),
+                        ignoreRetiming = source.ignoreRetiming,
                         lyricSource = source.source?.name,
                         lastFetched = source.source?.lastFetched,
                         provider = source.provider,
@@ -128,6 +129,7 @@ internal object MlxJsonParser {
                             romanizedWords = line.romanizedWords.map { it.timestamp() }.takeIf { it.isNotEmpty() },
                             songPart = line.part?.let(parts::getOrNull)?.name,
                             backgroundText = line.backgroundText,
+                            backgroundTranslatedText = line.backgroundTranslatedText,
                         )
                     },
                 songParts = parts,
@@ -156,12 +158,14 @@ internal object MlxJsonParser {
             endTime = endMs / 1000.0,
             hasTrailingSpace = text.endsWith(' '),
             isBackground = background,
+            isLineTimed = isLineTimed,
         )
 }
 
 @Serializable
 private data class JsonMlx(
     val version: Int,
+    val ignoreRetiming: Boolean = false,
     val provider: String? = null,
     val subprovider: String? = null,
     val sourceFormat: String? = null,
@@ -223,6 +227,7 @@ private data class JsonLine(
     val words: List<JsonWord> = emptyList(),
     val backgroundWords: List<JsonWord> = emptyList(),
     val backgroundText: String? = null,
+    val backgroundTranslatedText: String? = null,
     val romanizedText: String? = null,
     val romanizedWords: List<JsonWord> = emptyList(),
     val translatedText: String? = null,
@@ -231,6 +236,7 @@ private data class JsonLine(
 @Serializable
 private data class JsonWord(
     val text: String,
+    val isLineTimed: Boolean = false,
     val startMs: Long,
     val endMs: Long,
 )
