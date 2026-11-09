@@ -14,7 +14,6 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -140,6 +139,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.cast.CastState
@@ -898,15 +899,18 @@ fun PlayerScreen(
                 onDispose { viewModel.setCanvasVisible(false) }
             }
 
-            val canvasMotionDuration = 320
-            val canvasFadeDuration = 180
+            val canvasSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
+            val canvasSlideSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+            val canvasEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
             val canvasControlsEnter =
-                expandVertically(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
-                    fadeIn(animationSpec = tween(canvasFadeDuration))
+                expandVertically(animationSpec = canvasSpatialSpec) +
+                    fadeIn(animationSpec = canvasEffectsSpec)
             val canvasControlsExit =
-                shrinkVertically(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
-                    fadeOut(animationSpec = tween(canvasFadeDuration))
-            val lyricsFullscreenTransition = updateTransition(uiState.isLyricsExpanded, label = "lyricsFullscreen")
+                shrinkVertically(animationSpec = canvasSpatialSpec) +
+                    fadeOut(animationSpec = canvasEffectsSpec)
+            // Capture canvas mode in both endpoints so toggling it animates the controls and queue together.
+            val playerControlsTransition =
+                updateTransition(uiState.isLyricsExpanded to canvasMinimalUi, label = "playerControls")
 
             var playerRootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
             var playerRootHeightPx by remember { mutableFloatStateOf(0f) }
@@ -1907,11 +1911,11 @@ fun PlayerScreen(
                                     AnimatedVisibility(
                                         visible = !canvasMinimalUi,
                                         enter =
-                                            expandHorizontally(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
-                                                fadeIn(animationSpec = tween(canvasFadeDuration)),
+                                            expandHorizontally(animationSpec = canvasSpatialSpec) +
+                                                fadeIn(animationSpec = canvasEffectsSpec),
                                         exit =
-                                            shrinkHorizontally(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
-                                                fadeOut(animationSpec = tween(canvasFadeDuration)),
+                                            shrinkHorizontally(animationSpec = canvasSpatialSpec) +
+                                                fadeOut(animationSpec = canvasEffectsSpec),
                                     ) {
                                         if (playerType == PlayerType.CLASSIC) {
                                             VintageClassicActionButtons(
@@ -1994,10 +1998,10 @@ fun PlayerScreen(
                                     isLive = uiState.isLive || playbackResource?.isLive == true,
                                 )
 
-                                lyricsFullscreenTransition.AnimatedVisibility(
-                                    visible = { expanded ->
+                                playerControlsTransition.AnimatedVisibility(
+                                    visible = { (expanded, minimalUi) ->
                                         (!expanded || showControlsInFullscreen) &&
-                                            !canvasMinimalUi
+                                            !minimalUi
                                     },
                                     enter = canvasControlsEnter,
                                     exit = canvasControlsExit,
@@ -2129,17 +2133,17 @@ fun PlayerScreen(
                                 }
 
                                 // Reserve room for the collapsed queue while it leaves the screen.
-                                lyricsFullscreenTransition.AnimatedVisibility(
-                                    visible = { expanded -> !expanded && !canvasMinimalUi },
+                                playerControlsTransition.AnimatedVisibility(
+                                    visible = { (expanded, minimalUi) -> !expanded && !minimalUi },
                                     enter = canvasControlsEnter,
                                     exit = canvasControlsExit,
                                 ) {
                                     Spacer(modifier = Modifier.height(QueuePeekHeight + 32.dp))
                                 }
-                                lyricsFullscreenTransition.AnimatedVisibility(
-                                    visible = { expanded ->
+                                playerControlsTransition.AnimatedVisibility(
+                                    visible = { (expanded, minimalUi) ->
                                         expanded && playerType == PlayerType.CLASSIC && controlsVisible &&
-                                            !canvasMinimalUi
+                                            !minimalUi
                                     },
                                     enter = canvasControlsEnter,
                                     exit = canvasControlsExit,
@@ -2152,14 +2156,14 @@ fun PlayerScreen(
 
                     // Recreate portrait visibility animations after rotation instead of retaining landscape offsets.
                     if (!useLandscapeLayout) {
-                        lyricsFullscreenTransition.AnimatedVisibility(
-                            visible = { expanded -> !expanded && !canvasMinimalUi },
+                        playerControlsTransition.AnimatedVisibility(
+                            visible = { (expanded, minimalUi) -> !expanded && !minimalUi },
                             enter =
-                                fadeIn(tween(canvasFadeDuration)) +
-                                    slideInVertically(tween(canvasMotionDuration, easing = FastOutSlowInEasing)) { it },
+                                fadeIn(canvasEffectsSpec) +
+                                    slideInVertically(canvasSlideSpec) { it },
                             exit =
-                                fadeOut(tween(canvasFadeDuration)) +
-                                    slideOutVertically(tween(canvasMotionDuration, easing = FastOutSlowInEasing)) { it },
+                                fadeOut(canvasEffectsSpec) +
+                                    slideOutVertically(canvasSlideSpec) { it },
                         ) {
                             BottomSheet(
                                 state = queueSheetState,
