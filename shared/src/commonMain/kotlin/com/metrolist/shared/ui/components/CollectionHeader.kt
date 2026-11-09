@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -84,11 +85,15 @@ fun DetailBackButton(
 fun CollectionHeaderNavigation(
     onBackClick: (() -> Unit)?,
     onMoreOptions: (() -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Box(Modifier.fillMaxWidth()) {
         Box(Modifier.padding(top = if (onBackClick != null) 64.dp else 0.dp)) { content() }
         if (onBackClick != null) {
+            if (title != null) {
+                Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.CenterStart) { title() }
+            }
             DetailBackButton(onBackClick)
             if (onMoreOptions != null) {
                 IconButton(

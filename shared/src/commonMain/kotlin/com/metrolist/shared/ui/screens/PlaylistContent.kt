@@ -2,6 +2,9 @@
 
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,14 +31,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_a_song
@@ -234,6 +242,12 @@ fun PlaylistContent(
     val showPlayback = displayedSongs.isNotEmpty()
     val onAddToLibrary = onFavorite.takeUnless { playlist?.isEditable == true || playlist?.isLocal == true }
     val layoutDirection = LocalLayoutDirection.current
+    var titleBottom by remember(playlist?.id) { mutableFloatStateOf(Float.POSITIVE_INFINITY) }
+    var listTop by remember { mutableFloatStateOf(0f) }
+    val headerIndex = if (header != null) 1 else 0
+    val showCollapsedTitle by remember(playlist?.id, listState, headerIndex) {
+        derivedStateOf { listState.firstVisibleItemIndex > headerIndex || titleBottom <= listTop }
+    }
 
     SelectionToolbarLayout(
         modifier = modifier.fillMaxSize(),
@@ -241,7 +255,27 @@ fun PlaylistContent(
         bottomPadding = contentPadding.calculateBottomPadding(),
         toolbar = { selectionControls?.invoke() },
     ) {
-        CollectionHeaderNavigation(if (isSearchOpen) toggleSearch else onBackClick, onMoreOptions) {
+        CollectionHeaderNavigation(
+            if (isSearchOpen) toggleSearch else onBackClick,
+            onMoreOptions,
+            title = {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    AnimatedVisibility(
+                        visible = maxWidth < 960.dp && showCollapsedTitle && !isSearchOpen && !selectionActive && loadingHeader == null,
+                        enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                    ) {
+                        Text(
+                            text = playlist?.title.orEmpty(),
+                            modifier = Modifier.padding(start = 64.dp, end = if (onMoreOptions != null) 64.dp else 16.dp),
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            },
+        ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val isWide = maxWidth >= 960.dp
                 val isMedium = maxWidth >= 600.dp && !isWide
@@ -474,6 +508,7 @@ fun PlaylistContent(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
+                                    .onGloballyPositioned { listTop = it.positionInWindow().y }
                                     .desktopArrowScroll(
                                         listState,
                                         enabled = reorderableState?.isAnyItemDragging != true,
@@ -508,6 +543,11 @@ fun PlaylistContent(
                                         PlaylistHeader(
                                             modifier = Modifier.onSecondaryClick(onMoreOptions),
                                             playlist = headerPlaylist,
+                                            titleModifier =
+                                                Modifier.onGloballyPositioned {
+                                                    titleBottom =
+                                                        it.positionInWindow().y + it.size.height
+                                                },
                                             onEdit = onEdit,
                                             cover = cover,
                                             previewThumbnail = previewThumbnail,

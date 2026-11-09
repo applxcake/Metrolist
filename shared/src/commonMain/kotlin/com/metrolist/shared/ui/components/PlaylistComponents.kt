@@ -78,6 +78,7 @@ fun PlaylistHeader(
     isMedium: Boolean = false,
     onEditCover: (() -> Unit)? = null,
     mediumArtworkSize: Dp = 160.dp,
+    titleModifier: Modifier = Modifier,
     actions: @Composable (() -> Unit)? = null,
 ) {
     Box(modifier) {
@@ -107,6 +108,7 @@ fun PlaylistHeader(
                     fallbackIcon = fallbackIcon,
                     onEditCover = onEditCover,
                     artworkSize = mediumArtworkSize,
+                    titleModifier = titleModifier,
                     actions = actions,
                 )
             }
@@ -121,6 +123,7 @@ fun PlaylistHeader(
                     onAuthorClick = onAuthorClick,
                     fallbackIcon = fallbackIcon,
                     onEditCover = onEditCover,
+                    titleModifier = titleModifier,
                     actions = actions,
                 )
             }
@@ -140,6 +143,7 @@ fun PlaylistHeaderMedium(
     modifier: Modifier = Modifier,
     onEditCover: (() -> Unit)? = null,
     artworkSize: Dp = 160.dp,
+    titleModifier: Modifier = Modifier,
     actions: @Composable (() -> Unit)? = null,
 ) {
     Column(
@@ -207,6 +211,7 @@ fun PlaylistHeaderMedium(
                     onEdit,
                     songCountLabel,
                     onAuthorClick,
+                    titleModifier,
                 )
             }
         }
@@ -227,6 +232,7 @@ private fun PlaylistHeaderCompact(
     onAuthorClick: ((String) -> Unit)? = null,
     fallbackIcon: ImageVector?,
     onEditCover: (() -> Unit)? = null,
+    titleModifier: Modifier = Modifier,
     actions: @Composable (() -> Unit)? = null,
 ) {
     val coverShape = collectionCoverShape()
@@ -298,6 +304,7 @@ private fun PlaylistHeaderCompact(
                 onEdit,
                 songCountLabel,
                 onAuthorClick,
+                titleModifier,
             )
         }
         actions?.let {
@@ -392,6 +399,7 @@ private fun PlaylistTitleAndDescription(
     onEdit: (() -> Unit)?,
     metadataLabel: String,
     onAuthorClick: ((String) -> Unit)?,
+    titleModifier: Modifier = Modifier,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -399,7 +407,7 @@ private fun PlaylistTitleAndDescription(
                 title = playlist?.title.orEmpty(),
                 style = style,
                 playlistId = playlist?.id,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).then(titleModifier),
             )
             if (onEdit != null) {
                 IconButton(onClick = onEdit, shapes = IconButtonDefaults.shapes()) {

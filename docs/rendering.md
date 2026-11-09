@@ -100,6 +100,8 @@ The shared mobile player's fullscreen artwork crop and fade use title and artist
 
 Playlist covers preserve provider artwork, including 2×2 mosaics, without classifying image pixels or URLs. Local playlists without a custom cover use the first four distinct available track thumbnails, including music videos, in library cards and all header layouts. Custom and imported covers take precedence; missing or failed covers use the same Metrolist logo fallback. Library refreshes retain current account artwork ahead of older stored thumbnails.
 
+Compact shared playlist pages fade the collection name into the navigation bar after the header title scrolls out of view. Search and selection hide the collapsed title; the independently scrolling wide header keeps its existing layout.
+
 Desktop playlist and album headers at content widths from 600 dp to below 960 dp size artwork to 40% of the row after margins and spacing, capped at 256 dp and 40% of the usable viewport height. Mobile headers keep their existing sizes. Check with lyrics open and closed, short windows, long titles and descriptions, custom covers and local mosaics. Resize across 600 dp and the 960 dp two-pane breakpoint and confirm that song rows remain visible below the medium header.
 
 iOS local playlists expose cover editing in the playlist header and edit dialog. The system Photos picker stages a preview until Save; Cancel leaves the stored cover unchanged. Selected images are limited to 16 MiB and 16,777,216 pixels, normalized to JPEG at up to 1024 pixels on the longest edge, and stored in Application Support. Replacement and removal delete the previous app-owned file only after the database update succeeds. The header observes the stored cover, including after reopening the playlist.
