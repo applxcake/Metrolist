@@ -27,7 +27,7 @@ object HomeShelfBuilder {
             key: String,
             title: String,
         ) = includeHidden || Settings.shared.shouldShowHomeSection(key, title)
-        val sourceSections = state.data ?: state.sections
+        val sourceSections = state.data.orEmpty().ifEmpty { state.sections }
 
         fun sourceFor(shelf: HomeShelf): HomeSection? =
             sourceSections.firstOrNull { section ->
@@ -424,12 +424,6 @@ object HomeShelfBuilder {
             } else {
                 shelf.copy(
                     title = source.title,
-                    style =
-                        if (source.isResponsiveList && shelf.key !in setOf("keep_listening", "forgotten_favorites")) {
-                            HomeShelfStyle.SONG_GRID
-                        } else {
-                            shelf.style
-                        },
                     rows = source.numItemsPerColumn ?: shelf.rows,
                     compactRows = source.isResponsiveList,
                     label = source.subtitle ?: shelf.label,

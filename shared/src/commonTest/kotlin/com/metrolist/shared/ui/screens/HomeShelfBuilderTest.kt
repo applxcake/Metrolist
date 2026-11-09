@@ -147,6 +147,14 @@ class HomeShelfBuilderTest {
         )
     }
 
+    @Test
+    fun sourceSongRowsDoNotReplaceTheSpeedDialProjection() {
+        val section = HomeSection(text.speedDial, listOf(song("source")), isResponsiveList = true)
+        val shelf = build(HomeUiState(data = listOf(section), speedDialItems = listOf(song("pinned")))).single()
+        assertEquals(HomeShelfStyle.SPEED_DIAL, shelf.style)
+        assertEquals(listOf("pinned"), shelf.items.map { it.id })
+    }
+
     private fun build(state: HomeUiState) = HomeShelfBuilder.build(state, text, 400.dp)
 
     private fun song(id: String) = SongItem(id, id, null, emptyList(), null)

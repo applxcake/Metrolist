@@ -914,7 +914,6 @@ internal object YouTubeResponseParser {
         val shelf =
             shelfObj["musicShelfRenderer"]?.jsonObject
                 ?: shelfObj["musicCarouselShelfRenderer"]?.jsonObject
-                ?: shelfObj["musicImmersiveCarouselShelfRenderer"]?.jsonObject
                 ?: shelfObj["musicPlaylistShelfRenderer"]?.jsonObject
                 ?: shelfObj["gridRenderer"]?.jsonObject
                 ?: return
