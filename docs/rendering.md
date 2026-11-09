@@ -33,7 +33,7 @@ Android, desktop and the shared mobile host use one `NavSharedTransitionLayout` 
 | A. All page pushes, pops and top-level switches except Artist About | Simultaneous scale from/to 0.96 and fade, using the theme's fast spatial and effects specs. |
 | Album artwork outside Library, including Home, Artist, Search and other album versions | Expressive shared artwork while the source card is visible. The page keeps pattern A. |
 | B. Artist About card to the same artist's About page | The same Expressive page motion and shared photo helper. |
-| Mini player to full player | Android's existing sheet container and clipping; shared bounds on desktop and shared mobile. |
+| Mini player to full player | Android and shared mobile morph the sheet container and clipping; desktop uses shared bounds. |
 | Bottom sheets, including queue and song menus opened from buttons | Material sheet slide from the bottom, without a source morph or content fade. Android modal sheets scale during predictive Back. |
 | Dialogs, account menu and FAB overlays opened from a tapped control | Container transform from the measured control. Backend-opened overlays retain their fallback motion. |
 | Standard dropdown menus | Stock Material motion. |
