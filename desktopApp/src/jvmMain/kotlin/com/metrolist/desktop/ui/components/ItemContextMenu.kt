@@ -701,7 +701,7 @@ fun EpisodeContextMenu(
                     } else {
                         listOf(
                             PlayerMenuAction(
-                                MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                MetrolistIcons.AutoMirrored.Filled.PlaylistPlay,
                                 stringResource(Res.string.play_next),
                                 enabled = !episode.isUnavailable,
                             ) {

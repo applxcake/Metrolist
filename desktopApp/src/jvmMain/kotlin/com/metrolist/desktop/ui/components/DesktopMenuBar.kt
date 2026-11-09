@@ -173,6 +173,7 @@ fun FrameWindowScope.DesktopMenuBar(
 
     // Tinted painters for menu icons (used on non-macOS platforms)
     val newPlaylistPainter = rememberMenuPainter(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, iconColor)
+    val playNextPainter = rememberMenuPainter(MetrolistIcons.AutoMirrored.Filled.PlaylistPlay, iconColor)
     val searchPainter = rememberMenuPainter(MetrolistIcons.Outlined.Search, iconColor)
     val reloadPainter = rememberMenuPainter(MetrolistIcons.Outlined.Refresh, iconColor)
     val settingsPainter = rememberMenuPainter(MetrolistIcons.Outlined.Settings, iconColor)
@@ -330,7 +331,7 @@ fun FrameWindowScope.DesktopMenuBar(
             Separator()
             Item(
                 text = stringResource(Res.string.menu_play_next),
-                icon = menuIcon(newPlaylistPainter),
+                icon = menuIcon(playNextPainter),
                 onClick = {
                     currentTrack?.let { PlayerState.playNext(it) }
                 },

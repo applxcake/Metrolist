@@ -79,7 +79,7 @@ fun SwipeGestureHandler(
                 onSwipe = { commit(currentOnSwipeRight, playNext) },
                 icon = {
                     Icon(
-                        MetrolistIcons.AutoMirrored.Filled.PlaylistAdd,
+                        MetrolistIcons.AutoMirrored.Filled.PlaylistPlay,
                         contentDescription = playNext,
                         modifier = Modifier.padding(16.dp),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,

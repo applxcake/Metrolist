@@ -616,7 +616,7 @@ private fun PodcastLibraryEpisodeRow(
                                 expanded = false
                                 onPlayNext()
                             },
-                            leadingIcon = { Icon(MetrolistIcons.Default.PlayArrow, contentDescription = null) },
+                            leadingIcon = { Icon(MetrolistIcons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null) },
                         )
                         onDownload?.let { download ->
                             DropdownMenuItem(
