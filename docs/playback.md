@@ -12,6 +12,8 @@ Android and desktop retain network recovery after a stream timeout even if a rep
 
 Android and desktop keep recovered failures in the playback event log and skip Sentry capture. SABR attestation rejection and transport timeouts remain reportable when recovery is exhausted. Their exception type alone does not prove recovery succeeded. Desktop terminal reports include the original failure category, stage, playback instance and position alongside the last recovery error.
 
+Desktop prebuffering retains media-source errors so recovery can classify rejected URLs, attestation failures and timeouts.
+
 Rejected or expired media URLs have up to two fresh-URL recovery attempts per song, including when earlier SABR recovery spent its retry budget. Recovery keeps the playback position. A 403 excludes the rejected profile and leaves sibling SABR transports available. Expiry renews the URL through the selected client without excluding its profile. After ten seconds, automatic audio extraction also tries SABR while the original extraction continues. The first usable result wins within the existing twenty-second preferred-client window, and the remaining attempt is cancelled. Explicit client selections and video keep their existing waits. Queue deadline reports identify stream resolution or its recovery action. iOS range captures retain HTTP status codes and retry rejected or expired URLs before the existing codec fallback.
 
 Normal song completion, manual Next and Previous, crossfades and the existing offline selection of cached songs retain their behavior. Unavailable items remain excluded from queues.

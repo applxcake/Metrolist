@@ -708,6 +708,7 @@ class MusicPlayer(
                             val canSeekAhead = durationMs <= 0L || durationMs - positionMs >= 1_000L
                             targetPositionMs = positionMs + if (playing && canSeekAhead) 1_000L else 0L
                             if (!candidate.seekToAwait(targetPositionMs, RECOVERY_SEEK_TIMEOUT_MS) || !candidate.prebuffer()) {
+                                onPrepareFailure(candidate.prepareFailure)
                                 return@withTimeoutOrNull false
                             }
                             var lastPositionMs = source.getCurrentPosition()

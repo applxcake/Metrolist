@@ -26,6 +26,8 @@ import java.nio.ByteOrder
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import javax.sound.sampled.SourceDataLine
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -782,6 +784,89 @@ class MusicPlayerRestoreTest {
             assertFalse(player.wantsPlayback)
         } finally {
             player.release()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
+    fun recoveryPrebufferRetainsRejectedRangeStatusAndOutgoingPlayback() {
+        val file = Files.createTempFile("metrolist-player-rejected-recovery", ".wav")
+        val bytes = silentWav(samples = 8_000 * 120)
+        Files.write(file, bytes)
+        try {
+            for (warmReplacement in listOf(false, true)) {
+                val reject = AtomicBoolean()
+                val rejectedRequests = AtomicInteger()
+                val client =
+                    OkHttpClient
+                        .Builder()
+                        .addInterceptor { chain ->
+                            val (start, end) =
+                                checkNotNull(chain.request().header("Range")).removePrefix("bytes=").split('-').map(String::toInt)
+                            val rejected = reject.get()
+                            if (rejected) rejectedRequests.incrementAndGet()
+                            Response
+                                .Builder()
+                                .request(chain.request())
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(if (rejected) 403 else 206)
+                                .message(if (rejected) "Forbidden" else "Partial Content")
+                                .header("Content-Range", "bytes $start-$end/${bytes.size}")
+                                .body((if (rejected) byteArrayOf() else bytes.copyOfRange(start, end + 1)).toResponseBody())
+                                .build()
+                        }.build()
+                val output = TestPlaybackLine()
+                lateinit var sourceRenderer: AudioRenderer
+                var created = 0
+                val player =
+                    MusicPlayer(mediaHttpClient = client, rendererFactory = { rate, channels ->
+                        if (++created == 1) {
+                            AudioRenderer(rate, channels, output.line).also { sourceRenderer = it }
+                        } else {
+                            testAudioRenderer(rate, channels)
+                        }
+                    })
+                try {
+                    val song = SongItem("id", "Title", null, emptyList(), null)
+                    val original = resource(song.id, file.toString())
+                    player.play(song, original)
+                    output.awaitBuffered()
+                    sourceRenderer.resetPosition(59_500L)
+                    val instance = player.currentPlaybackInstanceId
+                    var failure: Throwable? = null
+                    assertFalse(
+                        player.playRecovered(
+                            song,
+                            resource(song.id, "https://media.example.test/audio.wav").copy(
+                                contentLengthBytes = bytes.size.toLong(),
+                                rangeChunkSizeBytes = 65_536L,
+                            ),
+                            positionMs = 0L,
+                            resumePlayback = true,
+                            handoffPosition = {
+                                reject.set(true)
+                                it
+                            },
+                            onPrepareFailure = { failure = it },
+                            recoveryPlaybackInstanceId = instance,
+                            warmReplacement = warmReplacement,
+                        ),
+                    )
+                    assertTrue(rejectedRequests.get() > 0)
+                    assertEquals(403, failure?.findPlaybackHttpStatusCode(), failure.toString())
+                    assertEquals(PlaybackFailureCategory.CDN_FORBIDDEN, PlaybackFailureClassifier.fromThrowable(assertNotNull(failure)))
+                    assertSame(original, player.currentPlaybackResource.value)
+                    assertEquals(instance, player.currentPlaybackInstanceId)
+                    assertTrue(output.line.isRunning)
+                    assertTrue(player.wantsPlayback)
+                    assertNull(player.loadFailure.value)
+                } finally {
+                    player.release()
+                    client.connectionPool.evictAll()
+                    client.dispatcher.executorService.shutdownNow()
+                }
+            }
+        } finally {
             Files.deleteIfExists(file)
         }
     }

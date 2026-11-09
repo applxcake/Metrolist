@@ -1,5 +1,7 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.innertubex.sabr.SabrFailureKind
+import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.shared.playback.PlaybackProgressTimeoutException
 import com.metrolist.shared.playback.TestPlaybackLine
 import com.metrolist.shared.playback.testAudioRenderer
@@ -8,6 +10,7 @@ import com.russhwolf.settings.MapSettings
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
@@ -336,6 +339,28 @@ class AudioPlayerTest {
     }
 
     @Test
+    fun prebufferRetainsStreamFailuresHiddenByNativeEof() {
+        val bytes = silentWav(sampleRate = 8_000, samples = 8_000 * 120)
+        for (failure in listOf(
+            SocketTimeoutException("Timed out"),
+            SabrProtocolException("Rejected", SabrFailureKind.ATTESTATION_REQUIRED),
+        )) {
+            val input = BlockingSeekInputStream(bytes)
+            val player = AudioPlayer(rendererFactory = ::testAudioRenderer)
+            try {
+                assertTrue(player.prepareStream(input, bytes.size, startPaused = true))
+                input.streamFailure = failure
+                assertTrue(player.seekToAwait(60_000L, 5_000L))
+                assertFalse(player.prebuffer())
+                assertSame(failure, player.prepareFailure)
+                assertFalse(player.workersActive)
+            } finally {
+                player.close()
+            }
+        }
+    }
+
+    @Test
     fun handoffPausePreservesIntentWithoutRequestingStallSampling() {
         val file = Files.createTempFile("metrolist-audio-handoff", ".wav")
         val player = AudioPlayer(rendererFactory = ::testAudioRenderer)
@@ -556,7 +581,8 @@ class AudioPlayerTest {
     ) : InputStream(),
         SeekableMediaInput,
         PlaybackPositionInput {
-        override val streamFailure: Throwable? = null
+        @Volatile
+        override var streamFailure: Throwable? = null
 
         @Volatile
         var playbackPositionMs = 0L
@@ -597,6 +623,7 @@ class AudioPlayerTest {
             offset: Int,
             length: Int,
         ): Int {
+            streamFailure?.let { throw it }
             if (position >= bytes.size) return -1
             val count = minOf(length, bytes.size - position.toInt())
             bytes.copyInto(buffer, offset, position.toInt(), position.toInt() + count)

@@ -675,12 +675,17 @@ class AudioPlayer(
         if (isRunning || decodeThread?.isAlive == true || renderThread?.isAlive == true) return false
         return try {
             repeat(frameCount) {
-                val frame = currentDecoder.readPCMFrame(null) ?: return frameQueue.isNotEmpty()
+                val frame = currentDecoder.readPCMFrame(null)
+                if (frame == null) {
+                    // FFmpeg can report a failed media-source read as EOF.
+                    lastPrepareFailure = currentDecoder.streamFailure
+                    return frameQueue.isNotEmpty()
+                }
                 frameQueue.put(QueuedAudioFrame(frame, seekRequestVersion, currentDecoder.lastDecodedPtsMs))
             }
             true
         } catch (error: Exception) {
-            lastPrepareFailure = error
+            lastPrepareFailure = currentDecoder.streamFailure ?: error
             false
         }
     }
