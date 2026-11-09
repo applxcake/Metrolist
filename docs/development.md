@@ -204,6 +204,8 @@ The song Save action in search's top result opens the existing playlist picker o
 
 Search album rows keep their browse destination when the thumbnail also provides a song playback endpoint. Check that tapping an Albums result opens the album on Android, desktop and iOS.
 
+Android album pages reserve keyboard space so the existing search-field relocation can bring the input above the IME. Check album search with a tall cover, long description, large fonts and both keyboard orientations.
+
 Deleting a synced search-history entry refreshes the visible history so older entries appear without reopening search. The current session ignores stale copies of deleted queries until the server omits them or the user records the query again. Remote deletion still waits for YouTube confirmation and retains the entry if the request fails.
 
 In the stacked search Top results card, the artist row uses the same 8 dp row padding, 56 dp thumbnail and 16 dp text gap as the related songs. The artist keeps its configured artwork shape on Android, desktop and iOS.
