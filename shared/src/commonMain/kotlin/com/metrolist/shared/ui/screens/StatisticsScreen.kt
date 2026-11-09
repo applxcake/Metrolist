@@ -3,6 +3,7 @@
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -45,6 +46,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -104,6 +106,7 @@ import com.metrolist.shared.generated.resources.n_year
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.refreshing
 import com.metrolist.shared.generated.resources.see_all
+import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.generated.resources.statistics_activity
@@ -120,13 +123,14 @@ import com.metrolist.shared.generated.resources.statistics_overview
 import com.metrolist.shared.generated.resources.statistics_period_summary
 import com.metrolist.shared.generated.resources.statistics_plays
 import com.metrolist.shared.generated.resources.statistics_plays_label
-import com.metrolist.shared.generated.resources.statistics_share
 import com.metrolist.shared.generated.resources.statistics_time
 import com.metrolist.shared.ui.components.ExpressiveFilterChip
 import com.metrolist.shared.ui.components.HeaderPlaybackButtons
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.RefreshIndicator
+import com.metrolist.shared.ui.components.ScrollingFabState
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.rememberScrollingFabState
 import com.metrolist.shared.ui.components.withStaticCorners
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
@@ -282,14 +286,140 @@ fun StatisticsScreen(
                 )
             } else {
                 Surface(Modifier.fillMaxSize()) {
-                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                    Box(Modifier.fillMaxSize()) {
+                        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                onNavigateBack?.let { BackButton(it) }
+                                Spacer(Modifier.weight(1f))
+                            }
+                            StatisticsRefreshIndicator(state.isLoading && state.hasLoaded)
+                            state.errorMessage?.let {
+                                Text(
+                                    it,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(16.dp),
+                                )
+                            }
+                            val alpha by animateFloatAsState(
+                                if (state.isLoading &&
+                                    state.hasLoaded
+                                ) {
+                                    0.7f
+                                } else {
+                                    1f
+                                },
+                                MaterialTheme.motionScheme.defaultEffectsSpec(),
+                            )
+                            val pullState = rememberPullToRefreshState()
+                            PullToRefreshBox(
+                                isRefreshing = state.isLoading && state.hasLoaded,
+                                onRefresh = { if (!state.isLoading) onRefresh?.invoke() },
+                                state = pullState,
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                indicator = {
+                                    if (onRefresh != null) {
+                                        RefreshIndicator(
+                                            state = pullState,
+                                            isRefreshing = state.isLoading && state.hasLoaded,
+                                            modifier = Modifier.align(Alignment.TopCenter),
+                                        )
+                                    }
+                                },
+                            ) {
+                                DragScrollableColumn(
+                                    state = listState,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .desktopArrowScroll(listState)
+                                            .graphicsLayer { this.alpha = alpha },
+                                    contentPadding = PaddingValues(bottom = 96.dp + bottomContentPadding),
+                                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                                ) {
+                                    item {
+                                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text(
+                                                stringResource(Res.string.statistics),
+                                                style = MaterialTheme.typography.headlineLarge,
+                                                modifier = Modifier.semantics { heading() },
+                                            )
+                                            Text(
+                                                stringResource(
+                                                    Res.string.statistics_period_summary,
+                                                    statisticsPeriodLabel(state),
+                                                    trackCount(state.tracks.size),
+                                                    statisticsDuration(state.totalTimeMs),
+                                                ),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Button(
+                                                onClick = { onPlayAll(true) },
+                                                enabled = !state.isLoading && state.errorMessage == null && state.tracks.isNotEmpty(),
+                                                modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
+                                                shapes = ButtonDefaults.shapes(),
+                                            ) {
+                                                Icon(MetrolistIcons.Default.Shuffle, null)
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(stringResource(Res.string.shuffle), style = MaterialTheme.typography.titleMedium)
+                                            }
+                                            HorizontalDivider(Modifier.padding(top = 8.dp))
+                                        }
+                                    }
+                                    item { PeriodButtons(state, onPeriodSelected, onModeSelected, onDateRangeSelected) }
+                                    if (state.isLoading && !state.hasLoaded) {
+                                        item { LoadingScreen(Modifier.fillMaxWidth().height(160.dp)) }
+                                    } else {
+                                        item {
+                                            StatisticsCarousel(trackCount(state.tracks.size), state.tracks, tracksState, onItemClick, {
+                                                openDetail(StatisticsDetail.TRACKS)
+                                            }, onItemMenu)
+                                        }
+                                        item {
+                                            StatisticsCarousel(albumCount(state.albumCount), state.albums, albumsState, onItemClick, {
+                                                openDetail(StatisticsDetail.ALBUMS)
+                                            }, onItemMenu)
+                                        }
+                                        item {
+                                            StatisticsCarousel(artistCount(state.artistCount), state.artists, artistsState, onItemClick, {
+                                                openDetail(StatisticsDetail.ARTISTS)
+                                            }, onItemMenu, onArtistVisible)
+                                        }
+                                        item { StatisticsCard(stringResource(Res.string.statistics_overview)) { SummaryGrid(state) } }
+                                        item {
+                                            StatisticsCard(stringResource(Res.string.statistics_activity)) {
+                                                val range =
+                                                    state.dateRange
+                                                        ?: if (state.mode ==
+                                                            StatisticsPeriodMode.CALENDAR
+                                                        ) {
+                                                            state.period.calendarRange()
+                                                        } else {
+                                                            null
+                                                        }
+                                                ActivityHeatmap(state.dailyStats, state.period, range)
+                                            }
+                                        }
+                                        item {
+                                            StatisticsCard(
+                                                stringResource(Res.string.statistics_listening_habits),
+                                            ) { HourlyActivityChart(state.hourlyStats) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        val fabState = rememberScrollingFabState(listState)
+                        val shareLabel = stringResource(Res.string.share)
+                        AnimatedVisibility(
+                            visible = state.canExportStatistics(),
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottomContentPadding + 16.dp),
                         ) {
-                            onNavigateBack?.let { BackButton(it) }
-                            Spacer(Modifier.weight(1f))
-                            IconButton(
+                            ExtendedFloatingActionButton(
+                                modifier = Modifier.blockInput(!state.canExportStatistics()),
                                 onClick = {
                                     shareSnapshot =
                                         state.copy(
@@ -304,121 +434,15 @@ fun StatisticsScreen(
                                                     },
                                         )
                                 },
-                                enabled = state.canExportStatistics(),
-                                shapes = IconButtonDefaults.shapes(),
-                            ) {
-                                Icon(MetrolistIcons.Outlined.Share, stringResource(Res.string.statistics_share))
-                            }
-                        }
-                        StatisticsRefreshIndicator(state.isLoading && state.hasLoaded)
-                        state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
-                        val alpha by animateFloatAsState(
-                            if (state.isLoading &&
-                                state.hasLoaded
-                            ) {
-                                0.7f
-                            } else {
-                                1f
-                            },
-                            MaterialTheme.motionScheme.defaultEffectsSpec(),
-                        )
-                        val pullState = rememberPullToRefreshState()
-                        PullToRefreshBox(
-                            isRefreshing = state.isLoading && state.hasLoaded,
-                            onRefresh = { if (!state.isLoading) onRefresh?.invoke() },
-                            state = pullState,
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                            indicator = {
-                                if (onRefresh != null) {
-                                    RefreshIndicator(
-                                        state = pullState,
-                                        isRefreshing = state.isLoading && state.hasLoaded,
-                                        modifier = Modifier.align(Alignment.TopCenter),
+                                expanded = fabState == ScrollingFabState.Expanded,
+                                icon = {
+                                    Icon(
+                                        MetrolistIcons.Outlined.Share,
+                                        shareLabel.takeUnless { fabState == ScrollingFabState.Expanded },
                                     )
-                                }
-                            },
-                        ) {
-                            DragScrollableColumn(
-                                state = listState,
-                                modifier =
-                                    Modifier
-                                        .fillMaxSize()
-                                        .desktopArrowScroll(listState)
-                                        .graphicsLayer { this.alpha = alpha },
-                                contentPadding = PaddingValues(bottom = 16.dp + bottomContentPadding),
-                                verticalArrangement = Arrangement.spacedBy(18.dp),
-                            ) {
-                                item {
-                                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(
-                                            stringResource(Res.string.statistics),
-                                            style = MaterialTheme.typography.headlineLarge,
-                                            modifier = Modifier.semantics { heading() },
-                                        )
-                                        Text(
-                                            stringResource(
-                                                Res.string.statistics_period_summary,
-                                                statisticsPeriodLabel(state),
-                                                trackCount(state.tracks.size),
-                                                statisticsDuration(state.totalTimeMs),
-                                            ),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        Button(
-                                            onClick = { onPlayAll(true) },
-                                            enabled = !state.isLoading && state.errorMessage == null && state.tracks.isNotEmpty(),
-                                            modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
-                                            shapes = ButtonDefaults.shapes(),
-                                        ) {
-                                            Icon(MetrolistIcons.Default.Shuffle, null)
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(stringResource(Res.string.shuffle), style = MaterialTheme.typography.titleMedium)
-                                        }
-                                        HorizontalDivider(Modifier.padding(top = 8.dp))
-                                    }
-                                }
-                                item { PeriodButtons(state, onPeriodSelected, onModeSelected, onDateRangeSelected) }
-                                if (state.isLoading && !state.hasLoaded) {
-                                    item { LoadingScreen(Modifier.fillMaxWidth().height(160.dp)) }
-                                } else {
-                                    item {
-                                        StatisticsCarousel(trackCount(state.tracks.size), state.tracks, tracksState, onItemClick, {
-                                            openDetail(StatisticsDetail.TRACKS)
-                                        }, onItemMenu)
-                                    }
-                                    item {
-                                        StatisticsCarousel(albumCount(state.albumCount), state.albums, albumsState, onItemClick, {
-                                            openDetail(StatisticsDetail.ALBUMS)
-                                        }, onItemMenu)
-                                    }
-                                    item {
-                                        StatisticsCarousel(artistCount(state.artistCount), state.artists, artistsState, onItemClick, {
-                                            openDetail(StatisticsDetail.ARTISTS)
-                                        }, onItemMenu, onArtistVisible)
-                                    }
-                                    item { StatisticsCard(stringResource(Res.string.statistics_overview)) { SummaryGrid(state) } }
-                                    item {
-                                        StatisticsCard(stringResource(Res.string.statistics_activity)) {
-                                            val range =
-                                                state.dateRange
-                                                    ?: if (state.mode ==
-                                                        StatisticsPeriodMode.CALENDAR
-                                                    ) {
-                                                        state.period.calendarRange()
-                                                    } else {
-                                                        null
-                                                    }
-                                            ActivityHeatmap(state.dailyStats, state.period, range)
-                                        }
-                                    }
-                                    item {
-                                        StatisticsCard(
-                                            stringResource(Res.string.statistics_listening_habits),
-                                        ) { HourlyActivityChart(state.hourlyStats) }
-                                    }
-                                }
-                            }
+                                },
+                                text = { Text(shareLabel) },
+                            )
                         }
                     }
                 }
