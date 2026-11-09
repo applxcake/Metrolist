@@ -224,7 +224,10 @@ fun PlayerCoreContent(
                     Spacer(Modifier.height(2.dp))
                     PlayerArtistLine(
                         artists = currentTrack?.artists,
-                        onNavigateToArtist = ArtistState::fetchArtistData,
+                        onNavigateToArtist = { id ->
+                            if (PlayerState.isFullscreen || UiState.isNativeFullscreen) toggleWindowFullscreen()
+                            ArtistState.fetchArtistData(id)
+                        },
                         fallbackText = "",
                         iterations = if (isPlaying) Int.MAX_VALUE else 1,
                         initialDelayMillis = 2000,
