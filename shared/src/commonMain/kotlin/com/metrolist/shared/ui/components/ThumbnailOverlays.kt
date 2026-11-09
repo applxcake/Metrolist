@@ -6,6 +6,9 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -22,6 +25,9 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,7 +42,9 @@ import com.metrolist.shared.generated.resources.queue_current_paused
 import com.metrolist.shared.generated.resources.queue_current_playing
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.ceil
 
 internal const val OVERLAY_SCRIM_ALPHA = 0.6f
 
@@ -46,6 +54,47 @@ internal const val ACTIVE_THUMBNAIL_SCRIM_ALPHA = 0.6f
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun currentSongArtworkShape(): Shape = MaterialShapes.Cookie9Sided.toShape()
+
+internal const val CURRENT_SONG_ARTWORK_ROTATION_CYCLE_MILLIS = 20_000L
+private const val ARTWORK_SHAPE_SYMMETRY_DEGREES = 40f
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun rememberArtworkShapeRotation(
+    spinning: Boolean,
+    motionEnabled: Boolean,
+): State<Float> {
+    val angle = remember { Animatable(0f) }
+    val motionScheme = MaterialTheme.motionScheme
+    val visualWork = LocalVisualWorkActive.current
+    LaunchedEffect(spinning, motionEnabled, motionScheme, visualWork) {
+        if (!motionEnabled) {
+            angle.snapTo(0f)
+            return@LaunchedEffect
+        }
+        if (!spinning) {
+            val target = ceil(angle.value / ARTWORK_SHAPE_SYMMETRY_DEGREES) * ARTWORK_SHAPE_SYMMETRY_DEGREES
+            if (target != angle.value) {
+                angle.animateTo(
+                    targetValue = target,
+                    animationSpec = motionScheme.defaultSpatialSpec(),
+                )
+            }
+            return@LaunchedEffect
+        }
+        visualWork.collectLatest { visible ->
+            if (!visible) return@collectLatest
+            while (true) {
+                angle.animateTo(
+                    targetValue = angle.value + 360f,
+                    animationSpec = tween(CURRENT_SONG_ARTWORK_ROTATION_CYCLE_MILLIS.toInt(), easing = LinearEasing),
+                )
+                angle.snapTo(angle.value % 360f)
+            }
+        }
+    }
+    return angle.asState()
+}
 
 /** Centered play badge shown on song thumbnails while the track is not actively playing. */
 @Composable

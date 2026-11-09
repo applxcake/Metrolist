@@ -870,6 +870,13 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         title = stringResource(Res.string.mini_player_cookie_artwork),
                         checked = settings.expressiveMiniPlayerCookieArtwork,
                     ) { settings.expressiveMiniPlayerCookieArtwork = it }
+                    if (settings.expressiveMiniPlayerCookieArtwork) {
+                        switch(
+                            id = "expressiveMiniPlayerShapeMotion",
+                            title = stringResource(Res.string.mini_player_shape_motion),
+                            checked = settings.expressiveMiniPlayerShapeMotion,
+                        ) { settings.expressiveMiniPlayerShapeMotion = it }
+                    }
                     switch(
                         id = "showExpressiveMiniPlayerProgress",
                         title = stringResource(Res.string.mini_player_progress_overlay),

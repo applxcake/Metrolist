@@ -73,7 +73,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -161,7 +160,7 @@ import com.metrolist.shared.ui.components.animateCurrentSongColors
 import com.metrolist.shared.ui.components.currentSongArtworkShape
 import com.metrolist.shared.ui.components.currentSongSemantics
 import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.components.sliders.rememberWavePhase
+import com.metrolist.shared.ui.components.rememberArtworkShapeRotation
 import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
@@ -192,8 +191,6 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 private val queueHorizontalInset = 12.dp
 private val queueItemGap = 4.dp
 private val queueItemShape = RoundedCornerShape(12.dp)
-
-private const val ARTWORK_ROTATION_CYCLE_MILLIS = 20_000L
 
 sealed class QueueEvent {
     data class PlayTrack(
@@ -1309,10 +1306,8 @@ private fun TrackItem(
     val artworkShape = if (isActive) currentSongArtworkShape() else RoundedCornerShape(6.dp)
     // Rotate the mask
     val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    val motionEnabled = motionScale > 0f && !rememberReducedMotion()
-    val artworkRotation by key(isActive, motionEnabled) {
-        rememberWavePhase(isPlaying && motionEnabled, ARTWORK_ROTATION_CYCLE_MILLIS)
-    }
+    val motionEnabled = isActive && motionScale > 0f && !rememberReducedMotion()
+    val artworkRotation by rememberArtworkShapeRotation(spinning = isPlaying, motionEnabled = motionEnabled)
     val contextMenu = rememberCursorContextMenuState()
     LaunchedEffect(contextMenu.expanded) {
         if (contextMenu.expanded) {
@@ -1409,7 +1404,7 @@ private fun TrackItem(
                 modifier =
                     Modifier
                         .squareArtworkSlot(44.dp, if (isActive) 1f else track.thumbnailAspectRatio)
-                        .graphicsLayer { rotationZ = artworkRotation * 360f }
+                        .graphicsLayer { rotationZ = artworkRotation }
                         .clip(artworkShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
@@ -1418,7 +1413,7 @@ private fun TrackItem(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .graphicsLayer { rotationZ = -artworkRotation * 360f },
+                            .graphicsLayer { rotationZ = -artworkRotation },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (track.thumbnailUrl != null) {

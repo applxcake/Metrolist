@@ -67,12 +67,14 @@ class ExpressiveMiniPlayerSettingsTest {
         settings.showExpressiveMiniPlayerProgress = true
         settings.expressiveMiniPlayerArtworkPlayback = true
         settings.expressiveMiniPlayerCookieArtwork = false
+        settings.expressiveMiniPlayerShapeMotion = false
         val restored = Settings(MapSettings())
         restored.importBackupSettings(settings.exportBackupSettings())
         for (loaded in listOf(Settings(backing), restored)) {
             assertTrue(loaded.showExpressiveMiniPlayerProgress)
             assertTrue(loaded.expressiveMiniPlayerArtworkPlayback)
             assertFalse(loaded.expressiveMiniPlayerCookieArtwork)
+            assertFalse(loaded.expressiveMiniPlayerShapeMotion)
             assertEquals(transportButtons, loaded.expressiveMiniPlayerButtons)
             assertEquals(MiniPlayerType.MODERN, loaded.miniPlayerType)
         }

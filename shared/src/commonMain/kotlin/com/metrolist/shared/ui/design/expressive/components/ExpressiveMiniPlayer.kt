@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -43,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -84,10 +86,12 @@ import com.metrolist.shared.ui.components.PlayerSheetSurface
 import com.metrolist.shared.ui.components.WavyCircularProgressIndicator
 import com.metrolist.shared.ui.components.currentSongArtworkShape
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.rememberArtworkShapeRotation
 import com.metrolist.shared.ui.components.rememberTrackMarquee
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.rememberReducedMotion
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -140,6 +144,14 @@ fun ExpressiveMiniPlayer(
     val marquee = rememberTrackMarquee(song.id, active, 3_000L)
     val layoutDirection = LocalLayoutDirection.current
     val scope = rememberCoroutineScope()
+    val artworkMotionScale = scope.coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    val artworkMotionEnabled =
+        settings.expressiveMiniPlayerCookieArtwork && settings.expressiveMiniPlayerShapeMotion &&
+            artworkMotionScale > 0f && !rememberReducedMotion()
+    val artworkShapeRotation by rememberArtworkShapeRotation(
+        spinning = active && isPlaying,
+        motionEnabled = artworkMotionEnabled,
+    )
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     val playLabel = playbackActionLabel ?: stringResource(if (isPlaying) Res.string.pause else Res.string.play)
     var isFocused by remember { mutableStateOf(false) }
@@ -218,11 +230,12 @@ fun ExpressiveMiniPlayer(
                         modifier =
                             Modifier
                                 .size(artworkSize)
+                                .graphicsLayer { rotationZ = artworkShapeRotation }
+                                .clip(artworkShape)
                                 .then(
                                     if (settings.expressiveMiniPlayerArtworkPlayback) {
                                         Modifier
                                             .tvFocusHighlight(artworkShape, scale = 1f)
-                                            .clip(artworkShape)
                                             .clickable(
                                                 enabled = playbackEnabled,
                                                 role = Role.Button,
@@ -234,26 +247,33 @@ fun ExpressiveMiniPlayer(
                                     },
                                 ),
                     ) {
-                        AsyncImage(
-                            url = song.thumbnail,
-                            contentDescription = null,
-                            modifier = Modifier.size(artworkSize).clip(artworkShape),
-                            contentScale = ContentScale.Crop,
-                        )
-                        if (showProgress) {
-                            Box(
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier =
                                 Modifier
-                                    .size(artworkSize)
-                                    .clip(artworkShape)
-                                    .background(Color.Black.copy(alpha = 0.45f)),
+                                    .fillMaxSize()
+                                    .graphicsLayer { rotationZ = -artworkShapeRotation },
+                        ) {
+                            AsyncImage(
+                                url = song.thumbnail,
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop,
                             )
-                        }
-                        if (isLoading && active) {
-                            val loadingText = stringResource(Res.string.loading)
-                            LoadingIndicator(
-                                modifier = Modifier.size(24.dp).semantics { contentDescription = loadingText },
-                                color = if (showProgress) Color.White else onContainer,
-                            )
+                            if (showProgress) {
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.45f)),
+                                )
+                            }
+                            if (isLoading && active) {
+                                val loadingText = stringResource(Res.string.loading)
+                                LoadingIndicator(
+                                    modifier = Modifier.size(24.dp).semantics { contentDescription = loadingText },
+                                    color = if (showProgress) Color.White else onContainer,
+                                )
+                            }
                         }
                     }
                     if (showProgress) {
