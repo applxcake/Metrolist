@@ -139,6 +139,7 @@ data class PlaylistItem(
     val authorThumbnail: String? = null,
     val viewCount: String? = null,
     val durationText: String? = null,
+    val subtitle: String? = null,
 ) : YTItem()
 
 fun PlaylistItem.withLocalArtwork(songs: List<SongItem>): PlaylistItem =

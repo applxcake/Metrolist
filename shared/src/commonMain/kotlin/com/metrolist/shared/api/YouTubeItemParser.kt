@@ -510,6 +510,7 @@ internal object YouTubeItemParser {
                     author = artists.firstOrNull()?.name?.takeUnless { browseId.isMixPlaylistId() },
                     songCount = countText,
                     isEditable = isEditable,
+                    subtitle = subtitle,
                 )
             }
 

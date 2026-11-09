@@ -1,6 +1,7 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -16,6 +17,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 
 class HomeRendererParityTest {
     @BeforeTest
@@ -43,6 +45,7 @@ class HomeRendererParityTest {
                     }},
                     "contents":[{"musicTwoRowItemRenderer":{
                         "title":{"runs":[{"text":"Chill Mix 01"}]},
+                        "subtitle":{"runs":[{"text":"Lady Gaga"},{"text":", "},{"text":"Rihanna"},{"text":", Emma"}]},
                         "navigationEndpoint":{"browseEndpoint":{"browseId":"VLRDmix"}}
                     }}],
                     "continuations":[{"nextContinuationData":{"continuation":"shelf-next"}}]
@@ -72,6 +75,7 @@ class HomeRendererParityTest {
                 assertEquals("relax", section.params)
                 assertEquals("shelf-next", section.continuation)
                 assertEquals(listOf("VLRDmix"), section.items.map { it.id })
+                assertEquals("Lady Gaga, Rihanna, Emma", assertIs<PlaylistItem>(section.items.single()).subtitle)
                 val continued = repository.getHomeSectionsContinuation("home-next", loadAllPages = false)
                 assertEquals(listOf(section), continued.first)
                 assertEquals(2, requests)

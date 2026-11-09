@@ -70,13 +70,16 @@ import com.metrolist.shared.generated.resources.refreshing
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.model.isVideoShelf
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.GenreCard
@@ -88,6 +91,7 @@ import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.desktopArrowScroll
+import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.isDesktop
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
 import org.jetbrains.compose.resources.stringResource
@@ -649,6 +653,7 @@ private fun CarouselItem(
         val enabled = !item.isUnavailable && isItemEnabled(item)
         YTGridItem(
             item = item,
+            subtitleOverride = homeCardSubtitle(item),
             onClick = { onItemClick(item) },
             onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
             onShowMenu = onItemLongClick,
@@ -996,3 +1001,26 @@ private fun HomeListItem(
         clickableMetadata = isWide && !LocalIsTv.current,
     )
 }
+
+internal fun homeCardSubtitle(item: YTItem): String? =
+    when (item) {
+        is PlaylistItem -> {
+            item.subtitle
+        }
+
+        is PodcastItem -> {
+            listOfNotNull(item.author, item.episodeCount).joinToString(" • ")
+        }
+
+        is EpisodeItem -> {
+            listOfNotNull(
+                item.author?.displayName,
+                item.subtitle ?: listOfNotNull(item.publishDateText, item.viewCountText).joinToString(" • ").takeIf(String::isNotBlank),
+                item.durationText ?: item.duration?.let { formatDuration(it * 1000) },
+            ).distinct().joinToString(" • ")
+        }
+
+        else -> {
+            null
+        }
+    }?.takeIf(String::isNotBlank)

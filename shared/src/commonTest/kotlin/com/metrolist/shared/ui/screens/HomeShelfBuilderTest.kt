@@ -1,7 +1,10 @@
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
@@ -117,6 +120,31 @@ class HomeShelfBuilderTest {
         assertEquals("mood", shelves.last().params)
         val continued = build(initial.copy(data = initial.data.orEmpty() + next, sections = initial.sections + next))
         assertEquals(shelves.map { it.title } + next.title, continued.map { it.title })
+    }
+
+    @Test
+    fun homeCardsKeepPlaylistDescriptionsAndLocalizedEpisodeMetadata() {
+        assertEquals(
+            "Lady Gaga, Rihanna, Emma",
+            homeCardSubtitle(PlaylistItem("VLRDmix", "Mix", null, subtitle = "Lady Gaga, Rihanna, Emma")),
+        )
+        assertEquals(
+            "Author • 12 episodes",
+            homeCardSubtitle(PodcastItem("MPSPshow", "Show", null, author = "Author", episodeCount = "12 episodes")),
+        )
+        assertEquals(
+            "Show • 2 giorni fa • 1 ora",
+            homeCardSubtitle(
+                EpisodeItem(
+                    "episode",
+                    "Episode",
+                    null,
+                    author = ArtistTiny("UCshow", "Show"),
+                    subtitle = "2 giorni fa",
+                    durationText = "1 ora",
+                ),
+            ),
+        )
     }
 
     private fun build(state: HomeUiState) = HomeShelfBuilder.build(state, text, 400.dp)
