@@ -10,6 +10,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.model.isLibrarySection
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
 
@@ -326,6 +327,9 @@ object HomeShelfBuilder {
                                         },
                                     headerAction =
                                         when {
+                                            section.isLibrarySection(userPlaylistIds) && !section.browseId.isNullOrBlank() &&
+                                                section.items.any { it.isPodcast } -> HomeShelfHeaderAction.BROWSE
+
                                             section.isLibrarySection(userPlaylistIds) -> HomeShelfHeaderAction.LIBRARY
 
                                             section.title.equals(text.quickPicks, ignoreCase = true) ||

@@ -64,7 +64,8 @@ fun mergeAndDeduplicateHomeSections(
                 .lowercase()
                 .takeIf { it.isNotBlank() }
 
-        if (section.isLibrarySection(userPlaylistIds)) {
+        // Podcast shelves keep their own titles and browse endpoints.
+        if (section.isLibrarySection(userPlaylistIds) && section.items.none { it.isPodcast }) {
             if (firstLibraryIndex == -1) {
                 firstLibraryIndex = result.size
                 result.add(section.copy(items = uniqueItems))

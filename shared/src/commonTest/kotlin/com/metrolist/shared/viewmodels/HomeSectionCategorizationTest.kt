@@ -1,7 +1,9 @@
 package com.metrolist.shared.viewmodels
 
+import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.mergeAndDeduplicateHomeSections
 import kotlin.test.Test
@@ -56,6 +58,24 @@ class HomeSectionCategorizationTest {
         assertEquals(1, merged.size)
         assertEquals("From your library", merged.single().title)
         assertEquals(listOf("VLPL_favs", "PL_rock", "VLPL_jazz"), merged.single().items.map { it.id })
+    }
+
+    @Test
+    fun podcastLibraryShelvesKeepTheirIdentityAcrossPages() {
+        val music = HomeSection("From your library", listOf(playlist("PL_music")), browseId = "FEmusic_library_landing")
+        val shows = HomeSection("Your shows", listOf(PodcastItem("MPSPshow", "Show", null)), browseId = "FEmusic_library_podcasts")
+        val episodes = HomeSection("Saved episodes", listOf(EpisodeItem("episode", "Episode", null)), browseId = "VLSE")
+        val nextShows = shows.copy(items = shows.items + PodcastItem("MPSPnext", "Next show", null))
+        val nextMusic = music.copy(items = music.items + playlist("PL_next"))
+
+        val merged = mergeAndDeduplicateHomeSections(listOf(music, shows, episodes, nextShows, nextMusic))
+
+        assertEquals(listOf("From your library", "Your shows", "Saved episodes"), merged.map { it.title })
+        assertEquals(listOf("PL_music", "PL_next"), merged[0].items.map { it.id })
+        assertEquals(listOf("MPSPshow", "MPSPnext"), merged[1].items.map { it.id })
+        assertEquals(episodes, merged[2])
+        val visible = uncategorizedHomeSections(merged)
+        assertEquals(listOf(merged[1], episodes), visible)
     }
 
     @Test
