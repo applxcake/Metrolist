@@ -1,0 +1,102 @@
+package com.metrolist.shared.ui.screens
+
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
+import com.russhwolf.settings.MapSettings
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class HomeShelfBuilderTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun recommendationHeadersKeepSourceMetadataAndBrowseActions() {
+        val section =
+            HomeSection(
+                title = "Mixtape per te",
+                items = listOf(song("mix")),
+                subtitle = "PER SENTIRTI BENE",
+                browseId = "recommendations",
+                params = "mood",
+                thumbnail = "header-artwork",
+                headerBrowseId = "UCartist",
+            )
+        val shelf = build(HomeUiState(data = listOf(section), sections = listOf(section))).single()
+        assertEquals(section.title, shelf.title)
+        assertEquals(section.subtitle, shelf.label)
+        assertEquals(section.thumbnail, shelf.thumbnail)
+        assertEquals(section.headerBrowseId, shelf.headerArtistId)
+        assertEquals(HomeShelfHeaderAction.BROWSE, shelf.headerAction)
+        assertEquals(section.browseId, shelf.browseId)
+        assertEquals(section.params, shelf.params)
+    }
+
+    @Test
+    fun categorizedQuickPicksKeepSourceHeaderAndShuffle() {
+        val section =
+            HomeSection(
+                "Scelte rapide",
+                listOf(song("one")),
+                subtitle = "Recommendations",
+                browseId = "FEmusic_quickpicks",
+                thumbnail = "source-artwork",
+            )
+        val shelf = build(HomeUiState(data = listOf(section), quickPicks = section.items.filterIsInstance<SongItem>())).single()
+        assertEquals(section.title, shelf.title)
+        assertEquals(section.subtitle, shelf.label)
+        assertEquals(section.thumbnail, shelf.thumbnail)
+        assertEquals(HomeShelfHeaderAction.SHUFFLE, shelf.headerAction)
+    }
+
+    @Test
+    fun podcastLibraryHeaderStillOpensItsSource() {
+        val section =
+            HomeSection(
+                "Your shows",
+                listOf(PodcastItem("MPSPshow", "Show", null)),
+                browseId = "FEmusic_library_podcasts",
+            )
+        val shelf = build(HomeUiState(data = listOf(section), sections = listOf(section))).single()
+        assertEquals(HomeShelfHeaderAction.BROWSE, shelf.headerAction)
+        assertEquals(section.browseId, shelf.browseId)
+    }
+
+    private fun build(state: HomeUiState) = HomeShelfBuilder.build(state, text, 400.dp)
+
+    private fun song(id: String) = SongItem(id, id, null, emptyList(), null)
+
+    private val text =
+        HomeContentText(
+            moodsAndGenres = "Moods and genres",
+            speedDial = "Speed Dial",
+            newReleases = "New releases",
+            similarTo = "Similar to",
+            podcastsForYou = "Podcasts for you",
+            charts = "Charts",
+            albumCharts = "Album charts",
+            editorialPlaylists = "From the community",
+            recapPlaylists = "Recap",
+            shuffle = "Shuffle",
+            playAll = "Play all",
+            keepListening = "Keep listening",
+            quickPicks = "Quick picks",
+            forgottenFavorites = "Forgotten favorites",
+            loading = "Loading",
+            tryAgain = "Try again",
+            homeUnavailable = "Home unavailable",
+        )
+}

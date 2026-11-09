@@ -364,9 +364,9 @@ object HomeShelfBuilder {
                                         } else {
                                             1
                                         },
-                                    label = if (isSimilar) section.subtitle ?: text.similarTo else null,
+                                    label = section.subtitle ?: text.similarTo.takeIf { isSimilar },
                                     headerTitle = if (isSimilar) section.title.removePrefix("${text.similarTo} ") else null,
-                                    thumbnail = if (isSimilar) section.thumbnail else null,
+                                    thumbnail = section.thumbnail,
                                     headerArtistId = section.headerBrowseId?.takeIf { it.startsWith("UC") },
                                 ),
                             )
@@ -401,6 +401,32 @@ object HomeShelfBuilder {
                         )
                     }
                 }
+            }
+        }.map { shelf ->
+            val source =
+                (state.data.orEmpty() + state.sections).firstOrNull { section ->
+                    section.hasTitle && (
+                        (shelf.browseId != null && section.browseId == shelf.browseId && section.params == shelf.params) ||
+                            section.title == shelf.title
+                    )
+                }
+            if (source == null) {
+                shelf
+            } else {
+                shelf.copy(
+                    title = source.title,
+                    label = source.subtitle ?: shelf.label,
+                    thumbnail = source.thumbnail ?: shelf.thumbnail,
+                    headerArtistId = source.headerBrowseId?.takeIf { it.startsWith("UC") } ?: shelf.headerArtistId,
+                    headerAction =
+                        if (shelf.headerAction == HomeShelfHeaderAction.NONE && !source.browseId.isNullOrBlank()) {
+                            HomeShelfHeaderAction.BROWSE
+                        } else {
+                            shelf.headerAction
+                        },
+                    browseId = source.browseId ?: shelf.browseId,
+                    params = source.params ?: shelf.params,
+                )
             }
         }.filterRenderable(pageWidth)
             .filter { isVisible(it.visibilityKey, it.title) }
