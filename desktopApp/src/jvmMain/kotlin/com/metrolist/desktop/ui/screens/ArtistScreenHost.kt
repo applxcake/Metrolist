@@ -97,7 +97,7 @@ fun ArtistScreenHost() {
     val displayArtist = remember(artist, banner, thumbnail) { artist?.copy(banner = banner, thumbnail = thumbnail) }
     val initialArtist = remember(artistId) { CollectionPreviews.artist(artistId) ?: ArtistItem(artistId, "", null) }
     val menuArtist = displayArtist ?: initialArtist
-    val listState = HomeState.rememberListState("artist_$artistId")
+    val listState = artist?.let { HomeState.rememberListState("artist_${it.id}") }
     val lastFmCache = LastFmArtistCache.shared
     val contentLanguage = Settings.shared.lastResolvedContentLanguage
     val lastFmArtist by remember(artistId, contentLanguage) { lastFmCache.artist(artistId) }
@@ -191,7 +191,7 @@ fun ArtistScreenHost() {
                 .contextMenuAnchor(itemMenu),
         headerVideoLayer =
             ArtistState.appleMusicVideoUrl
-                ?.takeIf { Settings.shared.enableAppleMusicArtistVideos }
+                ?.takeIf { artist != null && Settings.shared.enableAppleMusicArtistVideos }
                 ?.let { url ->
                     { modifier ->
                         AnimatedCover(
