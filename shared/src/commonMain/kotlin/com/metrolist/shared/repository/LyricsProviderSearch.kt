@@ -19,7 +19,9 @@ data class LyricsProviderGroup(
     val loading: Boolean = false,
     val results: List<LyricsProviderResult>? = null,
     val failed: Boolean = false,
-)
+) {
+    val hasResults: Boolean get() = !loading && !results.isNullOrEmpty()
+}
 
 class LyricsProviderSearch(
     private val scope: CoroutineScope,
@@ -33,20 +35,13 @@ class LyricsProviderSearch(
             (
                 listOf(LyricsProvider.USER) + LyricsProvider.parseUserOrderFromStoredCsv(providerOrder) +
                     LyricsProvider.afterUserLyricsFallbacks
-            ).map { LyricsProviderGroup(it) },
+            ).map { LyricsProviderGroup(it, loading = true) },
         )
     val groups = _groups.asStateFlow()
 
-    fun toggle(provider: LyricsProvider) {
-        if (cancelled) return
-        val group = _groups.value.firstOrNull { it.provider == provider } ?: return
-        if (group.expanded) {
-            jobs.remove(provider)?.cancel()
-            update(provider) { it.copy(expanded = false, loading = false) }
-        } else if (group.results != null) {
-            update(provider) { it.copy(expanded = true) }
-        } else {
-            update(provider) { it.copy(expanded = true, loading = true, failed = false) }
+    init {
+        _groups.value.forEach { group ->
+            val provider = group.provider
             jobs[provider] =
                 scope.launch {
                     try {
@@ -61,6 +56,11 @@ class LyricsProviderSearch(
                     }
                 }
         }
+    }
+
+    fun toggle(provider: LyricsProvider) {
+        if (cancelled) return
+        update(provider) { if (it.hasResults) it.copy(expanded = !it.expanded) else it }
     }
 
     fun select(

@@ -4,6 +4,7 @@ import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -17,98 +18,143 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class LyricsProviderSearchTest {
     @Test
-    fun searchesOnlyExpandedProvidersIncludingDisabledOnesAndCachesResults() =
+    fun searchesAllProvidersInParallelOnOpenIncludingDisabledOnes() =
         runTest {
             val calls = mutableListOf<LyricsProvider>()
-            val slow = CompletableDeferred<Unit>()
+            val pending = CompletableDeferred<Unit>()
             val search =
                 LyricsProviderSearch(this, "LRCLIB,BETTERLYRICS") { provider ->
                     calls += provider
-                    if (provider == LyricsProvider.BETTERLYRICS) slow.await()
+                    pending.await()
                     listOf(LyricsProviderResult(provider, provider.name, "Lyrics", LyricsTimingKind.UNSYNCED))
                 }
-            assertEquals(
+            val expected =
                 listOf(LyricsProvider.USER) + LyricsProvider.parseUserOrderFromStoredCsv("LRCLIB,BETTERLYRICS") +
-                    LyricsProvider.afterUserLyricsFallbacks,
-                search.groups.value.map { it.provider },
-            )
-            assertTrue(calls.isEmpty())
-            assertEquals(1 + LyricsProvider.userConfigurable.size + LyricsProvider.afterUserLyricsFallbacks.size, search.groups.value.size)
-            search.toggle(LyricsProvider.BETTERLYRICS)
-            search.toggle(LyricsProvider.LRCLIB)
+                    LyricsProvider.afterUserLyricsFallbacks
+            assertEquals(expected, search.groups.value.map { it.provider })
+            assertTrue(search.groups.value.all { it.loading && !it.hasResults })
             runCurrent()
-            assertEquals(listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.LRCLIB), calls)
-            assertTrue(
-                search.groups.value
-                    .first { it.provider == LyricsProvider.BETTERLYRICS }
-                    .loading,
-            )
-            assertEquals(
-                1,
-                search.groups.value
-                    .first { it.provider == LyricsProvider.LRCLIB }
-                    .results
-                    ?.size,
-            )
-            search.toggle(LyricsProvider.LRCLIB)
-            search.toggle(LyricsProvider.LRCLIB)
+            assertEquals(expected, calls)
+            assertTrue(search.groups.value.all { it.loading && !it.hasResults })
+            pending.complete(Unit)
             runCurrent()
-            assertEquals(2, calls.size)
-            slow.complete(Unit)
-            runCurrent()
-            assertTrue(search.groups.value.none { it.loading })
+            assertTrue(search.groups.value.all { !it.loading && it.hasResults && !it.expanded })
             search.cancel()
         }
 
     @Test
-    fun collapseAndDismissCancelRequestsAndFailedGroupsCanRetry() =
+    fun showsOnlyCompletedNonemptyGroupsInSettingsOrderAsTheyFinish() =
         runTest {
-            var cancelled = 0
-            var attempts = 0
+            val pending = mutableMapOf<LyricsProvider, CompletableDeferred<List<LyricsProviderResult>>>()
             val search =
                 LyricsProviderSearch(this, "LRCLIB,BETTERLYRICS") { provider ->
-                    if (provider == LyricsProvider.LRCLIB && attempts++ == 0) error("Offline")
-                    try {
-                        awaitCancellation()
-                    } finally {
-                        cancelled++
+                    pending.getOrPut(provider) { CompletableDeferred() }.await()
+                }
+            runCurrent()
+            assertTrue(search.groups.value.none { it.hasResults })
+            pending.getValue(LyricsProvider.USER).complete(emptyList())
+            pending.getValue(LyricsProvider.KUGOU).completeExceptionally(IllegalStateException("Offline"))
+            runCurrent()
+            assertTrue(search.groups.value.none { it.hasResults })
+            assertTrue(search.groups.value.any { it.loading })
+            pending.getValue(LyricsProvider.BETTERLYRICS).complete(
+                listOf(LyricsProviderResult(LyricsProvider.BETTERLYRICS, "Better Lyrics", "Lyrics", LyricsTimingKind.UNSYNCED)),
+            )
+            runCurrent()
+            assertEquals(
+                listOf(LyricsProvider.BETTERLYRICS),
+                search.groups.value
+                    .filter { it.hasResults }
+                    .map { it.provider },
+            )
+            search.toggle(LyricsProvider.BETTERLYRICS)
+            pending.getValue(LyricsProvider.LRCLIB).complete(
+                listOf(LyricsProviderResult(LyricsProvider.LRCLIB, "LRCLIB", "Lyrics", LyricsTimingKind.UNSYNCED)),
+            )
+            runCurrent()
+            val visible = search.groups.value.filter { it.hasResults }
+            assertEquals(listOf(LyricsProvider.LRCLIB, LyricsProvider.BETTERLYRICS), visible.map { it.provider })
+            assertTrue(visible.last().expanded)
+            pending.values.forEach { it.complete(emptyList()) }
+            runCurrent()
+            assertFalse(search.groups.value.any { it.loading })
+            assertEquals(visible, search.groups.value.filter { it.hasResults })
+            search.cancel()
+        }
+
+    @Test
+    fun collapseKeepsOtherRequestsRunningAndCompletedResultsCached() =
+        runTest {
+            val calls = mutableListOf<LyricsProvider>()
+            var cancelled = 0
+            val search =
+                LyricsProviderSearch(this, "LRCLIB") { provider ->
+                    calls += provider
+                    if (provider == LyricsProvider.LRCLIB) {
+                        listOf(LyricsProviderResult(provider, "LRCLIB", "Lyrics", LyricsTimingKind.UNSYNCED))
+                    } else {
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            cancelled++
+                        }
                     }
                 }
+            runCurrent()
+            val callCount = calls.size
+            search.toggle(LyricsProvider.LRCLIB)
+            search.toggle(LyricsProvider.LRCLIB)
             search.toggle(LyricsProvider.LRCLIB)
             runCurrent()
+            assertEquals(callCount, calls.size)
+            assertEquals(0, cancelled)
             assertTrue(
                 search.groups.value
                     .first { it.provider == LyricsProvider.LRCLIB }
-                    .failed,
+                    .expanded,
             )
-            search.toggle(LyricsProvider.LRCLIB)
-            search.toggle(LyricsProvider.LRCLIB)
-            search.toggle(LyricsProvider.BETTERLYRICS)
-            runCurrent()
-            search.toggle(LyricsProvider.BETTERLYRICS)
-            runCurrent()
-            assertEquals(1, cancelled)
-            assertFalse(
+            assertTrue(
                 search.groups.value
-                    .first { it.provider == LyricsProvider.BETTERLYRICS }
-                    .loading,
+                    .filter { it.provider != LyricsProvider.LRCLIB }
+                    .all { it.loading },
             )
             search.cancel()
             runCurrent()
-            assertEquals(2, cancelled)
-            search.toggle(LyricsProvider.YOUTUBE)
-            assertFalse(
-                search.groups.value
-                    .last()
-                    .expanded,
-            )
+            assertEquals(callCount - 1, cancelled)
+        }
+
+    @Test
+    fun dismissalCancelsAllRequestsAndDiscardsLateResults() =
+        runTest {
+            val started = mutableListOf<LyricsProvider>()
+            val cancelled = mutableListOf<LyricsProvider>()
+            val search =
+                LyricsProviderSearch(this, "LRCLIB") { provider ->
+                    started += provider
+                    try {
+                        awaitCancellation()
+                    } catch (_: CancellationException) {
+                        cancelled += provider
+                        listOf(LyricsProviderResult(provider, provider.name, "Lyrics", LyricsTimingKind.UNSYNCED))
+                    }
+                }
+            runCurrent()
+            search.cancel()
+            runCurrent()
+            assertEquals(started.toSet(), cancelled.toSet())
+            assertEquals(search.groups.value.size, cancelled.size)
+            assertTrue(search.groups.value.none { it.hasResults })
+            search.toggle(LyricsProvider.LRCLIB)
+            runCurrent()
+            assertTrue(search.groups.value.none { it.expanded })
+            assertEquals(started.size, cancelled.size)
         }
 
     @Test
     fun selectionCancelsOtherProvidersAndCannotApplyTwiceOrAfterDismissal() =
         runTest {
             val result = LyricsProviderResult(LyricsProvider.LRCLIB, "LRCLIB", "Lyrics", LyricsTimingKind.UNSYNCED)
-            var cancelled = false
+            var cancelled = 0
             val search =
                 LyricsProviderSearch(this, "LRCLIB,BETTERLYRICS") { provider ->
                     if (provider == LyricsProvider.LRCLIB) {
@@ -117,21 +163,18 @@ class LyricsProviderSearchTest {
                         try {
                             awaitCancellation()
                         } finally {
-                            cancelled = true
+                            cancelled++
                         }
                     }
                 }
             val selected = mutableListOf<LyricsProviderResult>()
-            search.toggle(LyricsProvider.LRCLIB)
-            search.toggle(LyricsProvider.BETTERLYRICS)
             runCurrent()
             search.select(result, selected::add)
             search.select(result, selected::add)
             runCurrent()
             assertEquals(listOf(result), selected)
-            assertTrue(cancelled)
+            assertEquals(search.groups.value.size - 1, cancelled)
             val dismissed = LyricsProviderSearch(this, "LRCLIB") { listOf(result) }
-            dismissed.toggle(LyricsProvider.LRCLIB)
             runCurrent()
             dismissed.cancel()
             dismissed.select(result, selected::add)
@@ -139,7 +182,7 @@ class LyricsProviderSearchTest {
         }
 
     @Test
-    fun emptyResultsAreCachedUntilThePopupCloses() =
+    fun emptyResultsFinishLoadingAndStayCachedForTheQuery() =
         runTest {
             var calls = 0
             val search =
@@ -147,18 +190,30 @@ class LyricsProviderSearchTest {
                     calls++
                     emptyList()
                 }
+            runCurrent()
+            assertTrue(search.groups.value.all { !it.loading && !it.hasResults && it.results?.isEmpty() == true })
+            search.toggle(LyricsProvider.LRCLIB)
             search.toggle(LyricsProvider.LRCLIB)
             runCurrent()
+            assertEquals(search.groups.value.size, calls)
+            search.cancel()
+        }
+
+    @Test
+    fun allFailuresFinishLoadingWithoutVisibleGroupsOrRetries() =
+        runTest {
+            var calls = 0
+            val search =
+                LyricsProviderSearch(this, "LRCLIB") {
+                    calls++
+                    error("Offline")
+                }
+            runCurrent()
+            assertTrue(search.groups.value.all { !it.loading && !it.hasResults && it.failed })
             search.toggle(LyricsProvider.LRCLIB)
             search.toggle(LyricsProvider.LRCLIB)
             runCurrent()
-            assertEquals(1, calls)
-            assertEquals(
-                emptyList(),
-                search.groups.value
-                    .first { it.provider == LyricsProvider.LRCLIB }
-                    .results,
-            )
+            assertEquals(search.groups.value.size, calls)
             search.cancel()
         }
 

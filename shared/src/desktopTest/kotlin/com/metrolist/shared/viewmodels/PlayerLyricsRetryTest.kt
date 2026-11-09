@@ -1191,7 +1191,7 @@ class PlayerLyricsRetryTest {
     }
 
     @Test
-    fun customProviderSearchLoadsExpandedGroupsWithoutTrackMetadataPoisoning() =
+    fun customProviderSearchLoadsAllGroupsWithoutTrackMetadataPoisoning() =
         runTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             Settings.shared.lyricsEnabledProviders = "NONE"
@@ -1268,11 +1268,9 @@ class PlayerLyricsRetryTest {
                         isCustomQuery = true,
                     )
                     val search = requireNotNull(vm.uiState.value.lyricsProviderSearch)
-                    assertTrue(seenCalls.isEmpty())
-                    assertTrue(search.groups.value.none { it.loading })
-                    search.toggle(LyricsProvider.BETTERLYRICS)
-                    search.toggle(LyricsProvider.LRCLIB)
+                    assertTrue(search.groups.value.all { it.loading && !it.hasResults })
                     val streaming = search.groups.first { groups -> groups.any { it.results?.isNotEmpty() == true } }
+                    assertEquals(listOf(LyricsProvider.LRCLIB), streaming.filter { it.hasResults }.map { it.provider })
                     assertEquals(listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.LRCLIB), streaming.drop(1).take(2).map { it.provider })
                     assertTrue(streaming.first { it.provider == LyricsProvider.BETTERLYRICS }.loading)
                     assertEquals("LrcLib", streaming[2].results?.single()?.providerName)
