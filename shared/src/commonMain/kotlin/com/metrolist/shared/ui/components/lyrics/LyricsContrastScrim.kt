@@ -1,8 +1,13 @@
 package com.metrolist.shared.ui.components.lyrics
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -13,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
@@ -28,6 +34,8 @@ internal fun lyricsContrastScrimAlpha(
     textColor: Color,
     backgrounds: List<Color>,
 ): Float {
+    val textLuminance = textColor.luminance()
+
     fun readable(alpha: Float): Boolean =
         backgrounds.all { background ->
             val luminance =
@@ -35,7 +43,7 @@ internal fun lyricsContrastScrimAlpha(
                     .copy(alpha = alpha)
                     .compositeOver(background)
                     .luminance()
-            (textColor.luminance() + 0.05f) / (luminance + 0.05f) >= 4.5f
+            (textLuminance + 0.05f) / (luminance + 0.05f) >= 4.5f
         }
 
     if (readable(0f)) return 0f
@@ -48,7 +56,29 @@ internal fun lyricsContrastScrimAlpha(
     return high
 }
 
+internal fun lyricsPaletteTextColor(
+    scheme: ColorScheme,
+    lightText: Boolean,
+): Color =
+    if (lightText) {
+        // Monochrome can give the fixed container a dark tone even over immersive backdrops.
+        if (scheme.primaryFixed.luminance() >= scheme.onPrimaryFixed.luminance()) scheme.primaryFixed else scheme.onPrimaryFixed
+    } else {
+        scheme.onPrimaryFixedVariant
+    }
+
 private fun Color.upperBound(other: Color): Color = Color(maxOf(red, other.red), maxOf(green, other.green), maxOf(blue, other.blue))
+
+internal fun saturatedLyricsArtworkColor(
+    color: Color,
+    matrix: ColorMatrix,
+): Color {
+    val values = matrix.values
+
+    fun channel(row: Int): Float =
+        (values[row * 5] * color.red + values[row * 5 + 1] * color.green + values[row * 5 + 2] * color.blue).coerceIn(0f, 1f)
+    return Color(channel(0), channel(1), channel(2), color.alpha)
+}
 
 /** Adds only the black scrim still needed after the backdrop's existing treatment. */
 @Composable
@@ -57,57 +87,65 @@ fun LyricsContrastScrim(
     artworkUrl: String? = null,
     artworkScrimAlpha: Float = 0f,
     artworkWhiteAlpha: Float = 0f,
-    artworkColorScale: Float = 1f,
+    artworkSaturation: Float = 1f,
+    isLiquid: Boolean = false,
+    visible: Boolean = true,
 ) {
-    val textColor = resolveLyricsTextColor(Color.White)
-    val context = LocalPlatformContext.current
-    val prepared = LocalPlayerTrackArtwork.current?.takeIf { it.url == artworkUrl }?.bitmap
-    val bitmap =
-        if (artworkUrl != null && prepared == null) {
-            val request = remember(context, artworkUrl) { artworkBackdropRequest(context, artworkUrl) }
-            val painter = key(artworkUrl) { rememberAsyncImagePainter(request) }
-            val state by painter.state.collectAsState()
-            remember(state) { (state as? AsyncImagePainter.State.Success)?.result?.image?.toImageBitmap() }
-        } else {
-            prepared
-        }
-    val artworkUpperBound =
-        remember(bitmap) {
-            bitmap?.toPixelMap()?.let { pixels ->
-                var bound = Color.Black
-                // The backdrop is heavily blurred; use a normalized grid even for full-size prepared covers.
-                repeat(64) { y ->
-                    repeat(64) { x ->
-                        bound = bound.upperBound(pixels[x * pixels.width / 64, y * pixels.height / 64])
+    AnimatedVisibility(
+        visible = visible,
+        modifier = Modifier.fillMaxSize(),
+        enter = EnterTransition.None,
+        exit = fadeOut(tween(500)),
+    ) {
+        val textColor = resolveLyricsTextColor(Color.White)
+        val context = LocalPlatformContext.current
+        val prepared = LocalPlayerTrackArtwork.current?.takeIf { it.url == artworkUrl }?.bitmap
+        val bitmap =
+            if (artworkUrl != null && prepared == null) {
+                val request = remember(context, artworkUrl) { artworkBackdropRequest(context, artworkUrl) }
+                val painter = key(artworkUrl) { rememberAsyncImagePainter(request) }
+                val state by painter.state.collectAsState()
+                remember(state) { (state as? AsyncImagePainter.State.Success)?.result?.image?.toImageBitmap() }
+            } else {
+                prepared
+            }
+        val underlay = backgroundColors.fold(Color.Black) { bound, color -> bound.upperBound(color) }
+        val artworkUpperBound =
+            remember(bitmap, artworkSaturation, isLiquid, underlay) {
+                val matrix = ColorMatrix().apply { setToSaturation(if (isLiquid) 2.5f else artworkSaturation) }
+                bitmap?.toPixelMap()?.let { pixels ->
+                    // Liquid textures have transparent borders, which can expose the player's surface.
+                    var bound = if (isLiquid) underlay else Color.Black
+                    // The backdrop is heavily blurred; use a normalized grid even for full-size prepared covers.
+                    repeat(64) { y ->
+                        repeat(64) { x ->
+                            val pixel = pixels[x * pixels.width / 64, y * pixels.height / 64]
+                            bound = bound.upperBound(saturatedLyricsArtworkColor(pixel, matrix))
+                            if (pixel.alpha < 1f) bound = bound.upperBound(underlay)
+                        }
                     }
-                }
-                bound
-            } ?: Color.White
+                    bound
+                } ?: Color.White
+            }
+        var previousUpperBound by remember { mutableStateOf(artworkUpperBound) }
+        LaunchedEffect(artworkUpperBound) {
+            // Cover both images until the existing artwork and liquid crossfades finish.
+            previousUpperBound = previousUpperBound.upperBound(artworkUpperBound)
+            delay(1000)
+            previousUpperBound = artworkUpperBound
         }
-    var previousUpperBound by remember { mutableStateOf(artworkUpperBound) }
-    LaunchedEffect(artworkUpperBound) {
-        // Cover both images until the existing artwork and liquid crossfades finish.
-        previousUpperBound = previousUpperBound.upperBound(artworkUpperBound)
-        delay(1000)
-        previousUpperBound = artworkUpperBound
+        val backgrounds =
+            if (artworkUrl != null) {
+                val bound = artworkUpperBound.upperBound(previousUpperBound)
+                val treated =
+                    Color.White.copy(alpha = if (isLiquid) 13f / 255f else artworkWhiteAlpha).compositeOver(
+                        Color.Black.copy(alpha = if (isLiquid) 128f / 255f else artworkScrimAlpha).compositeOver(bound),
+                    )
+                if (bitmap == null) backgroundColors + treated else listOf(treated)
+            } else {
+                backgroundColors
+            }
+        val alpha = lyricsContrastScrimAlpha(textColor, backgrounds)
+        if (alpha > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = alpha)))
     }
-    val backgrounds =
-        if (artworkUrl != null) {
-            val sourceBound = artworkUpperBound.upperBound(previousUpperBound)
-            val bound =
-                Color(
-                    (sourceBound.red * artworkColorScale).coerceAtMost(1f),
-                    (sourceBound.green * artworkColorScale).coerceAtMost(1f),
-                    (sourceBound.blue * artworkColorScale).coerceAtMost(1f),
-                )
-            val treated =
-                Color.White.copy(alpha = artworkWhiteAlpha).compositeOver(
-                    Color.Black.copy(alpha = artworkScrimAlpha).compositeOver(bound),
-                )
-            if (bitmap == null) backgroundColors + treated else listOf(treated)
-        } else {
-            backgroundColors
-        }
-    val alpha = lyricsContrastScrimAlpha(textColor, backgrounds)
-    if (alpha > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = alpha)))
 }

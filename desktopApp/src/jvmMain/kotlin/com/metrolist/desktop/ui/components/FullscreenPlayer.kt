@@ -188,16 +188,22 @@ fun FullscreenPlayerView(
             PlayerBackgroundStyle.SOLID -> {
             }
         }
-        if (UiState.showLyricsDrawer && !isSolid) {
+        if (!isSolid) {
             val hasArtwork =
                 playerBackgroundStyle == PlayerBackgroundStyle.BLURRED_ARTWORK ||
                     playerBackgroundStyle == PlayerBackgroundStyle.LIQUID
             LyricsContrastScrim(
-                backgroundColors = if (hasArtwork) listOf(Color.Black) else getGradientColors(seedColor),
+                backgroundColors =
+                    when (playerBackgroundStyle) {
+                        PlayerBackgroundStyle.BLURRED_ARTWORK -> listOf(colorScheme.surfaceContainerHigh)
+                        PlayerBackgroundStyle.LIQUID -> listOf(baseBackgroundColor)
+                        else -> getGradientColors(seedColor)
+                    },
                 artworkUrl = PlayerState.currentArtworkUrl.takeIf { hasArtwork },
-                artworkScrimAlpha = if (playerBackgroundStyle == PlayerBackgroundStyle.LIQUID) 128f / 255f else 0.5f,
-                artworkWhiteAlpha = if (playerBackgroundStyle == PlayerBackgroundStyle.LIQUID) 13f / 255f else 0f,
-                artworkColorScale = if (playerBackgroundStyle == PlayerBackgroundStyle.BLURRED_ARTWORK) 1.25f else 1f,
+                artworkScrimAlpha = 0.5f,
+                artworkSaturation = 1.25f,
+                isLiquid = playerBackgroundStyle == PlayerBackgroundStyle.LIQUID,
+                visible = UiState.showLyricsDrawer,
             )
         }
         BoxWithConstraints(

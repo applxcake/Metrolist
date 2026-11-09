@@ -973,7 +973,7 @@ fun PlayerScreen(
                                     artworkCrossfade = artworkCrossfade,
                                 )
                             }
-                            if (uiState.isLyricsVisible && playerBackground != PlayerBackgroundStyle.SOLID) {
+                            if (playerBackground != PlayerBackgroundStyle.SOLID) {
                                 val hasArtwork =
                                     playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
                                         playerBackground == PlayerBackgroundStyle.LIQUID
@@ -984,14 +984,16 @@ fun PlayerScreen(
                                             if (!hasArtwork) {
                                                 gradientColorStops
                                                     .map { (_, color) ->
-                                                        Color.Black.copy(alpha = 0.2f).compositeOver(color)
+                                                        Color.Black.copy(alpha = 0.2f).compositeOver(color.compositeOver(backgroundColor))
                                                     }.ifEmpty { listOf(backgroundColor) }
                                             } else {
                                                 listOf(backgroundColor)
                                             },
                                         artworkUrl = currentSong?.displayThumbnail.takeIf { hasArtwork },
-                                        artworkScrimAlpha = if (isLiquid) 128f / 255f else 0.3f,
-                                        artworkWhiteAlpha = if (isLiquid) 13f / 255f else 0.12f,
+                                        artworkScrimAlpha = 0.3f,
+                                        artworkWhiteAlpha = 0.12f,
+                                        isLiquid = isLiquid,
+                                        visible = uiState.isLyricsVisible,
                                     )
                                 }
                             }

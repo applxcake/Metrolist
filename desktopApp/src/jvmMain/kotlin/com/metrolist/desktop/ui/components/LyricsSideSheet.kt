@@ -146,10 +146,15 @@ internal fun DesktopLyricsContent(
                 val style = Settings.shared.playerBackgroundStyle
                 val hasArtwork = style == PlayerBackgroundStyle.BLURRED_ARTWORK || style == PlayerBackgroundStyle.LIQUID
                 LyricsContrastScrim(
-                    backgroundColors = if (hasArtwork) listOf(Color.Black) else getGradientColors(activeSeedColor),
+                    backgroundColors =
+                        when (style) {
+                            PlayerBackgroundStyle.BLURRED_ARTWORK -> listOf(colorScheme.surfaceContainerHigh)
+                            PlayerBackgroundStyle.LIQUID -> listOf(Color.Black)
+                            else -> getGradientColors(activeSeedColor)
+                        },
                     artworkUrl = PlayerState.currentArtworkUrl.takeIf { hasArtwork },
-                    artworkScrimAlpha = if (style == PlayerBackgroundStyle.LIQUID) 128f / 255f else 0.45f,
-                    artworkWhiteAlpha = if (style == PlayerBackgroundStyle.LIQUID) 13f / 255f else 0f,
+                    artworkScrimAlpha = 0.45f,
+                    isLiquid = style == PlayerBackgroundStyle.LIQUID,
                 )
             }
             Column(modifier = Modifier.fillMaxSize()) {

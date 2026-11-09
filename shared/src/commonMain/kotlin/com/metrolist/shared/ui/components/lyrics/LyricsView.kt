@@ -208,9 +208,7 @@ internal fun resolveLyricsTextColor(textColor: Color): Color =
     if (Settings.shared.lyricsNeutralColor) {
         if (textColor.luminance() > 0.5f) Color.White else Color.Black
     } else {
-        MaterialTheme.colorScheme.run {
-            if (textColor.luminance() > 0.5f) primaryFixed else onPrimaryFixedVariant
-        }
+        lyricsPaletteTextColor(MaterialTheme.colorScheme, textColor.luminance() > 0.5f)
     }
 
 @Composable
