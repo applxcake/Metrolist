@@ -107,6 +107,12 @@ data class PlayerControlAction(
 )
 
 @Composable
+internal fun playerInactiveControlContainerColor(): Color {
+    val darkTheme = Settings.shared.getCurrentThemeIsDark()
+    return MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (darkTheme) 0.5f else 1f)
+}
+
+@Composable
 internal fun Modifier.playerControlBlend(): Modifier {
     val playerBackground = Settings.shared.playerBackgroundStyle
     val darkTheme = Settings.shared.getCurrentThemeIsDark()
@@ -436,7 +442,7 @@ fun PlayerLikeShareButtons(
         )
     val likeButtonColors =
         ToggleButtonDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (darkTheme) 0.5f else 1f),
+            containerColor = playerInactiveControlContainerColor(),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             checkedContainerColor = MaterialTheme.colorScheme.primary,
             checkedContentColor = MaterialTheme.colorScheme.onPrimary,

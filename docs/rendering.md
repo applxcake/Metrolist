@@ -12,6 +12,8 @@ The shared full player uses 12 dp artwork corners in portrait, landscape, overla
 
 Android publishes the current system dark-theme state to shared settings before resolving its palette. Shared player controls and the palette therefore agree in Auto mode, including after a system theme change. Previous/next, like/share, overflow and connected action groups use Screen blending over non-solid backgrounds in dark mode and SrcOver in light mode or with a solid background. Android and iOS connected groups use the desktop group's translucent unchecked containers. Classic and Vintage keep their own transport controls.
 
+The unliked heart and untoggled mobile bottom actions share `secondaryContainer` at 50% opacity in dark themes and full opacity in light themes, with `onSecondaryContainer` content. The portrait bottom More button uses the same colors as inactive Lyrics. The liked heart uses `primary` and `onPrimary`, matching Standard Play/Pause. Share keeps its existing colors.
+
 Compare these controls over bright and dark artwork with blurred, gradient and solid backgrounds in Auto, explicit Dark and Light modes. Check portrait, landscape and tablet players, all player styles, active and overflowing bottom actions, and system theme changes while the player is open. Sheet morphing, predictive Back, lyrics fades, artwork transitions and button press animations must retain their motion. The maintainer verifies Android devices; iOS compilation and rendering need macOS.
 
 On Android, prepared full-player artwork and its matching prefetch requests decode into software bitmaps so the image and Compose bitmap can share one pixel buffer. The conversion helper still copies hardware images for software-only export canvases.

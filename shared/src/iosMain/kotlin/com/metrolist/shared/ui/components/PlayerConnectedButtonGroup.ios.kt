@@ -79,7 +79,6 @@ actual fun PlayerConnectedButtonGroup(
     touchTarget: Dp,
     sectioned: Boolean,
 ) {
-    val darkTheme = Settings.shared.getCurrentThemeIsDark()
     val iconSize = if (compact) 20.dp else 24.dp
     val buttonWidth = touchTarget + 2.dp
 
@@ -189,7 +188,7 @@ actual fun PlayerConnectedButtonGroup(
                             },
                         colors =
                             FilledTonalToggleButtonDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (darkTheme) 0.5f else 1f),
+                                containerColor = playerInactiveControlContainerColor(),
                             ),
                         modifier =
                             if (action.text != null) {
