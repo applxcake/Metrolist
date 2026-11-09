@@ -64,6 +64,7 @@ import com.metrolist.shared.generated.resources.details
 import com.metrolist.shared.generated.resources.display_gaps_between_sections
 import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.edit_lyrics
+import com.metrolist.shared.generated.resources.edit_song_description
 import com.metrolist.shared.generated.resources.equalizer
 import com.metrolist.shared.generated.resources.exit_fullscreen
 import com.metrolist.shared.generated.resources.follow_agent_positioning_hints
@@ -102,6 +103,7 @@ import com.metrolist.shared.generated.resources.tempo_and_pitch
 import com.metrolist.shared.generated.resources.view_song_info
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.LyricsTimingKind
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.AlertDialog
@@ -575,6 +577,17 @@ fun PlayerMenuPanel(
     isFullscreen: Boolean = false,
 ) {
     val currentTrack = PlayerState.currentTrack
+    var editingSong by remember { mutableStateOf<SongItem?>(null) }
+    editingSong?.let { song ->
+        SongMetadataEditorDialog(
+            song = song,
+            onSaved = {
+                editingSong = null
+                onDismiss()
+            },
+            onDismiss = { editingSong = null },
+        )
+    }
     val deleteUploadAction =
         currentTrack?.takeIf { expanded }?.let {
             rememberDeleteUploadAction(it, remember { GlobalContext.get().get<MusicDatabase>() }, onDismiss)
@@ -618,7 +631,7 @@ fun PlayerMenuPanel(
     val sleepActive = PlayerState.sleepTimerEnabled
     val sleepTimeLeft = if (expanded && sleepActive) PlayerState.sleepTimerTimeLeftMs.collectAsState().value else 0L
     MediaContextMenu(
-        expanded = expanded,
+        expanded = expanded && editingSong == null,
         offset = offset,
         onDismiss = onDismiss,
         preferSidePlacement = true,
@@ -663,6 +676,13 @@ fun PlayerMenuPanel(
                 ),
                 listOfNotNull(
                     deleteUploadAction,
+                    currentTrack?.let { track ->
+                        PlayerMenuAction(
+                            MetrolistIcons.Outlined.Edit,
+                            stringResource(Res.string.edit),
+                            stringResource(Res.string.edit_song_description),
+                        ) { editingSong = track }
+                    },
                     dislikeMenuAction(
                         currentTrack?.let { PlayerState.isDisliked(it.id) } == true,
                         onDismiss,

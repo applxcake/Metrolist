@@ -150,14 +150,12 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.model.editSongMetadata
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.speedDialItemId
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
-import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.Material3MenuGroup
 import com.metrolist.shared.ui.components.Material3MenuItemData
@@ -168,7 +166,6 @@ import com.metrolist.shared.ui.components.localizedBuiltinPlaylist
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.CursorContextMenuState
 import com.metrolist.shared.ui.menu.CursorDropdownMenu
-import com.metrolist.shared.ui.menu.EditSongDialog
 import com.metrolist.shared.ui.menu.ExpressiveMenuActionGroup
 import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.menu.MediaDownloadState
@@ -189,7 +186,6 @@ import com.metrolist.shared.utils.CollectionExportFormat
 import com.metrolist.shared.utils.ShareUrls
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -218,20 +214,8 @@ fun SongContextMenu(
     val deleteUploadAction =
         if (expanded) rememberDeleteUploadAction(song, remember { GlobalContext.get().get<MusicDatabase>() }, onDismiss) else null
     if (showEditDialog) {
-        val effectiveSong = SongMetadataState.apply(song)
-        EditSongDialog(
-            title = effectiveSong.title,
-            artist =
-                effectiveSong.artists
-                    .firstOrNull()
-                    ?.name
-                    .orEmpty(),
-            onSave = { title, artist ->
-                AppState.scope
-                    .async(Dispatchers.IO) {
-                        editSongMetadata(GlobalContext.get().get<MusicDatabase>(), song, title, artist)
-                    }.await()
-            },
+        SongMetadataEditorDialog(
+            song = song,
             onSaved = {
                 showEditDialog = false
                 onDismiss()
