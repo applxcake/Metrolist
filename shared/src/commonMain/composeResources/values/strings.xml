@@ -2538,7 +2538,7 @@
     <!-- Translators: Label for overview in the listening statistics. -->
     <string name="statistics_overview">Overview</string>
     <!-- Translators: Message explaining period summary in the listening statistics. %1$s is the selected period; %2$s is the localized play count; %3$s is the listening duration. -->
-    <string name="statistics_period_summary">In %1$s you listened to %2$s for %3$s.</string>
+    <string name="statistics_period_summary">%1$s: %2$s, %3$s of listening.</string>
     <!-- Translators: Statistics summary. %1$s is a localized play count; %2$s is a listening duration. Keep the separator. -->
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <!-- Translators: Imperative action label for refresh in the listening statistics. -->
