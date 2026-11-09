@@ -6,6 +6,7 @@ import android.media.audiofx.AudioEffect
 import android.os.Looper
 import android.os.PowerManager
 import androidx.media3.common.C
+import androidx.media3.common.FlagSet
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -440,6 +441,101 @@ class ExoPlaybackPlayerTest {
             }
             player.seekTo(1_000L)
             assertEquals(1_000L, player.getRealtimePositionMs())
+        }
+    }
+
+    @Test
+    fun failedFreshSessionPreparationKeepsOnlyTheOutgoingPlayer() {
+        player.releaseAndAwaitScope()
+        Dispatchers.resetMain()
+        player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
+        runBlocking {
+            val resource = downloadedResource()
+            player.setQueue(listOf(song()), preparePlayback = false)
+            assertTrue(player.prepareAndPlay(song(), resource, positionMs = 6_183L, resumePlayback = false))
+            player.resume()
+            val outgoing = underlyingPlayer()
+            val instance = player.currentPlaybackInstanceId
+            val replacement =
+                async(Dispatchers.Main.immediate) {
+                    player.prepareAndPlay(
+                        song(),
+                        resource.copy(url = "file:///missing-replacement.wav"),
+                        positionMs = 6_183L,
+                        resumePlayback = true,
+                        recoveryPlaybackInstanceId = instance,
+                        freshAudioSession = true,
+                    )
+                }
+            for (attempt in 0 until 500) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+                if (replacement.isCompleted) break
+                Thread.sleep(1)
+            }
+            assertTrue(replacement.isCompleted)
+            assertFalse(replacement.await())
+            assertSame(outgoing, underlyingPlayer())
+            assertSame(resource, player.currentPlaybackResource.value)
+            assertEquals(instance, player.currentPlaybackInstanceId)
+            assertTrue(outgoing.playWhenReady)
+            assertTrue(outgoing.volume > 0f)
+            player.pause()
+        }
+    }
+
+    @Test
+    fun retiredPlayerCallbacksAndLaterResumeCannotControlTheReplacement() {
+        player.releaseAndAwaitScope()
+        Dispatchers.resetMain()
+        player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
+        runBlocking {
+            val resource = downloadedResource()
+            player.setQueue(listOf(song()), preparePlayback = false)
+            assertTrue(player.prepareAndPlay(song(), resource, positionMs = 6_183L, resumePlayback = false))
+            val outgoing = underlyingPlayer()
+            val retiredListener =
+                ReflectionHelpers.getField<Player.Listener>(player, "playbackListener")
+            val replacement =
+                async(Dispatchers.Main.immediate) {
+                    player.prepareAndPlay(
+                        song(),
+                        resource,
+                        positionMs = 6_183L,
+                        resumePlayback = false,
+                        recoveryPlaybackInstanceId = player.currentPlaybackInstanceId,
+                        freshAudioSession = true,
+                    )
+                }
+            for (attempt in 0 until 500) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+                if (replacement.isCompleted) break
+                Thread.sleep(1)
+            }
+            assertTrue(replacement.isCompleted)
+            assertTrue(replacement.await())
+            val incoming = underlyingPlayer()
+            assertNotSame(outgoing, incoming)
+            assertEquals(0f, outgoing.volume, 0f)
+            assertFalse(outgoing.playWhenReady)
+            PlaybackEventLog.clear()
+            player.resume()
+            assertTrue(incoming.playWhenReady)
+            assertFalse(outgoing.playWhenReady)
+            ReflectionHelpers.getField<Player.Listener>(player, "playbackListener").onIsPlayingChanged(true)
+
+            retiredListener.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)
+            retiredListener.onIsPlayingChanged(false)
+            retiredListener.onPlaybackStateChanged(Player.STATE_ENDED)
+            retiredListener.onEvents(outgoing, Player.Events(FlagSet.Builder().add(Player.EVENT_PLAY_WHEN_READY_CHANGED).build()))
+            retiredListener.onPlayerError(PlaybackException("retired player", null, PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED))
+            val oldPosition = Player.PositionInfo(null, 0, MediaItem.EMPTY, null, 0, 49_000L, 49_000L, C.INDEX_UNSET, C.INDEX_UNSET)
+            val newPosition = Player.PositionInfo(null, 0, MediaItem.EMPTY, null, 0, 34_000L, 34_000L, C.INDEX_UNSET, C.INDEX_UNSET)
+            retiredListener.onPositionDiscontinuity(oldPosition, newPosition, Player.DISCONTINUITY_REASON_SEEK)
+
+            assertTrue(player.wantsPlaybackState.value)
+            assertTrue(player.isPlaying.value)
+            assertEquals(6_183L, player.getRealtimePositionMs())
+            assertTrue(PlaybackEventLog.events.value.none { it.message == "Android native position discontinuity." })
         }
     }
 

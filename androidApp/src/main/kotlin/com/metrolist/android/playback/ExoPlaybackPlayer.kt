@@ -279,6 +279,20 @@ internal fun transferPlaybackAudioFocus(
     enablePromotedPlayer()
 }
 
+internal fun replaceAudioOutput(
+    outgoing: Player,
+    incoming: Player,
+    releaseOutgoing: () -> Unit,
+    promoteIncoming: () -> Unit,
+) {
+    incoming.volume = 0f
+    outgoing.volume = 0f
+    outgoing.pause()
+    // Volume and pause messages use separate playback threads; release must finish before unmuting.
+    releaseOutgoing()
+    promoteIncoming()
+}
+
 internal fun cancelSecondaryPlayback(
     detachPlayer: () -> Unit,
     closeSources: () -> Unit,
@@ -529,13 +543,15 @@ class ExoPlaybackPlayer(
     override var videoEnabled = false
     override var videoFrameListener: ((Any) -> Unit)? = null
 
-    private val playbackListener =
+    private lateinit var playbackListener: Player.Listener
+
+    private fun createPlaybackListener(source: ExoPlayer): Player.Listener =
         object : Player.Listener {
             override fun onPlayWhenReadyChanged(
                 playWhenReady: Boolean,
                 reason: Int,
             ) {
-                if (controllerClock != null) return
+                if (source !== exo || controllerClock != null) return
                 scheduleScreenOffFocusRecovery(_wantsPlayback.value, playWhenReady, reason)
                 syncNextPlayback()
                 _wantsPlayback.value = playWhenReady
@@ -543,12 +559,12 @@ class ExoPlaybackPlayer(
             }
 
             override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
-                if (controllerClock != null) return
+                if (source !== exo || controllerClock != null) return
                 syncNextPlayback()
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (controllerClock != null) return
+                if (source !== exo || controllerClock != null) return
                 _isPlaying.value = isPlaying
                 sabrPlaybackCache.setPlaying(isPlaying)
                 recordPlaybackState("Android audio rendering changed.")
@@ -577,7 +593,7 @@ class ExoPlaybackPlayer(
                 player: Player,
                 events: Player.Events,
             ) {
-                if (controllerClock != null) return
+                if (source !== exo || player !== source || controllerClock != null) return
                 _wantsPlayback.value = player.playWhenReady
                 updateProgressState(reportSample = false)
             }
@@ -587,7 +603,7 @@ class ExoPlaybackPlayer(
                 newPosition: Player.PositionInfo,
                 reason: Int,
             ) {
-                if (controllerClock != null) return
+                if (source !== exo || controllerClock != null) return
                 PlaybackEventLog.info(
                     PlaybackEventKind.PLAYER,
                     "Android native position discontinuity.",
@@ -596,6 +612,7 @@ class ExoPlaybackPlayer(
                         mapOf(
                             "playbackInstanceId" to currentInstance.toString(),
                             "queueRequestId" to latestQueuePlaybackRequestId.toString(),
+                            "playerId" to Integer.toHexString(System.identityHashCode(source)),
                             "reason" to reason.toString(),
                             "fromPositionMs" to oldPosition.positionMs.toString(),
                             "toPositionMs" to newPosition.positionMs.toString(),
@@ -604,7 +621,7 @@ class ExoPlaybackPlayer(
             }
 
             override fun onPlaybackStateChanged(state: Int) {
-                if (controllerClock != null) return
+                if (source !== exo || controllerClock != null) return
                 _playbackState.value = state
                 recordPlaybackState("Android playback state changed.")
                 if (state == Player.STATE_READY) {
@@ -626,6 +643,7 @@ class ExoPlaybackPlayer(
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
+                if (source !== exo) return
                 Timber.tag(MUSIC_VIDEO_TAG).d(
                     "video size player=%s instance=%d videoId=%s width=%d height=%d pixelRatio=%s",
                     playerId(),
@@ -638,6 +656,7 @@ class ExoPlaybackPlayer(
             }
 
             override fun onRenderedFirstFrame() {
+                if (source !== exo) return
                 Timber.tag(MUSIC_VIDEO_TAG).d(
                     "first frame player=%s instance=%d videoId=%s positionMs=%d surface=%s format=%s",
                     playerId(),
@@ -653,6 +672,7 @@ class ExoPlaybackPlayer(
                 width: Int,
                 height: Int,
             ) {
+                if (source !== exo) return
                 Timber.tag(MUSIC_VIDEO_TAG).d(
                     "surface size player=%s instance=%d width=%d height=%d surface=%s",
                     playerId(),
@@ -664,6 +684,7 @@ class ExoPlaybackPlayer(
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                if (source !== exo) return
                 Timber.tag(MUSIC_VIDEO_TAG).e(
                     "player error player=%s instance=%d videoId=%s code=%d type=%s positionMs=%d hasVideo=%s",
                     playerId(),
@@ -686,12 +707,15 @@ class ExoPlaybackPlayer(
             }
         }
 
-    private val networkLoadListener =
+    private lateinit var networkLoadListener: AnalyticsListener
+
+    private fun createNetworkLoadListener(source: ExoPlayer): AnalyticsListener =
         object : AnalyticsListener {
             override fun onAudioSinkError(
                 eventTime: AnalyticsListener.EventTime,
                 audioSinkError: Exception,
             ) {
+                if (source !== exo) return
                 if (!offloadRequested()) return
                 val errorCode =
                     when (audioSinkError) {
@@ -709,6 +733,7 @@ class ExoPlaybackPlayer(
                 bufferSizeMs: Long,
                 elapsedSinceLastFeedMs: Long,
             ) {
+                if (source !== exo) return
                 PlaybackEventLog.warn(
                     PlaybackEventKind.PLAYER,
                     "Android audio output underrun.",
@@ -732,6 +757,7 @@ class ExoPlaybackPlayer(
                 error: IOException,
                 wasCanceled: Boolean,
             ) {
+                if (source !== exo) return
                 val category = error.media3PlaybackFailureCategory()
                 if (!wasCanceled && (PlaybackNetworkRecovery.handles(category) || PlaybackRecoveryPolicy.requiresFreshUrl(category))) {
                     reportPlaybackFailure(error)
@@ -739,9 +765,12 @@ class ExoPlaybackPlayer(
             }
         }
 
-    private val offloadListener =
+    private lateinit var offloadListener: ExoPlayer.AudioOffloadListener
+
+    private fun createOffloadListener(source: ExoPlayer): ExoPlayer.AudioOffloadListener =
         object : ExoPlayer.AudioOffloadListener {
             override fun onSleepingForOffloadChanged(sleepingForOffload: Boolean) {
+                if (source !== exo) return
                 recordPlaybackState("Android offload sleep changed.")
             }
         }
@@ -1411,6 +1440,9 @@ class ExoPlaybackPlayer(
 
     private fun attachPlayerListeners(player: ExoPlayer) {
         _playbackState.value = player.playbackState
+        playbackListener = createPlaybackListener(player)
+        networkLoadListener = createNetworkLoadListener(player)
+        offloadListener = createOffloadListener(player)
         player.addListener(playbackListener)
         player.addAnalyticsListener(networkLoadListener)
         player.addAudioOffloadListener(offloadListener)
@@ -2522,30 +2554,22 @@ class ExoPlaybackPlayer(
                     val surface = activeVideoSurface
                     removeVideoSurface(previousPlayer, surface)
                     detachPlayerListeners(previousPlayer)
-                    exo = candidate
-                    currentResource = preparedResource
-                    activeAudioSource = nextAudioSource
-                    activeVideoSource = nextVideoSource
-                    updateVideoProducer(activeVideoSource, activeVideoSurface != null)
-                    sourceCommitted = true
-                    attachPlayerListeners(candidate)
-                    setVideoTrackEnabled(candidate, shouldEnableVideoTrackAfterWarmup(preparedResource.hasVideo, surface != null))
-                    applyVideoSurface(candidate, surface)
-                    previousPlayer.volume = 0f
-                    candidate.volume =
-                        playbackOutputGain(
-                            effectivePlaybackVolume(_volume.value, audioOutputEnabled),
-                            sleepTimerGain,
-                            transitionGain,
-                            (normalizationProcessors[candidate]?.normalizationGain ?: 1f).coerceAtMost(1f),
-                        )
-                    transferPlaybackAudioFocus(
-                        retirePrimary = {
-                            previousPlayer.playWhenReady = false
-                            releasePlayer(previousPlayer)
-                        },
-                        enablePromotedPlayer = {
+                    replaceAudioOutput(
+                        outgoing = previousPlayer,
+                        incoming = candidate,
+                        releaseOutgoing = { releasePlayer(previousPlayer) },
+                        promoteIncoming = {
+                            exo = candidate
+                            currentResource = preparedResource
+                            activeAudioSource = nextAudioSource
+                            activeVideoSource = nextVideoSource
+                            updateVideoProducer(activeVideoSource, activeVideoSurface != null)
+                            sourceCommitted = true
+                            attachPlayerListeners(candidate)
+                            setVideoTrackEnabled(candidate, shouldEnableVideoTrackAfterWarmup(preparedResource.hasVideo, surface != null))
+                            applyVideoSurface(candidate, surface)
                             candidate.setAudioAttributes(playbackAudioAttributes, true)
+                            applyPlaybackGains()
                             candidate.playWhenReady = continuePlaying
                         },
                     )
