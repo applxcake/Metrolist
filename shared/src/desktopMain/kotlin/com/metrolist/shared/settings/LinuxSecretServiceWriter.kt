@@ -28,6 +28,18 @@ internal data class LinuxLockedCredentialItem(
     val path: String,
 )
 
+internal fun <T> loadLinuxCredentialSecret(
+    item: LinuxLockedCredentialItem,
+    isLocked: Boolean,
+    lockedItems: MutableCollection<LinuxLockedCredentialItem>,
+    loadSecret: () -> T?,
+): T? {
+    val secret = if (isLocked) null else loadSecret()
+    // The collection can lock after its cached Locked flag was read.
+    if (secret == null) lockedItems += item
+    return secret
+}
+
 internal sealed interface LinuxCredentialSelection {
     data class Ready(
         val record: LinuxCredentialRecord?,
@@ -227,11 +239,12 @@ private object LinuxSecretServiceWriter {
                         .mapNotNull { pointer ->
                             val modified = secret.secret_item_get_modified(pointer)
                             val path = gio.g_dbus_proxy_get_object_path(pointer)
-                            if (secret.secret_item_get_locked(pointer) != 0) {
-                                lockedItems += LinuxLockedCredentialItem(modified, path)
-                                return@mapNotNull null
-                            }
-                            val stored = secret.secret_item_get_secret(pointer) ?: return@mapNotNull null
+                            val stored =
+                                loadLinuxCredentialSecret(
+                                    LinuxLockedCredentialItem(modified, path),
+                                    secret.secret_item_get_locked(pointer) != 0,
+                                    lockedItems,
+                                ) { secret.secret_item_get_secret(pointer) } ?: return@mapNotNull null
                             try {
                                 val record =
                                     parseLinuxCredentialRecord(

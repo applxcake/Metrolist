@@ -88,6 +88,35 @@ class LinuxCredentialSelectionTest {
     }
 
     @Test
+    fun unlockedItemWithNoLoadedSecretCannotHideNewerOrPopulatedCredentials() {
+        val login = LinuxCredentialRecord("innerTubeCookie=SAPISID=saved", 3, "/login/1")
+        val item = LinuxLockedCredentialItem(login.modified, login.path)
+        for (current in listOf(
+            LinuxCredentialRecord("innerTubeCookie=SAPISID=old", 1, "/default/1"),
+            LinuxCredentialRecord("#Metrolist desktop secrets\n", 4, "/default/1"),
+        )) {
+            val lockedItems = mutableListOf<LinuxLockedCredentialItem>()
+            assertNull(loadLinuxCredentialSecret<LinuxCredentialRecord>(item, false, lockedItems) { null })
+            assertEquals(LinuxCredentialSelection.Unlock, resolveLinuxCredentialSelection(listOf(current), lockedItems, true, false))
+            assertEquals(LinuxCredentialSelection.Unreadable, resolveLinuxCredentialSelection(listOf(current), lockedItems, true, true))
+            lockedItems.clear()
+            val recovered = loadLinuxCredentialSecret(item, false, lockedItems) { login }
+            assertEquals(
+                LinuxCredentialSelection.Ready(login),
+                resolveLinuxCredentialSelection(listOfNotNull(current, recovered), lockedItems, true, true),
+            )
+        }
+    }
+
+    @Test
+    fun lockedItemWaitsForUnlockWithoutLoadingItsSecret() {
+        val item = LinuxLockedCredentialItem(3, "/login/1")
+        val lockedItems = mutableListOf<LinuxLockedCredentialItem>()
+        assertNull(loadLinuxCredentialSecret<LinuxCredentialRecord>(item, true, lockedItems) { error("Item is locked") })
+        assertEquals(listOf(item), lockedItems)
+    }
+
+    @Test
     fun olderLockedDuplicateDoesNotPromptOrBlockPopulatedOrClearedRecords() {
         for (payload in listOf("innerTubeCookie=SAPISID=saved", "__metrolist_clear__=true")) {
             val current = LinuxCredentialRecord(payload, 3, "/default/1")
