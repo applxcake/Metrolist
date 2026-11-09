@@ -33,6 +33,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
 import com.metrolist.shared.ui.settings.IosAppearanceProvider
+import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -134,6 +135,22 @@ fun themeColorScheme(
     isDark: Boolean,
     paletteStyle: ThemePaletteStyle,
     contrastLevel: Double = 0.0,
+): ColorScheme {
+    // A translucent or non-finite seed (a damaged saved colour) must not reach the palette generator.
+    val seed = if (seedColor.isOpaqueAndFinite()) seedColor else seedColor.copy(alpha = 1f).takeIf { it.isOpaqueAndFinite() }
+    // Android offers standard, medium and high contrast; Material's reduced levels below 0 drop text below 4.5:1.
+    val contrast = contrastLevel.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0) ?: 0.0
+    val scheme = generatedColorScheme(seed ?: DefaultThemeColor, isDark, paletteStyle, contrast)
+    if (seed == DefaultThemeColor || scheme.isLegible(isDark)) return scheme
+    Logger.w("Theme", "Generated $paletteStyle palette is illegible; using the default seed")
+    return generatedColorScheme(DefaultThemeColor, isDark, paletteStyle, contrast)
+}
+
+private fun generatedColorScheme(
+    seedColor: Color,
+    isDark: Boolean,
+    paletteStyle: ThemePaletteStyle,
+    contrastLevel: Double,
 ): ColorScheme =
     dynamicColorScheme(
         seedColor = seedColor,

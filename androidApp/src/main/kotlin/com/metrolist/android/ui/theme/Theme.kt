@@ -44,10 +44,12 @@ import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistShapes
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.theme.animateColorScheme
+import com.metrolist.shared.ui.theme.orIfIllegible
 import com.metrolist.shared.ui.theme.pureBlack
 import com.metrolist.shared.ui.theme.themeColorScheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -83,11 +85,15 @@ fun MetrolistTheme(
             val configuration = LocalConfiguration.current
             val wallpaperSeed = colorResource(android.R.color.system_accent1_500)
             remember(context, configuration, darkTheme, contrast, paletteStyle, wallpaperSeed) {
-                // Tonal Spot is Android's own style, so keep the exact system roles for it.
+                val generated = { themeColorScheme(wallpaperSeed, darkTheme, paletteStyle, contrast.toDouble()) }
+                // Tonal Spot is Android's own style, so keep the exact system roles for it unless the device's are unreadable.
                 if (paletteStyle == ThemePaletteStyle.TONAL_SPOT) {
-                    systemDynamicColorScheme(context, darkTheme)
+                    systemDynamicColorScheme(context, darkTheme).orIfIllegible(darkTheme) {
+                        Timber.w("System dynamic colors are illegible on %s; generating from the wallpaper seed", Build.MANUFACTURER)
+                        generated()
+                    }
                 } else {
-                    themeColorScheme(wallpaperSeed, darkTheme, paletteStyle, contrast.toDouble())
+                    generated()
                 }
             }
         } else {

@@ -290,6 +290,8 @@ When song artwork colors are off, a saved custom theme color takes precedence ov
 
 Refresh wallpaper colors on configuration changes and contrast through a lifecycle-scoped listener. Custom-seed and artwork themes also follow accessibility contrast. Apply pure-black surfaces after scheme generation.
 
+Every scheme must pass `ColorScheme.isLegible` before use: surfaces in the requested light or dark direction, 4:1 for text on its surface and on-roles on primary and containers, and 2.5:1 for secondary text and primary against the surface, with opaque roles. OEM role resources can be stale or swapped between modes, which hides primary-colored headers, values and switch tracks. Rejected Android 14+ roles fall back to Compose's palette mapping, then to the scheme generated from the wallpaper seed. A generated palette that fails falls back to the default seed. Translucent or non-finite seeds are made opaque, and contrast is clamped to Android's standard-to-high range because Material's reduced levels drop text below 4.5:1. `ColorSchemeLegibilityTest` covers every palette style with near-white, near-black, grey and saturated seeds in light, dark and pure-black modes.
+
 ## Palette motion and haptics
 
 Android and the shared desktop/iOS theme use `animateColorScheme` at the theme root. One progress animation interpolates every `ColorScheme` role with the root's default effects spec. A new palette retargets from the displayed colors. Compose's disabled duration scale and iOS Reduce Motion apply the target scheme immediately.

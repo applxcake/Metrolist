@@ -16,6 +16,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.ui.graphics.Color
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
+import com.metrolist.shared.ui.theme.orIfIllegible
 
 /**
  * Builds the color scheme from the device wallpaper (Material You / dynamic colors).
@@ -58,38 +59,41 @@ internal fun systemDynamicColorScheme(
     }
 
     val primary = role("primary", base.primary)
-    return base.copy(
-        primary = primary,
-        onPrimary = role("on_primary", base.onPrimary),
-        primaryContainer = role("primary_container", base.primaryContainer),
-        onPrimaryContainer = role("on_primary_container", base.onPrimaryContainer),
-        secondary = role("secondary", base.secondary),
-        onSecondary = role("on_secondary", base.onSecondary),
-        secondaryContainer = role("secondary_container", base.secondaryContainer),
-        onSecondaryContainer = role("on_secondary_container", base.onSecondaryContainer),
-        tertiary = role("tertiary", base.tertiary),
-        onTertiary = role("on_tertiary", base.onTertiary),
-        tertiaryContainer = role("tertiary_container", base.tertiaryContainer),
-        onTertiaryContainer = role("on_tertiary_container", base.onTertiaryContainer),
-        background = role("background", base.background),
-        onBackground = role("on_background", base.onBackground),
-        surface = role("surface", base.surface),
-        onSurface = role("on_surface", base.onSurface),
-        surfaceVariant = role("surface_variant", base.surfaceVariant),
-        onSurfaceVariant = role("on_surface_variant", base.onSurfaceVariant),
-        surfaceTint = primary,
-        outline = role("outline", base.outline),
-        outlineVariant = role("outline_variant", base.outlineVariant),
-        error = role("error", base.error),
-        onError = role("on_error", base.onError),
-        errorContainer = role("error_container", base.errorContainer),
-        onErrorContainer = role("on_error_container", base.onErrorContainer),
-        surfaceBright = role("surface_bright", base.surfaceBright),
-        surfaceDim = role("surface_dim", base.surfaceDim),
-        surfaceContainerLowest = role("surface_container_lowest", base.surfaceContainerLowest),
-        surfaceContainerLow = role("surface_container_low", base.surfaceContainerLow),
-        surfaceContainer = role("surface_container", base.surfaceContainer),
-        surfaceContainerHigh = role("surface_container_high", base.surfaceContainerHigh),
-        surfaceContainerHighest = role("surface_container_highest", base.surfaceContainerHighest),
-    )
+    val roles =
+        base.copy(
+            primary = primary,
+            onPrimary = role("on_primary", base.onPrimary),
+            primaryContainer = role("primary_container", base.primaryContainer),
+            onPrimaryContainer = role("on_primary_container", base.onPrimaryContainer),
+            secondary = role("secondary", base.secondary),
+            onSecondary = role("on_secondary", base.onSecondary),
+            secondaryContainer = role("secondary_container", base.secondaryContainer),
+            onSecondaryContainer = role("on_secondary_container", base.onSecondaryContainer),
+            tertiary = role("tertiary", base.tertiary),
+            onTertiary = role("on_tertiary", base.onTertiary),
+            tertiaryContainer = role("tertiary_container", base.tertiaryContainer),
+            onTertiaryContainer = role("on_tertiary_container", base.onTertiaryContainer),
+            background = role("background", base.background),
+            onBackground = role("on_background", base.onBackground),
+            surface = role("surface", base.surface),
+            onSurface = role("on_surface", base.onSurface),
+            surfaceVariant = role("surface_variant", base.surfaceVariant),
+            onSurfaceVariant = role("on_surface_variant", base.onSurfaceVariant),
+            surfaceTint = primary,
+            outline = role("outline", base.outline),
+            outlineVariant = role("outline_variant", base.outlineVariant),
+            error = role("error", base.error),
+            onError = role("on_error", base.onError),
+            errorContainer = role("error_container", base.errorContainer),
+            onErrorContainer = role("on_error_container", base.onErrorContainer),
+            surfaceBright = role("surface_bright", base.surfaceBright),
+            surfaceDim = role("surface_dim", base.surfaceDim),
+            surfaceContainerLowest = role("surface_container_lowest", base.surfaceContainerLowest),
+            surfaceContainerLow = role("surface_container_low", base.surfaceContainerLow),
+            surfaceContainer = role("surface_container", base.surfaceContainer),
+            surfaceContainerHigh = role("surface_container_high", base.surfaceContainerHigh),
+            surfaceContainerHighest = role("surface_container_highest", base.surfaceContainerHighest),
+        )
+    // OEM role resources can be stale or swapped between light and dark; keep Compose's palette mapping then.
+    return roles.orIfIllegible(darkTheme) { base }
 }
