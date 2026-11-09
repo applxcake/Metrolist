@@ -3,6 +3,8 @@ package com.metrolist.shared.settings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class LinuxCredentialSelectionTest {
     @Test
@@ -34,5 +36,27 @@ class LinuxCredentialSelectionTest {
         assertFailsWith<IllegalArgumentException> {
             LinuxCredentialRecord("innerTubeCookie=\\uXYZW", 1, "/login/1")
         }
+    }
+
+    @Test
+    fun unreadableDuplicatesDoNotHideAValidRecord() {
+        val stored = parseLinuxCredentialRecord("innerTubeCookie=SAPISID=saved", 1, "/default/1")
+        val malformed = parseLinuxCredentialRecord("innerTubeCookie=\\uXYZW", 3, "/login/1")
+        val locked = parseLinuxCredentialRecord(null, 2, "/login/2")
+        assertNotNull(stored)
+        assertNull(malformed)
+        assertNull(locked)
+        assertEquals(stored, selectLinuxCredentialRecord(listOfNotNull(malformed, stored, locked)))
+        assertEquals(stored, selectLinuxCredentialRecord(listOfNotNull(locked, stored, malformed)))
+    }
+
+    @Test
+    fun onlyUnreadableRecordsLeaveSelectionUnresolved() {
+        val records =
+            listOfNotNull(
+                parseLinuxCredentialRecord("innerTubeCookie=\\u12", 1, "/login/1"),
+                parseLinuxCredentialRecord(null, 2, "/login/2"),
+            )
+        assertNull(selectLinuxCredentialRecord(records))
     }
 }

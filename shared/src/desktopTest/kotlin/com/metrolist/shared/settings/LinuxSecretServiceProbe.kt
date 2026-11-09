@@ -118,6 +118,28 @@ object LinuxSecretServiceProbe {
                 assertEquals("fake-discord", store.get("discordAccessToken"))
             }
 
+            "duplicate-write" -> {
+                assertFalse(store.isPending)
+                settings.putString("lyricsDeepLApiKey", args[1])
+                assertTrue(store.recover())
+                assertFalse(file.exists())
+            }
+
+            "unreadable-duplicates" -> {
+                assertTrue(store.isPending)
+                settings.putString("visitorData", "visitor-while-unreadable")
+                assertFalse(store.recover())
+                assertTrue(file.exists())
+                assertEquals(
+                    1,
+                    runLinuxCredentialCommand(
+                        listOf("secret-tool", "store", "--label=Metrolist Desktop Secrets") +
+                            listOf("service", "com.metrolist.desktop", "schema", "metrolist-settings", "account", "desktop-secrets"),
+                        "innerTubeCookie=must-not-replace-unreadable",
+                    ).exit,
+                )
+            }
+
             "interrupted-save" -> {
                 val interrupted =
                     LinuxSecretServiceStore(file, runCommand = { command, input ->

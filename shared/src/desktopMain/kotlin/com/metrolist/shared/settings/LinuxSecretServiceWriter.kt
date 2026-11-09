@@ -23,6 +23,17 @@ internal data class LinuxCredentialRecord(
 internal fun selectLinuxCredentialRecord(records: Collection<LinuxCredentialRecord>): LinuxCredentialRecord? =
     records.maxWithOrNull(compareBy<LinuxCredentialRecord> { it.hasValues }.thenBy { it.modified }.thenBy { it.path })
 
+internal fun parseLinuxCredentialRecord(
+    payload: String?,
+    modified: Long,
+    path: String,
+): LinuxCredentialRecord? =
+    try {
+        payload?.let { LinuxCredentialRecord(it, modified, path) }
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
 internal fun runLinuxCredentialCommand(
     command: List<String>,
     input: String,
@@ -159,34 +170,40 @@ private object LinuxSecretServiceWriter {
             attributes.chunked(2).forEach { (key, value) ->
                 glib.g_hash_table_insert(table, glib.g_strdup(key), glib.g_strdup(value))
             }
-            // Search all matches, unlock them and load their values with the same cancellable as the write.
-            items =
-                secret.secret_service_search_sync(null, null, table, SEARCH_ALL or SEARCH_UNLOCK or SEARCH_LOAD_SECRETS, cancellable, error)
-            var node = items
-            while (node != null) {
-                itemPointers += node.getPointer(0)
-                node = node.getPointer(Native.POINTER_SIZE.toLong())
+            var readable = emptyMap<LinuxCredentialRecord, Pointer>()
+            // Only prompt to unlock when no matching record is readable.
+            for (flags in listOf(SEARCH_ALL or SEARCH_LOAD_SECRETS, SEARCH_ALL or SEARCH_UNLOCK or SEARCH_LOAD_SECRETS)) {
+                itemPointers.forEach(gobject::g_object_unref)
+                itemPointers.clear()
+                items?.let(glib::g_list_free)
+                items = null
+                items = secret.secret_service_search_sync(null, null, table, flags, cancellable, error)
+                var node = items
+                while (node != null) {
+                    itemPointers += node.getPointer(0)
+                    node = node.getPointer(Native.POINTER_SIZE.toLong())
+                }
+                if (error.value != null) return CredentialCommandResult(1, "", "")
+                readable =
+                    itemPointers
+                        .mapNotNull { pointer ->
+                            val stored = secret.secret_item_get_secret(pointer) ?: return@mapNotNull null
+                            try {
+                                val record =
+                                    parseLinuxCredentialRecord(
+                                        secret.secret_value_get_text(stored),
+                                        secret.secret_item_get_modified(pointer),
+                                        gio.g_dbus_proxy_get_object_path(pointer),
+                                    ) ?: return@mapNotNull null
+                                record to pointer
+                            } finally {
+                                secret.secret_value_unref(stored)
+                            }
+                        }.toMap()
+                if (readable.isNotEmpty() || itemPointers.isEmpty()) break
             }
-            if (error.value != null) return CredentialCommandResult(1, "", "")
-            // A legacy header-only write must not hide a populated record in another collection.
-            val readable =
-                itemPointers
-                    .mapNotNull { pointer ->
-                        val stored = secret.secret_item_get_secret(pointer) ?: return@mapNotNull null
-                        try {
-                            val text = secret.secret_value_get_text(stored) ?: error("Invalid credential content type")
-                            LinuxCredentialRecord(
-                                text,
-                                secret.secret_item_get_modified(pointer),
-                                gio.g_dbus_proxy_get_object_path(pointer),
-                            ) to
-                                pointer
-                        } finally {
-                            secret.secret_value_unref(stored)
-                        }
-                    }.toMap()
-            if (readable.size != itemPointers.size) return CredentialCommandResult(1, "", "Credential items are unreadable")
             val record = selectLinuxCredentialRecord(readable.keys)
+            if (record == null && itemPointers.isNotEmpty()) return CredentialCommandResult(1, "", "Credential items are unreadable")
             if (payload == null) return CredentialCommandResult(if (record == null) 1 else 0, record?.payload.orEmpty(), "")
             val saved =
                 if (record != null) {
