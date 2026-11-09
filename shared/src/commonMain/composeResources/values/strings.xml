@@ -1646,6 +1646,12 @@
     <string name="updates_auto_check">Automatically check for updates</string>
     <!-- Translators: Imperative action label for notifications in the update settings. -->
     <string name="updates_notifications">Update notifications</string>
+    <!-- Translators: Heading for the app sharing section in the update settings. -->
+    <string name="updates_share_app">Share app</string>
+    <!-- Translators: Action label to share the installed Android app APK from the update settings. -->
+    <string name="updates_share_apk">Share app APK</string>
+    <!-- Translators: Error shown when the app APK cannot be prepared for sharing. -->
+    <string name="updates_share_apk_error">Could not prepare the app APK for sharing.</string>
     <!-- Translators: Option or section label for changelogs in the update settings. -->
     <string name="updates_changelogs">Changelogs</string>
     <!-- Translators: Option or section label for last check in the update settings. -->
