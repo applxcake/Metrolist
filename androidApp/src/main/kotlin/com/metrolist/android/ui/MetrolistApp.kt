@@ -355,6 +355,7 @@ import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -380,6 +381,7 @@ private const val NAVIGATION_ROUTE_METADATA_KEY = "metrolist:route"
 fun MetrolistApp(
     navigationSaveKey: String,
     incomingIntent: Intent? = null,
+    incomingPlaybackSong: Deferred<SongItem>? = null,
     onExitApp: () -> Unit = {},
     onIncomingIntentConsumed: (Intent) -> Unit = {},
 ) {
@@ -1217,7 +1219,7 @@ fun MetrolistApp(
 
                             is IncomingDestination.PlayVideo -> {
                                 val song =
-                                    resolveIncomingPlaybackSong(
+                                    incomingPlaybackSong?.await() ?: resolveIncomingPlaybackSong(
                                         videoId = destination.videoId,
                                         fallbackArtist = youtubeMusicLabel,
                                         loadMetadata = GlobalYouTubeRepository.instance::getSongMetadata,

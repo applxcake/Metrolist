@@ -49,20 +49,33 @@ import androidx.lifecycle.lifecycleScope
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.onboarding.OnboardingDestination
 import com.metrolist.android.onboarding.OnboardingScreen
+import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.playback.resolveIncomingPlaybackSong
+import com.metrolist.android.ui.IncomingDestination
 import com.metrolist.android.ui.MetrolistApp
 import com.metrolist.android.ui.screens.settings.DiscordLoginFlow
 import com.metrolist.android.ui.theme.MetrolistTheme
+import com.metrolist.android.ui.toIncomingDestination
 import com.metrolist.android.utils.CrashHandler
 import com.metrolist.android.utils.isAndroidTv
+import com.metrolist.innertubex.extraction.TokenProvider
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
+import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.theme.appearanceDensity
+import com.metrolist.shared.youtube.playback.AndroidTokenProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.get
 import java.util.UUID
 
 internal class NavigationRestorationViewModel(
@@ -105,6 +118,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private val incomingIntentState = mutableStateOf<Intent?>(null)
+    private var incomingPlaybackSong: Deferred<SongItem>? = null
     private val isInPipModeState = mutableStateOf(false)
     private val navigationRestoration: NavigationRestorationViewModel by viewModels()
     private lateinit var startupPresentation: StartupPresentation
@@ -208,9 +222,33 @@ class MainActivity : ComponentActivity() {
                 }
                 consumeDiscordCallback(intent)
                 app.restoreDeviceConnectIfEnabled()
+                prepareIncomingPlayback()
                 showContent()
             }
         }
+    }
+
+    private fun prepareIncomingPlayback() {
+        if (!(application as App).onboardingManager.isComplete) return
+        val destination = incomingIntentState.value?.toIncomingDestination() as? IncomingDestination.PlayVideo ?: return
+        GlobalYouTube.applyContentRegion(
+            contentCountry = Settings.shared.contentCountry,
+            contentLanguage = Settings.shared.contentLanguage,
+            systemLocale = AppLocale.systemLocale(this),
+        )
+        lifecycleScope.launch {
+            (get<TokenProvider>() as? AndroidTokenProvider)?.prewarm()
+        }
+        get<PlayerConnection>().ensureConnected()
+        incomingPlaybackSong =
+            lifecycleScope.async(Dispatchers.IO) {
+                resolveIncomingPlaybackSong(
+                    videoId = destination.videoId,
+                    fallbackArtist = getString(R.string.youtube_music),
+                    loadMetadata = GlobalYouTubeRepository.instance::getSongMetadata,
+                    loadPlayerInformation = GlobalYouTubeRepository.instance::getSongPlayerInformation,
+                )
+            }
     }
 
     private fun showContent() {
@@ -255,6 +293,7 @@ class MainActivity : ComponentActivity() {
                         MetrolistApp(
                             navigationSaveKey = navigationRestoration.saveKey,
                             incomingIntent = incomingIntentState.value,
+                            incomingPlaybackSong = incomingPlaybackSong,
                             onExitApp = ::finish,
                             onIncomingIntentConsumed = { consumed ->
                                 if (incomingIntentState.value === consumed) {
@@ -278,6 +317,7 @@ class MainActivity : ComponentActivity() {
                                                 OnboardingDestination.LOGIN -> Intent(ACTION_LOGIN)
                                                 OnboardingDestination.BACKUP_RESTORE -> Intent(ACTION_BACKUP_RESTORE)
                                             }
+                                        prepareIncomingPlayback()
                                         onboardingComplete = true
                                     },
                                 )
@@ -316,6 +356,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        incomingPlaybackSong?.cancel()
+        incomingPlaybackSong = null
         setIntent(intent)
         incomingIntentState.value = intent
         lifecycleScope.launch {

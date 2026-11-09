@@ -49,13 +49,12 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @SuppressLint("SetJavaScriptEnabled")
 internal class BotGuardPoTokenMinter private constructor(
-    context: Context,
+    private val webView: WebView,
     private val visitorData: String,
     private val cookie: String?,
     private val challengeVideoId: String,
     private val initialization: CancellableContinuation<BotGuardPoTokenMinter>,
 ) {
-    private val webView = WebView(context.applicationContext)
     private val scope = MainScope()
     private val initializationCompleted = AtomicBoolean(false)
     private val requestCounter = AtomicLong()
@@ -424,6 +423,7 @@ internal class BotGuardPoTokenMinter private constructor(
             visitorData: String,
             cookie: String?,
             videoId: String,
+            prewarmedWebView: WebView? = null,
         ): BotGuardPoTokenMinter {
             var created: BotGuardPoTokenMinter? = null
             try {
@@ -431,7 +431,7 @@ internal class BotGuardPoTokenMinter private constructor(
                     withContext(Dispatchers.Main) {
                         suspendCancellableCoroutine { continuation ->
                             BotGuardPoTokenMinter(
-                                context.applicationContext,
+                                prewarmedWebView ?: WebView(context.applicationContext),
                                 visitorData,
                                 cookie,
                                 videoId,
@@ -445,7 +445,9 @@ internal class BotGuardPoTokenMinter private constructor(
                     }
                 }
             } catch (error: CancellationException) {
-                withContext(NonCancellable + Dispatchers.Main) { created?.close() }
+                withContext(NonCancellable + Dispatchers.Main) {
+                    created?.close() ?: prewarmedWebView?.destroy()
+                }
                 throw error
             } catch (error: Exception) {
                 YtLogger.w(
@@ -453,7 +455,9 @@ internal class BotGuardPoTokenMinter private constructor(
                     "BotGuard minter initialization failed stage=${created?.initializationStage ?: "create"} " +
                         "type=${error::class.simpleName}",
                 )
-                withContext(NonCancellable + Dispatchers.Main) { created?.close() }
+                withContext(NonCancellable + Dispatchers.Main) {
+                    created?.close() ?: prewarmedWebView?.destroy()
+                }
                 throw error
             }
         }

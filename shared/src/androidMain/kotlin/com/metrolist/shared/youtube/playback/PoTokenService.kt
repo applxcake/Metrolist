@@ -9,6 +9,8 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
+import android.webkit.WebView
+import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -48,6 +50,13 @@ class PoTokenService : Service() {
 
     private inner class Session {
         private val scope = MainScope()
+        private var prewarmedWebView =
+            try {
+                WebView(applicationContext)
+            } catch (error: Exception) {
+                YtLogger.d("PoTokenService", "WebView prewarm failed type=${error::class.simpleName}")
+                null
+            }
         private var minter: BotGuardPoTokenMinter? = null
         private var visitorData: String? = null
         private var cookie: String? = null
@@ -78,7 +87,9 @@ class PoTokenService : Service() {
                         playerRequestToken = null
                         visitorData = requestedVisitor
                         cookie = requestedCookie
-                        minter = BotGuardPoTokenMinter.create(this@PoTokenService, requestedVisitor, requestedCookie, videoId)
+                        val webView = prewarmedWebView
+                        prewarmedWebView = null
+                        minter = BotGuardPoTokenMinter.create(this@PoTokenService, requestedVisitor, requestedCookie, videoId, webView)
                     }
                     val activeMinter = requireNotNull(minter)
                     val sessionToken = playerRequestToken ?: activeMinter.generate(requestedVisitor).also { playerRequestToken = it }
@@ -112,6 +123,8 @@ class PoTokenService : Service() {
         }
 
         fun close() {
+            prewarmedWebView?.destroy()
+            prewarmedWebView = null
             scope.cancel()
             resetMinter()
         }

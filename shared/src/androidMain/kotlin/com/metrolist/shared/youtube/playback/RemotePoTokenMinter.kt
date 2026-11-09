@@ -46,16 +46,7 @@ internal class RemotePoTokenMinter(
         try {
             val minted =
                 withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
-                    val active =
-                        connection ?: Connection().also {
-                            connection = it
-                            // A unique binding gives each provider its own remote minter, including after invalidation.
-                            val intent = Intent(context, PoTokenService::class.java).setAction(UUID.randomUUID().toString())
-                            it.bound = true
-                            if (!context.bindService(intent, it, Context.BIND_AUTO_CREATE)) {
-                                throw PoTokenException("PoToken service binding failed")
-                            }
-                        }
+                    val active = connect()
                     val service = active.ready.await()
                     val response = CompletableDeferred<Bundle>()
                     pending = response
@@ -89,6 +80,25 @@ internal class RemotePoTokenMinter(
             if (!succeeded) close()
         }
     }
+
+    fun prewarm() {
+        if (connection != null) return
+        connect()
+        handler.removeCallbacks(idleUnbind)
+        handler.postDelayed(idleUnbind, IDLE_TIMEOUT_MS)
+    }
+
+    private fun connect(): Connection =
+        connection ?: Connection().also {
+            connection = it
+            // A unique binding gives each provider its own remote minter, including after invalidation.
+            val intent = Intent(context, PoTokenService::class.java).setAction(UUID.randomUUID().toString())
+            it.bound = true
+            if (!context.bindService(intent, it, Context.BIND_AUTO_CREATE)) {
+                close()
+                throw PoTokenException("PoToken service binding failed")
+            }
+        }
 
     private fun requireToken(
         data: Bundle,

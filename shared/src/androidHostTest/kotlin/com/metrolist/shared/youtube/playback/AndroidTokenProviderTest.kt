@@ -51,6 +51,34 @@ class AndroidTokenProviderTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
+    fun prewarmAndFirstMintShareTheirBinding() =
+        runTest {
+            val context = ServiceContext()
+            val provider = AndroidTokenProvider(context)
+            provider.prewarm()
+            assertEquals(1, context.binds)
+            assertEquals(0, context.requests)
+            assertNotNull(mint(provider))
+            assertEquals(1, context.binds)
+            assertEquals(0, context.unbinds)
+            provider.close()
+            assertEquals(1, context.unbinds)
+        }
+
+    @Test
+    fun unusedPrewarmReleasesItsBindingAfterIdleTimeout() =
+        runTest {
+            val context = ServiceContext()
+            val provider = AndroidTokenProvider(context)
+            provider.prewarm()
+            looper.idleFor(Duration.ofMillis(RemotePoTokenMinter.IDLE_TIMEOUT_MS))
+            assertEquals(1, context.unbinds)
+            assertNotNull(mint(provider))
+            assertEquals(2, context.binds)
+            provider.close()
+        }
+
+    @Test
     fun cachedTokenDoesNotWaitForUnrelatedMint() =
         runTest {
             val context = ServiceContext()
@@ -134,7 +162,7 @@ class AndroidTokenProviderTest {
         }
 
     @Test
-    fun cancellationDuringBindingOrMintingAlwaysUnbinds() =
+    fun callerCancellationKeepsMintAliveUntilProviderCloses() =
         runTest {
             for (connect in listOf(false, true)) {
                 val context =
@@ -149,10 +177,78 @@ class AndroidTokenProviderTest {
                 request.cancel()
                 runCurrent()
                 assertTrue(request.isCancelled)
-                assertEquals(1, context.unbinds)
+                assertEquals(0, context.unbinds)
                 provider.close()
                 assertEquals(1, context.unbinds)
             }
+        }
+
+    @Test
+    fun cancelledPreloadFinishesAndForegroundMintReusesTheService() =
+        runTest {
+            val context = ServiceContext().apply { respond = false }
+            val provider = AndroidTokenProvider(context)
+            val preload = async { provider.getPoToken("preload", "visitor", "cookie") }
+            runCurrent()
+            looper.idle()
+            preload.cancel()
+            runCurrent()
+            val foreground = async { provider.getPoToken("foreground", "visitor", "cookie") }
+            runCurrent()
+            assertFalse(foreground.isCompleted)
+            assertEquals(0, context.unbinds)
+            context.respond = true
+            context.completePendingMint()
+            looper.idle()
+            runCurrent()
+            looper.idle()
+            runCurrent()
+            assertNotNull(foreground.await())
+            assertEquals(1, context.binds)
+            assertEquals(2, context.requests)
+            assertNotNull(provider.getPoToken("preload", "visitor", "cookie"))
+            assertEquals(2, context.requests)
+            provider.close()
+        }
+
+    @Test
+    fun cancellingOneWaiterDoesNotCancelAnotherWaiterForTheSameToken() =
+        runTest {
+            val context = ServiceContext().apply { respond = false }
+            val provider = AndroidTokenProvider(context)
+            val first = async { provider.getPoToken("video", "visitor", "cookie") }
+            val second = async { provider.getPoToken("video", "visitor", "cookie") }
+            runCurrent()
+            looper.idle()
+            first.cancel()
+            runCurrent()
+            context.completePendingMint()
+            looper.idle()
+            runCurrent()
+            assertNotNull(second.await())
+            assertEquals(1, context.requests)
+            assertEquals(0, context.unbinds)
+            provider.close()
+        }
+
+    @Test
+    fun invalidationCancelsActiveAndQueuedMintsBeforeRebinding() =
+        runTest {
+            val context = ServiceContext().apply { respond = false }
+            val provider = AndroidTokenProvider(context)
+            val first = async { provider.getPoToken("video", "visitor", "cookie") }
+            val queued = async { provider.getPoToken("next", "visitor", "cookie") }
+            runCurrent()
+            looper.idle()
+            provider.invalidateAttestation()
+            runCurrent()
+            assertTrue(first.isCancelled)
+            assertTrue(queued.isCancelled)
+            assertEquals(1, context.unbinds)
+            context.respond = true
+            assertNotNull(mint(provider))
+            assertEquals(2, context.binds)
+            provider.close()
         }
 
     @Test
@@ -244,23 +340,33 @@ class AndroidTokenProviderTest {
         var failMint = false
         var expiresAtMs = Long.MAX_VALUE
         val actions = mutableListOf<String?>()
+        private var pendingMint: Message? = null
         private val service =
             Messenger(
                 Handler(Looper.getMainLooper()) { request ->
                     requests++
-                    if (respond) {
-                        val data = Bundle()
-                        if (!failMint) {
-                            data.putString(PoTokenIpc.PLAYER_TOKEN, "session-token")
-                            data.putString(PoTokenIpc.VIDEO_TOKEN, "video-token")
-                            data.putString(PoTokenIpc.VISITOR_DATA, request.data.getString(PoTokenIpc.VISITOR_DATA))
-                            data.putLong(PoTokenIpc.EXPIRES_AT, expiresAtMs)
-                        }
-                        request.replyTo.send(Message.obtain(null, request.what, request.arg1, 0).apply { this.data = data })
-                    }
+                    if (respond) reply(request) else pendingMint = Message.obtain(request)
                     true
                 },
             )
+
+        fun completePendingMint() {
+            val request = requireNotNull(pendingMint)
+            pendingMint = null
+            reply(request)
+            request.recycle()
+        }
+
+        private fun reply(request: Message) {
+            val data = Bundle()
+            if (!failMint) {
+                data.putString(PoTokenIpc.PLAYER_TOKEN, "session-token")
+                data.putString(PoTokenIpc.VIDEO_TOKEN, "video-token")
+                data.putString(PoTokenIpc.VISITOR_DATA, request.data.getString(PoTokenIpc.VISITOR_DATA))
+                data.putLong(PoTokenIpc.EXPIRES_AT, expiresAtMs)
+            }
+            request.replyTo.send(Message.obtain(null, request.what, request.arg1, 0).apply { this.data = data })
+        }
 
         override fun getApplicationContext(): Context = this
 
