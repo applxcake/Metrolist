@@ -67,6 +67,7 @@ internal suspend fun prepareAutoPlaylistSongs(
                 "uploaded" -> {
                     songs.sortedForPlaylist(playlistSort, playlistDirection).filterForPlaylistSearch(query)
                 }
+
                 else -> {
                     songs.filterForPlaylistSearch(query)
                 }
