@@ -14,9 +14,6 @@
 
 package com.metrolist.desktop
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -106,6 +103,7 @@ import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.desktop.storage.SongCacheManager
 import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.components.DesktopMenuBar
+import com.metrolist.desktop.ui.components.DesktopPlayerVisibility
 import com.metrolist.desktop.ui.components.FloatingSearchOverlay
 import com.metrolist.desktop.ui.components.FullscreenPlayerView
 import com.metrolist.desktop.ui.components.LocalCaptionBarInsets
@@ -187,13 +185,11 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.components.LocalVisualWorkActive
 import com.metrolist.shared.ui.components.PopupVisibility
-import com.metrolist.shared.ui.navigation.LocalNavVisibilityScope
 import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.NavigationContentProvider
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
-import com.metrolist.shared.ui.navigation.navigationContainerTransform
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
@@ -522,23 +518,15 @@ private fun WindowScope.AppContent(
                         }
                     }
                 }
-                AnimatedVisibility(
-                    visible = isExpandedPlayerVisible,
-                    enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
-                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
-                ) {
-                    CompositionLocalProvider(LocalNavVisibilityScope provides this) {
-                        Box(modifier = Modifier.fillMaxSize().navigationContainerTransform("player")) {
-                            FullscreenPlayerView(
-                                seedColor = UiState.seedColor,
-                                toggleFullscreen = { toggleWindowFullscreen() },
-                                onBackgroundFocusChanged = { isPlayerBackgroundFocused = it },
-                                onFocus = {
-                                    window.requestFocus()
-                                },
-                            )
-                        }
-                    }
+                DesktopPlayerVisibility(visible = isExpandedPlayerVisible) {
+                    FullscreenPlayerView(
+                        seedColor = UiState.seedColor,
+                        toggleFullscreen = { toggleWindowFullscreen() },
+                        onBackgroundFocusChanged = { isPlayerBackgroundFocused = it },
+                        onFocus = {
+                            window.requestFocus()
+                        },
+                    )
                 }
             }
             VideoFullscreenOverlay(colorScheme, toggleWindowFullscreen)

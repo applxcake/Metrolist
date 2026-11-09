@@ -643,7 +643,10 @@ fun StandardBottomPlayer(
                             AsyncImage(
                                 url = PlayerState.currentArtworkUrl ?: "",
                                 artworkPreview = PlayerState.artworkPreview,
-                                modifier = Modifier.fillMaxSize(),
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .desktopPlayerArtwork(PlayerState.currentTrack?.id),
                                 extractColor = true,
                                 contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                             )
@@ -899,7 +902,10 @@ fun StandardBottomPlayer(
                                 AsyncImage(
                                     url = PlayerState.currentArtworkUrl ?: "",
                                     artworkPreview = PlayerState.artworkPreview,
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .desktopPlayerArtwork(PlayerState.currentTrack?.id),
                                     extractColor = true,
                                     contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                                 )

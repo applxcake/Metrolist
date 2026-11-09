@@ -159,6 +159,7 @@ fun PlayerCoreContent(
 
     val content = @Composable {
         Box(
+            modifier = Modifier.desktopPlayerArtwork(currentTrack?.id),
             contentAlignment = Alignment.Center,
         ) {
             var hasAnimatedFrame by remember(PlayerState.animatedCoverUrl) { mutableStateOf(false) }

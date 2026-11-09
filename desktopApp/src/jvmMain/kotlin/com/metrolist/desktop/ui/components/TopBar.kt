@@ -79,7 +79,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -186,8 +185,6 @@ import com.metrolist.shared.playlistimport.PlaylistImportProgressIndicator
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.navigation.LocalNavVisibilityScope
-import com.metrolist.shared.ui.navigation.navigationContainerTransform
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.DragScrollableColumn
@@ -552,25 +549,25 @@ fun WindowScope.TopBarWithPlayer(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    AnimatedVisibility(visible = !PlayerState.isExpanded) {
-                                        CompositionLocalProvider(LocalNavVisibilityScope provides this) {
-                                            Box(
+                                    DesktopPlayerVisibility(visible = !PlayerState.isExpanded) {
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .songThumbSize(
+                                                        currentTrack,
+                                                        32.dp,
+                                                    ).clip(RoundedCornerShape(uiEnhanced(4.dp, 8.dp)))
+                                                    .clickable(role = Role.Button, onClick = PlayerState::enterExpanded)
+                                                    .semantics { contentDescription = expandLabel },
+                                        ) {
+                                            AsyncImage(
+                                                url = PlayerState.currentArtworkUrl ?: "",
+                                                artworkPreview = PlayerState.artworkPreview,
                                                 modifier =
                                                     Modifier
-                                                        .navigationContainerTransform("player")
-                                                        .songThumbSize(
-                                                            currentTrack,
-                                                            32.dp,
-                                                        ).clip(RoundedCornerShape(uiEnhanced(4.dp, 8.dp)))
-                                                        .clickable(role = Role.Button, onClick = PlayerState::enterExpanded)
-                                                        .semantics { contentDescription = expandLabel },
-                                            ) {
-                                                AsyncImage(
-                                                    url = PlayerState.currentArtworkUrl ?: "",
-                                                    artworkPreview = PlayerState.artworkPreview,
-                                                    modifier = Modifier.fillMaxSize(),
-                                                )
-                                            }
+                                                        .fillMaxSize()
+                                                        .desktopPlayerArtwork(currentTrack.id),
+                                            )
                                         }
                                     }
                                     Column(
