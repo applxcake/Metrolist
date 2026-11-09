@@ -96,7 +96,7 @@ import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.state.contentCountryCodes
-import com.metrolist.shared.ui.settings.LyricsSettingsPreview
+import com.metrolist.shared.ui.settings.PlayerLyricsSettingsPreview
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
 import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsHostAction
@@ -376,29 +376,11 @@ fun SettingsScreen(
                     platform = SettingsPlatform.ANDROID,
                     lyricsPreview = { modifier ->
                         val viewModel: PlayerViewModel = koinInject()
-                        val playerState by viewModel.uiState.collectAsState()
                         val castState = playerConnection?.castState?.collectAsState()?.value
-                        LaunchedEffect(
-                            playerState.currentSong?.id,
-                            SharedPreferences.shared.lyricsProviderOrder,
-                            SharedPreferences.shared.lyricsEnabledProviders,
-                        ) {
-                            playerState.currentSong?.let { viewModel.loadLyrics(it) }
-                        }
-                        LyricsSettingsPreview(
+                        PlayerLyricsSettingsPreview(
+                            viewModel = viewModel,
                             modifier = modifier,
-                            songId = playerState.currentSong?.id,
-                            currentLyrics = playerState.lyrics,
-                            currentAgents = playerState.lyricsAgents,
-                            currentSongwriters = playerState.lyricsSongwriters,
-                            currentProvider = playerState.lyricsProvider,
-                            currentPosition = viewModel.currentPosition,
-                            positionReader = viewModel::currentPositionMs,
-                            playbackSpeed = viewModel.playbackSpeed.collectAsState().value,
-                            timingOffsetMs = playerState.lyricsOffsetMs,
-                            isPlaying = playerState.isPlaying,
                             isCasting = castState?.isConnected == true,
-                            onSeek = viewModel::seekToPosition,
                         )
                     },
                     rememberMetroEqProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },

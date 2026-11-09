@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,12 +54,46 @@ import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.withPlaybackAnimationFrame
+import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
+
+internal fun useCurrentLyricsForPreview(
+    songId: String?,
+    isPlaying: Boolean,
+    lyrics: List<LyricsEntry>,
+): Boolean = isPlaying && !songId.isNullOrBlank() && lyrics.any { it.text.isNotBlank() }
+
+@Composable
+fun PlayerLyricsSettingsPreview(
+    viewModel: PlayerViewModel,
+    modifier: Modifier = Modifier,
+    isCasting: Boolean = false,
+) {
+    val state by viewModel.uiState.collectAsState()
+    LaunchedEffect(state.currentSong?.id, state.isPlaying, Settings.shared.lyricsProviderOrder, Settings.shared.lyricsEnabledProviders) {
+        if (state.isPlaying) state.currentSong?.let { viewModel.loadLyrics(it) }
+    }
+    LyricsSettingsPreview(
+        modifier = modifier,
+        songId = state.currentSong?.id,
+        currentLyrics = state.lyrics,
+        currentAgents = state.lyricsAgents,
+        currentSongwriters = state.lyricsSongwriters,
+        currentProvider = state.lyricsProvider,
+        currentPosition = viewModel.currentPosition,
+        positionReader = viewModel::currentPositionMs,
+        playbackSpeed = viewModel.playbackSpeed.collectAsState().value,
+        timingOffsetMs = state.lyricsOffsetMs,
+        isPlaying = state.isPlaying,
+        isCasting = isCasting,
+        onSeek = viewModel::seekToPosition,
+    )
+}
 
 @Composable
 fun LyricsSettingsPreview(
@@ -76,7 +111,7 @@ fun LyricsSettingsPreview(
     isCasting: Boolean = false,
     onSeek: (Long) -> Unit = {},
 ) {
-    val useCurrentLyrics = songId != null && currentLyrics.any { it.text.isNotBlank() }
+    val useCurrentLyrics = useCurrentLyricsForPreview(songId, isPlaying, currentLyrics)
     val repository = remember { KoinPlatform.getKoin().get<LyricsRepository>() }
     var result by remember { mutableStateOf<LyricsProviderResult?>(null) }
     var loading by remember { mutableStateOf(true) }

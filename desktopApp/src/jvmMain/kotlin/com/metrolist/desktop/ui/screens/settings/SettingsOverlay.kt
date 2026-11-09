@@ -333,8 +333,13 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         lyricsPreview = { modifier ->
                             val song = PlayerState.currentTrack
                             val castState by PlayerState.castManager.state.collectAsState()
-                            LaunchedEffect(song?.id, Settings.shared.lyricsProviderOrder, Settings.shared.lyricsEnabledProviders) {
-                                song?.let { LyricsState.fetchLyrics(it) }
+                            LaunchedEffect(
+                                song?.id,
+                                PlayerState.isPlaying,
+                                Settings.shared.lyricsProviderOrder,
+                                Settings.shared.lyricsEnabledProviders,
+                            ) {
+                                if (PlayerState.isPlaying) song?.let { LyricsState.fetchLyrics(it) }
                             }
                             LyricsSettingsPreview(
                                 modifier = modifier,
