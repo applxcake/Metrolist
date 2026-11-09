@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -53,7 +54,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -123,6 +126,7 @@ import com.metrolist.shared.ui.utils.DragScrollableGrid
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.desktopArrowScroll
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -367,6 +371,17 @@ private fun DetailedPane(
     onArtistVisible: (suspend (StatisticsItem) -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
+    val tracksState = rememberLazyListState()
+    val albumsState = rememberLazyListState()
+    val artistsState = rememberLazyListState()
+    val isLoading by rememberUpdatedState(state.isLoading)
+    LaunchedEffect(state.period, state.dateRange) {
+        // Retained results must finish loading before resetting their stable item anchors.
+        snapshotFlow { isLoading }.first { !it }
+        tracksState.requestScrollToItem(0)
+        albumsState.requestScrollToItem(0)
+        artistsState.requestScrollToItem(0)
+    }
     DragScrollableColumn(
         state = listState,
         modifier = modifier.desktopArrowScroll(listState),
@@ -387,13 +402,20 @@ private fun DetailedPane(
             )
         }
         item {
-            StatisticsCarousel(playCount(state.totalTracks), state.tracks, onItemClick, onPlayItem, onSongMenu)
+            StatisticsCarousel(playCount(state.totalTracks), state.tracks, tracksState, onItemClick, onPlayItem, onSongMenu)
         }
         item {
-            StatisticsCarousel(albumCount(state.albumCount), state.albums, onItemClick, onPlayItem)
+            StatisticsCarousel(albumCount(state.albumCount), state.albums, albumsState, onItemClick, onPlayItem)
         }
         item {
-            StatisticsCarousel(artistCount(state.artistCount), state.artists, onItemClick, onPlayItem, onItemVisible = onArtistVisible)
+            StatisticsCarousel(
+                artistCount(state.artistCount),
+                state.artists,
+                artistsState,
+                onItemClick,
+                onPlayItem,
+                onItemVisible = onArtistVisible,
+            )
         }
     }
 }
@@ -627,6 +649,7 @@ private fun artistCount(count: Int): String = pluralStringResource(Res.plurals.n
 private fun StatisticsCarousel(
     title: String,
     items: List<StatisticsItem>,
+    carouselState: LazyListState,
     onItemClick: (StatisticsItem) -> Unit,
     onPlayItem: ((StatisticsItem) -> Unit)? = null,
     onSongMenu: ((StatisticsItem) -> Unit)? = null,
@@ -647,7 +670,6 @@ private fun StatisticsCarousel(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            val carouselState = rememberLazyListState()
             LazyRow(
                 state = carouselState,
                 modifier =
