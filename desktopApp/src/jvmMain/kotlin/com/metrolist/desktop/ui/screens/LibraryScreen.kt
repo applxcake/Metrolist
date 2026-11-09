@@ -28,6 +28,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -411,7 +412,7 @@ fun LibraryScreen(
             }
         }
         if (hiddenItems.isNotEmpty()) {
-            TextButton(
+            FilledTonalButton(
                 onClick = { showHiddenItems = true },
                 modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
                 shapes = ButtonDefaults.shapes(),

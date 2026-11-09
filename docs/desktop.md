@@ -60,6 +60,8 @@ Desktop playlist and automatic-collection cover pickers filter image filenames a
 
 Desktop and mobile use the same playlist chooser header, sort controls, grouped rows, checkboxes and Add button. Desktop keeps its sign-in, loading, cancellation and partial-add messages. Selected destinations run in order; a failed or cancelled add stops the batch, and completed destinations stay disabled on retry.
 
+The Hidden items button in Library uses an opaque tonal container so its label stays readable over scrolling artwork. Its placement, restore dialog and button-shape motion remain unchanged.
+
 ## Navigation defaults
 
 Collapsed and expanded sidebars show the same configured destinations, in the same order. Hidden items and the Listen Together master switch still control visibility. The destination list scrolls when the window is too short. The expanded sidebar uses Material's 220 dp minimum width. Its rows use a full-width Material pill for selection, hover and keyboard focus; long labels ellipsize inside it.
