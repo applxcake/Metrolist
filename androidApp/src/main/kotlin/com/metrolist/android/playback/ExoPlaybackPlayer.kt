@@ -582,6 +582,27 @@ class ExoPlaybackPlayer(
                 updateProgressState(reportSample = false)
             }
 
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (controllerClock != null) return
+                PlaybackEventLog.info(
+                    PlaybackEventKind.PLAYER,
+                    "Android native position discontinuity.",
+                    videoId = currentResource?.videoId,
+                    details =
+                        mapOf(
+                            "playbackInstanceId" to currentInstance.toString(),
+                            "queueRequestId" to latestQueuePlaybackRequestId.toString(),
+                            "reason" to reason.toString(),
+                            "fromPositionMs" to oldPosition.positionMs.toString(),
+                            "toPositionMs" to newPosition.positionMs.toString(),
+                        ),
+                )
+            }
+
             override fun onPlaybackStateChanged(state: Int) {
                 if (controllerClock != null) return
                 _playbackState.value = state
@@ -918,6 +939,18 @@ class ExoPlaybackPlayer(
             request(queue.currentSong(), target, resumePlayback = exo.playWhenReady)
             return
         }
+        PlaybackEventLog.info(
+            PlaybackEventKind.PLAYER,
+            "Android seek requested.",
+            videoId = currentResource?.videoId,
+            details =
+                mapOf(
+                    "playbackInstanceId" to currentInstance.toString(),
+                    "queueRequestId" to latestQueuePlaybackRequestId.toString(),
+                    "fromPositionMs" to exo.currentPosition.coerceAtLeast(0L).toString(),
+                    "toPositionMs" to target.toString(),
+                ),
+        )
         minimumPositionMs = target
         _currentPosition.value = target
         Timber.tag(MUSIC_VIDEO_TAG).d(

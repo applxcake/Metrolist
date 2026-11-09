@@ -443,6 +443,38 @@ class ExoPlaybackPlayerTest {
         }
     }
 
+    @Test
+    fun positionLogDistinguishesRequestedSeeksFromNativeDiscontinuities() =
+        runTest {
+            val track = song()
+            player.setQueue(listOf(track), preparePlayback = false)
+            assertTrue(
+                player.prepareAndPlay(
+                    track,
+                    PlaybackResource(track.id, "file:///audio", emptyMap(), null, null),
+                    positionMs = 49_000L,
+                    resumePlayback = false,
+                ),
+            )
+            val instance = player.currentPlaybackInstanceId.toString()
+            PlaybackEventLog.clear()
+
+            player.seekTo(34_000L)
+            underlyingPlayer().seekTo(66_000L)
+
+            val events = PlaybackEventLog.events.value
+            val request = events.single { it.message == "Android seek requested." }
+            assertEquals(track.id, request.videoId)
+            assertEquals(instance, request.details["playbackInstanceId"])
+            assertEquals("49000", request.details["fromPositionMs"])
+            assertEquals("34000", request.details["toPositionMs"])
+            val discontinuities = events.filter { it.message == "Android native position discontinuity." }
+            assertEquals(listOf("34000", "66000"), discontinuities.map { it.details["toPositionMs"] })
+            assertTrue(discontinuities.all { it.details["reason"] == Player.DISCONTINUITY_REASON_SEEK.toString() })
+            assertTrue(discontinuities.all { it.details["playbackInstanceId"] == instance })
+            assertTrue(request.id < discontinuities.first().id)
+        }
+
     private fun downloadedResource(): PlaybackResource {
         val audio = temporaryFolder.newFile("download.wav")
         val frames = 48_000 * 20
