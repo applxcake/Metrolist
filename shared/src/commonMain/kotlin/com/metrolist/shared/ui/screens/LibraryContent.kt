@@ -630,106 +630,111 @@ private fun LibraryHeader(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.trackPressPosition { sortMenuOffset = it.round() }) {
-                SplitButtonLayout(
-                    leadingButton = {
-                        SplitButtonDefaults.TonalLeadingButton(
-                            onClick = { sortExpanded = true },
-                            modifier = Modifier.menuAnchorSemantics(sortExpanded),
-                        ) {
-                            Text(
-                                text = text.sortLabels.getValue(sortType),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    },
-                    trailingButton = {
-                        SplitButtonDefaults.TrailingButton(
-                            colors = ButtonDefaults.filledTonalButtonColors(),
-                            elevation = ButtonDefaults.filledTonalButtonElevation(),
-                            onClick = {
-                                Settings.shared.setLibrarySorting(
-                                    sortingFilter,
-                                    sorting.copy(direction = if (ascending) SortDirection.DESCENDING else SortDirection.ASCENDING),
-                                )
-                            },
-                            enabled = sortType != LibrarySortType.MANUAL,
-                            modifier =
-                                Modifier.clip(
-                                    RoundedCornerShape(
-                                        topStart = 4.dp,
-                                        bottomStart = 4.dp,
-                                        topEnd = 24.dp,
-                                        bottomEnd = 24.dp,
-                                    ),
-                                ),
-                            shapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.MediumContainerHeight),
-                        ) {
-                            val rotation by animateFloatAsState(
-                                if (ascending) {
-                                    180f
-                                } else {
-                                    0f
-                                },
-                            )
-                            Icon(
-                                MetrolistIcons.Outlined.KeyboardArrowDown,
-                                contentDescription =
-                                    stringResource(
-                                        if (ascending) {
-                                            Res.string.playlist_direction_descending
-                                        } else {
-                                            Res.string.playlist_direction_ascending
-                                        },
-                                    ),
-                                modifier = Modifier.size(SplitButtonDefaults.TrailingIconSize).graphicsLayer { rotationZ = rotation },
-                            )
-                        }
-                    },
-                )
-                ExpressiveSelectionMenu(
-                    expanded = sortExpanded,
-                    onDismissRequest = { sortExpanded = false },
-                    anchorOffset = sortMenuOffset,
-                    options = LibrarySortType.entries.filter { it.isAvailableFor(selectedFilter) },
-                    selectedOption = sortType,
-                    optionLabel = { text.sortLabels.getValue(it) },
-                    onOptionSelected = { option ->
-                        Settings.shared.setLibrarySorting(
-                            sortingFilter,
-                            LibrarySorting(LibraryContentSort.valueOf(option.name), option.defaultDirection),
-                        )
-                    },
-                )
-            }
-            FilledTonalIconButton(
-                onClick = onSearchToggle,
-                modifier = Modifier.size(40.dp),
-                colors =
-                    IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor =
-                            if (isSearchOpen) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            },
-                        contentColor =
-                            if (isSearchOpen) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            },
-                    ),
-                shapes = IconButtonDefaults.shapes(),
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
-                    contentDescription = text.search,
-                )
+                Box(Modifier.weight(1f, fill = false).trackPressPosition { sortMenuOffset = it.round() }) {
+                    SplitButtonLayout(
+                        leadingButton = {
+                            SplitButtonDefaults.TonalLeadingButton(
+                                onClick = { sortExpanded = true },
+                                modifier = Modifier.menuAnchorSemantics(sortExpanded),
+                            ) {
+                                Text(
+                                    text = text.sortLabels.getValue(sortType),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        },
+                        trailingButton = {
+                            SplitButtonDefaults.TrailingButton(
+                                colors = ButtonDefaults.filledTonalButtonColors(),
+                                elevation = ButtonDefaults.filledTonalButtonElevation(),
+                                onClick = {
+                                    Settings.shared.setLibrarySorting(
+                                        sortingFilter,
+                                        sorting.copy(direction = if (ascending) SortDirection.DESCENDING else SortDirection.ASCENDING),
+                                    )
+                                },
+                                enabled = sortType != LibrarySortType.MANUAL,
+                                modifier =
+                                    Modifier.clip(
+                                        RoundedCornerShape(
+                                            topStart = 4.dp,
+                                            bottomStart = 4.dp,
+                                            topEnd = 24.dp,
+                                            bottomEnd = 24.dp,
+                                        ),
+                                    ),
+                                shapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.MediumContainerHeight),
+                            ) {
+                                val rotation by animateFloatAsState(
+                                    if (ascending) {
+                                        180f
+                                    } else {
+                                        0f
+                                    },
+                                )
+                                Icon(
+                                    MetrolistIcons.Outlined.KeyboardArrowDown,
+                                    contentDescription =
+                                        stringResource(
+                                            if (ascending) {
+                                                Res.string.playlist_direction_descending
+                                            } else {
+                                                Res.string.playlist_direction_ascending
+                                            },
+                                        ),
+                                    modifier = Modifier.size(SplitButtonDefaults.TrailingIconSize).graphicsLayer { rotationZ = rotation },
+                                )
+                            }
+                        },
+                    )
+                    ExpressiveSelectionMenu(
+                        expanded = sortExpanded,
+                        onDismissRequest = { sortExpanded = false },
+                        anchorOffset = sortMenuOffset,
+                        options = LibrarySortType.entries.filter { it.isAvailableFor(selectedFilter) },
+                        selectedOption = sortType,
+                        optionLabel = { text.sortLabels.getValue(it) },
+                        onOptionSelected = { option ->
+                            Settings.shared.setLibrarySorting(
+                                sortingFilter,
+                                LibrarySorting(LibraryContentSort.valueOf(option.name), option.defaultDirection),
+                            )
+                        },
+                    )
+                }
+                FilledTonalIconButton(
+                    onClick = onSearchToggle,
+                    modifier = Modifier.size(40.dp),
+                    colors =
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor =
+                                if (isSearchOpen) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                },
+                            contentColor =
+                                if (isSearchOpen) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                },
+                        ),
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
+                    Icon(
+                        if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
+                        contentDescription = text.search,
+                    )
+                }
             }
-            Spacer(Modifier.weight(1f))
             ButtonGroup(
                 overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
