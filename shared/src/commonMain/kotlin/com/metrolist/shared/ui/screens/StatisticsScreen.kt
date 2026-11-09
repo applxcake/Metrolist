@@ -65,6 +65,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -761,15 +762,30 @@ private fun StatisticsCarousel(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
+            val size = currentGridThumbnailHeight()
+            val titleHeight =
+                with(LocalDensity.current) {
+                    MaterialTheme.typography.titleSmall.lineHeight
+                        .toDp()
+                }
+            val subtitleHeight =
+                with(LocalDensity.current) {
+                    MaterialTheme.typography.bodySmall.lineHeight
+                        .toDp()
+                }
             LazyRow(
                 state = carouselState,
-                modifier = Modifier.fillMaxWidth().semantics { role = Role.Carousel }.carouselScroll(carouselState),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(size + 6.dp + titleHeight + subtitleHeight)
+                        .semantics { role = Role.Carousel }
+                        .carouselScroll(carouselState),
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(GridTileSpacing),
             ) {
                 itemsIndexed(items.take(500), key = { _, item -> item.id }) { index, item ->
                     LaunchedEffect(item.id) { onItemVisible?.invoke(item) }
-                    val size = currentGridThumbnailHeight()
                     val shape = statisticsArtworkShape(item, index)
                     Column(
                         Modifier
@@ -779,11 +795,20 @@ private fun StatisticsCarousel(
                                 onItemClick(item)
                             }, onLongClick = onItemMenu?.let { { it(item) } }),
                     ) {
-                        AsyncImage(item.thumbnailUrl, Modifier.size(size), shape = shape)
+                        Box(Modifier.size(size)) {
+                            AsyncImage(item.thumbnailUrl, Modifier.fillMaxSize(), shape = shape)
+                        }
                         Spacer(Modifier.height(6.dp))
-                        Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            item.title,
+                            modifier = Modifier.height(titleHeight),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
                         Text(
                             item.subtitle,
+                            modifier = Modifier.height(subtitleHeight),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodySmall,
