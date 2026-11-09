@@ -40,6 +40,7 @@ fun MetroEqDialog(
     onDismiss: () -> Unit,
     rememberProfilePicker: (@Composable (onPicked: (fileName: String, content: String) -> Unit) -> () -> Unit)? = null,
     isAudioProcessingAvailable: Boolean = true,
+    initialAutoEqSearch: Boolean = false,
 ) {
     BasicAlertDialog(
         onDismissRequest = onDismiss,
@@ -66,7 +67,11 @@ fun MetroEqDialog(
                     }
                 }
                 Box(Modifier.weight(1f)) {
-                    MetroEqScreen(rememberProfilePicker = rememberProfilePicker, isAudioProcessingAvailable = isAudioProcessingAvailable)
+                    MetroEqScreen(
+                        rememberProfilePicker = rememberProfilePicker,
+                        isAudioProcessingAvailable = isAudioProcessingAvailable,
+                        initialAutoEqSearch = initialAutoEqSearch,
+                    )
                 }
             }
         }

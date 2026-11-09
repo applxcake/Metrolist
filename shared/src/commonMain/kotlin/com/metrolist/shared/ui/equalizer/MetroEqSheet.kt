@@ -45,6 +45,7 @@ fun MetroEqSheet(
     varispeed: Boolean,
     rememberProfilePicker: (@Composable (onPicked: (fileName: String, content: String) -> Unit) -> () -> Unit)? = null,
     isAudioProcessingAvailable: Boolean = true,
+    initialAutoEqSearch: Boolean = false,
     tempoPitchContent: @Composable (onBack: () -> Unit) -> Unit,
 ) {
     var showTempoPitch by rememberSaveable { mutableStateOf(false) }
@@ -92,6 +93,7 @@ fun MetroEqSheet(
                         MetroEqScreen(
                             rememberProfilePicker = rememberProfilePicker,
                             isAudioProcessingAvailable = isAudioProcessingAvailable,
+                            initialAutoEqSearch = initialAutoEqSearch,
                         )
                     }
                     Box(Modifier.padding(16.dp)) {

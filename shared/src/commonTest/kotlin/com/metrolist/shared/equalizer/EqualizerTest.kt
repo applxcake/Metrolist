@@ -308,13 +308,33 @@ class EqualizerTest {
     @Test
     fun deletingActiveProfileDisablesEqualizer() {
         val profile = EqualizerProfiles.importText("Bass ParametricEQ.txt", "Filter 1: ON PK Fc 100 Hz Gain 3 dB Q 1")
-        assertEquals("Bass", profile.name)
-        assertEquals(profile.id, EqualizerProfiles.activeProfileId)
+        EqualizerProfiles.setPreamp(6.0)
+        assertTrue(EqualizerProfiles.isEnabled)
 
         EqualizerProfiles.delete(profile.id)
 
         assertNull(EqualizerProfiles.activeProfile)
         assertTrue(EqualizerProfiles.profiles.isEmpty())
+        assertFalse(Settings.shared.equalizerEnabled)
+        assertEquals(EqualizerConfiguration(null, 0.0), EqualizerProfiles.configuration)
+    }
+
+    @Test
+    fun deletingAnotherProfilePreservesDisabledLiveEditsAndPreamp() {
+        val other = EqualizerProfiles.createCustom("Other")
+        val selected = EqualizerProfiles.createCustom("Selected")
+        EqualizerProfiles.editCurrent(selected.copy(bands = listOf(ParametricEqBand(100.0, 3.0))))
+        EqualizerProfiles.setPreamp(4.0)
+        val edited = EqualizerProfiles.selectedConfiguration
+        EqualizerProfiles.setEnabled(false)
+
+        EqualizerProfiles.delete(other.id)
+
+        assertEquals(listOf(selected.id), EqualizerProfiles.profiles.map { it.id })
+        assertEquals(edited, EqualizerProfiles.selectedConfiguration)
+        assertEquals(EqualizerConfiguration(null, 0.0), EqualizerProfiles.configuration)
+        EqualizerProfiles.setEnabled(true)
+        assertEquals(edited, EqualizerProfiles.configuration)
     }
 
     @Test

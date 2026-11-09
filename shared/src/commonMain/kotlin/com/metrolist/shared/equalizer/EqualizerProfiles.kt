@@ -162,7 +162,10 @@ object EqualizerProfiles {
     fun delete(profileId: String) {
         val active = activeProfileId == profileId
         save(profiles.filterNot { it.id == profileId })
-        if (active) setActive(null)
+        if (active) {
+            setEnabled(false)
+            setActive(null)
+        }
     }
 
     /** Imports and new named profiles are saved immediately; live edits use [editCurrent]. */

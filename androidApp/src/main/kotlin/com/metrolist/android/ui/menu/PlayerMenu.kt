@@ -88,7 +88,6 @@ import com.metrolist.shared.generated.resources.removed_dislike
 import com.metrolist.shared.generated.resources.removed_download
 import com.metrolist.shared.generated.resources.song_details
 import com.metrolist.shared.generated.resources.suggested_to_host
-import com.metrolist.shared.generated.resources.system_equalizer
 import com.metrolist.shared.generated.resources.system_equalizer_unavailable
 import com.metrolist.shared.generated.resources.tempo_and_pitch
 import com.metrolist.shared.generated.resources.unknown
@@ -108,7 +107,7 @@ import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.TempoPitchControls
 import com.metrolist.shared.ui.components.rememberModalSheetState
-import com.metrolist.shared.ui.equalizer.MetroEqDialog
+import com.metrolist.shared.ui.equalizer.EqualizerDialog
 import com.metrolist.shared.ui.equalizer.MetroEqSheet
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
@@ -190,29 +189,43 @@ fun PlayerMenu(
     val menuSheetState = rememberModalSheetState()
     var showPlaybackSpeed by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
-    PopupVisibility(visible = isTv && showEqualizer) {
-        MetroEqDialog(
-            onDismiss = { showEqualizer = false },
+    if (showEqualizer) {
+        EqualizerDialog(
+            onDismiss = { if (isTv) showEqualizer = false else onDismiss() },
             rememberProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
+            onOpenSystemEqualizer = {
+                if (!launchSystemEqualizer(context, playerConnection?.audioSessionId ?: 0) {
+                        systemEqualizerLauncher.launch(it)
+                    }
+                ) {
+                    Toast.makeText(context, systemEqualizerUnavailable, Toast.LENGTH_SHORT).show()
+                }
+            },
+            metroEqContent =
+                if (isTv) {
+                    null
+                } else {
+                    { close, searchAutoEq ->
+                        MetroEqSheet(
+                            onDismiss = close,
+                            varispeed = Settings.shared.varispeed,
+                            rememberProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
+                            initialAutoEqSearch = searchAutoEq,
+                        ) { onBack ->
+                            TempoPitchControls(
+                                speed = playbackSpeed,
+                                pitch = playbackPitch,
+                                onSpeedChange = onPlaybackSpeedChange,
+                                onPitchChange = onPlaybackPitchChange,
+                                speedEnabled = !isInListenTogetherRoom,
+                                varispeed = Settings.shared.varispeed,
+                                onDone = onBack,
+                            )
+                        }
+                    }
+                },
         )
-    }
-    if (showEqualizer && !isTv) {
-        MetroEqSheet(
-            onDismiss = onDismiss,
-            varispeed = Settings.shared.varispeed,
-            rememberProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
-        ) { onBack ->
-            TempoPitchControls(
-                speed = playbackSpeed,
-                pitch = playbackPitch,
-                onSpeedChange = onPlaybackSpeedChange,
-                onPitchChange = onPlaybackPitchChange,
-                speedEnabled = !isInListenTogetherRoom,
-                varispeed = Settings.shared.varispeed,
-                onDone = onBack,
-            )
-        }
-        return
+        if (!isTv) return
     }
     var showVideoResolution by remember { mutableStateOf(false) }
     var downloadRefreshKey by remember { mutableIntStateOf(0) }
@@ -556,18 +569,6 @@ fun PlayerMenu(
                                                     }
                                                 }
                                             }),
-                                            PlayerMenuAction(
-                                                icon = MetrolistIcons.Outlined.Equalizer,
-                                                title = stringResource(Res.string.system_equalizer),
-                                                onClick = {
-                                                    if (!launchSystemEqualizer(context, playerConnection?.audioSessionId ?: 0) {
-                                                            systemEqualizerLauncher.launch(it)
-                                                        }
-                                                    ) {
-                                                        Toast.makeText(context, systemEqualizerUnavailable, Toast.LENGTH_SHORT).show()
-                                                    }
-                                                },
-                                            ),
                                             tempoPitchMenuAction(Settings.shared.varispeed) { showPlaybackSpeed = true },
                                         ),
                                 )

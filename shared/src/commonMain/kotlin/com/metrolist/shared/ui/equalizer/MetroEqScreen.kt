@@ -113,7 +113,6 @@ import com.metrolist.shared.generated.resources.import_from_file
 import com.metrolist.shared.generated.resources.loudness_value
 import com.metrolist.shared.generated.resources.metroeq_custom_profile
 import com.metrolist.shared.generated.resources.metroeq_delete_profile_confirm
-import com.metrolist.shared.generated.resources.metroeq_discard_changes
 import com.metrolist.shared.generated.resources.metroeq_frequency_value
 import com.metrolist.shared.generated.resources.metroeq_peak_reduction
 import com.metrolist.shared.generated.resources.metroeq_preset_bass
@@ -127,7 +126,6 @@ import com.metrolist.shared.generated.resources.metroeq_profile_name
 import com.metrolist.shared.generated.resources.metroeq_profiles
 import com.metrolist.shared.generated.resources.metroeq_q_value
 import com.metrolist.shared.generated.resources.metroeq_save_as
-import com.metrolist.shared.generated.resources.metroeq_switch_profile_confirm
 import com.metrolist.shared.generated.resources.metroeq_unsaved_changes
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.remove
@@ -175,8 +173,9 @@ fun MetroEqScreen(
     rememberProfilePicker: (@Composable (onPicked: (fileName: String, content: String) -> Unit) -> () -> Unit)? = null,
     allowAutoEqSearch: Boolean = true,
     isAudioProcessingAvailable: Boolean = true,
+    initialAutoEqSearch: Boolean = false,
 ) {
-    var searchingAutoEq by remember { mutableStateOf(false) }
+    var searchingAutoEq by remember { mutableStateOf(initialAutoEqSearch) }
     var importError by remember { mutableStateOf<StringResource?>(null) }
     val pickFile =
         rememberProfilePicker?.invoke { fileName, content ->
@@ -494,33 +493,7 @@ private fun ProfilesPage(
         )
     }
     PopupContent(pendingProfileChange) { action ->
-        AlertDialog(
-            onDismissRequest = { pendingProfileChange = null },
-            title = { Text(stringResource(Res.string.metroeq_unsaved_changes)) },
-            text = { Text(stringResource(Res.string.metroeq_switch_profile_confirm)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        activeProfile?.let { EqualizerProfiles.saveCurrent(it.name) }
-                        pendingProfileChange = null
-                        action()
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) { Text(stringResource(Res.string.save)) }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        pendingProfileChange = null
-                        action()
-                    }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.metroeq_discard_changes)) }
-                    TextButton(
-                        onClick = { pendingProfileChange = null },
-                        shapes = ButtonDefaults.shapes(),
-                    ) { Text(stringResource(Res.string.cancel)) }
-                }
-            },
-        )
+        ConfirmEqualizerProfileChange(action = action, onDismiss = { pendingProfileChange = null })
     }
     if (confirmingProfileDelete && activeProfile != null) {
         AlertDialog(
