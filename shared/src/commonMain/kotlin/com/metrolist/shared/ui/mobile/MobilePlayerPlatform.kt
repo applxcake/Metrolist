@@ -257,7 +257,7 @@ internal class MobilePlayerPlatform(
                     onSuggestToHost = { listenTogether.suggestTrack(song) },
                     onDismiss = onDismiss,
                     onLike = viewModel::toggleLike,
-                    onDislike = viewModel::toggleDislikeCurrentSong,
+                    onDislike = playerSession?.let { { it.toggleDislike(song) } },
                     onBlockArtist =
                         song.artists.firstOrNull { it.id != null }?.let { artist ->
                             { BlockedContent.blockArtist(artist) }

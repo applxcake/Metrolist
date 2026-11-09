@@ -113,7 +113,31 @@ class PlaybackControllerTest {
             }
         }
 
-    private suspend fun withLocalVotes(block: () -> Unit) {
+    @Test
+    fun displayedSongDislikePreservesTheNewSongsLikeAndPlayback() =
+        runTest {
+            withLocalVotes {
+                val controller = RecordingPlaybackController()
+                val next = song.copy(id = "next")
+                controller.state.value = PlaybackUiState(currentSong = song, queue = listOf(song, next), currentQueueIndex = 0)
+                val session = PlaybackControllerPlayerSession(controller, backgroundScope)
+                val dislikeDisplayedSong = { session.toggleDislike(song) }
+                SongLikeState.addLike(next)
+                controller.state.value = controller.state.value.copy(currentSong = next, currentQueueIndex = 1)
+                runCurrent()
+                assertEquals(next, session.currentSong.value)
+
+                assertTrue(dislikeDisplayedSong())
+
+                assertTrue(SongLikeState.isDisliked(song.id))
+                assertTrue(SongLikeState.isLiked(next.id))
+                assertFalse(SongLikeState.isDisliked(next.id))
+                assertEquals(0, controller.nextRequests)
+                assertEquals(next, controller.state.value.currentSong)
+            }
+        }
+
+    private suspend fun withLocalVotes(block: suspend () -> Unit) {
         val previous = Settings.sharedOverrideForTest()
         SongLikeState.awaitPersistence()
         Settings.replaceSharedForTest(Settings(MapSettings()))

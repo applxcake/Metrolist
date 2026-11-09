@@ -1032,15 +1032,21 @@ class PlayerConnection(
         musicService?.disconnectCast()
     }
 
-    override fun skipToNext() {
+    override fun skipToNext() = skipToNext(expectedSongId = null)
+
+    private fun skipToNext(expectedSongId: String?) {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         if (AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.NEXT))) return
-        skipToNextInternal(local = true)
+        skipToNextInternal(local = true, expectedSongId = expectedSongId)
     }
 
-    private fun skipToNextInternal(local: Boolean = false) {
-        if (deferUntilConnected { skipToNextInternal(local) }) return
+    private fun skipToNextInternal(
+        local: Boolean = false,
+        expectedSongId: String? = null,
+    ) {
+        if (deferUntilConnected { skipToNextInternal(local, expectedSongId) }) return
         val player = musicService?.player ?: return
+        if (expectedSongId != null && player.currentSong.value?.id != expectedSongId) return
         val resumePlayback = if (local && !_castState.value.isConnected) localSongChangeStartsPlayback() else player.wantsPlayback
         if (musicService?.extendPlaylistBeforeSkip(resumePlayback) == true) return
         val mode = _repeatMode.value
@@ -1455,7 +1461,7 @@ class PlayerConnection(
     }
 
     override fun onSongDisliked(songId: String) {
-        if (currentSong.value?.id == songId) skipToNext()
+        if (currentSong.value?.id == songId) skipToNext(expectedSongId = songId)
     }
 
     override fun blockArtist(artistId: String) {
