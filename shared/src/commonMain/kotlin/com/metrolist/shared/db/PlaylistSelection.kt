@@ -4,17 +4,23 @@ import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.isEditablePlaylistId
+import com.metrolist.shared.settings.HiddenLibraryItemKey
+import com.metrolist.shared.settings.HiddenLibraryItemType
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 
-fun List<PlaylistEntity>.selectablePlaylists(): List<PlaylistEntity> =
+fun List<PlaylistEntity>.selectablePlaylists(hiddenKeys: Set<HiddenLibraryItemKey> = emptySet()): List<PlaylistEntity> =
     filter {
         it.isEditable && it.bookmarkedAt != null && !it.isSystemPlaylist() &&
-            (it.isLocal || it.browseId == null || it.browseId.isEditablePlaylistId())
+            (it.isLocal || it.browseId == null || it.browseId.isEditablePlaylistId()) &&
+            HiddenLibraryItemKey(HiddenLibraryItemType.PLAYLIST, it.browseId ?: it.id).normalized() !in hiddenKeys
     }.distinctBy { it.browseId?.removePrefix("VL") ?: it.id }
 
-fun List<Playlist>.selectablePlaylistItems(signedIn: Boolean): List<PlaylistItem> =
-    selectablePlaylistDetails(signedIn)
+fun List<Playlist>.selectablePlaylistItems(
+    signedIn: Boolean,
+    hiddenKeys: Set<HiddenLibraryItemKey> = emptySet(),
+): List<PlaylistItem> =
+    selectablePlaylistDetails(signedIn, hiddenKeys)
         .map { details ->
             val entity = details.playlist
             PlaylistItem(
@@ -30,10 +36,13 @@ fun List<Playlist>.selectablePlaylistItems(signedIn: Boolean): List<PlaylistItem
             )
         }
 
-fun List<Playlist>.selectablePlaylistDetails(signedIn: Boolean): List<Playlist> {
+fun List<Playlist>.selectablePlaylistDetails(
+    signedIn: Boolean,
+    hiddenKeys: Set<HiddenLibraryItemKey> = emptySet(),
+): List<Playlist> {
     val details = associateBy { it.id }
     return map { it.playlist }
-        .selectablePlaylists()
+        .selectablePlaylists(hiddenKeys)
         .filter { signedIn || it.isLocal || it.browseId == null }
         .map { details.getValue(it.id) }
 }

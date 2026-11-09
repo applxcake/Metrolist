@@ -2,10 +2,36 @@ package com.metrolist.shared.db
 
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.settings.HiddenLibraryItem
+import com.metrolist.shared.settings.HiddenLibraryItemKey
+import com.metrolist.shared.settings.HiddenLibraryItemStore
+import com.metrolist.shared.settings.HiddenLibraryItemType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PlaylistSelectionTest {
+    @Test
+    fun hiddenDestinationsMatchNormalizedBrowseIdsAndLocalIdsWithoutHidingOtherTypes() {
+        var hiddenJson = """[{"id":"VLPLhidden","title":"Hidden"}]"""
+        val hidden = HiddenLibraryItemStore({ hiddenJson }, { hiddenJson = it })
+        hidden.hide(HiddenLibraryItem(HiddenLibraryItemType.PLAYLIST, "LPlocal", "Local"))
+        hidden.hide(HiddenLibraryItem(HiddenLibraryItemType.ALBUM, "PLvisible", "Album"))
+        val remote = PlaylistEntity(id = "LPstored", name = "Hidden", browseId = "PLhidden")
+        val prefixed = remote.copy(id = "LPduplicate", browseId = "VLPLhidden")
+        val local = PlaylistEntity(id = "LPlocal", name = "Local", isLocal = true)
+        val visible = PlaylistEntity(id = "LPvisible", name = "Visible", browseId = "PLvisible")
+        val entries = listOf(remote, prefixed, local, visible).map { Playlist(it, 7) }
+
+        assertEquals(listOf(visible), entries.map { it.playlist }.selectablePlaylists(hidden.keys()))
+        assertEquals(listOf("PLvisible"), entries.selectablePlaylistItems(true, hidden.keys()).map { it.id })
+        assertEquals(emptyList(), entries.selectablePlaylistDetails(false, hidden.keys()))
+
+        hidden.restore(HiddenLibraryItemKey(HiddenLibraryItemType.PLAYLIST, "VLPLhidden"))
+        assertEquals(listOf(remote, visible), entries.selectablePlaylistDetails(true, hidden.keys()).map { it.playlist })
+        hidden.restore(HiddenLibraryItemKey(HiddenLibraryItemType.PLAYLIST, local.id))
+        assertEquals(listOf(local), entries.selectablePlaylistDetails(false, hidden.keys()).map { it.playlist })
+    }
+
     @Test
     fun storedPickerChoicesIncludeSyncedPlaylistsOnlyWhileSignedIn() {
         val local = PlaylistEntity(id = "LPlocal", name = "Local", isLocal = true)

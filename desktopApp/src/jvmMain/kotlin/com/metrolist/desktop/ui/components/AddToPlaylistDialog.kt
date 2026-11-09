@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,8 @@ import com.metrolist.shared.generated.resources.playlist_create_action
 import com.metrolist.shared.generated.resources.sign_in
 import com.metrolist.shared.generated.resources.sign_in_to_add_playlists
 import com.metrolist.shared.model.sortedForPlaylistPicker
+import com.metrolist.shared.settings.HiddenLibraryItem
+import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.Dialog
@@ -70,7 +73,12 @@ import org.jetbrains.compose.resources.stringResource
 fun AddToPlaylistDialog() {
     val songs = PlayerState.showAddToPlaylistSongs
     if (songs.isEmpty()) return
-    val playlists = PlayerState.userPlaylists
+    val hiddenVersion by HiddenLibraryItems.version.collectAsState()
+    val playlists =
+        remember(PlayerState.userPlaylists, hiddenVersion, Settings.shared.hiddenLibraryPlaylistsJson) {
+            val hiddenKeys = HiddenLibraryItems.keys()
+            PlayerState.userPlaylists.filterNot { HiddenLibraryItem.from(it).key in hiddenKeys }
+        }
     val sort = Settings.shared.playlistPickerSort
     val direction = Settings.shared.playlistPickerSortDirection
     val sortedPlaylists =

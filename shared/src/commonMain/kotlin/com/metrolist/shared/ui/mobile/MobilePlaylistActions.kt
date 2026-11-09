@@ -50,6 +50,8 @@ import com.metrolist.shared.generated.resources.song_already_in_named_playlist
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.playlist.LibraryBookmarkMutations
 import com.metrolist.shared.playlist.storedPlaylistMembership
+import com.metrolist.shared.settings.HiddenLibraryItems
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ModalBottomSheet
@@ -70,9 +72,10 @@ internal fun MobilePlaylistActions(
     if (workflow.song == null && !workflow.creating && workflow.duplicate == null) return
     val userPlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(emptyList())
     val signedIn = AuthManager().isLoggedIn
+    val hiddenVersion by HiddenLibraryItems.version.collectAsState()
     val editablePlaylists =
-        remember(userPlaylists, signedIn) {
-            userPlaylists.selectablePlaylistDetails(signedIn)
+        remember(userPlaylists, signedIn, hiddenVersion, Settings.shared.hiddenLibraryPlaylistsJson) {
+            userPlaylists.selectablePlaylistDetails(signedIn, HiddenLibraryItems.keys())
         }
     val songIds = workflow.songs.mapTo(mutableSetOf()) { it.id }
     var membership by remember(songIds, editablePlaylists) { mutableStateOf(emptySet<String>()) }
