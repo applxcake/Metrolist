@@ -122,7 +122,7 @@ internal fun AsyncImage(
                     requestMutex.withLock {
                         val themeData =
                             artworkThemeCacheMutex.withLock { artworkThemeCache[artworkUrl] }
-                                ?: loadArtworkTheme(context, artworkUrl).also { theme ->
+                                ?: loadArtworkTheme(context, url).also { theme ->
                                     artworkThemeCacheMutex.withLock { artworkThemeCache[artworkUrl] = theme }
                                 }
                         themeData.seedColor
@@ -143,13 +143,13 @@ internal fun AsyncImage(
     val previewImage = artworkPreview?.image
     val previewPainter = remember(previewImage, context) { previewImage?.asPainter(context) }
     val model =
-        remember(canonicalUrl, maxDecodeWidth, context) {
+        remember(url, maxDecodeWidth, context) {
             if (maxDecodeWidth == null) {
-                canonicalUrl
+                url
             } else {
                 ImageRequest
                     .Builder(context)
-                    .data(canonicalUrl)
+                    .data(url)
                     .size(maxDecodeWidth, maxDecodeWidth)
                     .build()
             }

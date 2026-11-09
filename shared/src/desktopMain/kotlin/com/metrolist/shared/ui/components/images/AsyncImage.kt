@@ -23,7 +23,6 @@ import coil3.compose.rememberConstraintsSizeResolver
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Scale
-import com.metrolist.shared.utils.canonicalArtworkUrl
 import com.metrolist.shared.utils.rememberCachedArtworkPreview
 
 @Composable
@@ -40,14 +39,13 @@ actual fun AsyncImage(
 ) {
     val context = LocalPlatformContext.current
     val sizeResolver = rememberConstraintsSizeResolver()
-    val canonicalUrl = remember(url) { url?.let(::canonicalArtworkUrl) }
     val preview = rememberCachedArtworkPreview(url, previewUrl)
     val decodeScale = if (contentScale == ContentScale.Fit || contentScale == ContentScale.Inside) Scale.FIT else Scale.FILL
     val request =
-        remember(canonicalUrl, context, sizeResolver, decodeScale, preview) {
+        remember(url, context, sizeResolver, decodeScale, preview) {
             ImageRequest
                 .Builder(context)
-                .data(canonicalUrl)
+                .data(url)
                 .placeholderMemoryCacheKey(preview?.first)
                 .error(preview?.second?.image)
                 .size(sizeResolver)
@@ -71,7 +69,7 @@ actual fun AsyncImage(
                 .then(sizeResolver)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
-        if (!canonicalUrl.isNullOrBlank() && !showImage && preview == null) {
+        if (!url.isNullOrBlank() && !showImage && preview == null) {
             if (previewUrl != null && previewUrl != url) {
                 AsyncImage(previewUrl, Modifier.fillMaxSize(), contentScale = contentScale, alignment = alignment, saturation = saturation)
             } else {
