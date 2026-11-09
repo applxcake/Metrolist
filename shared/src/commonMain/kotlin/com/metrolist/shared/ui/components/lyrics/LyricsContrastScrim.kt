@@ -110,23 +110,25 @@ fun LyricsContrastScrim(
                 prepared
             }
         val underlay = backgroundColors.fold(Color.Black) { bound, color -> bound.upperBound(color) }
-        val artworkUpperBound =
-            remember(bitmap, artworkSaturation, isLiquid, underlay) {
+        val (sourceUpperBound, hasTransparency) =
+            remember(bitmap, artworkSaturation, isLiquid) {
                 val matrix = ColorMatrix().apply { setToSaturation(if (isLiquid) 2.5f else artworkSaturation) }
                 bitmap?.toPixelMap()?.let { pixels ->
-                    // Liquid textures have transparent borders, which can expose the player's surface.
-                    var bound = if (isLiquid) underlay else Color.Black
+                    var bound = Color.Black
+                    var transparent = false
                     // The backdrop is heavily blurred; use a normalized grid even for full-size prepared covers.
                     repeat(64) { y ->
                         repeat(64) { x ->
                             val pixel = pixels[x * pixels.width / 64, y * pixels.height / 64]
                             bound = bound.upperBound(saturatedLyricsArtworkColor(pixel, matrix))
-                            if (pixel.alpha < 1f) bound = bound.upperBound(underlay)
+                            if (pixel.alpha < 1f) transparent = true
                         }
                     }
-                    bound
-                } ?: Color.White
+                    bound to transparent
+                } ?: (Color.White to true)
             }
+        // Liquid borders and transparent covers can expose the animated player surface.
+        val artworkUpperBound = if (isLiquid || hasTransparency) sourceUpperBound.upperBound(underlay) else sourceUpperBound
         var previousUpperBound by remember { mutableStateOf(artworkUpperBound) }
         LaunchedEffect(artworkUpperBound) {
             // Cover both images until the existing artwork and liquid crossfades finish.
