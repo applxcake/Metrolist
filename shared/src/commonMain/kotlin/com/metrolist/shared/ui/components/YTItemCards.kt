@@ -469,6 +469,7 @@ fun YTGridItem(
     // Album release years fit narrow cells better than the release type.
     showAlbumYear: Boolean = false,
     artwork: AlbumArtworkSource? = null,
+    showDurationBadge: Boolean = false,
 ) {
     val itemEnabled = enabled && !item.isUnavailable
     val pageArtwork = artwork ?: rememberAlbumArtworkSource(item, onClick)
@@ -584,6 +585,26 @@ fun YTGridItem(
                         shape = shape,
                     )
                 }
+                val duration =
+                    when (item) {
+                        is SongItem -> item.duration
+                        is EpisodeItem -> item.duration
+                        else -> null
+                    }
+                if (showDurationBadge && duration != null && duration > 0) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp),
+                        shape = MaterialTheme.shapes.extraSmall,
+                        color = MaterialTheme.colorScheme.inverseSurface,
+                    ) {
+                        Text(
+                            text = formatDuration(duration * 1000),
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.inverseOnSurface,
+                        )
+                    }
+                }
                 if (item is AlbumItem && onAlbumPlay != null) {
                     AlbumPlayButton(
                         visible = !isCurrent,
@@ -679,6 +700,7 @@ fun YTGridItem(
                                 clickableMetadata,
                                 subtitleStyle,
                                 Modifier.weight(1f),
+                                showDuration = !showDurationBadge,
                             )
                         } else if (item is AlbumItem) {
                             val type = item.type ?: stringResource(Res.string.album_type)
@@ -932,8 +954,10 @@ private fun SongSubtitle(
     showCount: Boolean = true,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     linkColor: Color = MaterialTheme.colorScheme.primary,
+    showDuration: Boolean = true,
 ) {
-    val fullSuffix = song.duration?.let { formatDuration(it * 1000) } ?: song.playCountText.takeIf { showCount }.orEmpty()
+    val fullSuffix =
+        song.duration?.takeIf { showDuration }?.let { formatDuration(it * 1000) } ?: song.playCountText.takeIf { showCount }.orEmpty()
     SuffixedSubtitle(fullSuffix, fullSuffix.withoutPlaybackCountLabel(), style, color, modifier) {
         if (song.artists.isNotEmpty()) {
             ArtistSubtitle(song.artists, onArtistClick, style = style, clickable = clickable, color = color, linkColor = linkColor)

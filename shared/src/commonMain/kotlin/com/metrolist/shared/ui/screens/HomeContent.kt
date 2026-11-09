@@ -460,6 +460,7 @@ internal fun DefaultHomeShelf(
         if (isVideoShelf) {
             VideoShelf(
                 items = shelf.items,
+                showDurationBadge = true,
                 onItemClick = onVideoItemClick,
                 onItemLongClick = onItemLongClick,
                 isWide = isWide,
@@ -669,6 +670,7 @@ private fun CarouselItem(
         YTGridItem(
             item = item,
             subtitleOverride = homeCardSubtitle(item),
+            showDurationBadge = item is EpisodeItem,
             onClick = { onItemClick(item) },
             onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
             onShowMenu = onItemLongClick,

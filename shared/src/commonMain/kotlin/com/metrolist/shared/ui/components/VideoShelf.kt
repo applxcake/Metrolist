@@ -42,6 +42,7 @@ fun VideoShelf(
     onAlbumClick: ((String) -> Unit)? = null,
     onItemsVisible: ((List<YTItem>) -> Unit)? = null,
     continuationContent: (@Composable () -> Unit)? = null,
+    showDurationBadge: Boolean = false,
 ) {
     val state = rememberCarouselState { items.size + if (continuationContent != null) 1 else 0 }
     HorizontalMultiBrowseCarousel(
@@ -66,6 +67,7 @@ fun VideoShelf(
             LaunchedEffect(item.id, (item as? SongItem)?.duration) { onItemsVisible?.invoke(listOf(item)) }
             YTGridItem(
                 item = item,
+                showDurationBadge = showDurationBadge,
                 onClick = { onItemClick(item) },
                 onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
                 menuActionLabel = menuActionLabel,
