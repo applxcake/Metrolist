@@ -908,7 +908,6 @@
     <string name="statistics_overview">Resumen</string>
     <string name="statistics_period_summary">En %1$s escuchaste %2$s, %3$s.</string>
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
-    <string name="statistics_refresh">Actualizar estadísticas</string>
     <string name="statistics_time">Tiempo</string>
     <string name="statistics_top_albums">Álbumes destacados</string>
     <string name="statistics_top_artists">Artistas destacados</string>

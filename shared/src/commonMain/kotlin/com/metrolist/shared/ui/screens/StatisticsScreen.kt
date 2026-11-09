@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.metrolist.shared.ui.screens
 
@@ -43,6 +43,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -55,6 +56,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.ripple
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -117,12 +120,12 @@ import com.metrolist.shared.generated.resources.statistics_overview
 import com.metrolist.shared.generated.resources.statistics_period_summary
 import com.metrolist.shared.generated.resources.statistics_plays
 import com.metrolist.shared.generated.resources.statistics_plays_label
-import com.metrolist.shared.generated.resources.statistics_refresh
 import com.metrolist.shared.generated.resources.statistics_share
 import com.metrolist.shared.generated.resources.statistics_time
 import com.metrolist.shared.ui.components.ExpressiveFilterChip
 import com.metrolist.shared.ui.components.HeaderPlaybackButtons
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.withStaticCorners
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -306,11 +309,6 @@ fun StatisticsScreen(
                             ) {
                                 Icon(MetrolistIcons.Outlined.Share, stringResource(Res.string.statistics_share))
                             }
-                            onRefresh?.let { refresh ->
-                                IconButton(onClick = refresh, enabled = !state.isLoading, shapes = IconButtonDefaults.shapes()) {
-                                    Icon(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.statistics_refresh))
-                                }
-                            }
                         }
                         StatisticsRefreshIndicator(state.isLoading && state.hasLoaded)
                         state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
@@ -324,79 +322,101 @@ fun StatisticsScreen(
                             },
                             MaterialTheme.motionScheme.defaultEffectsSpec(),
                         )
-                        DragScrollableColumn(
-                            state = listState,
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                                    .desktopArrowScroll(listState)
-                                    .graphicsLayer { this.alpha = alpha },
-                            contentPadding = PaddingValues(bottom = 16.dp + bottomContentPadding),
-                            verticalArrangement = Arrangement.spacedBy(18.dp),
+                        val pullState = rememberPullToRefreshState()
+                        PullToRefreshBox(
+                            isRefreshing = state.isLoading && state.hasLoaded,
+                            onRefresh = { if (!state.isLoading) onRefresh?.invoke() },
+                            state = pullState,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            indicator = {
+                                if (onRefresh != null) {
+                                    RefreshIndicator(
+                                        state = pullState,
+                                        isRefreshing = state.isLoading && state.hasLoaded,
+                                        modifier = Modifier.align(Alignment.TopCenter),
+                                    )
+                                }
+                            },
                         ) {
-                            item {
-                                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(
-                                        stringResource(Res.string.statistics),
-                                        style = MaterialTheme.typography.headlineLarge,
-                                        modifier = Modifier.semantics { heading() },
-                                    )
-                                    Text(
-                                        stringResource(
-                                            Res.string.statistics_period_summary,
-                                            statisticsPeriodLabel(state),
-                                            trackCount(state.tracks.size),
-                                            statisticsDuration(state.totalTimeMs),
-                                        ),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Button(
-                                        onClick = { onPlayAll(true) },
-                                        enabled = !state.isLoading && state.errorMessage == null && state.tracks.isNotEmpty(),
-                                        modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
-                                        shapes = ButtonDefaults.shapes(),
-                                    ) {
-                                        Icon(MetrolistIcons.Default.Shuffle, null)
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(stringResource(Res.string.shuffle), style = MaterialTheme.typography.titleMedium)
-                                    }
-                                    HorizontalDivider(Modifier.padding(top = 8.dp))
-                                }
-                            }
-                            item { PeriodButtons(state, onPeriodSelected, onModeSelected, onDateRangeSelected) }
-                            if (state.isLoading && !state.hasLoaded) {
-                                item { LoadingScreen(Modifier.fillMaxWidth().height(160.dp)) }
-                            } else {
+                            DragScrollableColumn(
+                                state = listState,
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .desktopArrowScroll(listState)
+                                        .graphicsLayer { this.alpha = alpha },
+                                contentPadding = PaddingValues(bottom = 16.dp + bottomContentPadding),
+                                verticalArrangement = Arrangement.spacedBy(18.dp),
+                            ) {
                                 item {
-                                    StatisticsCarousel(trackCount(state.tracks.size), state.tracks, tracksState, onItemClick, {
-                                        openDetail(StatisticsDetail.TRACKS)
-                                    }, onItemMenu)
-                                }
-                                item {
-                                    StatisticsCarousel(albumCount(state.albumCount), state.albums, albumsState, onItemClick, {
-                                        openDetail(StatisticsDetail.ALBUMS)
-                                    }, onItemMenu)
-                                }
-                                item {
-                                    StatisticsCarousel(artistCount(state.artistCount), state.artists, artistsState, onItemClick, {
-                                        openDetail(StatisticsDetail.ARTISTS)
-                                    }, onItemMenu, onArtistVisible)
-                                }
-                                item { StatisticsCard(stringResource(Res.string.statistics_overview)) { SummaryGrid(state) } }
-                                item {
-                                    StatisticsCard(stringResource(Res.string.statistics_activity)) {
-                                        val range =
-                                            state.dateRange
-                                                ?: if (state.mode == StatisticsPeriodMode.CALENDAR) state.period.calendarRange() else null
-                                        ActivityHeatmap(state.dailyStats, state.period, range)
+                                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            stringResource(Res.string.statistics),
+                                            style = MaterialTheme.typography.headlineLarge,
+                                            modifier = Modifier.semantics { heading() },
+                                        )
+                                        Text(
+                                            stringResource(
+                                                Res.string.statistics_period_summary,
+                                                statisticsPeriodLabel(state),
+                                                trackCount(state.tracks.size),
+                                                statisticsDuration(state.totalTimeMs),
+                                            ),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Button(
+                                            onClick = { onPlayAll(true) },
+                                            enabled = !state.isLoading && state.errorMessage == null && state.tracks.isNotEmpty(),
+                                            modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
+                                            shapes = ButtonDefaults.shapes(),
+                                        ) {
+                                            Icon(MetrolistIcons.Default.Shuffle, null)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(stringResource(Res.string.shuffle), style = MaterialTheme.typography.titleMedium)
+                                        }
+                                        HorizontalDivider(Modifier.padding(top = 8.dp))
                                     }
                                 }
-                                item {
-                                    StatisticsCard(
-                                        stringResource(Res.string.statistics_listening_habits),
-                                    ) { HourlyActivityChart(state.hourlyStats) }
+                                item { PeriodButtons(state, onPeriodSelected, onModeSelected, onDateRangeSelected) }
+                                if (state.isLoading && !state.hasLoaded) {
+                                    item { LoadingScreen(Modifier.fillMaxWidth().height(160.dp)) }
+                                } else {
+                                    item {
+                                        StatisticsCarousel(trackCount(state.tracks.size), state.tracks, tracksState, onItemClick, {
+                                            openDetail(StatisticsDetail.TRACKS)
+                                        }, onItemMenu)
+                                    }
+                                    item {
+                                        StatisticsCarousel(albumCount(state.albumCount), state.albums, albumsState, onItemClick, {
+                                            openDetail(StatisticsDetail.ALBUMS)
+                                        }, onItemMenu)
+                                    }
+                                    item {
+                                        StatisticsCarousel(artistCount(state.artistCount), state.artists, artistsState, onItemClick, {
+                                            openDetail(StatisticsDetail.ARTISTS)
+                                        }, onItemMenu, onArtistVisible)
+                                    }
+                                    item { StatisticsCard(stringResource(Res.string.statistics_overview)) { SummaryGrid(state) } }
+                                    item {
+                                        StatisticsCard(stringResource(Res.string.statistics_activity)) {
+                                            val range =
+                                                state.dateRange
+                                                    ?: if (state.mode ==
+                                                        StatisticsPeriodMode.CALENDAR
+                                                    ) {
+                                                        state.period.calendarRange()
+                                                    } else {
+                                                        null
+                                                    }
+                                            ActivityHeatmap(state.dailyStats, state.period, range)
+                                        }
+                                    }
+                                    item {
+                                        StatisticsCard(
+                                            stringResource(Res.string.statistics_listening_habits),
+                                        ) { HourlyActivityChart(state.hourlyStats) }
+                                    }
                                 }
                             }
                         }

@@ -909,7 +909,6 @@
     <string name="statistics_overview">Prezentare generală</string>
     <string name="statistics_period_summary">În %1$s ai ascultat %2$s timp de %3$s.</string>
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
-    <string name="statistics_refresh">Reîmprospătează statisticile</string>
     <string name="statistics_time">Timp</string>
     <string name="statistics_top_albums">Albume de top</string>
     <string name="statistics_top_artists">Artiști de top</string>

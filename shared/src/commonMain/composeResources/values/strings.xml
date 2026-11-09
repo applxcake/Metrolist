@@ -2536,7 +2536,6 @@
     <!-- Translators: Statistics summary. %1$s is a localized play count; %2$s is a listening duration. Keep the separator. -->
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <!-- Translators: Imperative action label for refresh in the listening statistics. -->
-    <string name="statistics_refresh">Refresh statistics</string>
     <!-- Translators: Label for time in the listening statistics. -->
     <string name="statistics_time">Time</string>
     <!-- Translators: Label for top albums in the listening statistics. -->

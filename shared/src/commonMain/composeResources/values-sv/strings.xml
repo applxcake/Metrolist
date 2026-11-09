@@ -891,7 +891,6 @@
     <string name="statistics_overview">Översikt</string>
     <string name="statistics_period_summary">Under %1$s lyssnade du på %2$s, %3$s.</string>
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
-    <string name="statistics_refresh">Uppdatera statistik</string>
     <string name="statistics_time">Tid</string>
     <string name="statistics_top_albums">Toppalbum</string>
     <string name="statistics_top_artists">Toppartister</string>

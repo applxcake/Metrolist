@@ -899,7 +899,6 @@
     <string name="statistics_overview">Genel bakış</string>
     <string name="statistics_period_summary">%1$s döneminde %2$s, %3$s dinlediniz.</string>
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
-    <string name="statistics_refresh">İstatistikleri yenile</string>
     <string name="statistics_time">Zaman</string>
     <string name="statistics_top_albums">En popüler albümler</string>
     <string name="statistics_top_artists">En popüler sanatçılar</string>

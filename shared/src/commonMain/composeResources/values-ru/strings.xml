@@ -921,7 +921,6 @@
     <string name="statistics_overview">Обзор</string>
     <string name="statistics_period_summary">В %1$s вы прослушали %2$s, %3$s.</string>
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
-    <string name="statistics_refresh">Обновить статистику</string>
     <string name="statistics_time">Время</string>
     <string name="statistics_top_albums">Топ альбомы</string>
     <string name="statistics_top_artists">Топ исполнители</string>

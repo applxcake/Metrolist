@@ -895,7 +895,6 @@
     <string name="statistics_overview">Visió general</string>
     <string name="statistics_period_summary">En %1$s vas escoltar per %2$s, %3$s.</string>
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
-    <string name="statistics_refresh">Actualitza les estadístiques</string>
     <string name="statistics_time">Temps</string>
     <string name="statistics_top_albums">Àlbums destacats</string>
     <string name="statistics_top_artists">Artistes destacats</string>

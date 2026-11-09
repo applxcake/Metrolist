@@ -917,7 +917,6 @@
     <string name="statistics_overview">Přehled</string>
     <string name="statistics_period_summary">Během %1$s jsi poslouchal %2$s, %3$s.</string>
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
-    <string name="statistics_refresh">Obnovit statistiky</string>
     <string name="statistics_time">Čas</string>
     <string name="statistics_top_albums">Top alba</string>
     <string name="statistics_top_artists">Top umělci</string>

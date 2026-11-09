@@ -922,7 +922,6 @@
     <string name="statistics_overview">Przegląd</string>
     <string name="statistics_period_summary">Okres: %1$s. Odtworzono: %2$s. Łączny czas: %3$s.</string>
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
-    <string name="statistics_refresh">Odśwież statystyki</string>
     <string name="statistics_time">Czas</string>
     <string name="statistics_top_albums">Najpopularniejsze albumy</string>
     <string name="statistics_top_artists">Najpopularniejsi wykonawcy</string>

@@ -848,7 +848,6 @@
     <string name="statistics_overview">Pangkalahatang-ideya</string>
     <string name="statistics_period_summary">Sa %1$s, nakinig ka ng %2$s, %3$s.</string>
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
-    <string name="statistics_refresh">I-refresh ang mga istatistika</string>
     <string name="statistics_time">Oras</string>
     <string name="statistics_top_albums">Nangungunang album</string>
     <string name="statistics_top_artists">Nangungunang artista</string>

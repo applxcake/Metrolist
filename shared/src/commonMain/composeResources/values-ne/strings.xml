@@ -773,7 +773,6 @@
     <string name="song_updated">गीत अद्यावध गरियो</string>
     <string name="statistics_duration_hours_minutes">%1$dघण्टा %2$dमिनेट</string>
     <string name="statistics_listening_habits">सुन्ने बानीहरू</string>
-    <string name="statistics_refresh">तथ्याङ्क अद्यावधिक गर्नुहोस्</string>
     <string name="statistics_top_albums">उत्कृष्ट एल्बमहरू</string>
     <string name="statistics_top_tracks">शीर्ष गीतहरू</string>
     <string name="stored_clear_collection">संग्रह खाली गर्नुहोस्</string>

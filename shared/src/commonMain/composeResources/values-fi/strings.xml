@@ -888,7 +888,6 @@
     <string name="statistics_overview">Tiivistelmä</string>
     <string name="statistics_period_summary">Ajassa %1$s kuuntelit %2$s eli %3$s.</string>
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
-    <string name="statistics_refresh">Päivitä tilastot</string>
     <string name="statistics_time">Aika</string>
     <string name="statistics_top_albums">Suosikkialbumit</string>
     <string name="statistics_top_artists">Suosikkiartistit</string>

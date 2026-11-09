@@ -943,7 +943,6 @@
     <string name="statistics_overview">Aperçu</string>
     <string name="statistics_period_summary">Depuis %1$s, vous avez écouté %2$s, soit %3$s.</string>
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
-    <string name="statistics_refresh">Actualiser les statistiques</string>
     <string name="statistics_time">Durée d\u0027écoute</string>
     <string name="statistics_top_albums">Albums préférés</string>
     <string name="statistics_top_artists">Artistes préféré·e·s</string>
