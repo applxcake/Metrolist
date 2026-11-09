@@ -56,11 +56,6 @@ fun FrameWindowScope.WindowFrame(
         val nextState = transition.windowState
         PlayerState.isFullscreen = transition.playerFullscreen
         if (PlayerState.isFullscreen) PlayerState.enterExpanded()
-        if (state.placement == WindowPlacement.Fullscreen && nextState.placement == WindowPlacement.Maximized) {
-            // Maximized does not clear native fullscreen; finish both native steps before AWT reports Floating.
-            window.placement = WindowPlacement.Floating
-            window.placement = nextState.placement
-        }
         state.size = nextState.size
         state.position = nextState.position
         state.placement = nextState.placement
