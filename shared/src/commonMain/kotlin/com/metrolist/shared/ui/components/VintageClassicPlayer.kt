@@ -482,9 +482,9 @@ private fun VintageBottomBarItem(
 /**
  * Compact pill-style audio/video switch used only by the Vintage player.
  *
- * Colours follow the Vintage playback controls: [contentColor] (the same `textBackgroundColor` passed to the
- * previous/next buttons) tints the icons and the track, and the selected segment is filled with it exactly like
- * the classic play/pause button, with the icon drawn in [vintageOnButtonColor].
+ * The inactive track matches the surface tone of the neighboring close and Cast buttons. [contentColor] tints the
+ * unselected icons, and the selected segment is filled with it like the classic play/pause button, with its icon
+ * drawn in [vintageOnButtonColor].
  */
 @Suppress("UNUSED_PARAMETER")
 @Composable
@@ -499,7 +499,7 @@ fun VintageAudioVideoModeSwitcher(
     modifier: Modifier = Modifier,
 ) {
     val capsuleShape = RoundedCornerShape(50)
-    val trackColor = contentColor.copy(alpha = 0.14f)
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
     val selectedColor = contentColor
     val selectedIconColor = vintageOnButtonColor(contentColor)
     // Same proportions as the YouTube Music audio/video toggle (~96x36dp pill, 44x32dp segments).
