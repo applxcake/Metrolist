@@ -54,6 +54,8 @@ Clicking an artist name in the expanded player restores the fullscreen window be
 
 The expanded player's queue keeps an 8 dp margin below the caption area and along the window edges. Its More button sits beside the title and Like/Share controls. Bottom action buttons retain fixed dimensions and corners during presses, with Material ripple and checked-color feedback. The volume popup leaves an 8 dp gap above its button and shrinks short track segments near zero and full volume instead of hiding them.
 
+Player style hides the mobile-only Thumbnail choice on desktop. The desktop expanded player sizes artwork from its window; Android and iOS retain Compact rounded and Full screen choices.
+
 Desktop and mobile use the same playlist chooser header, sort controls, grouped rows, checkboxes and Add button. Desktop keeps its sign-in, loading, cancellation and partial-add messages. Selected destinations run in order; a failed or cancelled add stops the batch, and completed destinations stay disabled on retry.
 
 ## Navigation defaults
