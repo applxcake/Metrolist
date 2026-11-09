@@ -158,7 +158,6 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.CollectionFilterBarText
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import com.metrolist.shared.ui.components.DownloadPlaylistFilterBar
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
@@ -335,6 +334,7 @@ fun AutoPlaylistScreen(
     }
 
     val isStoredCollection = currentType == "downloaded" || currentType == "cached"
+    val isUploadedCollection = currentType == "uploaded"
     val isLikedCollection = currentType == "liked"
     val isTopCollection = currentType == "top100"
     val metadataRevision by SongMetadataState.revision.collectAsState()
@@ -837,10 +837,6 @@ fun AutoPlaylistScreen(
                                     onSeeAll = onOpenDownloadQueue,
                                     modifier = Modifier.padding(vertical = 8.dp),
                                 )
-                                DownloadPlaylistFilterBar(
-                                    filter = downloadFilter,
-                                    database = database,
-                                )
                             }
                         } else {
                             null
@@ -887,7 +883,7 @@ fun AutoPlaylistScreen(
                                 )
                             }
 
-                            isLikedCollection -> {
+                            isLikedCollection || isUploadedCollection -> {
                                 PlaylistOrderControls(
                                     text = playlistOrderControlsText(),
                                     sort = playlistSort,

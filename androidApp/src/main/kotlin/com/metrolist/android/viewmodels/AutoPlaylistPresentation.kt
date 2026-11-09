@@ -9,6 +9,7 @@ import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.model.sortedForLikedPlaylist
+import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.model.sortedForTopPlaylist
 import com.metrolist.shared.viewmodels.DownloadPlaylistFilterState
 import kotlinx.coroutines.CoroutineDispatcher
@@ -63,6 +64,9 @@ internal suspend fun prepareAutoPlaylistSongs(
                     ordered.filterForPlaylistSearch(query)
                 }
 
+                "uploaded" -> {
+                    songs.sortedForPlaylist(playlistSort, playlistDirection).filterForPlaylistSearch(query)
+                }
                 else -> {
                     songs.filterForPlaylistSearch(query)
                 }
