@@ -1189,9 +1189,10 @@ class PlayerLyricsRetryTest {
     }
 
     @Test
-    fun customProviderSearchStreamsConcurrentlyInPriorityOrderWithoutTrackMetadataPoisoning() =
+    fun customProviderSearchLoadsExpandedGroupsWithoutTrackMetadataPoisoning() =
         runTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
+            Settings.shared.lyricsEnabledProviders = "NONE"
             Settings.shared.enableAnimatedCovers = false
             Settings.shared.lyricsRomanizationEnabled = false
             Settings.shared.lyricsAiTranslationEnabled = false
@@ -1262,24 +1263,28 @@ class PlayerLyricsRetryTest {
                         duration = 3_600_000L,
                         album = "Wrong Album",
                         providerOrder = "BETTERLYRICS,LRCLIB",
-                        enabledProviders = "BETTERLYRICS,LRCLIB",
                         isCustomQuery = true,
                     )
-                    // Loading flag and empty list must be visible synchronously on frame 1.
-                    val initialState = vm.uiState.value
-                    assertTrue(initialState.isLyricsProviderResultsLoading)
-                    assertTrue(initialState.lyricsProviderResults.isEmpty())
-
-                    val streamingState = vm.uiState.first { it.lyricsProviderResults.size == 1 }
-                    assertEquals(listOf(LyricsProvider.LRCLIB), streamingState.lyricsProviderResults.map { it.provider })
-                    assertTrue(streamingState.isLyricsProviderResultsLoading)
+                    val search = requireNotNull(vm.uiState.value.lyricsProviderSearch)
+                    assertTrue(seenCalls.isEmpty())
+                    assertTrue(search.groups.value.none { it.loading })
+                    search.toggle(LyricsProvider.BETTERLYRICS)
+                    search.toggle(LyricsProvider.LRCLIB)
+                    val streaming = search.groups.first { groups -> groups.any { it.results?.isNotEmpty() == true } }
+                    assertEquals(listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.LRCLIB), streaming.take(2).map { it.provider })
+                    assertTrue(streaming.first().loading)
+                    assertEquals("LrcLib", streaming[1].results?.single()?.providerName)
 
                     slowRelease.complete(Unit)
-                    val completedState = vm.uiState.first { !it.isLyricsProviderResultsLoading }
-                    assertEquals(
-                        listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.LRCLIB),
-                        completedState.lyricsProviderResults.map { it.provider },
-                    )
+                    val completed = search.groups.first { groups -> groups.none { it.loading } }
+                    assertEquals(listOf("BetterLyrics", "LrcLib"), completed.take(2).map { it.results?.single()?.providerName })
+                    val selected = requireNotNull(completed[1].results).single()
+                    vm.selectLyricsProviderResult(song.id, selected)
+                    vm.uiState.first { it.rawLyrics == selected.lyrics }
+                    assertTrue(vm.uiState.value.lyricsUserSelected)
+                    val saved = requireNotNull(database.dao().cachedLyrics(song.id))
+                    assertTrue(saved.isUserSelected)
+                    assertEquals(selected.lyrics, saved.lyrics)
                     assertTrue(seenCalls.all { it.endsWith("|Real Song||null|null|null") })
                 }
             } finally {

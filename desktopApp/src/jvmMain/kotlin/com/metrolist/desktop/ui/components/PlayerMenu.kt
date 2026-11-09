@@ -15,11 +15,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
@@ -41,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -58,7 +55,6 @@ import com.metrolist.shared.generated.resources.add_romanization_below_lyrics
 import com.metrolist.shared.generated.resources.ai_translation
 import com.metrolist.shared.generated.resources.automatic_mode
 import com.metrolist.shared.generated.resources.cancel
-import com.metrolist.shared.generated.resources.choose_lyrics
 import com.metrolist.shared.generated.resources.copy
 import com.metrolist.shared.generated.resources.details
 import com.metrolist.shared.generated.resources.display_gaps_between_sections
@@ -71,13 +67,9 @@ import com.metrolist.shared.generated.resources.follow_agent_positioning_hints
 import com.metrolist.shared.generated.resources.fullscreen
 import com.metrolist.shared.generated.resources.hide_lyrics
 import com.metrolist.shared.generated.resources.hide_queue
-import com.metrolist.shared.generated.resources.loading_provider_results
 import com.metrolist.shared.generated.resources.lyrics_offset
 import com.metrolist.shared.generated.resources.lyrics_respect_agent_positioning
 import com.metrolist.shared.generated.resources.lyrics_show_translations
-import com.metrolist.shared.generated.resources.lyrics_timing_line_synced
-import com.metrolist.shared.generated.resources.lyrics_timing_unsynced
-import com.metrolist.shared.generated.resources.lyrics_timing_word_synced
 import com.metrolist.shared.generated.resources.manual_translate_this_track
 import com.metrolist.shared.generated.resources.no_provider_results_found
 import com.metrolist.shared.generated.resources.no_track_playing
@@ -86,28 +78,21 @@ import com.metrolist.shared.generated.resources.refetch
 import com.metrolist.shared.generated.resources.romanize_track
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.search
-import com.metrolist.shared.generated.resources.search_lyrics
-import com.metrolist.shared.generated.resources.search_online
 import com.metrolist.shared.generated.resources.select_to_cancel
 import com.metrolist.shared.generated.resources.show_interval_indicator
 import com.metrolist.shared.generated.resources.show_lyrics
 import com.metrolist.shared.generated.resources.show_queue
 import com.metrolist.shared.generated.resources.sleep_label
 import com.metrolist.shared.generated.resources.sleep_timer
-import com.metrolist.shared.generated.resources.song_artists
-import com.metrolist.shared.generated.resources.song_title
-import com.metrolist.shared.generated.resources.sources
 import com.metrolist.shared.generated.resources.stop_music_after_set_time
 import com.metrolist.shared.generated.resources.stopping_after_current_song
 import com.metrolist.shared.generated.resources.tempo_and_pitch
 import com.metrolist.shared.generated.resources.view_song_info
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
-import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.AlertDialog
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupVisibility
@@ -115,6 +100,7 @@ import com.metrolist.shared.ui.components.TempoPitchControls
 import com.metrolist.shared.ui.equalizer.MetroEqDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.CursorDropdownMenu
+import com.metrolist.shared.ui.menu.LyricsProviderDialog
 import com.metrolist.shared.ui.menu.LyricsSearchDialog
 import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.menu.albumNavigationMenuAction
@@ -128,9 +114,7 @@ import com.metrolist.shared.ui.menu.songPrimaryActions
 import com.metrolist.shared.ui.menu.suggestToHostMenuAction
 import com.metrolist.shared.ui.menu.tempoPitchMenuAction
 import com.metrolist.shared.ui.playback.LocalPlaybackController
-import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.ShareUrls
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
 import java.awt.EventQueue
@@ -186,7 +170,7 @@ fun LyricsActionsMenuCard(
 
     var showSearchDialog by remember { mutableStateOf(false) }
     var showProviderDialog by remember { mutableStateOf(false) }
-    if (showSearchDialog) {
+    PopupVisibility(visible = showSearchDialog, useContainerTransform = false) {
         val currentTrack = PlayerState.currentTrack
         LyricsSearchDialog(
             initialTitle = LyricsState.queryTitle ?: currentTrack?.title.orEmpty(),
@@ -206,79 +190,14 @@ fun LyricsActionsMenuCard(
     }
 
     PopupVisibility(visible = showProviderDialog) {
-        AlertDialog(
-            onDismissRequest = { showProviderDialog = false },
-            title = { Text(stringResource(Res.string.choose_lyrics)) },
-            text = {
-                when {
-                    LyricsState.isProviderResultsLoading && LyricsState.providerResults.isEmpty() -> {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            ContainedLoadingIndicator(Modifier.size(20.dp), label = stringResource(Res.string.loading_provider_results))
-                        }
-                    }
-
-                    LyricsState.providerResults.isEmpty() -> {
-                        Text(stringResource(Res.string.no_provider_results_found))
-                    }
-
-                    else -> {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScrollWithDrag(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            if (LyricsState.isProviderResultsLoading) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    ContainedLoadingIndicator(
-                                        Modifier.size(16.dp),
-                                        label = stringResource(Res.string.loading_provider_results),
-                                    )
-                                }
-                            }
-                            LyricsState.providerResults.forEach { result ->
-                                Surface(
-                                    onClick = {
-                                        PlayerState.currentTrack?.let { LyricsState.selectProviderResult(it, result) }
-                                        showProviderDialog = false
-                                        onDismiss()
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    color = colorScheme.surfaceContainer,
-                                    shape = RoundedCornerShape(12.dp),
-                                ) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
-                                        Text(result.providerName, fontWeight = FontWeight.Bold)
-                                        Text(
-                                            stringResource(
-                                                when (result.timingKind) {
-                                                    LyricsTimingKind.UNSYNCED -> Res.string.lyrics_timing_unsynced
-                                                    LyricsTimingKind.LINE_SYNCED -> Res.string.lyrics_timing_line_synced
-                                                    LyricsTimingKind.WORD_SYNCED -> Res.string.lyrics_timing_word_synced
-                                                },
-                                            ),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(
-                    onClick = { showProviderDialog = false },
-                    shapes = ButtonDefaults.shapes(),
-                ) { Text(stringResource(Res.string.cancel)) }
+        LyricsProviderDialog(
+            search = LyricsState.providerSearch,
+            noResultsText = stringResource(Res.string.no_provider_results_found),
+            onDismiss = { showProviderDialog = false },
+            onSelect = { result ->
+                PlayerState.currentTrack?.let { LyricsState.selectProviderResult(it, result) }
+                showProviderDialog = false
+                onDismiss()
             },
         )
     }

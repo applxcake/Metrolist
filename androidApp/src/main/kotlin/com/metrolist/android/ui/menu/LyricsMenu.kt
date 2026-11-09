@@ -60,6 +60,7 @@ import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.sources
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProviderResult
+import com.metrolist.shared.repository.LyricsProviderSearch
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ExpressiveSwitch
@@ -87,8 +88,7 @@ fun LyricsMenu(
     artworkUrl: String? = null,
     lyricsOffsetMs: Int = 0,
     manualAiTranslationEnabled: Boolean = false,
-    providerResults: List<LyricsProviderResult> = emptyList(),
-    isProviderResultsLoading: Boolean = false,
+    providerSearch: LyricsProviderSearch? = null,
     onDismiss: () -> Unit,
     onRefetchLyrics: ((title: String?, artist: String?) -> Unit)? = null,
     onLoadProviderResults: ((title: String?, artist: String?) -> Unit)? = null,
@@ -158,8 +158,7 @@ fun LyricsMenu(
 
     PopupVisibility(visible = showProviderDialog, useContainerTransform = false) {
         LyricsProviderDialog(
-            results = providerResults,
-            isLoading = isProviderResultsLoading,
+            search = providerSearch,
             noResultsText = stringResource(Res.string.no_lyrics_provider_results),
             onDismiss = { showProviderDialog = false },
             onSelect = { result ->

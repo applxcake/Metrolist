@@ -167,4 +167,32 @@ data class LyricsProviderResult(
     val providerName: String,
     val lyrics: String,
     val timingKind: LyricsTimingKind,
+    val song: MlxSong = MlxSong(),
+    val preview: String = "",
 )
+
+val LyricsProvider.supportedTimingKinds: Set<LyricsTimingKind>
+    get() =
+        when (this) {
+            LyricsProvider.AUTO -> {
+                emptySet()
+            }
+
+            LyricsProvider.KUGOU -> {
+                setOf(LyricsTimingKind.LINE_SYNCED)
+            }
+
+            LyricsProvider.LRCLIB, LyricsProvider.YOUTUBE, LyricsProvider.ZEMER -> {
+                setOf(LyricsTimingKind.LINE_SYNCED, LyricsTimingKind.UNSYNCED)
+            }
+
+            LyricsProvider.LYPRIO, LyricsProvider.UNISON -> {
+                setOf(LyricsTimingKind.LINE_SYNCED, LyricsTimingKind.WORD_SYNCED, LyricsTimingKind.UNSYNCED)
+            }
+
+            LyricsProvider.BETTERLYRICS, LyricsProvider.LRCRED, LyricsProvider.PAXSENIX,
+            LyricsProvider.LYRICSPLUS, LyricsProvider.YOUTUBESUBTITLE, LyricsProvider.SIMPMUSIC,
+            -> {
+                setOf(LyricsTimingKind.LINE_SYNCED, LyricsTimingKind.WORD_SYNCED)
+            }
+        }

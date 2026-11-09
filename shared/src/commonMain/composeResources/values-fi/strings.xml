@@ -1450,7 +1450,6 @@
     <string name="copy_debug_info">Kopioi virheenkorjaustiedot</string>
     <string name="copy_url_at_current_time">Kopioi nykyisen kohdan URL-osoite</string>
     <string name="offset_ms">%1$d ms</string>
-    <string name="loading_provider_results">Ladataan tarjoajien tuloksia…</string>
     <string name="retry_cleanup">Siivoa uudelleen</string>
     <string name="windows_login_helper">Windows-kirjautumisapuri</string>
     <string name="start_login_process">Aloita kirjautuminen</string>

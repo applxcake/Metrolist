@@ -1476,7 +1476,6 @@
     <string name="copy_debug_info">Kopiuj informacje debugowe</string>
     <string name="copy_url_at_current_time">Kopiuj URL z bieżącym czasem</string>
     <string name="offset_ms">%1$d ms</string>
-    <string name="loading_provider_results">Ładowanie wyników dostawcy…</string>
     <string name="retry_cleanup">Ponów czyszczenie</string>
     <string name="windows_login_helper">Pomocnik logowania Windows</string>
     <string name="start_login_process">Rozpocznij proces logowania</string>

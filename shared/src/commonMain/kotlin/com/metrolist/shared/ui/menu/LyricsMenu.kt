@@ -145,8 +145,7 @@ fun LyricsMenu(
 
     PopupVisibility(visible = showProviderDialog, useContainerTransform = false) {
         LyricsProviderDialog(
-            results = lyricsUiState.providerResults,
-            isLoading = lyricsUiState.isProviderResultsLoading,
+            search = lyricsUiState.providerSearch,
             noResultsText = stringResource(Res.string.no_provider_results_found),
             onDismiss = { showProviderDialog = false },
             onSelect = { result ->

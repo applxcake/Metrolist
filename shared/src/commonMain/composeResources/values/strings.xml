@@ -231,7 +231,14 @@
 
     <!-- Translators: Imperative action label for edit lyrics in the player menu and lyrics view. -->
     <string name="edit_lyrics">Edit lyrics</string>
-    <!-- Translators: Imperative action label for lyrics in the search. -->
+    <string name="lyrics_song_artist">Song artist</string>
+    <string name="lyrics_capability_line_syllable">Line and syllable</string>
+    <string name="lyrics_capability_line_syllable_unsynced">Line, syllable and unsynced</string>
+    <string name="lyrics_capability_line_unsynced">Line and unsynced</string>
+    <string name="lyrics_capability_line">Line</string>
+    <string name="lyrics_capability_unsynced">Unsynced</string>
+    <string name="lyrics_youtube_captions">YouTube Captions</string>
+    <!-- Translators: Title of the manual lyrics search dialog. -->
     <string name="search_lyrics">Search lyrics</string>
     <!-- Translators: Imperative action label for select songs in the media item menus. -->
     <string name="select_songs">Select songs</string>
@@ -1607,11 +1614,11 @@
     <!-- Translators: Label for current paused in the playback queue. -->
     <string name="queue_current_paused">Current track, paused</string>
     <!-- Translators: Lyrics-provider timing type for lyrics without playback-synchronized timestamps. -->
-    <string name="lyrics_timing_unsynced">Unsynced lyrics</string>
+    <string name="lyrics_timing_unsynced">Unsynced</string>
     <!-- Translators: Lyrics-provider timing type for timestamps synchronized to each line. -->
-    <string name="lyrics_timing_line_synced">Line-synced lyrics</string>
+    <string name="lyrics_timing_line_synced">Synced</string>
     <!-- Translators: Lyrics-provider timing type for timestamps synchronized to each word. -->
-    <string name="lyrics_timing_word_synced">Word-synced lyrics</string>
+    <string name="lyrics_timing_word_synced">Syllable</string>
     <!-- Translators: Progress or status message for providers loading in the lyrics. -->
     <string name="lyrics_providers_loading">Searching lyrics providers…</string>
     <!-- Translators: Imperative action label for use rounded rect play button in the settings. -->
@@ -1951,8 +1958,8 @@
     <string name="build_type_release" translatable="false">Release</string>
     <!-- Translators: Label for cached audio in the song details. -->
     <string name="cached_audio">Cached audio</string>
-    <!-- Translators: Imperative action label for choose lyrics in the player menu and lyrics view. -->
-    <string name="choose_lyrics">Choose lyrics</string>
+    <!-- Translators: Title of the manual lyrics provider picker. -->
+    <string name="choose_lyrics">Choose the lyrics provider</string>
     <!-- Translators: Confirmation prompt for clearing songs shown from recent searches in the Home and browse screens. -->
     <string name="clear_recent_from_searches_question">Clear songs from recent searches?</string>
     <!-- Translators: Confirmation prompt for clear recent searches in the Home and browse screens. -->
@@ -3737,8 +3744,6 @@
     <!-- Translators: Label for offset ms in the player menu. %1$d is the lyrics timing offset in milliseconds. -->
     <string name="offset_ms">%1$d ms</string>
     <!-- Translators: Label for positive values delay lyrics in the player menu. -->
-    <!-- Translators: Progress or status message for loading provider results in the player menu. -->
-    <string name="loading_provider_results">Loading provider results…</string>
     <!-- Translators: Imperative action label for retry cleanup in the sign-in flow. -->
     <string name="retry_cleanup">Retry cleanup</string>
     <!-- Translators: Label for windows login helper in the sign-in flow. -->

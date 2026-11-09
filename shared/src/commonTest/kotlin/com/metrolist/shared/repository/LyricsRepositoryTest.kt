@@ -43,6 +43,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -1530,6 +1531,62 @@ class LyricsRepositoryTest {
                         null,
                         preferredProviders = listOf(LyricsProvider.AUTO, LyricsProvider.LYPRIO, LyricsProvider.LYPRIO),
                     ),
+                )
+            }
+        }
+
+    @Test
+    fun providerSearchKeepsCandidateMetadataAndDistinguishesFailureFromEmpty() =
+        runTest {
+            val lyrics =
+                """
+                {"version":2,
+                 "song":{"title":"Matched title","artist":"Matched artist","album":"Matched album","durationMs":206000},
+                 "lines":[{"startMs":24250,"endMs":26000,"text":"First line"}]}
+                """.trimIndent()
+            val fetcher =
+                FakeLyricsFetcher(
+                    mapOf(LyricsProvider.LRCLIB to LyricsWithProvider(lyrics, "LrcLib")),
+                    throwing = setOf(LyricsProvider.BETTERLYRICS),
+                )
+            HttpClient(MockEngine { error("Unexpected network request") }).use { client ->
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), providerResultsDispatcher = null)
+                val results =
+                    repository.getProviderResults(
+                        videoId = null,
+                        title = "Query title",
+                        artist = "Query artist",
+                        duration = null,
+                        preferredProviders = listOf(LyricsProvider.LRCLIB),
+                        failOnError = true,
+                    )
+                val result = results.single()
+                assertEquals("Matched title", result.song.title)
+                assertEquals("Matched artist", result.song.artist)
+                assertEquals("Matched album", result.song.album)
+                assertEquals(206_000L, result.song.durationMs)
+                assertEquals("[00:24.25] First line", result.preview)
+                assertEquals(LyricsTimingKind.LINE_SYNCED, result.timingKind)
+                assertFailsWith<IllegalStateException> {
+                    repository.getProviderResults(
+                        null,
+                        "Title",
+                        "Artist",
+                        null,
+                        preferredProviders = listOf(LyricsProvider.BETTERLYRICS),
+                        failOnError = true,
+                    )
+                }
+                assertTrue(
+                    repository
+                        .getProviderResults(
+                            null,
+                            "Title",
+                            "Artist",
+                            null,
+                            preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                            failOnError = true,
+                        ).isEmpty(),
                 )
             }
         }

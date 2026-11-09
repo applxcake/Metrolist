@@ -377,8 +377,7 @@ class AndroidPlayerPlatform(
             manualAiTranslationEnabled =
                 uiState.manualAiTranslationEnabled ||
                     uiState.lyrics.any { !it.translatedText.isNullOrBlank() || !it.backgroundTranslatedText.isNullOrBlank() },
-            providerResults = uiState.lyricsProviderResults,
-            isProviderResultsLoading = uiState.isLyricsProviderResultsLoading,
+            providerSearch = uiState.lyricsProviderSearch,
             onDismiss = onDismiss,
             onManualAiTranslationChange = { enabled ->
                 viewModel.setManualLyricsTranslation(enabled)

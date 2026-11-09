@@ -22,6 +22,7 @@ import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.MlxDocument
+import com.metrolist.shared.model.MlxSong
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.model.lyricsProviderLabel
 import com.metrolist.shared.settings.Settings
@@ -461,6 +462,7 @@ class LyricsRepository(
         duration: Long?,
         album: String? = null,
         preferredProviders: List<LyricsProvider> = LyricsProvider.userConfigurable + LyricsProvider.afterUserLyricsFallbacks,
+        failOnError: Boolean = false,
     ): Flow<LyricsProviderResult> {
         val providers = preferredProviders.filter { it != LyricsProvider.AUTO }.distinct()
         val semaphore = Semaphore(PROVIDER_RESULTS_CONCURRENCY)
@@ -470,7 +472,7 @@ class LyricsRepository(
                     launch {
                         val results =
                             semaphore.withPermit {
-                                fetchProviderLyricsResults(videoId, title, artist, duration, album, provider)
+                                fetchProviderLyricsResults(videoId, title, artist, duration, album, provider, failOnError)
                             }
                         for (result in results) {
                             val document = LyricsUtils.parseMlxDocument(result.lyrics)
@@ -483,6 +485,14 @@ class LyricsRepository(
                                     providerName = lyricsProviderLabel(result.provider, document) ?: result.provider,
                                     lyrics = result.lyrics,
                                     timingKind = lyricsTimingKind(parsed),
+                                    song =
+                                        MlxSong(
+                                            title = document?.song?.title?.takeIf(String::isNotBlank) ?: title,
+                                            artist = document?.song?.artist?.takeIf(String::isNotBlank) ?: artist,
+                                            album = document?.song?.album?.takeIf(String::isNotBlank) ?: album,
+                                            durationMs = document?.song?.durationMs?.takeIf { it > 0 } ?: duration,
+                                        ),
+                                    preview = lyricsResultPreview(parsed),
                                 ),
                             )
                         }
@@ -499,6 +509,7 @@ class LyricsRepository(
         duration: Long?,
         album: String? = null,
         preferredProviders: List<LyricsProvider> = LyricsProvider.userConfigurable + LyricsProvider.afterUserLyricsFallbacks,
+        failOnError: Boolean = false,
     ): List<LyricsProviderResult> {
         val providerOrder =
             preferredProviders
@@ -513,6 +524,7 @@ class LyricsRepository(
             duration = duration,
             album = album,
             preferredProviders = preferredProviders,
+            failOnError = failOnError,
         ).toList()
             .sortedBy { providerOrder[it.provider] ?: Int.MAX_VALUE }
     }
@@ -557,7 +569,12 @@ class LyricsRepository(
         duration: Long?,
         album: String?,
         provider: LyricsProvider,
-    ): List<LyricsWithProviderModel> = fetchProviderLyrics(videoId, title, artist, duration, album, provider, allSources = true).lyrics
+        failOnError: Boolean,
+    ): List<LyricsWithProviderModel> {
+        val result = fetchProviderLyrics(videoId, title, artist, duration, album, provider, allSources = true)
+        check(!failOnError || !result.failed) { "Lyrics provider search failed: $provider" }
+        return result.lyrics
+    }
 
     private data class ProviderLyricsFetch(
         val lyrics: List<LyricsWithProviderModel> = emptyList(),

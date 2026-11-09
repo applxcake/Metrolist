@@ -4,17 +4,24 @@ package com.metrolist.shared.ui.menu
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,14 +46,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.lyrics
-import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.lyrics_song_artist
+import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.search_lyrics
 import com.metrolist.shared.generated.resources.search_online
-import com.metrolist.shared.generated.resources.song_artists
 import com.metrolist.shared.generated.resources.song_title
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import io.ktor.http.URLBuilder
@@ -78,6 +87,7 @@ fun LyricsSearchDialog(
     val lyricsLabel = stringResource(Res.string.lyrics)
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { Icon(MetrolistIcons.Default.Search, contentDescription = null) },
         title = { Text(stringResource(Res.string.search_lyrics)) },
         text = {
             Column(
@@ -91,15 +101,19 @@ fun LyricsSearchDialog(
                 )
                 LyricsSearchTextField(
                     state = artist,
-                    label = stringResource(Res.string.song_artists),
+                    label = stringResource(Res.string.lyrics_song_artist),
                     onSearch = submitSearch,
                 )
-                TextButton(
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(
                     onClick = {
                         val url =
                             URLBuilder("https://www.google.com/search")
                                 .apply {
-                                    parameters.append("q", "${artist.text.trim()} ${title.text.trim()} $lyricsLabel")
+                                    parameters.append("q", "${title.text.trim()} ${artist.text.trim()} $lyricsLabel")
                                 }.buildString()
                         uriHandler.openUri(url)
                     },
@@ -110,24 +124,22 @@ fun LyricsSearchDialog(
                             .focusProperties { if (isTv && title.text.isNotBlank()) down = searchFocusRequester }
                             .tvFocusHighlight(),
                 ) { Text(stringResource(Res.string.search_online)) }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = submitSearch,
-                enabled = title.text.isNotBlank(),
-                shapes = ButtonDefaults.shapes(),
-                modifier =
-                    Modifier
-                        .focusRequester(searchFocusRequester)
-                        .focusProperties { if (isTv) up = onlineFocusRequester }
-                        .tvFocusHighlight(),
-            ) {
-                Text(stringResource(Res.string.search))
+                Button(
+                    onClick = submitSearch,
+                    enabled = title.text.isNotBlank(),
+                    shapes = ButtonDefaults.shapes(),
+                    modifier =
+                        Modifier
+                            .focusRequester(searchFocusRequester)
+                            .focusProperties { if (isTv) up = onlineFocusRequester }
+                            .tvFocusHighlight(),
+                ) {
+                    Text(stringResource(Res.string.ok))
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+            OutlinedButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
         },
     )
 }
@@ -145,6 +157,11 @@ private fun LyricsSearchTextField(
     OutlinedTextField(
         state = state,
         label = { Text(label) },
+        trailingIcon = {
+            IconButton(onClick = state::clearText, shapes = IconButtonDefaults.shapes()) {
+                Icon(MetrolistIcons.Default.Clear, stringResource(Res.string.clear))
+            }
+        },
         lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, showKeyboardOnFocus = !isTv || tvKeyboardRequested),
         onKeyboardAction = { onSearch() },

@@ -24,6 +24,7 @@ import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
+import com.metrolist.shared.repository.LyricsProviderSearch
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
@@ -67,8 +68,7 @@ open class DesktopLyricsState internal constructor(
     var currentLyricsProvider by mutableStateOf<String?>(null)
     var currentLyricsOffsetMs by mutableStateOf(0)
     var showLyricsOffsetEditor by mutableStateOf(false)
-    var providerResults by mutableStateOf<List<LyricsProviderResult>>(emptyList())
-    var isProviderResultsLoading by mutableStateOf(false)
+    var providerSearch by mutableStateOf<LyricsProviderSearch?>(null)
     var currentLyricsSongId by mutableStateOf<String?>(null)
     var queryTitle by mutableStateOf<String?>(null)
     var queryArtist by mutableStateOf<String?>(null)
@@ -77,12 +77,10 @@ open class DesktopLyricsState internal constructor(
     var mvLyricsRetimed by mutableStateOf(false)
 
     private var lyricsFetchJob: Job? = null
-    private var providerResultsJob: Job? = null
     private var lyricsRetimingJob: Job? = null
     private var lyricsOffsetSaveJob: Job? = null
     private var lyricsTimingGeneration = 0L
     private var lyricsRequestId = 0L
-    private var providerResultsRequestId = 0L
     private var lyricsRequestKey: List<Any?>? = null
     private var lyricsRequestCacheOnly = false
     private var lyricsMissExpiresAt: Long? = null
@@ -123,11 +121,10 @@ open class DesktopLyricsState internal constructor(
 
     fun clearLyrics() {
         ++lyricsRequestId
-        ++providerResultsRequestId
         lyricsRequestKey = null
         lyricsMissExpiresAt = null
         lyricsFetchJob?.cancel()
-        providerResultsJob?.cancel()
+        providerSearch?.cancel()
         lyricsRetimingJob?.cancel()
         lyricsOffsetSaveJob?.cancel()
         currentLyrics = null
@@ -141,8 +138,7 @@ open class DesktopLyricsState internal constructor(
         currentLyricsProvider = null
         currentLyricsOffsetMs = 0
         showLyricsOffsetEditor = false
-        providerResults = emptyList()
-        isProviderResultsLoading = false
+        providerSearch = null
         queryTitle = null
         queryArtist = null
         mvLyricsRetimed = false
@@ -203,11 +199,10 @@ open class DesktopLyricsState internal constructor(
         lyricsRequestCacheOnly = cacheOnly
         lyricsMissExpiresAt = null
         val requestId = ++lyricsRequestId
-        ++providerResultsRequestId
         val previousFetchJob = lyricsFetchJob
         val previousRetimeJob = lyricsRetimingJob
         previousFetchJob?.cancel()
-        providerResultsJob?.cancel()
+        providerSearch?.cancel()
         previousRetimeJob?.cancel()
         lyricsOffsetSaveJob?.cancel()
         val keepCurrentLyrics = skipCache && currentLyricsSongId == song.id && currentLyricsEntries.isNotEmpty()
@@ -224,8 +219,7 @@ open class DesktopLyricsState internal constructor(
         translationError = null
         currentLyricsSongId = song.id
         showLyricsOffsetEditor = false
-        providerResults = emptyList()
-        isProviderResultsLoading = false
+        providerSearch = null
         queryTitle = resolvedTitle
         queryArtist = resolvedArtist
         isLyricsLoading = skipCache
@@ -438,54 +432,20 @@ open class DesktopLyricsState internal constructor(
         val isCustomQuery =
             (customTitle != null || customArtist != null) &&
                 LyricsUtils.isCustomLyricsQuery(resolvedTitle, resolvedArtist, song.title, defaultArtist)
-        val requestId = ++providerResultsRequestId
-        providerResultsJob?.cancel()
+        providerSearch?.cancel()
         queryTitle = resolvedTitle
         queryArtist = resolvedArtist
-        providerResults = emptyList()
-        isProviderResultsLoading = true
-        providerResultsJob =
-            scope.launch {
-                try {
-                    val preferred =
-                        LyricsProvider.preferredProvidersForFetch(
-                            lyricsProviderOrder,
-                            lyricsEnabledProviders,
-                        )
-                    val providerOrderIndex =
-                        preferred
-                            .withIndex()
-                            .associate { (index, provider) -> provider to index }
-                    withContext(Dispatchers.IO) {
-                        lyricsRepository
-                            .getProviderResultsFlow(
-                                videoId = song.id.takeUnless { isCustomQuery },
-                                title = resolvedTitle,
-                                artist = resolvedArtist,
-                                duration = song.durationMillis().takeUnless { isCustomQuery },
-                                album = song.album?.name.takeUnless { isCustomQuery },
-                                preferredProviders = preferred,
-                            ).collect { result ->
-                                if (requestId != providerResultsRequestId || currentTrack()?.id != song.id) {
-                                    return@collect
-                                }
-                                withContext(Dispatchers.Main) {
-                                    if (requestId == providerResultsRequestId && currentTrack()?.id == song.id) {
-                                        providerResults =
-                                            (providerResults + result).sortedBy {
-                                                providerOrderIndex[it.provider] ?: Int.MAX_VALUE
-                                            }
-                                    }
-                                }
-                            }
-                    }
-                } finally {
-                    withContext(Dispatchers.Main) {
-                        if (requestId == providerResultsRequestId && currentTrack()?.id == song.id) {
-                            isProviderResultsLoading = false
-                        }
-                    }
-                }
+        providerSearch =
+            LyricsProviderSearch(scope, Settings.shared.lyricsProviderOrder) { provider ->
+                lyricsRepository.getProviderResults(
+                    videoId = song.id.takeUnless { isCustomQuery },
+                    title = resolvedTitle,
+                    artist = resolvedArtist,
+                    duration = song.durationMillis().takeUnless { isCustomQuery },
+                    album = song.album?.name.takeUnless { isCustomQuery },
+                    preferredProviders = listOf(provider),
+                    failOnError = true,
+                )
             }
     }
 
@@ -496,16 +456,14 @@ open class DesktopLyricsState internal constructor(
         lyricsRequestCacheOnly = false
         lyricsMissExpiresAt = null
         val requestId = ++lyricsRequestId
-        ++providerResultsRequestId
         val previousFetchJob = lyricsFetchJob
         val previousRetimeJob = lyricsRetimingJob
         previousFetchJob?.cancel()
         previousRetimeJob?.cancel()
-        providerResultsJob?.cancel()
+        providerSearch?.cancel()
         isLyricsLoading = true
         translationError = null
         manualAiTranslationEnabled = false
-        isProviderResultsLoading = false
         lyricsFetchJob =
             scope.launch {
                 try {

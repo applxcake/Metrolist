@@ -2,7 +2,7 @@ package com.metrolist.shared.viewmodels
 
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
-import com.metrolist.shared.model.LyricsProviderResult
+import com.metrolist.shared.repository.LyricsProviderSearch
 
 data class LyricsUiState(
     val songId: String? = null,
@@ -15,8 +15,7 @@ data class LyricsUiState(
     val queryArtist: String? = null,
     val timingOffsetMs: Int = 0,
     val isLoading: Boolean = false,
-    val providerResults: List<LyricsProviderResult> = emptyList(),
-    val isProviderResultsLoading: Boolean = false,
+    val providerSearch: LyricsProviderSearch? = null,
     val manualAiTranslationEnabled: Boolean = false,
     val translationFailed: Boolean = false,
 )

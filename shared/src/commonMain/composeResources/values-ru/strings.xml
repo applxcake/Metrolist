@@ -1475,7 +1475,6 @@
     <string name="copy_debug_info">Скопировать информацию отладки</string>
     <string name="copy_url_at_current_time">Скопировать URL с текущим временем</string>
     <string name="offset_ms">%1$d мс</string>
-    <string name="loading_provider_results">Загрузка результатов провайдера…</string>
     <string name="retry_cleanup">Повторить очистку</string>
     <string name="windows_login_helper">Помощник Авторизации Windows</string>
     <string name="start_login_process">Начать процесс авторизации</string>

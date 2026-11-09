@@ -1424,7 +1424,6 @@
     <string name="copy_debug_info">Còpia informació de depuració</string>
     <string name="copy_url_at_current_time">Copia URL en el moment actual</string>
     <string name="offset_ms">%1$d ms</string>
-    <string name="loading_provider_results">Carregant resultats del proveïdor…</string>
     <string name="retry_cleanup">Torna a intentar la neteja</string>
     <string name="windows_login_helper">Assistent d'inici de sessió de Windows</string>
     <string name="start_login_process">Inicia el procés d'inici de sessió</string>

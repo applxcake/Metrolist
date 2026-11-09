@@ -1436,7 +1436,6 @@
     <string name="copy_debug_info">Copiar información de depuración</string>
     <string name="copy_url_at_current_time">Copiar URL en el tiempo actual</string>
     <string name="offset_ms">%1$d ms</string>
-    <string name="loading_provider_results">Cargando resultados de proveedores…</string>
     <string name="retry_cleanup">Reintentar limpieza</string>
     <string name="windows_login_helper">Asistente de inicio de sesión de Windows</string>
     <string name="start_login_process">Iniciar proceso de acceso</string>

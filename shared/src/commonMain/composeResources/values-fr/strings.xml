@@ -1652,7 +1652,6 @@
     <string name="stats_for_nerds">Stats pour les nerds</string>
     <string name="copy_debug_info">Copier les informations de débogage</string>
     <string name="copy_url_at_current_time">Copier l\u0027URL à la durée actuelle</string>
-    <string name="loading_provider_results">Chargement des résultats des fournisseurs…</string>
     <string name="start_login_process">Démarrer le processus de connexion</string>
     <string name="youtube_login_webview_unwritable">La connexion à YouTube est indisponible parce que le profil d\u0027authentification WebView ne peut être édité.</string>
     <string name="discord_login_webview_unwritable">La connexion à Discord est indisponible parce que le profil d\u0027authentification WebView ne peut être édité.</string>

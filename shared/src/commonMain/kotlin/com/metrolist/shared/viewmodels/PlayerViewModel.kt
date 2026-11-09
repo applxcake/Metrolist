@@ -31,7 +31,6 @@ import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
-import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.LyricsWithProvider
@@ -50,6 +49,7 @@ import com.metrolist.shared.playback.PlayerSession
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
+import com.metrolist.shared.repository.LyricsProviderSearch
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.repository.prefersLyrics
@@ -196,7 +196,6 @@ class PlayerViewModel(
     private val gradientColorsCache = linkedMapOf<String, PlayerArtworkColors>()
     private var lastProcessedSongId: String? = null
     private var lyricsFetchJob: Job? = null
-    private var lyricsProviderResultsJob: Job? = null
     private val animatedCoverFetch = CanvasFetchRequest(viewModelScope)
     private val musicVideoCanvasFetch = CanvasFetchRequest(viewModelScope)
     private val canvasVisible = MutableStateFlow(false)
@@ -205,7 +204,6 @@ class PlayerViewModel(
     private var retimeLyricsJob: Job? = null
     private var lyricsOffsetSaveJob: Job? = null
     private var lyricsRequestId = 0L
-    private var lyricsProviderResultsRequestId = 0L
     private var lyricsRequestKey: String? = null
     private var lyricsRequestCacheOnly = false
 
@@ -226,14 +224,13 @@ class PlayerViewModel(
                 canvasPlaybackRecovery.reset()
                 lastProcessedSongId = song?.id
                 lyricsFetchJob?.cancel()
-                lyricsProviderResultsJob?.cancel()
+                _uiState.value.lyricsProviderSearch?.cancel()
                 animatedCoverFetch.invalidate()
                 musicVideoCanvasFetch.invalidate()
                 counterpartFetchJob?.cancel()
                 albumFetchJob?.cancel()
                 retimeLyricsJob?.cancel()
                 lyricsRequestId++
-                lyricsProviderResultsRequestId++
                 lyricsRequestKey = null
             }
 
@@ -311,8 +308,7 @@ class PlayerViewModel(
                     lyricsQueryTitle = if (isNewSong) null else _uiState.value.lyricsQueryTitle,
                     lyricsQueryArtist = if (isNewSong) null else _uiState.value.lyricsQueryArtist,
                     lyricsOffsetMs = if (isNewSong) 0 else _uiState.value.lyricsOffsetMs,
-                    lyricsProviderResults = if (isNewSong) emptyList() else _uiState.value.lyricsProviderResults,
-                    isLyricsProviderResultsLoading = if (isNewSong) false else _uiState.value.isLyricsProviderResultsLoading,
+                    lyricsProviderSearch = if (isNewSong) null else _uiState.value.lyricsProviderSearch,
                     manualAiTranslationEnabled = if (isNewSong) false else _uiState.value.manualAiTranslationEnabled,
                     lyricsTranslationError = if (isNewSong) null else _uiState.value.lyricsTranslationError,
                     mvVideoId = if (isNewSong) null else _uiState.value.mvVideoId,
@@ -1817,66 +1813,37 @@ class PlayerViewModel(
         duration: Long? = null,
         album: String? = null,
         providerOrder: String = Settings.shared.lyricsProviderOrder,
-        enabledProviders: String = Settings.shared.lyricsEnabledProviders,
         isCustomQuery: Boolean = false,
     ) {
-        val requestId = ++lyricsProviderResultsRequestId
-        lyricsProviderResultsJob?.cancel()
+        _uiState.value.lyricsProviderSearch?.cancel()
+        val resolvedDuration =
+            if (isCustomQuery) {
+                null
+            } else {
+                duration?.takeIf { it > 0L }
+                    ?: _uiState.value
+                        .takeIf { it.currentSong?.id == songId }
+                        ?.duration
+                        ?.takeIf { it > 0L }
+            }
+        val search =
+            LyricsProviderSearch(viewModelScope, providerOrder) { provider ->
+                lyricsRepository.getProviderResults(
+                    videoId = songId.takeUnless { isCustomQuery },
+                    title = title,
+                    artist = artist,
+                    duration = resolvedDuration,
+                    album = album.takeUnless { isCustomQuery },
+                    preferredProviders = listOf(provider),
+                    failOnError = true,
+                )
+            }
         _uiState.value =
             _uiState.value.copy(
                 lyricsQueryTitle = title,
                 lyricsQueryArtist = artist,
-                lyricsProviderResults = emptyList(),
-                isLyricsProviderResultsLoading = true,
+                lyricsProviderSearch = search,
             )
-        lyricsProviderResultsJob =
-            viewModelScope.launch {
-                try {
-                    val preferredProviders =
-                        LyricsProvider.preferredProvidersForFetch(
-                            LyricsProvider.parseUserOrderFromStoredCsv(providerOrder),
-                            LyricsProvider.parseEnabledFromStoredCsv(enabledProviders),
-                        )
-                    val providerOrderIndex =
-                        preferredProviders
-                            .withIndex()
-                            .associate { (index, provider) -> provider to index }
-                    val resolvedDuration =
-                        if (isCustomQuery) {
-                            null
-                        } else {
-                            duration?.takeIf { it > 0L }
-                                ?: _uiState.value
-                                    .takeIf { it.currentSong?.id == songId }
-                                    ?.duration
-                                    ?.takeIf { it > 0L }
-                        }
-                    lyricsRepository
-                        .getProviderResultsFlow(
-                            videoId = songId.takeUnless { isCustomQuery },
-                            title = title,
-                            artist = artist,
-                            duration = resolvedDuration,
-                            album = album.takeUnless { isCustomQuery },
-                            preferredProviders = preferredProviders,
-                        ).collect { result ->
-                            if (requestId != lyricsProviderResultsRequestId || _uiState.value.currentSong?.id != songId) {
-                                return@collect
-                            }
-                            _uiState.value =
-                                _uiState.value.copy(
-                                    lyricsProviderResults =
-                                        (_uiState.value.lyricsProviderResults + result).sortedBy {
-                                            providerOrderIndex[it.provider] ?: Int.MAX_VALUE
-                                        },
-                                )
-                        }
-                } finally {
-                    if (requestId == lyricsProviderResultsRequestId && _uiState.value.currentSong?.id == songId) {
-                        _uiState.value = _uiState.value.copy(isLyricsProviderResultsLoading = false)
-                    }
-                }
-            }
     }
 
     fun selectLyricsProviderResult(
@@ -1885,16 +1852,14 @@ class PlayerViewModel(
     ) {
         lyricsRequestCacheOnly = false
         val requestId = ++lyricsRequestId
-        ++lyricsProviderResultsRequestId
         val previousFetchJob = lyricsFetchJob
         val previousRetimeJob = retimeLyricsJob
         previousFetchJob?.cancel()
         previousRetimeJob?.cancel()
-        lyricsProviderResultsJob?.cancel()
+        _uiState.value.lyricsProviderSearch?.cancel()
         _uiState.value =
             _uiState.value.copy(
                 isLyricsLoading = false,
-                isLyricsProviderResultsLoading = false,
                 lyricsTranslationError = null,
             )
         lyricsFetchJob =
@@ -2100,8 +2065,7 @@ class PlayerViewModel(
         val lyricsQueryTitle: String? = null,
         val lyricsQueryArtist: String? = null,
         val lyricsOffsetMs: Int = 0,
-        val lyricsProviderResults: List<LyricsProviderResult> = emptyList(),
-        val isLyricsProviderResultsLoading: Boolean = false,
+        val lyricsProviderSearch: LyricsProviderSearch? = null,
         val manualAiTranslationEnabled: Boolean = false,
         val lyricsTranslationError: LyricsTranslationFailure? = null,
         val isLyricsVisible: Boolean = false,

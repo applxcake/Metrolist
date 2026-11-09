@@ -375,13 +375,25 @@ class DesktopLyricsStateTest {
                 observedProviderLookups.clear()
                 fixture.song = SongItem("song", "Original Title", null, emptyList(), null, duration = 240)
                 fixture.state.fetchProviderResults(fixture.song, customTitle = "Custom Song", customArtist = "")
-                assertTrue(fixture.state.isProviderResultsLoading)
+                val search = requireNotNull(fixture.state.providerSearch)
+                assertTrue(observedProviderLookups.isEmpty())
+                search.toggle(LyricsProvider.LRCLIB)
+                assertTrue(
+                    search.groups.value
+                        .first { it.provider == LyricsProvider.LRCLIB }
+                        .loading,
+                )
                 testScheduler.advanceUntilIdle()
                 fixture.awaitJobs()
-                assertFalse(fixture.state.isProviderResultsLoading)
+                assertFalse(search.groups.value.any { it.loading })
                 assertEquals("Custom Song", fixture.state.queryTitle)
                 assertEquals("", fixture.state.queryArtist)
-                assertEquals(listOf(LyricsProvider.LRCLIB), fixture.state.providerResults.map { it.provider })
+                assertEquals(
+                    listOf(LyricsProvider.LRCLIB),
+                    search.groups.value
+                        .flatMap { it.results.orEmpty() }
+                        .map { it.provider },
+                )
                 assertTrue(observedProviderLookups.all { it.endsWith("|Custom Song||null|null|null") })
             } finally {
                 job.cancelAndJoin()
