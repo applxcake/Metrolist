@@ -49,6 +49,34 @@ class LyricsAnimationFramesTest {
         }
 
     @Test
+    fun resumingAfterAnExitExpiresPublishesOneCurrentFrame() =
+        runTest {
+            val clock = BroadcastFrameClock()
+            val visible = MutableStateFlow(true)
+            val frames = mutableListOf<Long>()
+            var exiting = true
+            backgroundScope.launch(clock) {
+                animateLyricsFrames(visible, shouldAnimate = { exiting }) { frames += it }
+            }
+            runCurrent()
+            clock.sendFrame(1_000_000L)
+            runCurrent()
+            assertTrue(clock.hasAwaiters)
+
+            visible.value = false
+            runCurrent()
+            assertFalse(clock.hasAwaiters)
+            exiting = false
+            visible.value = true
+            runCurrent()
+            assertTrue(clock.hasAwaiters)
+            clock.sendFrame(15_000_000_000L)
+            runCurrent()
+            assertEquals(listOf(1L, 15_000L), frames)
+            assertFalse(clock.hasAwaiters)
+        }
+
+    @Test
     fun finishingAnExitAnimationStopsRequestingFrames() =
         runTest {
             val clock = BroadcastFrameClock()

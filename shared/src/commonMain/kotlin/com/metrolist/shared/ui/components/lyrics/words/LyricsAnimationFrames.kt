@@ -33,9 +33,10 @@ internal suspend fun animateLyricsFrames(
 ) {
     visibility.collectLatest { visible ->
         if (visible) {
-            while (shouldAnimate()) {
+            // Refresh stale drawing state even when an exit expired while hidden.
+            do {
                 withFrameNanos { onFrame(it / 1_000_000L) }
-            }
+            } while (shouldAnimate())
         }
     }
 }
