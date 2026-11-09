@@ -27,6 +27,16 @@ class PlayerArtworkHandoffTest {
     }
 
     @Test
+    fun videoRenditionsShareTheMiniPlayerCoverWithoutAcceptingAnotherVideoOrRevision() {
+        val small = "https://i.ytimg.com/vi/video/mqdefault.jpg#revision"
+        val large = "https://i.ytimg.com/vi/video/maxresdefault.jpg#revision"
+        assertTrue(miniPlayerArtworkMatches(small, large))
+        assertTrue(miniPlayerArtworkMatches(large, small))
+        assertFalse(miniPlayerArtworkMatches(small, "https://i.ytimg.com/vi/other/maxresdefault.jpg#revision"))
+        assertFalse(miniPlayerArtworkMatches(small, "https://i.ytimg.com/vi/video/maxresdefault.jpg#new-revision"))
+    }
+
+    @Test
     fun openingWithALoadedMiniPlayerCoverUsesItWhileTheFullSizeRequestWaits() =
         runTest {
             val song = SongUiModel("current", "Title", emptyList(), "cover", 1000L)

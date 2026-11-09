@@ -22,6 +22,7 @@ import com.metrolist.shared.utils.artworkCacheCandidates
 import com.metrolist.shared.utils.bucketedArtworkUrl
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import com.metrolist.shared.utils.evictArtworkCache
+import com.metrolist.shared.utils.withVideoArtworkFallback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody.Companion.asResponseBody
@@ -137,11 +138,8 @@ internal class ArtworkSizingInterceptor(
                 if (cached is SuccessResult) return cached
             }
         }
-        return if (sizedUrl == url) {
-            chain.proceed()
-        } else {
-            chain.withRequest(request.newBuilder().data(sizedUrl).build()).proceed()
-        }
+        val sizedChain = if (sizedUrl == url) chain else chain.withRequest(request.newBuilder().data(sizedUrl).build())
+        return sizedChain.withVideoArtworkFallback(sizedChain.proceed())
     }
 }
 

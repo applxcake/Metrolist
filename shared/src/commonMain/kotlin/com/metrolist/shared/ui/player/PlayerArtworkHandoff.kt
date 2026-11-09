@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import coil3.request.SuccessResult
 import com.metrolist.shared.ui.utils.toImageBitmap
 import com.metrolist.shared.utils.bucketedArtworkUrl
+import com.metrolist.shared.utils.videoArtworkFallbackUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
@@ -54,7 +55,9 @@ internal fun ShareMiniPlayerArtwork(
 internal fun miniPlayerArtworkMatches(
     url: String?,
     loadedUrl: String?,
-): Boolean = url != null && loadedUrl != null && bucketedArtworkUrl(url, 1) == bucketedArtworkUrl(loadedUrl, 1)
+): Boolean =
+    url != null && loadedUrl != null &&
+        bucketedArtworkUrl(videoArtworkFallbackUrl(url) ?: url, 1) == bucketedArtworkUrl(videoArtworkFallbackUrl(loadedUrl) ?: loadedUrl, 1)
 
 internal fun Flow<PlayerTrackPresentation>.withMiniPlayerArtwork(previews: Flow<PlayerTrackArtwork?>): Flow<PlayerTrackPresentation> =
     combine(previews) { presentation, preview ->

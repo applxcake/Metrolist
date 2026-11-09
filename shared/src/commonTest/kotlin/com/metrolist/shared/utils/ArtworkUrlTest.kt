@@ -24,6 +24,23 @@ class ArtworkUrlTest {
     }
 
     @Test
+    fun videoArtworkUsesLargerSourcesWithoutChangingSmallThumbnails() {
+        for ((directory, extension) in listOf("vi" to "jpg", "vi_webp" to "webp")) {
+            val base = "https://i.ytimg.com/$directory/video/"
+            val small = "${base}mqdefault.$extension#revision"
+            val large = "${base}maxresdefault.$extension#revision"
+            assertEquals(small, bucketedArtworkUrl("${base}mqdefault.$extension?sqp=transform#revision", 100))
+            assertEquals(large, bucketedArtworkUrl(small, 512))
+            assertEquals(large, highResolutionArtworkUrl(small))
+            assertEquals(large, sizedArtworkUrl(large, 100))
+            assertEquals(small, videoArtworkFallbackUrl(large))
+            assertEquals(null, videoArtworkFallbackUrl(small))
+        }
+        assertEquals(null, videoArtworkFallbackUrl("https://example.com/vi/video/maxresdefault.jpg"))
+        assertEquals(null, videoArtworkFallbackUrl("https://i.ytimg.com/vi/video/maxresdefault.jpg/unrelated"))
+    }
+
+    @Test
     fun otherTransformsAndArtworkSourcesKeepTheirBehavior() {
         val base = "https://lh3.googleusercontent.com/cover"
         for (transform in listOf("w544-h544", "s544")) {
@@ -31,9 +48,13 @@ class ArtworkUrlTest {
         }
         assertEquals("$base=s2400", canonicalArtworkUrl("$base=s1600"))
         val video = "https://i.ytimg.com/vi/video/hqdefault.jpg"
-        assertEquals("$video#revision", canonicalArtworkUrl("$video?sqp=transform&rs=signature#revision"))
+        assertEquals(
+            "$video#revision",
+            canonicalArtworkUrl("$video?sqp=transform&rs=signature#revision"),
+        )
         for (url in listOf(
             "https://i.ytimg.com/playlist/cover.jpg?sqp=required",
+            "https://i.ytimg.com/playlist/cover.jpg?next=/vi/video/mqdefault.jpg",
             "content://covers/song",
             "https://example.com/cover=s544-s",
         )) {

@@ -88,6 +88,8 @@ Android and iOS share `ArtworkSizingInterceptor`. It chooses source-image resolu
 
 Artwork network fetchers on Android, desktop and iOS coordinate concurrent misses by Coil's disk-cache key. Size buckets and artwork revisions remain separate keys. With disk caching disabled, each request still fetches its own body. Android playlist lookahead retains overlapping requests as the visible window moves, uses the row's preview thumbnail selector and disposes requests when they leave the window or the screen closes.
 
+Large YouTube video artwork requests try `maxresdefault` and fall back to the bar-free `mqdefault` frame if that rendition is unavailable or cannot decode. Small thumbnails keep their existing source. Fallback images use their own cache keys, so they cannot replace a higher-resolution cache entry. Square slots, centered cropping and artwork fades retain their existing behavior.
+
 Google artwork URLs with the standalone `-s` crop flag retain `wN-hN` dimensions when resized. Combining that flag with an `sN` size returns HTTP 400 for affected YouTube Music covers. The shared URL helper applies this rule to player images, prefetch, cache variants and Android media-session artwork.
 
 The shared expanded player prepares compact static covers as squares bounded by the window's shorter physical pixel dimension. This upper bound stays stable through sheet and lyrics animations. Fullscreen and Canvas thumbnail styles and fullscreen playback retain window-sized requests. The player shares the decoded image with its artwork surfaces and uses the same size and fill scale for neighbor prefetch. A size change retains the matching cover while its replacement loads, including if that request fails, without delaying current metadata.

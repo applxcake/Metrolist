@@ -14,7 +14,8 @@ private const val CANONICAL_ARTWORK_SIZE_PX = 1200
 private const val MAX_ARTWORK_SIZE_PX = 2400
 
 private val GoogleArtworkSizeSuffix = Regex("=(?:s(\\d+)|w(\\d+)(?:-[^-?#=]+)*-h\\d+)([^?#]*)")
-private val YouTubeVideoArtworkPath = Regex("/vi(?:_webp)?/[^/?#]+/(?:mqdefault|hqdefault|sddefault|hq720)\\.(?:jpg|webp)")
+private val YouTubeVideoArtworkPath =
+    Regex("(/vi(?:_webp)?/[^/?#]+/)(mqdefault|hqdefault|sddefault|hq720|maxresdefault)(\\.(?:jpg|webp))(?=[?#]|$)")
 
 // Bounded by entry count; URL revisions and requested sizes are part of the key.
 internal class ArtworkUrlCache(
@@ -140,9 +141,16 @@ private fun sizedArtworkUrlUncached(
     val isYouTubeArtworkHost = host == "i.ytimg.com" || host.endsWith(".ytimg.com")
     if (!isGoogleArtworkHost && !isYouTubeArtworkHost) return url
 
-    if (isYouTubeArtworkHost && YouTubeVideoArtworkPath.containsMatchIn(url)) {
+    val sourcePath = url.substringBefore('#').substringBefore('?')
+    val videoPath = YouTubeVideoArtworkPath.find(sourcePath).takeIf { isYouTubeArtworkHost }
+    if (videoPath != null) {
         val fragment = url.substringAfter('#', missingDelimiterValue = "")
-        return url.substringBefore('#').substringBefore('?') + fragment.takeIf { it.isNotEmpty() }?.let { "#$it" }.orEmpty()
+        val source = sourcePath + fragment.takeIf { it.isNotEmpty() }?.let { "#$it" }.orEmpty()
+        return if (videoPath.groupValues[2] == "mqdefault" && (requestedSizePx ?: DEFAULT_ARTWORK_SIZE_PX) > 320) {
+            source.replaceRange(videoPath.range, "${videoPath.groupValues[1]}maxresdefault${videoPath.groupValues[3]}")
+        } else {
+            source
+        }
     }
 
     val sizePx = (requestedSizePx ?: DEFAULT_ARTWORK_SIZE_PX).coerceIn(1, MAX_ARTWORK_SIZE_PX)
@@ -158,4 +166,18 @@ private fun sizedArtworkUrlUncached(
     if (!isGoogleArtworkHost) return url
     val suffixIndex = url.indexOfAny(charArrayOf('?', '#')).takeIf { it >= 0 } ?: url.length
     return url.substring(0, suffixIndex) + "=s$sizePx" + url.substring(suffixIndex)
+}
+
+internal fun videoArtworkFallbackUrl(url: String): String? {
+    val host =
+        url
+            .substringAfter("://", missingDelimiterValue = "")
+            .substringBefore('/')
+            .substringBefore(':')
+            .lowercase()
+    if (host != "i.ytimg.com" && !host.endsWith(".ytimg.com")) return null
+    val path = YouTubeVideoArtworkPath.find(url.substringBefore('#').substringBefore('?')) ?: return null
+    if (path.groupValues[2] != "maxresdefault") return null
+    // hqdefault and sddefault bake letterboxing into the image; mqdefault keeps the bar-free frame.
+    return url.replaceRange(path.range, "${path.groupValues[1]}mqdefault${path.groupValues[3]}")
 }
