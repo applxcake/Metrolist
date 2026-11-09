@@ -437,6 +437,7 @@ actual fun PlayerConnectedButtonGroup(
                                         Surface(
                                             shape = RoundedCornerShape(20.dp),
                                             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(0.75f),
+                                            contentColor = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.hoverable(popupHover).padding(bottom = 8.dp).then(volumeScrollModifier),
                                         ) {
                                             Column(
