@@ -98,6 +98,7 @@ fun PlayerArtistLine(
     iterations: Int = 1,
     initialDelayMillis: Int = 3000,
     fallbackText: String = stringResource(Res.string.unknown_artist),
+    verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
 ) {
     var contentWidth by remember { mutableIntStateOf(0) }
     var containerWidth by remember { mutableIntStateOf(0) }
@@ -144,7 +145,7 @@ fun PlayerArtistLine(
                     Row(
                         modifier = if (copy == 0) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() },
                         horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalAlignment = verticalAlignment,
                     ) {
                         if (artists.isNullOrEmpty()) {
                             Text(if (artists == null) fallbackText else "", style = style, color = color, maxLines = 1, softWrap = false)
@@ -189,7 +190,7 @@ fun PlayerArtistLine(
                                                     CollectionPreviews.record(artist)
                                                     onNavigateToArtist(id)
                                                 }.heightIn(min = configuration.minimumTouchTargetSize.height)
-                                                .wrapContentHeight()
+                                                .wrapContentHeight(verticalAlignment)
                                         },
                                 )
                             }
