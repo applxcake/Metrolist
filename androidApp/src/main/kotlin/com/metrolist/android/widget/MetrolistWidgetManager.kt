@@ -291,7 +291,7 @@ class MetrolistWidgetManager(
         views.setTextViewText(R.id.widget_artist_name, artist)
         views.setImageViewBitmap(R.id.widget_album_art, albumArt?.let { getRoundedCornerBitmap(it) } ?: getRoundedDefaultIcon())
         views.setImageViewResource(R.id.widget_play_pause, if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
-        views.setInt(R.id.widget_play_pause_container, "setBackgroundResource", playButtonBackground(isPlaying, inGroup = true))
+        views.setInt(R.id.widget_play_pause_container, "setBackgroundResource", playButtonBackground(isPlaying, inGroup = false))
         views.setInt(R.id.widget_like_container, "setBackgroundResource", likeButtonBackground(isLiked))
         views.setImageViewResource(
             R.id.widget_like_button,

@@ -360,3 +360,9 @@ Android backup snapshots use Room's writer connection. API 30 and newer use `VAC
 Room schema 63 adds indexes for playlist position allocation and saved-song date ordering without rebuilding tables. Local Add to playlist batches commit at most 100 songs at a time and report each committed prefix before cancellation or a duplicate prompt. Appending still uses the highest stored position, so gaps remain valid.
 
 Android video preload promotion updates video mode before publishing the new song, including manual Next, EOF and crossfade. Queue and recovery resources retain the audio-to-video counterpart map so switching back to Song uses the matching audio timestamp. Viewer visibility stays unchanged on promotion.
+
+## Android music widgets
+
+The music player defaults to 4x2. A shorter 4x1 placement keeps metadata and transport, and drops the cover before reducing the text space. Smaller placements retain the controls-only and square variants. Layout selection uses available dp and font scale, with size-specific RemoteViews on Android 12 and later and portrait/landscape layouts on earlier versions. Existing widget IDs and actions remain valid.
+
+The large layout places rounded artwork beside the title and artist, above Previous, circular Like, a wide Play/Pause button and Next. Play and Pause use different background shapes. Widget color roles remain in `androidApp/src/main/res/values*/widget_colors.xml`, including wallpaper colors on Android 12 and later. Outer corners use the system widget radius where available.

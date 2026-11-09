@@ -16,12 +16,13 @@ internal fun musicWidgetSizePolicy(
 ): MusicWidgetSizePolicy {
     val scale = fontScale.coerceAtLeast(1f)
     val tallHeight = maxOf(150, ceil(104 + 35 * scale).toInt())
+    val playerHeight = maxOf(150, ceil(74 + 44 * scale).toInt())
     val layout =
         when {
+            height >= playerHeight && width >= 280 -> MusicWidgetLayout.PLAYER
             height < tallHeight && width < 280 -> MusicWidgetLayout.CONTROLS
             height < tallHeight -> MusicWidgetLayout.WIDE
-            width < 378 -> MusicWidgetLayout.SQUARE
-            else -> MusicWidgetLayout.PLAYER
+            else -> MusicWidgetLayout.SQUARE
         }
     val artworkWidth =
         when (layout) {
