@@ -185,7 +185,7 @@ Backend `PlaybackDisplayStateTest` checks pixel error, invalid inputs, seek and 
 
 ## Lyrics viewports
 
-Shared mobile and desktop inline captions reserve at least two lines of height. Caption changes retain the line crossfade without a size transform, so outgoing and incoming text measure at full height, including translations and romanization. Desktop captions use an adaptive rounded black backing at 30% opacity over player backdrops. The shared fullscreen preview uses the palette and opacity described above.
+Shared mobile and desktop inline captions reserve one line of height and grow to fit two-line lyrics, keeping text centered. Caption changes retain the line crossfade without a size transform, so outgoing and incoming text measure at full height, including translations and romanization, and the caption pill never clips a new line. Desktop captions use an adaptive rounded black backing at 30% opacity over player backdrops. The shared fullscreen preview uses the palette and opacity described above.
 
 Inactive lyrics and unsung words use 35% text opacity (reduced to 20% when plus-lighter blending is enabled on liquid backgrounds to prevent over-brightening) in the lyrics view, while player captions use 35%; active line text remains opaque and active translations use 70%. Check readability against light artwork and light-theme surfaces as well as dark backgrounds.
 

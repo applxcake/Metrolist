@@ -1867,7 +1867,7 @@ internal fun ActiveLyricsLine(
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                 )
-            val reservedLineHeight = with(LocalDensity.current) { style.lineHeight.toDp() * 2 }
+            val reservedLineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
             val lyricsContent = @Composable {
                 AnimatedContent(
                     targetState = currentLine to lineEndTime,

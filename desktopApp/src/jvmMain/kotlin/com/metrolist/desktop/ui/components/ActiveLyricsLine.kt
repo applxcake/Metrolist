@@ -155,7 +155,7 @@ fun ActiveLyricsLine(modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                 )
-            val reservedLineHeight = with(LocalDensity.current) { style.lineHeight.toDp() * 2 }
+            val reservedLineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
             Surface(
                 color = Color.Black.copy(alpha = 0.3f),
                 shape = MaterialTheme.shapes.large,
