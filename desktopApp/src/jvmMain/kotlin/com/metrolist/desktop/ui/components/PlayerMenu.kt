@@ -127,6 +127,7 @@ import com.metrolist.shared.ui.menu.rememberDeleteUploadAction
 import com.metrolist.shared.ui.menu.songPrimaryActions
 import com.metrolist.shared.ui.menu.suggestToHostMenuAction
 import com.metrolist.shared.ui.menu.tempoPitchMenuAction
+import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.ShareUrls
 import kotlinx.coroutines.launch
@@ -577,6 +578,7 @@ fun PlayerMenuPanel(
     isFullscreen: Boolean = false,
 ) {
     val currentTrack = PlayerState.currentTrack
+    val playback = LocalPlaybackController.current
     var editingSong by remember { mutableStateOf<SongItem?>(null) }
     editingSong?.let { song ->
         SongMetadataEditorDialog(
@@ -648,6 +650,9 @@ fun PlayerMenuPanel(
         primaryActions =
             songPrimaryActions(
                 onDismiss = onDismiss,
+                isGuest = isListenTogetherGuest,
+                playbackEnabled = currentTrack?.isUnavailable == false,
+                onStartRadio = currentTrack?.let { track -> { playback.startRadio(track) } },
                 onAddToPlaylist =
                     currentTrack?.let {
                         {
