@@ -1,5 +1,6 @@
 package com.metrolist.shared.viewmodels
 
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
@@ -11,6 +12,55 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class HomeSectionCategorizationTest {
+    @Test
+    fun libraryAlbumShelfKeepsOnlySavedAlbumsAndPreservesMetadata() {
+        val saved = album("saved")
+        val unsaved = album("unsaved")
+        val section =
+            HomeSection(
+                "De tu biblioteca",
+                listOf(unsaved, saved, album("saved-ep")),
+                browseId = "FEmusic_library_landing",
+                params = "library-params",
+                continuation = "library-next",
+            )
+
+        assertEquals(
+            listOf(section.copy(items = listOf(saved, album("saved-ep")))),
+            listOf(section).withLibraryMusicAlbumsOnly(setOf("saved", "saved-ep")),
+        )
+    }
+
+    @Test
+    fun mixedLibraryAlbumShelfExcludesPodcastsAndHidesWhenNoSavedAlbumsRemain() {
+        val section =
+            HomeSection(
+                "From your library",
+                listOf(album("saved"), PodcastItem("MPSPshow", "Show", null), EpisodeItem("episode", "Episode", null)),
+                browseId = "FEmusic_library_landing",
+            )
+
+        assertEquals(listOf(section.copy(items = listOf(album("saved")))), listOf(section).withLibraryMusicAlbumsOnly(setOf("saved")))
+        assertTrue(listOf(section).withLibraryMusicAlbumsOnly(emptySet()).isEmpty())
+    }
+
+    @Test
+    fun savedAlbumFilterPreservesYourShowsAcrossPagesAndLeavesRecommendationsAlone() {
+        val music = HomeSection("From your library", listOf(album("unsaved")), browseId = "FEmusic_library_landing")
+        val recommendations = music.copy(browseId = "FEmusic_recommendations")
+        for (browseId in listOf("FEmusic_library_podcasts", "FEmusic_library_non_music_audio_list")) {
+            val shows = HomeSection("Your shows", listOf(PodcastItem("MPSPshow", "Show", null)), browseId = browseId, params = "shows")
+            val nextShows = shows.copy(items = listOf(PodcastItem("MPSPnext", "Next show", null)))
+            for (sections in listOf(listOf(music, shows, nextShows), listOf(shows, music, nextShows))) {
+                val merged = mergeAndDeduplicateHomeSections(sections) + recommendations
+                assertEquals(
+                    listOf(shows.copy(items = shows.items + nextShows.items), recommendations),
+                    uncategorizedHomeSections(merged).withLibraryMusicAlbumsOnly(emptySet()),
+                )
+            }
+        }
+    }
+
     @Test
     fun chipCacheEvictsLeastRecentlyUsedPageAndExpiresFreshness() {
         var cache: Map<String, Int> = emptyMap()
@@ -98,6 +148,8 @@ class HomeSectionCategorizationTest {
     }
 
     private fun song(id: String) = SongItem(id, id, null, emptyList(), null)
+
+    private fun album(id: String) = AlbumItem(id, id, null, emptyList())
 
     private fun playlist(id: String) = PlaylistItem(id, id, null)
 }

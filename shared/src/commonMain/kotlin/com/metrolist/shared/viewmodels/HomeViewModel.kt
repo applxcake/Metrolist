@@ -54,14 +54,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -199,7 +200,19 @@ class HomeViewModel(
         MutableStateFlow(
             HomeUiState(isLoading = true, isRestoringCache = true, speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned),
         )
-    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    val uiState: StateFlow<HomeUiState> =
+        combine(
+            _uiState,
+            database
+                .dao()
+                .albumsLikedByCreateDateAsc()
+                .map { albums ->
+                    albums.mapTo(mutableSetOf()) { it.album.id }
+                }.distinctUntilChanged(),
+        ) { state, savedAlbumIds ->
+            // Keep cached API items so saving an album can restore its card without another Home request.
+            state.copy(sections = state.sections.withLibraryMusicAlbumsOnly(savedAlbumIds))
+        }.stateIn(scope, SharingStarted.Eagerly, _uiState.value)
 
     @Volatile private var cachedAllContent: HomeUiState? = null
 
@@ -1588,10 +1601,15 @@ internal fun isFilteredHome(
 private fun HomeSection.isMoodAndGenresSection(): Boolean =
     browseId?.startsWith("FEmusic_moods_and_genres") == true && items.any { it is BrowseItem }
 
-private fun List<HomeSection>.withLibraryMusicAlbumsOnly(): List<HomeSection> =
+internal fun List<HomeSection>.withLibraryMusicAlbumsOnly(savedAlbumIds: Set<String>? = null): List<HomeSection> =
     mapNotNull { section ->
         if (section.browseId?.startsWith("FEmusic_library") == true) {
-            val items = section.items.filter { it is AlbumItem || it.isPodcast }
+            val isPodcastShelf =
+                section.browseId.startsWith("FEmusic_library_non_music_audio") || section.browseId.startsWith("FEmusic_library_podcast")
+            val items =
+                section.items.filter {
+                    if (isPodcastShelf) it.isPodcast else it is AlbumItem && (savedAlbumIds == null || it.id in savedAlbumIds)
+                }
             section.copy(items = items).takeIf { items.isNotEmpty() }
         } else {
             section
