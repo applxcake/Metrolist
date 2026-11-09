@@ -23,6 +23,7 @@ class PlaylistWidgetReceiver :
     AppWidgetProvider(),
     KoinComponent {
     private val playlistWidgetManager: PlaylistWidgetManager by inject()
+    private val widgetManager: MetrolistWidgetManager by inject()
 
     override fun onEnabled(context: Context) {
         CoroutineScope(Dispatchers.Main).launch {
@@ -66,6 +67,7 @@ class PlaylistWidgetReceiver :
             try {
                 (context.applicationContext as App).startup.await()
                 playlistWidgetManager.updateObservation()
+                widgetManager.refreshProgressDemand()
                 if (MusicService.isRunning) {
                     requestServiceSnapshot(context)
                 } else {

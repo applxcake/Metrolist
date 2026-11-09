@@ -1,8 +1,10 @@
 package com.metrolist.android.playback
 
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
+import android.content.res.Configuration
 import android.database.ContentObserver
 import android.media.AudioManager
 import android.net.ConnectivityManager
@@ -12,6 +14,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.compose.runtime.snapshotFlow
@@ -53,6 +56,9 @@ import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.MusicWidgetReceiver
 import com.metrolist.android.widget.WIDGET_COMMAND_TOKEN
 import com.metrolist.android.widget.WidgetControls
+import com.metrolist.android.widget.sampleWidgetProgress
+import com.metrolist.android.widget.shouldSampleWidgetProgress
+import com.metrolist.android.widget.widgetScreenInteractive
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.sabr.findSabrProtocolException
@@ -139,6 +145,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -147,6 +154,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
@@ -543,6 +552,7 @@ class MusicService :
             }
         startPlaybackPersistence()
         startWidgetUpdates()
+        startWidgetProgressUpdates()
         observeSettingsChanges()
 
         running.value = true
@@ -769,7 +779,10 @@ class MusicService :
     }
 
     fun seekCastTo(positionMs: Long) {
-        serviceScope.launch { castManager.seekTo(positionMs) }
+        serviceScope.launch {
+            castManager.seekTo(positionMs)
+            updateWidgetProgress()
+        }
     }
 
     fun seekTo(positionMs: Long) {
@@ -2180,7 +2193,11 @@ class MusicService :
                     player.queueSnapshots,
                     _repeatMode,
                     AndroidListenTogetherManager.isGuestPlaybackLockedFlow,
-                    player.currentPlaybackResource,
+                    combine(
+                        player.currentPlaybackResource,
+                        player.playbackInstanceId,
+                        castManager.state.map { Triple(it.isConnected, it.isPlaying, it.durationMs) }.distinctUntilChanged(),
+                    ) { resource, _, _ -> resource },
                 ) { songState, _, _, _, _ -> songState },
                 player.isPlaying,
                 player.duration,
@@ -2204,10 +2221,10 @@ class MusicService :
         val state =
             playbackWidgetState(
                 song = currentSong?.let(SongMetadataState::apply),
-                isPlaying = player.isPlaying.value,
+                isPlaying = media3Player?.isPlaying == true,
                 isLiked = isLiked,
-                duration = player.duration.value,
-                currentPosition = player.currentPosition.value,
+                duration = widgetDuration(),
+                currentPosition = media3Player?.currentPosition ?: player.getRealtimePositionMs(),
                 idleTitle = getString(R.string.not_playing),
                 idleArtist = getString(R.string.tap_to_play),
             )
@@ -2219,6 +2236,8 @@ class MusicService :
             isLiked = state.isLiked,
             duration = state.duration,
             currentPosition = state.currentPosition,
+            songId = currentSong?.id,
+            playbackInstanceId = player.currentPlaybackInstanceId,
             controls =
                 WidgetControls(
                     canPlayPause = !AndroidListenTogetherManager.isGuestPlaybackLocked,
@@ -2242,6 +2261,74 @@ class MusicService :
                         ),
                     canLike = currentSong != null,
                 ),
+        )
+    }
+
+    private fun widgetDuration(): Long =
+        if (player.currentSong.value?.isLive == true || player.currentPlaybackResource.value?.isLive == true) {
+            0
+        } else {
+            media3Player?.duration ?: player.duration.value
+        }
+
+    private fun startWidgetProgressUpdates() {
+        val interactive =
+            widgetScreenInteractive(this)
+                .onEach { if (it) updateWidgetProgressNow() }
+                .stateIn(serviceScope, SharingStarted.Eagerly, false)
+        val playback =
+            combine(
+                player.isPlaying,
+                combine(player.playbackStateFlow, player.currentPlaybackResource) { state, _ -> state },
+                player.currentSong,
+                player.duration,
+                castManager.state.map { Triple(it.isConnected, it.isPlaying, it.durationMs) }.distinctUntilChanged(),
+            ) { _, _, _, _, _ ->
+                val session = media3Player
+                Triple(session?.isPlaying == true, session?.playbackState == Player.STATE_READY, player.currentSong.value != null)
+            }
+        val active =
+            combine(playback, interactive, widgetManager.hasProgressWidgets) { (playing, ready, hasSong), screenOn, hasWidget ->
+                shouldSampleWidgetProgress(playing, ready, hasSong, widgetDuration(), screenOn, hasWidget)
+            }
+        serviceScope.launch {
+            sampleWidgetProgress(active) { updateWidgetProgress() }
+        }
+        serviceScope.launch {
+            castManager.state
+                .map { it.seekGeneration }
+                .distinctUntilChanged()
+                .collect { updateWidgetProgress() }
+        }
+        player.addPlayerListener(
+            object : Player.Listener {
+                override fun onPositionDiscontinuity(
+                    oldPosition: Player.PositionInfo,
+                    newPosition: Player.PositionInfo,
+                    reason: Int,
+                ) {
+                    updateWidgetProgressNow()
+                }
+            },
+        )
+    }
+
+    private fun updateWidgetProgressNow() {
+        serviceScope.launch { updateWidgetProgress() }
+    }
+
+    private suspend fun updateWidgetProgress() {
+        val power = requireNotNull(getSystemService(PowerManager::class.java))
+        val keyguard = requireNotNull(getSystemService(KeyguardManager::class.java))
+        if (!power.isInteractive || keyguard.isKeyguardLocked || !widgetManager.hasProgressWidgets.value) return
+        val song = player.currentSong.value ?: return
+        val duration = widgetDuration()
+        if (duration <= 0) return
+        widgetManager.updateProgress(
+            song.id,
+            player.currentPlaybackInstanceId,
+            duration,
+            media3Player?.currentPosition ?: player.getRealtimePositionMs(),
         )
     }
 
@@ -2714,6 +2801,14 @@ class MusicService :
 
     private fun showPlaybackErrorToast(reason: String) {
         PlaybackSnackbarEvents.emit(getString(R.string.playback_error_message, reason))
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::player.isInitialized) {
+            widgetManager.refreshProgressDemand()
+            updateWidgetsNow()
+        }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {

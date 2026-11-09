@@ -42,6 +42,13 @@ class MusicWidgetReceiver :
         requestWidgetRefresh(context, intArrayOf(appWidgetId))
     }
 
+    override fun onDeleted(
+        context: Context,
+        appWidgetIds: IntArray,
+    ) {
+        requestWidgetRefresh(context, intArrayOf())
+    }
+
     private fun requestWidgetRefresh(
         context: Context,
         appWidgetIds: IntArray,
@@ -50,6 +57,7 @@ class MusicWidgetReceiver :
         CoroutineScope(Dispatchers.Main).launch {
             try {
                 (context.applicationContext as App).startup.await()
+                widgetManager.refreshProgressDemand()
                 if (MusicService.isRunning) {
                     requestServiceSnapshot(context)
                 } else {

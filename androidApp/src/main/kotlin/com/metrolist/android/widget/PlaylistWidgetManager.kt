@@ -82,6 +82,7 @@ class PlaylistWidgetManager(
         )
 
     private val updateMutex = Mutex()
+    private val progressLevels = mutableMapOf<Int, Int>()
 
     private var observation: Job? = null
     private val quickPickCapacity = MutableStateFlow(0)
@@ -139,6 +140,30 @@ class PlaylistWidgetManager(
             lastWidgetState = WidgetState(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition)
         }
         refreshWidgetsFromLastState()
+    }
+
+    internal suspend fun updateProgress(
+        duration: Long,
+        position: Long,
+    ) = updateMutex.withLock {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(ComponentName(context, PlaylistWidgetReceiver::class.java))
+        progressLevels.keys.retainAll(ids.toSet())
+        synchronized(this) {
+            lastWidgetState = lastWidgetState.copy(duration = duration, currentPosition = position)
+        }
+        val level = progressLevel(duration, position)
+        ids.forEach { id ->
+            if (progressLevels[id] == null || progressLevels[id] == level) return@forEach
+            val options = manager.getAppWidgetOptions(id)
+            if (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) < PLAYLIST_WIDGET_COMPACT_MAX_WIDTH_DP) return@forEach
+            val views =
+                RemoteViews(context.packageName, R.layout.widget_playlist).apply {
+                    setInt(R.id.widget_playlist_progress_fill, "setImageLevel", level)
+                }
+            manager.partiallyUpdateAppWidget(id, views)
+            progressLevels[id] = level
+        }
     }
 
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -204,6 +229,7 @@ class PlaylistWidgetManager(
                 synchronized(this) {
                     if (lastWidgetState === state && quickPickSnapshot === picks) {
                         appWidgetManager.updateAppWidget(widgetId, views)
+                        progressLevels[widgetId] = progressLevel(state.duration, state.currentPosition)
                     }
                 }
             }
@@ -239,6 +265,7 @@ class PlaylistWidgetManager(
             if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav,
         )
         views.setInt(R.id.widget_playlist_progress_fill, "setImageLevel", progressLevel(duration, currentPosition))
+        views.setViewVisibility(R.id.widget_playlist_progress_container, if (duration > 0) View.VISIBLE else View.INVISIBLE)
         views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())
         views.setOnClickPendingIntent(R.id.widget_playlist_album_art, getOpenAppIntent())
         views.setOnClickPendingIntent(R.id.widget_playlist_prev_container, getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PREVIOUS, 501))
