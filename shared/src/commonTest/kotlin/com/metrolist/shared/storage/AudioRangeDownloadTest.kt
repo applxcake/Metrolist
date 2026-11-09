@@ -1,5 +1,8 @@
 package com.metrolist.shared.storage
 
+import com.metrolist.shared.playback.PlaybackFailureCategory
+import com.metrolist.shared.playback.PlaybackFailureClassifier
+import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -22,6 +25,31 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class AudioRangeDownloadTest {
+    @Test
+    fun rejectedRangesRetainTheirHttpStatusAtStartAndMidStream() =
+        runTest {
+            for ((status, category) in listOf(
+                HttpStatusCode.Forbidden to PlaybackFailureCategory.CDN_FORBIDDEN,
+                HttpStatusCode.Gone to PlaybackFailureCategory.URL_EXPIRED,
+            )) {
+                val client = client { respond("", status) }
+                try {
+                    for (start in listOf(0L, CHUNK_BYTES.toLong())) {
+                        val failure =
+                            assertFailsWith<AudioRangeHttpStatusException> {
+                                fetchAudioRange(client, resource(4L * CHUNK_BYTES), start, 4L * CHUNK_BYTES, 4L * CHUNK_BYTES) { _, _, _ ->
+                                    error("Rejected media must not be written")
+                                }
+                            }
+                        assertEquals(status.value, failure.findPlaybackHttpStatusCode())
+                        assertEquals(category, PlaybackFailureClassifier.fromThrowable(failure))
+                    }
+                } finally {
+                    client.close()
+                }
+            }
+        }
+
     @Test
     fun downloadsBoundedRangesInParallelAndWritesOutOfOrderAtCorrectOffsets() =
         runTest {

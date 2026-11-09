@@ -64,6 +64,7 @@ import com.metrolist.shared.playback.PlaybackFailureClassifier
 import com.metrolist.shared.playback.PlaybackNetworkRecovery
 import com.metrolist.shared.playback.PlaybackProgressTimeoutException
 import com.metrolist.shared.playback.PlaybackProgressWatchdog
+import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SeekableMediaSource
@@ -710,7 +711,8 @@ class ExoPlaybackPlayer(
                 error: IOException,
                 wasCanceled: Boolean,
             ) {
-                if (!wasCanceled && PlaybackNetworkRecovery.handles(error.media3PlaybackFailureCategory())) {
+                val category = error.media3PlaybackFailureCategory()
+                if (!wasCanceled && (PlaybackNetworkRecovery.handles(category) || PlaybackRecoveryPolicy.requiresFreshUrl(category))) {
                     reportPlaybackFailure(error)
                 }
             }
@@ -2893,7 +2895,9 @@ class ExoPlaybackPlayer(
                 player = exo,
                 playbackInstanceId = currentInstance,
             )
-        if (!PlaybackNetworkRecovery.handles(failure.category)) _loadError.value = "Media3 playback failed"
+        if (!PlaybackNetworkRecovery.handles(failure.category) && !PlaybackRecoveryPolicy.requiresFreshUrl(failure.category)) {
+            _loadError.value = "Media3 playback failed"
+        }
         Timber.tag(MUSIC_VIDEO_TAG).e(
             "failure classified instance=%d videoId=%s category=%s mediaSourceFailure=%s hasVideo=%s type=%s",
             currentInstance,

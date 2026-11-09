@@ -11,6 +11,51 @@ import kotlin.test.assertTrue
 
 class PlaybackRecoveryPolicyTest {
     @Test
+    fun expiryKeepsTheProfileEligibleEvenAtTheTokenlessCutoff() {
+        val resource =
+            PlaybackResource(
+                "song",
+                "https://example.test/expired",
+                emptyMap(),
+                null,
+                null,
+                profileId = "VISIONOS_SABR__nopo",
+            )
+        assertTrue(TokenlessStreamRenewal.recoveryExclusions(resource, 70_000L).isNotEmpty())
+        assertTrue(PlaybackRecoveryPolicy.recoveryExclusions(PlaybackFailureCategory.URL_EXPIRED, resource, 70_000L).isEmpty())
+        assertEquals(
+            TokenlessStreamRenewal.recoveryExclusions(resource, 70_000L) + resource.profileId,
+            PlaybackRecoveryPolicy.recoveryExclusions(PlaybackFailureCategory.CDN_FORBIDDEN, resource, 70_000L),
+        )
+    }
+
+    @Test
+    fun rejectedUrlsHaveTwoRefreshesEvenAfterEarlierSabrRecoveryExhaustsItsBudget() {
+        var budget =
+            PlaybackRecoveryBudget
+                .starting(0L)
+                .consumeRequest()
+                .consumeRequest()
+                .consumeAttempt()
+                .consumeAttempt()
+        for ((index, category) in listOf(PlaybackFailureCategory.CDN_FORBIDDEN, PlaybackFailureCategory.URL_EXPIRED).withIndex()) {
+            val now = 60_000L + index * 60_000L
+            budget = budget.forPlaybackFailure(61_519L + index * 30_000L, now, category)
+            assertTrue(budget.canStart(now))
+            assertEquals(now + 30_000L, budget.deadlineAtMs)
+            val decision = PlaybackRecoveryPolicy.decide(category, budget, now)
+            assertEquals(PlaybackRecoveryAction.REFRESH_URL, decision.action)
+            budget = decision.budget.consumeRequest()
+        }
+        val progressed = budget.forPlaybackFailure(150_000L, 200_000L, PlaybackFailureCategory.CDN_FORBIDDEN)
+        assertEquals(0, progressed.urlRefreshesRemaining)
+        assertEquals(
+            PlaybackRecoveryAction.NONE,
+            PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.CDN_FORBIDDEN, progressed, 200_000L).action,
+        )
+    }
+
+    @Test
     fun repeatedFailuresAfterSuccessfulPreparationShareTheBudgetUntilPlaybackAdvances() {
         var budget = PlaybackRecoveryBudget.starting(0L)
         repeat(3) { attempt ->

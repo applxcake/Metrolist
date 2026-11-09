@@ -4,10 +4,11 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.ExoPlaybackException
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.PlaybackFailureCategory
+import com.metrolist.shared.playback.PlaybackFailureClassifier
 import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
-import com.metrolist.shared.playback.TokenlessStreamRenewal
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
@@ -35,6 +36,7 @@ internal suspend fun recoverPlaybackResource(
     failure: Throwable? = null,
     positionMs: Long = 0L,
     excludedProfiles: Set<String> = emptySet(),
+    category: PlaybackFailureCategory = PlaybackFailureClassifier.fromThrowable(failure),
 ): RecoveryResourceResult {
     val localSong = sourceSong.isLocal || videoId.startsWith("local_")
     val failedLocalResource = !localSong && currentResource?.url?.let { it.startsWith("content://") || it.startsWith("file:") } == true
@@ -76,7 +78,8 @@ internal suspend fun recoverPlaybackResource(
     }
 
     val nextBudget = budget.consumeRequest()
-    val excluded = excludedProfiles + TokenlessStreamRenewal.recoveryExclusions(currentResource, positionMs)
+    val excluded =
+        excludedProfiles + PlaybackRecoveryPolicy.recoveryExclusions(category, currentResource, positionMs)
     val retryHints =
         if (action == PlaybackRecoveryAction.RETRY_CLIENT ||
             excluded.isNotEmpty()

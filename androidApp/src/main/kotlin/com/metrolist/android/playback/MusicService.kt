@@ -1216,16 +1216,22 @@ class MusicService :
 
         val hints = song.toAndroidContentHints(wantVideo = Settings.shared.videoViewerVisible)
         var failedResource = player.currentPlaybackResource.value
-        val excludedProfiles = TokenlessStreamRenewal.recoveryExclusions(failedResource, failure.playbackPositionMs)
         var lastFailure = failure.cause ?: IllegalStateException(failure.message)
         var lastHttpStatusCode = failure.httpStatusCode ?: lastFailure.findMedia3HttpStatusCode()
         var failureCategory =
             failure.category.takeUnless { it == PlaybackFailureCategory.UNKNOWN }
                 ?: lastHttpStatusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
                 ?: lastFailure.media3PlaybackFailureCategory()
+        val excludedProfiles =
+            PlaybackRecoveryPolicy
+                .recoveryExclusions(
+                    failureCategory,
+                    failedResource,
+                    failure.playbackPositionMs,
+                ).toMutableSet()
         var budget =
             (streamRecoveryBudget ?: PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime()))
-                .forPlaybackFailure(failure.playbackPositionMs, SystemClock.elapsedRealtime())
+                .forPlaybackFailure(failure.playbackPositionMs, SystemClock.elapsedRealtime(), failureCategory)
         var retryNetworkResource = true
         PlaybackEventLog.warn(
             kind = PlaybackEventKind.RECOVERY,
@@ -1253,6 +1259,7 @@ class MusicService :
                 )
             budget = decision.budget
             if (decision.action == PlaybackRecoveryAction.NONE) break
+            excludedProfiles += PlaybackRecoveryPolicy.recoveryExclusions(failureCategory, failedResource, failure.playbackPositionMs)
             PlaybackEventLog.info(
                 kind = PlaybackEventKind.RECOVERY,
                 message = "Trying Android playback recovery action ${decision.action}.",
@@ -1300,6 +1307,7 @@ class MusicService :
                     budget = budget,
                     positionMs = failure.playbackPositionMs,
                     excludedProfiles = excludedProfiles,
+                    category = failureCategory,
                 )
             if (decision.action == PlaybackRecoveryAction.INVALIDATE_NETWORK) retryNetworkResource = false
             budget = recoveryResource.budget
@@ -1352,6 +1360,9 @@ class MusicService :
             failureCategory =
                 lastHttpStatusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
                     ?: lastFailure.media3PlaybackFailureCategory()
+            if (PlaybackRecoveryPolicy.requiresFreshUrl(failureCategory)) {
+                budget = budget.forPlaybackFailure(failure.playbackPositionMs, SystemClock.elapsedRealtime(), failureCategory)
+            }
         }
 
         val networkFailure = PlaybackNetworkRecovery.handles(failure, failureCategory)
@@ -1371,7 +1382,8 @@ class MusicService :
                     try {
                         streamResolver.invalidateNetworkScope(PlaybackNetworkStateStore.current)
                         val excluded =
-                            excludedProfiles + TokenlessStreamRenewal.recoveryExclusions(failedResource, failure.playbackPositionMs)
+                            excludedProfiles +
+                                PlaybackRecoveryPolicy.recoveryExclusions(failureCategory, failedResource, failure.playbackPositionMs)
                         val fresh =
                             withContext(Dispatchers.IO) {
                                 streamResolver.resolveRemote(
@@ -1405,7 +1417,11 @@ class MusicService :
                     }
                 }
             if (recovered) {
-                streamRecoveryBudget = null
+                streamRecoveryBudget =
+                    PlaybackRecoveryBudget
+                        .starting(
+                            SystemClock.elapsedRealtime(),
+                        ).copy(urlRefreshesRemaining = budget.urlRefreshesRemaining)
                 return
             }
         }
@@ -1605,6 +1621,7 @@ class MusicService :
                 )
         var errorReason: String? = null
         var playbackFailure: Throwable? = null
+        var urlRecoveryBudget: PlaybackRecoveryBudget? = null
         val started =
             withQueueLoading(isPlaybackLoading = true) {
                 val cachedAudio =
@@ -1649,7 +1666,7 @@ class MusicService :
                         fetchPlaybackResource(playbackSong, wantVideo = video)
                     } ?: PlaybackFetchResult(
                         errorReason = resolveTimeoutMessage,
-                        failure = TimeoutException(resolveTimeoutMessage),
+                        failure = TimeoutException("Queue stream resolution exceeded its 30000ms deadline"),
                     )
                 var result =
                     selection.cachedAudio?.let { PlaybackFetchResult(resource = it) }
@@ -1691,11 +1708,15 @@ class MusicService :
                                         hints = hints,
                                         sourceSong = playbackSong,
                                         budget = resolveBudget,
+                                        category = category,
                                     )
                                 } ?: RecoveryResourceResult(
                                     resource = null,
                                     budget = resolveBudget.consumeRequest(),
-                                    failure = TimeoutException(resolveTimeoutMessage),
+                                    failure =
+                                        TimeoutException(
+                                            "Queue stream recovery exceeded its 30000ms deadline during ${decision.action}",
+                                        ).apply { initCause(result.failure) },
                                 )
                             resolveBudget = recovery.budget
                             PlaybackFetchResult(
@@ -1766,6 +1787,12 @@ class MusicService :
                             replaceCurrentQueueItem = playbackSong.id != request.song.id,
                         )
                     ) {
+                        if (budget.urlRefreshesRemaining < 2) {
+                            urlRecoveryBudget =
+                                PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime()).copy(
+                                    urlRefreshesRemaining = budget.urlRefreshesRemaining,
+                                )
+                        }
                         return@withQueueLoading true
                     }
                     if (!canCommitSelection()) return@withQueueLoading false
@@ -1789,6 +1816,9 @@ class MusicService :
                     val category =
                         httpStatusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
                             ?: currentFailure.media3PlaybackFailureCategory()
+                    if (PlaybackRecoveryPolicy.requiresFreshUrl(category)) {
+                        budget = budget.forPlaybackFailure(playbackPosition, SystemClock.elapsedRealtime(), category)
+                    }
                     val decision =
                         PlaybackRecoveryPolicy.decide(
                             category = category,
@@ -1831,6 +1861,7 @@ class MusicService :
                             hints = hints,
                             sourceSong = playbackSong,
                             budget = budget,
+                            category = category,
                         )
                     budget = recovery.budget
                     resource = recovery.resource ?: run {
@@ -1892,8 +1923,8 @@ class MusicService :
             return false
         }
 
-        streamRecoveryVideoId = null
-        streamRecoveryBudget = null
+        streamRecoveryVideoId = playbackSong.id.takeIf { urlRecoveryBudget != null }
+        streamRecoveryBudget = urlRecoveryBudget
         val hasVideo =
             shouldActivateQueueVideoMode(
                 videoRequested = wantVideo,

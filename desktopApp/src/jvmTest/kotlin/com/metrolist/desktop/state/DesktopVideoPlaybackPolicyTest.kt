@@ -40,6 +40,16 @@ import kotlin.time.Instant
 
 class DesktopVideoPlaybackPolicyTest {
     @Test
+    fun expiredUrlKeepsTheSelectedClientDuringRenewal() {
+        val hints = ContentHints(playbackClientOverrideId = "WEB_REMIX", isExplicit = true)
+        val resource = PlaybackResource("song", "https://example.test/expired", emptyMap(), null, null, profileId = "WEB_REMIX__po")
+        assertEquals(
+            hints,
+            desktopStreamRecoveryHints(hints, resource, PlaybackFailureCategory.URL_EXPIRED, PlaybackRecoveryAction.REFRESH_URL),
+        )
+    }
+
+    @Test
     fun automaticSabrPreferenceSurvivesDesktopResolutionUnlessDirectIsForced() {
         assertTrue(desktopPlaybackSabrFirst(ContentHints(sabrFirst = true), forceDirect = false, PlaybackClientCatalog.AUTOMATIC_ID))
         assertTrue(desktopPlaybackSabrFirst(ContentHints(), forceDirect = false, PlaybackClientCatalog.SABR_FIRST_ID))

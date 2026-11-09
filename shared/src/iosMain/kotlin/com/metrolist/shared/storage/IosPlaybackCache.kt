@@ -3,6 +3,7 @@
 package com.metrolist.shared.storage
 
 import com.metrolist.shared.playback.IOS_OPUS_MAX_INPUT_BYTES
+import com.metrolist.shared.playback.canRetireIosCaptureFor
 import com.metrolist.shared.playback.canReuseCachedAudio
 import com.metrolist.shared.playback.isWebmOpus
 import com.metrolist.shared.playback.opus.OpusMp4Remuxer
@@ -90,6 +91,12 @@ internal class IosPlaybackCache(
         ) {
             return null
         }
+        captures
+            .filter { it.canRetireFor(resource) }
+            .forEach { expired ->
+                expired.mayPublish = false
+                discard(expired)
+            }
         // Optional captures retry through native HTTPS; required captures retry another format.
         if (captures.any { it.failedFor(resource) }) return null
         captures.lastOrNull { it.matches(resource) && (it.mayPublish || (required && !publish && it.users > 0)) }?.let {
@@ -287,7 +294,10 @@ internal class IosPlaybackCapture(
 
     fun owns(resource: PlaybackResource): Boolean = resource in resources
 
-    fun markFailed() {
+    fun canRetireFor(replacement: PlaybackResource): Boolean = failed && currentResource.value.canRetireIosCaptureFor(replacement, failure)
+
+    fun markFailed(cause: Throwable? = null) {
+        if (cause != null) failure = cause
         failed = true
         cancelRequests()
         close()
@@ -345,8 +355,7 @@ internal class IosPlaybackCapture(
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
-                    failure = error
-                    markFailed()
+                    markFailed(error)
                     if (!request.cancelled) request.finishLoadingWithError(NSError(NSURLErrorDomain, NSURLErrorCannotLoadFromNetwork, null))
                 } finally {
                     requests.remove(request)

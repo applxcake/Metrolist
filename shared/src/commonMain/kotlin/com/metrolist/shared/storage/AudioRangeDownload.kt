@@ -1,5 +1,6 @@
 package com.metrolist.shared.storage
 
+import com.metrolist.shared.playback.PlaybackHttpStatusCarrier
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.client.HttpClient
 import io.ktor.client.request.prepareGet
@@ -99,6 +100,7 @@ internal suspend fun fetchAudioRange(
                             return@execute null
                         }
                         val partial = response.status == HttpStatusCode.PartialContent
+                        if (response.status.value >= 400) throw AudioRangeHttpStatusException(response.status.value)
                         check(partial || (start == 0L && response.status == HttpStatusCode.OK)) {
                             "Audio request failed with HTTP ${response.status.value}"
                         }
@@ -166,3 +168,8 @@ internal data class AudioRangeResult(
     val received: Long,
     val partial: Boolean,
 )
+
+internal class AudioRangeHttpStatusException(
+    override val playbackHttpStatusCode: Int,
+) : IllegalStateException("Audio request failed with HTTP $playbackHttpStatusCode"),
+    PlaybackHttpStatusCarrier

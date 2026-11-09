@@ -14,6 +14,7 @@ import com.metrolist.innertubex.sabr.SabrFormatId
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
+import com.metrolist.shared.playback.PlaybackHttpStatusCarrier
 import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
@@ -44,6 +45,37 @@ import kotlin.time.Instant
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [33])
 class AndroidPlaybackResourceRecoveryTest {
+    @Test
+    fun expiredUrlsRenewTheOnlyProfileWithoutClearingTheSelectedClient() =
+        runBlocking {
+            for (status in listOf(404, 410)) {
+                val expired = current.copy(profileId = "WEB_REMIX__po", expiresAt = now)
+                val resolver = RecordingResolver(onlyProfile = true).also { it.fresh = expired.copy(url = "https://example.com/renewed") }
+                val hints = ContentHints(playbackClientOverrideId = "WEB_REMIX")
+                val failure =
+                    object : IOException(), PlaybackHttpStatusCarrier {
+                        override val playbackHttpStatusCode = status
+                    }
+                val result =
+                    recoverPlaybackResource(
+                        resolver,
+                        false,
+                        now,
+                        PlaybackRecoveryAction.REFRESH_URL,
+                        expired,
+                        song.id,
+                        hints,
+                        song,
+                        budget,
+                        failure = failure,
+                    )
+                assertSame(resolver.fresh, result.resource)
+                assertEquals(emptySet<String>(), resolver.lastExclusions)
+                assertEquals(hints, resolver.lastHints)
+                assertEquals(budget.consumeRequest(), result.budget)
+            }
+        }
+
     private val now = Instant.fromEpochSeconds(1_000)
     private val current = PlaybackResource("song", "https://example.com/audio", emptyMap(), null, now + 6.hours)
     private val budget = PlaybackRecoveryBudget.starting(0).consumeAttempt()
@@ -310,9 +342,11 @@ class AndroidPlaybackResourceRecoveryTest {
     fun forbiddenStreamRefreshesEvenWhenItsExpiryIsInTheFuture() =
         runBlocking {
             val resolver = RecordingResolver()
-            val result = recover(resolver, action = PlaybackRecoveryAction.REFRESH_URL)
+            val result = recover(resolver, action = PlaybackRecoveryAction.REFRESH_URL, category = PlaybackFailureCategory.CDN_FORBIDDEN)
             assertSame(resolver.fresh, result.resource)
             assertEquals(listOf("refresh"), resolver.calls)
+            assertEquals(setOf(current.profileId), resolver.lastExclusions)
+            assertEquals(null, resolver.lastHints?.playbackClientOverrideId)
         }
 
     @Test
@@ -385,8 +419,20 @@ class AndroidPlaybackResourceRecoveryTest {
         retryNetworkResource: Boolean = true,
         action: PlaybackRecoveryAction = PlaybackRecoveryAction.INVALIDATE_NETWORK,
         sourceSong: SongItem = song,
+        category: PlaybackFailureCategory = PlaybackFailureCategory.UNKNOWN,
     ): RecoveryResourceResult =
-        recoverPlaybackResource(resolver, retryNetworkResource, now, action, resource, sourceSong.id, ContentHints(), sourceSong, budget)
+        recoverPlaybackResource(
+            resolver,
+            retryNetworkResource,
+            now,
+            action,
+            resource,
+            sourceSong.id,
+            ContentHints(),
+            sourceSong,
+            budget,
+            category = category,
+        )
 
     private class TestPlaybackException(
         code: Int,
@@ -395,6 +441,7 @@ class AndroidPlaybackResourceRecoveryTest {
 
     private inner class RecordingResolver(
         private val failure: Exception? = null,
+        private val onlyProfile: Boolean = false,
     ) : StreamResolver {
         val calls = mutableListOf<String>()
         val qualities = mutableListOf<AudioQuality>()
@@ -422,6 +469,7 @@ class AndroidPlaybackResourceRecoveryTest {
             excludedProfiles: Set<String>,
         ): PlaybackResource {
             lastExclusions = excludedProfiles
+            check(!onlyProfile || fresh.profileId !in excludedProfiles) { "The only usable profile was excluded" }
             return refresh(videoId, hints, audioQuality, sourceSong)
         }
 

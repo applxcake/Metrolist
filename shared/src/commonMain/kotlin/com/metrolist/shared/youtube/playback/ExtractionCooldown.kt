@@ -137,8 +137,8 @@ internal class ExtractionCooldown(
 }
 
 // InnerTubeX catches ordinary request exceptions and tries another client. Cancellation unwinds
-// that loop; only this private signal is converted to a network failure at the resolver boundary.
-private class ExtractionDeferred : CancellationException() {
+// that loop; only this signal is converted to a network failure at the resolver boundary.
+internal class ExtractionDeferred : CancellationException() {
     val failure = StreamResolveException(StreamResolveException.Reason.NETWORK, "Unable to fetch stream data from YouTube.")
 }
 

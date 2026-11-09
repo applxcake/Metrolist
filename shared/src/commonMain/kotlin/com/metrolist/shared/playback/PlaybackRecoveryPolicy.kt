@@ -19,16 +19,30 @@ data class PlaybackRecoveryBudget(
     val deadlineAtMs: Long,
     val lastFailurePositionMs: Long? = null,
     val sameUrlRetried: Boolean = false,
+    val urlRefreshesRemaining: Int = 2,
 ) {
     fun canStart(nowMs: Long): Boolean = requestsRemaining > 0 && attemptsRemaining > 0 && nowMs < deadlineAtMs
 
     fun forPlaybackFailure(
         positionMs: Long,
         nowMs: Long,
+        category: PlaybackFailureCategory = PlaybackFailureCategory.UNKNOWN,
     ): PlaybackRecoveryBudget {
+        if (PlaybackRecoveryPolicy.requiresFreshUrl(category) && urlRefreshesRemaining > 0) {
+            // A rejected replacement still needs its own bounded URL recovery after SABR retries.
+            return copy(
+                requestsRemaining = maxOf(requestsRemaining, urlRefreshesRemaining),
+                attemptsRemaining = maxOf(attemptsRemaining, urlRefreshesRemaining),
+                deadlineAtMs = nowMs + 30_000L,
+                lastFailurePositionMs = positionMs,
+            )
+        }
         // Preparing a replacement does not prove it can render; only playback progress rearms retries.
         val progressed = lastFailurePositionMs?.let { positionMs - it >= 30_000L } == true
-        return (if (progressed) starting(nowMs) else this).copy(lastFailurePositionMs = positionMs)
+        return (if (progressed) starting(nowMs) else this).copy(
+            lastFailurePositionMs = positionMs,
+            urlRefreshesRemaining = urlRefreshesRemaining,
+        )
     }
 
     fun consumeRequest(): PlaybackRecoveryBudget = copy(requestsRemaining = (requestsRemaining - 1).coerceAtLeast(0))
@@ -51,6 +65,19 @@ data class PlaybackRecoveryDecision(
 )
 
 object PlaybackRecoveryPolicy {
+    fun recoveryExclusions(
+        category: PlaybackFailureCategory,
+        resource: PlaybackResource?,
+        positionMs: Long,
+    ): Set<String> {
+        if (category == PlaybackFailureCategory.URL_EXPIRED) return emptySet()
+        return TokenlessStreamRenewal.recoveryExclusions(resource, positionMs) +
+            setOfNotNull(resource?.profileId?.takeIf { category == PlaybackFailureCategory.CDN_FORBIDDEN })
+    }
+
+    fun requiresFreshUrl(category: PlaybackFailureCategory): Boolean =
+        category == PlaybackFailureCategory.CDN_FORBIDDEN || category == PlaybackFailureCategory.URL_EXPIRED
+
     fun canRecover(failure: PlaybackFailure): Boolean =
         failure.isMediaSourceFailure ||
             failure.category == PlaybackFailureCategory.DECODER ||
@@ -68,7 +95,9 @@ object PlaybackRecoveryPolicy {
         resource: PlaybackResource? = null,
         positionMs: Long = 0L,
     ): PlaybackRecoveryDecision {
-        if (!budget.canStart(nowMs)) return PlaybackRecoveryDecision(PlaybackRecoveryAction.NONE, budget)
+        if (!budget.canStart(nowMs) || (requiresFreshUrl(category) && budget.urlRefreshesRemaining <= 0)) {
+            return PlaybackRecoveryDecision(PlaybackRecoveryAction.NONE, budget)
+        }
         val timeoutAction =
             if (budget.sameUrlRetried ||
                 TokenlessStreamRenewal.recoveryExclusions(resource, positionMs).isNotEmpty()
@@ -92,7 +121,10 @@ object PlaybackRecoveryPolicy {
             }
         return PlaybackRecoveryDecision(
             action,
-            budget.consumeAttempt().copy(sameUrlRetried = budget.sameUrlRetried || action == PlaybackRecoveryAction.RETRY_SAME_URL),
+            budget.consumeAttempt().copy(
+                sameUrlRetried = budget.sameUrlRetried || action == PlaybackRecoveryAction.RETRY_SAME_URL,
+                urlRefreshesRemaining = budget.urlRefreshesRemaining - if (action == PlaybackRecoveryAction.REFRESH_URL) 1 else 0,
+            ),
         )
     }
 }

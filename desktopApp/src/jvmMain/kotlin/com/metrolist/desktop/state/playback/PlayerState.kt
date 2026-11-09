@@ -320,6 +320,7 @@ internal fun desktopStreamRecoveryHints(
     category: PlaybackFailureCategory,
     action: PlaybackRecoveryAction,
 ): ContentHints {
+    if (category == PlaybackFailureCategory.URL_EXPIRED) return hints
     val retryHints =
         hints.copy(
             playbackClientOverrideId =
@@ -1432,15 +1433,21 @@ object PlayerState {
                 val generation = playbackTransitionGeneration
                 val resolver = GlobalYouTubeRepository.streamResolver ?: return@collect
                 val hints = track.toContentHints()
-                var budget =
-                    (streamRecoveryBudgets[videoId] ?: PlaybackRecoveryBudget.starting(System.nanoTime() / 1_000_000L))
-                        .forPlaybackFailure(failure.playbackPositionMs, System.nanoTime() / 1_000_000L)
                 var resource = player.currentPlaybackResource.value
-                val excludedProfiles = TokenlessStreamRenewal.recoveryExclusions(resource, failure.playbackPositionMs)
                 var recoveryError = failure.cause ?: IllegalStateException(failure.message)
                 var category =
                     failure.category.takeUnless { it == PlaybackFailureCategory.UNKNOWN }
                         ?: PlaybackFailureClassifier.fromThrowable(recoveryError)
+                val excludedProfiles =
+                    PlaybackRecoveryPolicy
+                        .recoveryExclusions(
+                            category,
+                            resource,
+                            failure.playbackPositionMs,
+                        ).toMutableSet()
+                var budget =
+                    (streamRecoveryBudgets[videoId] ?: PlaybackRecoveryBudget.starting(System.nanoTime() / 1_000_000L))
+                        .forPlaybackFailure(failure.playbackPositionMs, System.nanoTime() / 1_000_000L, category)
                 var attempts = 0
 
                 while (
@@ -1481,6 +1488,7 @@ object PlayerState {
                             defaultAction = decision.action,
                         )
                     if (action == PlaybackRecoveryAction.NONE) break
+                    excludedProfiles += PlaybackRecoveryPolicy.recoveryExclusions(category, resource, failure.playbackPositionMs)
                     attempts++
 
                     if (
@@ -1532,7 +1540,8 @@ object PlayerState {
                             try {
                                 withContext(Dispatchers.IO) {
                                     val excluded =
-                                        excludedProfiles + TokenlessStreamRenewal.recoveryExclusions(resource, failure.playbackPositionMs)
+                                        excludedProfiles +
+                                            PlaybackRecoveryPolicy.recoveryExclusions(category, resource, failure.playbackPositionMs)
                                     if (excluded.isEmpty()) {
                                         resolver.refresh(videoId, retryHints, playbackAudioQuality(), sourceSong = track)
                                     } else {
@@ -1583,6 +1592,9 @@ object PlayerState {
                     resource = nextResource
                     recoveryError = prepareFailure ?: IllegalStateException("Refreshed stream could not be prepared")
                     category = PlaybackFailureClassifier.fromThrowable(recoveryError)
+                    if (PlaybackRecoveryPolicy.requiresFreshUrl(category)) {
+                        budget = budget.forPlaybackFailure(failure.playbackPositionMs, System.nanoTime() / 1_000_000L, category)
+                    }
                 }
 
                 val networkFailure = PlaybackNetworkRecovery.handles(failure, category)
@@ -1608,7 +1620,11 @@ object PlayerState {
                                         withContext(Dispatchers.IO) {
                                             val excluded =
                                                 excludedProfiles +
-                                                    TokenlessStreamRenewal.recoveryExclusions(resource, failure.playbackPositionMs)
+                                                    PlaybackRecoveryPolicy.recoveryExclusions(
+                                                        category,
+                                                        resource,
+                                                        failure.playbackPositionMs,
+                                                    )
                                             if (excluded.isEmpty()) {
                                                 resolver.refresh(videoId, hints, playbackAudioQuality(), sourceSong = track)
                                             } else {
@@ -1648,7 +1664,10 @@ object PlayerState {
                             }
                         if (recovered) {
                             if (!isCurrentPlaybackTransition(generation) || currentTrack?.id != videoId) return@collect
-                            streamRecoveryBudgets.remove(videoId)
+                            streamRecoveryBudgets[videoId] =
+                                PlaybackRecoveryBudget.starting(System.nanoTime() / 1_000_000L).copy(
+                                    urlRefreshesRemaining = budget.urlRefreshesRemaining,
+                                )
                             interruptedNetworkPlaybackInstanceId = null
                             pendingResumePosition = null
                             showPlayerError = false

@@ -11,6 +11,7 @@ import com.metrolist.innertubex.extraction.diagnosticSummary
 import com.metrolist.innertubex.extraction.strategy.ClientFailureKind
 import com.metrolist.innertubex.extraction.strategy.ClientHealthScope
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
+import com.metrolist.innertubex.extraction.strategy.PlaybackTransport
 import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.response.PlayerResponse
 import com.metrolist.shared.api.PLAYER_NEXT_RESPONSE_LIMIT
@@ -40,17 +41,21 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -85,6 +90,7 @@ class DefaultStreamResolver(
         private const val CACHE_EXPIRY_SAFETY_WINDOW_MS = 10_000L
         private const val MAX_RESOURCE_CACHE_ENTRIES = 64
         private const val DEFAULT_RESOLVE_TIMEOUT_MS = 55_000L
+        private const val DIRECT_AUDIO_TIMEOUT_MS = 10_000L
 
         // Keep IP-sensitive tokenless streams available after the full-length candidates.
         private const val PREFERRED_CLIENT_TIMEOUT_MS = 20_000L
@@ -242,13 +248,18 @@ class DefaultStreamResolver(
                 ?: responseCode?.let(PlaybackFailureClassifier::fromHttpStatus)
                 ?: PlaybackFailureCategory.UNKNOWN
         val sessionFingerprint = playbackSessionFingerprint()
-        // A 403 on an untokenized profile is selective po-token enforcement, not a whole-client block:
-        // exclude only the failed profile so sibling manifests (e.g. other ANDROID_VR transports) stay eligible.
+        // A rejected direct URL must leave sibling transports available for recovery.
         val untokenizedProfile403 = responseCode == 403 && profileId?.endsWith("_nopo") == true
+        val directProfile =
+            PlaybackClientCatalog.manifests
+                .firstOrNull { it.id == PlaybackClientCatalog.manifestIdFromProfileId(profileId) }
+                ?.transports
+                ?.contains(PlaybackTransport.DIRECT) == true
         val failureKeys =
             buildSet {
+                if (effectiveCategory == PlaybackFailureCategory.URL_EXPIRED) return@buildSet
                 profileId?.takeIf { it.isNotBlank() }?.let(::add)
-                if (!untokenizedProfile403 && (responseCode == 403 || isEmpty())) {
+                if ((!untokenizedProfile403 && responseCode == 403 && !directProfile) || isEmpty()) {
                     clientName?.takeIf { it.isNotBlank() }?.let(::add)
                 }
             }
@@ -298,6 +309,7 @@ class DefaultStreamResolver(
                     },
             )
         }
+        if (effectiveCategory == PlaybackFailureCategory.URL_EXPIRED) return
         PlaybackClientCatalog.manifestIdFromProfileId(profileId)?.let { manifestId ->
             clientHealthTracker.recordFailure(
                 manifestId,
@@ -741,9 +753,12 @@ class DefaultStreamResolver(
 
         var lastSelectionFailure: StreamResolveException? = null
 
-        suspend fun extract(exclusions: Set<String>): ExtractedStream? =
+        suspend fun extract(
+            exclusions: Set<String>,
+            retryHints: ContentHints = extractHints,
+        ): ExtractedStream? =
             try {
-                extractor.extract(extractVideoId, extractHints, exclusions, audioQuality)
+                extractor.extract(extractVideoId, retryHints, exclusions, audioQuality)
             } catch (error: StreamResolveException) {
                 if (error.reason == StreamResolveException.Reason.NETWORK) throw error
                 lastSelectionFailure = error
@@ -751,25 +766,78 @@ class DefaultStreamResolver(
             }
 
         // Use canonical profile IDs: a manifest ID can also name another manifest's client.
-        suspend fun extractPreferred(): ExtractedStream? =
+        suspend fun extractPreferred(retryHints: ContentHints = extractHints): ExtractedStream? =
             run {
-                extract(excludedClients + coolingClients + deferredProfiles)
+                extract(excludedClients + coolingClients + deferredProfiles, retryHints)
                     ?: if (coolingClients.isNotEmpty()) {
                         extract(
                             excludedClients + deferredProfiles +
                                 PlaybackClientCatalog.manifests
                                     .filterNot { it.id in coolingClients || it.client.clientName in coolingClients }
                                     .flatMap { listOf("${it.id}__po", "${it.id}__nopo") },
+                            retryHints,
                         )
                     } else {
                         null
                     }
             }
+
+        suspend fun extractAutomaticAudio(): ExtractedStream? =
+            coroutineScope {
+                suspend fun attempt(retryHints: ContentHints): Result<ExtractedStream?> =
+                    try {
+                        Result.success(extractPreferred(retryHints))
+                    } catch (deferred: ExtractionDeferred) {
+                        currentCoroutineContext().ensureActive()
+                        Result.failure(deferred)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Result.failure(error)
+                    }
+
+                val direct = async { attempt(extractHints) }
+                var sabr: Deferred<Result<ExtractedStream?>>? = null
+                try {
+                    withTimeoutOrNull(DIRECT_AUDIO_TIMEOUT_MS) { direct.await() }?.let { return@coroutineScope it.getOrThrow() }
+                    PlaybackEventLog.warn(
+                        PlaybackEventKind.RESOLVE,
+                        "Direct audio extraction is still pending; also trying SABR before the queue deadline.",
+                        videoId = videoId,
+                        details = mapOf("directWaitMs" to DIRECT_AUDIO_TIMEOUT_MS.toString()),
+                    )
+                    sabr = async { attempt(extractHints.copy(sabrFirst = true)) }
+                    val pending = mutableListOf(direct, sabr)
+                    var failure: Throwable? = null
+                    while (pending.isNotEmpty()) {
+                        val (completed, result) =
+                            select {
+                                pending.forEach { candidate -> candidate.onAwait { candidate to it } }
+                            }
+                        pending.remove(completed)
+                        result.getOrNull()?.let { return@coroutineScope it }
+                        result.exceptionOrNull()?.let { failure = it }
+                    }
+                    failure?.let { throw it }
+                    null
+                } finally {
+                    direct.cancel()
+                    sabr?.cancel()
+                }
+            }
         val preferredStream =
             if (deferredProfiles.isEmpty()) {
                 extractPreferred()
             } else {
-                withTimeoutOrNull(PREFERRED_CLIENT_TIMEOUT_MS) { extractPreferred() }
+                withTimeoutOrNull(PREFERRED_CLIENT_TIMEOUT_MS) {
+                    if (!extractHints.wantVideo && !isLive && !extractHints.sabrFirst && extractHints.allowSabr &&
+                        extractHints.playbackClientOverrideId == null
+                    ) {
+                        extractAutomaticAudio()
+                    } else {
+                        extractPreferred()
+                    }
+                }
             }
         val stream =
             (

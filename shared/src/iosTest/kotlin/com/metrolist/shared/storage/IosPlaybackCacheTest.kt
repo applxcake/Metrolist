@@ -74,6 +74,82 @@ import kotlin.time.TimeSource
 
 class IosPlaybackCacheTest {
     @Test
+    fun optionalAacCaptureKeepsTheRejectedRequestExcludedUntilItsUrlIsRenewed() =
+        runTest {
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+            Settings.replaceSharedForTest(Settings(MapSettings()).apply { songCacheEnabled = true })
+            val client = HttpClient(MockEngine { respond(byteArrayOf()) })
+            val cache = IosPlaybackCache(client, backgroundScope)
+            try {
+                for (status in listOf(403, 410)) {
+                    val resource =
+                        PlaybackResource(
+                            "song",
+                            "https://rr1.googlevideo.com/videoplayback?expired",
+                            emptyMap(),
+                            null,
+                            null,
+                            contentLengthBytes = 4096,
+                            itag = 140,
+                            mimeType = "audio/mp4",
+                            codecs = "mp4a.40.2",
+                            requireBoundedRange = false,
+                        )
+                    val failed = assertNotNull(cache.acquire(resource))
+                    failed.markFailed(AudioRangeHttpStatusException(status))
+                    repeat(3) { assertNull(cache.acquire(resource)) }
+                    assertNull(cache.acquire(resource.copy(loudnessDb = -3.0)))
+                    assertEquals(1, failed.users)
+                    val renewed = resource.copy(url = "https://rr1.googlevideo.com/videoplayback?renewed")
+                    val replacement = assertNotNull(cache.acquire(renewed))
+                    assertTrue(replacement !== failed)
+                    cache.release(failed)
+                    cache.release(replacement)
+                }
+            } finally {
+                cache.close()
+                client.close()
+                Settings.replaceSharedForTest(null)
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun rejectedOrExpiredSabrCaptureIsRetiredBeforeRenewalWhileTheOldAssetStillHasALease() =
+        runTest {
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+            Settings.replaceSharedForTest(Settings(MapSettings()).apply { songCacheEnabled = false })
+            val client = HttpClient(MockEngine { respond(byteArrayOf()) })
+            val cache = IosPlaybackCache(client, backgroundScope)
+            try {
+                for (status in listOf(403, 404, 410)) {
+                    val resource = sabrAudioResource(20L * 1024 * 1024)
+                    val expired = assertNotNull(cache.acquire(resource))
+                    expired.markFailed(AudioRangeHttpStatusException(status))
+                    val renewed =
+                        resource.copy(
+                            sabrBootstrap =
+                                checkNotNull(
+                                    resource.sabrBootstrap,
+                                ).copy(serverAbrStreamingUrl = "https://example.test/renewed/$status"),
+                        )
+                    assertEquals(1, expired.users)
+                    val replacement = assertNotNull(cache.acquire(renewed))
+                    assertTrue(replacement !== expired)
+                    assertEquals(1, replacement.users)
+                    assertEquals(1, expired.users)
+                    cache.release(expired)
+                    cache.release(replacement)
+                }
+            } finally {
+                cache.close()
+                client.close()
+                Settings.replaceSharedForTest(null)
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
     fun fragmentedSabrAacPlaysThroughTheResourceLoader() {
         assertSabrPlayback(fragmentedAacFixture(), itag = 140, durationMs = 4000)
     }
@@ -258,6 +334,16 @@ class IosPlaybackCacheTest {
                         .isEmpty(),
                 )
                 assertNull(cache.acquire(resource))
+                assertNull(
+                    cache.acquire(
+                        resource.copy(
+                            sabrBootstrap =
+                                checkNotNull(
+                                    resource.sabrBootstrap,
+                                ).copy(serverAbrStreamingUrl = "https://example.test/renewed-codec-failure"),
+                        ),
+                    ),
+                )
                 val fallback = assertNotNull(cache.acquire(resource.copy(profileId = "WEB_SABR__po")))
                 cache.release(fallback)
                 cache.release(capture)

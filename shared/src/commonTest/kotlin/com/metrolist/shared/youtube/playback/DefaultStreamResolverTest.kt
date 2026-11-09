@@ -30,8 +30,13 @@ import com.metrolist.shared.youtube.strategy.ClientHealthTracker
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondOk
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.get
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -78,6 +83,282 @@ class DefaultStreamResolverTest {
         #EXT-X-STREAM-INF:BANDWIDTH=4561186,CODECS="mp4a.40.2,avc1.640028",RESOLUTION=1920x1080,FRAME-RATE=30.000
         https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/96/playlist/index.m3u8
         """.trimIndent()
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun slowAutomaticDirectAudioFallsBackToSabrBeforeTheQueueDeadline() =
+        runTest {
+            val attempts = mutableListOf<ContentHints>()
+            var directCancelled = false
+            val extractor =
+                RecordingStreamExtractor(onExtract = { hints ->
+                    attempts += hints
+                    try {
+                        delay(if (hints.sabrFirst) 1_000L else 30_000L)
+                    } catch (cancelled: CancellationException) {
+                        if (!hints.sabrFirst) directCancelled = true
+                        throw cancelled
+                    }
+                })
+            val resolver =
+                DefaultStreamResolver(
+                    extractor,
+                    InnerTube(HttpClient(MockEngine { respondOk() })),
+                    networkStateFlow = null,
+                    resolveDispatcher = StandardTestDispatcher(testScheduler),
+                )
+            try {
+                val hints = ContentHints(isExplicit = true, endpointParams = "params")
+                val result = withTimeout(30_000L) { resolver.resolve("video", hints) }
+                assertEquals("video", result.videoId)
+                assertEquals(11_000L, testScheduler.currentTime)
+                assertEquals(listOf(hints, hints.copy(sabrFirst = true)), attempts)
+                assertTrue(directCancelled)
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun pendingDirectResolutionSurvivesAnUnusableSabrFallback() =
+        runTest {
+            for (sabrFailure in listOf(null, StreamResolveException.Reason.NO_PLAYABLE_STREAM, StreamResolveException.Reason.NETWORK)) {
+                val startedAt = testScheduler.currentTime
+                val attempts = mutableListOf<ContentHints>()
+                val direct = RecordingStreamExtractor(listOf("WEB_REMIX" to "WEB_REMIX__po"), onExtract = { delay(15_000L) })
+                val extractor =
+                    object : StreamExtractor by direct {
+                        override suspend fun extract(
+                            videoId: String,
+                            hints: ContentHints,
+                            excludedClients: Set<String>,
+                            audioQuality: AudioQuality,
+                            clientPlaybackNonce: String,
+                        ): ExtractedStream? {
+                            attempts += hints
+                            return if (hints.sabrFirst) {
+                                sabrFailure?.let { throw StreamResolveException(it, "SABR unavailable") }
+                                null
+                            } else {
+                                direct.extract(
+                                    videoId,
+                                    hints,
+                                    excludedClients,
+                                    audioQuality,
+                                    clientPlaybackNonce,
+                                )
+                            }
+                        }
+                    }
+                val resolver =
+                    DefaultStreamResolver(
+                        extractor,
+                        InnerTube(HttpClient(MockEngine { respondOk() })),
+                        networkStateFlow = null,
+                        resolveDispatcher = StandardTestDispatcher(testScheduler),
+                    )
+                try {
+                    val result = withTimeout(30_000L) { resolver.resolve("video") }
+                    assertEquals("WEB_REMIX__po", result.profileId)
+                    assertEquals(startedAt + 15_000L, testScheduler.currentTime)
+                    assertEquals(listOf(false, true), attempts.map { it.sabrFirst })
+                } finally {
+                    resolver.close()
+                }
+            }
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun directResultCancelsThePendingSabrAttempt() =
+        runTest {
+            var sabrCancelled = false
+            val extractor =
+                RecordingStreamExtractor(onExtract = { hints ->
+                    try {
+                        delay(if (hints.sabrFirst) 30_000L else 15_000L)
+                    } catch (cancelled: CancellationException) {
+                        if (hints.sabrFirst) sabrCancelled = true
+                        throw cancelled
+                    }
+                })
+            val resolver =
+                DefaultStreamResolver(
+                    extractor,
+                    InnerTube(HttpClient(MockEngine { respondOk() })),
+                    networkStateFlow = null,
+                    resolveDispatcher = StandardTestDispatcher(testScheduler),
+                )
+            try {
+                assertEquals("video", withTimeout(30_000L) { resolver.resolve("video") }.videoId)
+                assertEquals(15_000L, testScheduler.currentTime)
+                assertTrue(sabrCancelled)
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
+    fun expiryReportsInvalidateTheUrlWithoutExcludingOrCoolingTheOnlyProfile() =
+        runBlocking {
+            var extractions = 0
+            val health = ClientHealthTracker()
+            val hints = ContentHints(playbackClientOverrideId = "WEB_REMIX")
+            val extractor = RecordingStreamExtractor(listOf("WEB_REMIX" to "WEB_REMIX__po"), onExtract = { extractions++ })
+            val resolver =
+                DefaultStreamResolver(
+                    extractor,
+                    InnerTube(HttpClient(MockEngine { respondOk() })),
+                    clientHealthTracker = health,
+                    networkStateFlow = null,
+                )
+            try {
+                val original = resolver.resolve("video", hints)
+                for (status in listOf(404, 410)) {
+                    resolver.reportPlaybackFailure("video", original.clientName, status, original.profileId, hints)
+                    assertEquals(original.profileId, resolver.resolve("video", hints).profileId)
+                    assertTrue(extractor.lastExcludedClients.orEmpty().isEmpty())
+                }
+                assertEquals(3, extractions)
+                assertTrue(health.clientsInCooldown(ClientHealthScope.from(hints, authenticated = false)).isEmpty())
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun sabrCooldownLeavesThePendingDirectAttemptAliveAndFailsOnlyWithoutAResult() =
+        runTest {
+            for (directSucceeds in listOf(true, false)) {
+                val startedAt = testScheduler.currentTime
+                var requests = 0
+                val client =
+                    HttpClient(MockEngine) {
+                        engine {
+                            dispatcher = StandardTestDispatcher(testScheduler)
+                            addHandler {
+                                requests++
+                                respond("", HttpStatusCode.TooManyRequests, headersOf(HttpHeaders.RetryAfter, "60"))
+                            }
+                        }
+                        install(ExtractionHttpCooldown)
+                    }
+                val profiles = if (directSucceeds) listOf("WEB_REMIX" to "WEB_REMIX__po") else emptyList()
+                val extractor =
+                    RecordingStreamExtractor(profiles, onExtract = { hints ->
+                        if (hints.sabrFirst) {
+                            delay(1_000L)
+                            throw assertFailsWith<ExtractionDeferred> {
+                                client.get("https://youtubei.googleapis.com/youtubei/v1/player")
+                            }
+                        } else {
+                            delay(15_000L)
+                        }
+                    })
+                val resolver =
+                    DefaultStreamResolver(
+                        extractor,
+                        InnerTube(client),
+                        networkStateFlow = null,
+                        elapsedMs = { testScheduler.currentTime },
+                        resolveDispatcher = StandardTestDispatcher(testScheduler),
+                    )
+                try {
+                    if (directSucceeds) {
+                        assertEquals("WEB_REMIX__po", resolver.resolve("video").profileId)
+                    } else {
+                        val failure = assertFailsWith<StreamResolveException> { resolver.resolve("video") }
+                        assertEquals(StreamResolveException.Reason.NETWORK, failure.reason)
+                    }
+                    assertEquals(startedAt + 15_000L, testScheduler.currentTime)
+                    assertEquals(1, requests)
+                    assertFailsWith<StreamResolveException> { resolver.resolve("next") }
+                    assertEquals(1, requests)
+                } finally {
+                    resolver.close()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun callerCancellationStillCancelsDirectAfterTheSabrCooldownSignal() =
+        runTest {
+            var directCancelled = false
+            val client =
+                HttpClient(MockEngine) {
+                    engine {
+                        dispatcher = StandardTestDispatcher(testScheduler)
+                        addHandler { respond("", HttpStatusCode.TooManyRequests) }
+                    }
+                    install(ExtractionHttpCooldown)
+                }
+            val extractor =
+                RecordingStreamExtractor(onExtract = { hints ->
+                    if (hints.sabrFirst) {
+                        delay(1_000L)
+                        throw assertFailsWith<ExtractionDeferred> {
+                            client.get("https://youtubei.googleapis.com/youtubei/v1/player")
+                        }
+                    } else {
+                        try {
+                            delay(30_000L)
+                        } catch (cancelled: CancellationException) {
+                            directCancelled = true
+                            throw cancelled
+                        }
+                    }
+                })
+            val resolver =
+                DefaultStreamResolver(
+                    extractor,
+                    InnerTube(client),
+                    networkStateFlow = null,
+                    resolveDispatcher = StandardTestDispatcher(testScheduler),
+                )
+            try {
+                val resolution = async { resolver.resolve("video") }
+                advanceTimeBy(12_000L)
+                runCurrent()
+                assertFalse(resolution.isCompleted)
+                resolution.cancelAndJoin()
+                runCurrent()
+                assertTrue(resolution.isCancelled)
+                assertTrue(directCancelled)
+            } finally {
+                resolver.close()
+                client.close()
+            }
+        }
+
+    @Test
+    fun explicitClientAndVideoResolutionKeepTheirExistingWait() =
+        runTest {
+            for (hints in listOf(ContentHints(playbackClientOverrideId = "WEB_REMIX"), ContentHints(wantVideo = true))) {
+                val attempts = mutableListOf<ContentHints>()
+                val extractor =
+                    RecordingStreamExtractor(onExtract = {
+                        attempts += it
+                        delay(15_000L)
+                    })
+                val resolver =
+                    DefaultStreamResolver(
+                        extractor,
+                        InnerTube(HttpClient(MockEngine { respondOk() })),
+                        networkStateFlow = null,
+                        resolveDispatcher = StandardTestDispatcher(testScheduler),
+                    )
+                try {
+                    resolver.resolve("video", hints)
+                    assertEquals(listOf(hints), attempts)
+                } finally {
+                    resolver.close()
+                }
+            }
+        }
 
     @Test
     fun refreshNeverJoinsOldNormalWorkAndOldResultCannotReplaceRefreshCache() =
@@ -544,9 +825,10 @@ class DefaultStreamResolverTest {
         }
 
     @Test
-    fun tokenizedProfile403ExcludesTheClientFamilyAndRotatesAttestation() =
+    fun tokenizedProfile403KeepsSiblingSabrTransportAndRotatesAttestation() =
         runBlocking {
-            val extractor = RecordingStreamExtractor()
+            val extractor =
+                RecordingStreamExtractor(listOf("WEB_REMIX" to "WEB_REMIX__po", "WEB_REMIX" to "WEB_REMIX_SABR__po"))
             val tokenProvider = RecordingTokenProvider()
             val resolver =
                 DefaultStreamResolver(
@@ -557,9 +839,9 @@ class DefaultStreamResolverTest {
                 )
             try {
                 resolver.reportPlaybackFailure("video", "WEB_REMIX", 403, "WEB_REMIX__po")
-                resolver.resolve("video")
+                assertEquals("WEB_REMIX_SABR__po", resolver.resolve("video").profileId)
 
-                assertEquals(cutoffProfiles + setOf("WEB_REMIX__po", "WEB_REMIX"), extractor.lastExcludedClients)
+                assertEquals(cutoffProfiles + "WEB_REMIX__po", extractor.lastExcludedClients)
                 assertEquals(1, tokenProvider.invalidations)
             } finally {
                 resolver.close()
@@ -1347,7 +1629,7 @@ class DefaultStreamResolverTest {
         private val profiles: List<Pair<String, String>> = listOf("client" to "profile"),
         private val includeVideo: Boolean = false,
         private val audioUrl: String? = null,
-        private val onExtract: suspend () -> Unit = {},
+        private val onExtract: suspend (ContentHints) -> Unit = {},
     ) : StreamExtractor {
         var lastExcludedClients: Set<String>? = null
         var lastVideoId: String? = null
@@ -1362,7 +1644,7 @@ class DefaultStreamResolverTest {
             audioQuality: AudioQuality,
             clientPlaybackNonce: String,
         ): ExtractedStream? {
-            onExtract()
+            onExtract(hints)
             lastVideoId = videoId
             lastExcludedClients = excludedClients
             lastHints = hints
