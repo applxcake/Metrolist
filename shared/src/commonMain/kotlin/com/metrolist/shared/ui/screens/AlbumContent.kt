@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.album_order_original
 import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.PlaylistSongSort
@@ -150,7 +151,11 @@ fun AlbumContent(
         }
     val orderText =
         playlistOrderControlsText().let { base ->
-            base.copy(sortLabels = base.sortLabels.filterKeys { it in AlbumSortOptions })
+            base.copy(
+                sortLabels =
+                    base.sortLabels.filterKeys { it in AlbumSortOptions } +
+                        (PlaylistSongSort.ORIGINAL to stringResource(Res.string.album_order_original)),
+            )
         }
 
     val showPlayback = displayedSongs.isNotEmpty()
