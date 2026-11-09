@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.player.LocalPlayerArtworkHandoff
+import com.metrolist.shared.ui.player.PlayerArtworkHandoff
 import com.metrolist.shared.ui.theme.uiEnhanced
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -145,6 +147,7 @@ fun BottomSheet(
 ) {
     val density = LocalDensity.current
     val container = remember(morphCollapsedContainer) { if (morphCollapsedContainer) PlayerSheetContainerState() else null }
+    val artworkHandoff = remember(morphCollapsedContainer) { if (morphCollapsedContainer) PlayerArtworkHandoff() else null }
     val motionScheme = MaterialTheme.motionScheme
     val motion = remember(motionScheme) { PlayerSheetMotion(motionScheme) }
     val expandedColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1f)
@@ -327,7 +330,10 @@ fun BottomSheet(
                             }
                         },
             ) {
-                CompositionLocalProvider(LocalSheetBackProgress provides backProgress) {
+                CompositionLocalProvider(
+                    LocalSheetBackProgress provides backProgress,
+                    LocalPlayerArtworkHandoff provides artworkHandoff,
+                ) {
                     content()
                 }
             }
@@ -374,7 +380,10 @@ fun BottomSheet(
             Box(
                 modifier = collapsedModifier,
             ) {
-                CompositionLocalProvider(LocalPlayerSheetContainer provides container) {
+                CompositionLocalProvider(
+                    LocalPlayerSheetContainer provides container,
+                    LocalPlayerArtworkHandoff provides artworkHandoff,
+                ) {
                     collapsedContent()
                 }
             }

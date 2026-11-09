@@ -21,6 +21,7 @@ import coil3.compose.rememberConstraintsSizeResolver
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Scale
+import com.metrolist.shared.ui.player.ShareMiniPlayerArtwork
 import com.metrolist.shared.utils.rememberCachedArtworkPreview
 
 @Composable
@@ -54,6 +55,7 @@ actual fun AsyncImage(
         }
     val painter = rememberAsyncImagePainter(model = request, contentScale = contentScale)
     val state by painter.state.collectAsState()
+    ShareMiniPlayerArtwork(url, (state as? AsyncImagePainter.State.Success)?.result)
     val errorPainter = error.takeIf { state is AsyncImagePainter.State.Error }
     val showImage = state is AsyncImagePainter.State.Success || errorPainter != null
 
