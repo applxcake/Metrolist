@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -80,6 +81,7 @@ import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.selection.SelectionToolbarLayout
+import com.metrolist.shared.ui.tv.TvReorderScrollTarget
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -225,10 +227,16 @@ fun PlaylistContent(
     val songKeys = preparedSongKeys ?: remember(displayedSongs) { displayedSongs.playlistLazyItemKeys() }
     val effectiveSuggestions = suggestions.takeIf { effectiveQuery.isBlank() }.orEmpty()
 
+    val isTv = LocalIsTv.current
+    var tvScrollTarget by remember(playlist?.id) { mutableStateOf<TvReorderScrollTarget?>(null) }
     val moveAndCommit: (Int, Int) -> Unit = { from, to ->
-        val firstIndex = listState.firstVisibleItemIndex
-        val firstOffset = listState.firstVisibleItemScrollOffset
-        listState.requestScrollToItem(firstIndex, firstOffset)
+        if (isTv) {
+            tvScrollTarget = TvReorderScrollTarget(songKeys[from], from)
+        } else {
+            val firstIndex = listState.firstVisibleItemIndex
+            val firstOffset = listState.firstVisibleItemScrollOffset
+            listState.requestScrollToItem(firstIndex, firstOffset)
+        }
         onReorder(from, to)
         onReorderFinished()
     }
@@ -280,6 +288,26 @@ fun PlaylistContent(
             BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val isWide = maxWidth >= 960.dp
                 val isMedium = maxWidth >= 600.dp && !isWide
+                val leadingItems =
+                    if (isWide) {
+                        0
+                    } else {
+                        1 + (if (header != null) 1 else 0) +
+                            (if (loadingHeader == null && (orderControls != null || searchEnabled || isSearchOpen)) 1 else 0)
+                    }
+                LaunchedEffect(tvScrollTarget, songKeys, leadingItems) {
+                    val target = tvScrollTarget ?: return@LaunchedEffect
+                    val index = target.listIndex(songKeys, leadingItems) ?: return@LaunchedEffect
+                    withFrameNanos { }
+                    val layout = listState.layoutInfo
+                    val visible =
+                        layout.visibleItemsInfo.any {
+                            it.key == target.key && it.index == index && it.offset >= layout.viewportStartOffset &&
+                                it.offset + it.size <= layout.viewportEndOffset
+                        }
+                    if (!visible) listState.animateScrollToItem(index)
+                    tvScrollTarget = null
+                }
                 val mediumArtworkSize =
                     if (isDesktop && isMedium) {
                         mediumCollectionArtworkSize(
