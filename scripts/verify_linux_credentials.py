@@ -162,7 +162,18 @@ def run_session(classpath, java, root):
     def set_secret(path, secret):
         call(path, "org.freedesktop.Secret.Item", "SetSecret", GLib.Variant("((oayays))", (secret,)))
 
-    # A locked Login duplicate must not prompt or block the readable default item, including writes and restarts.
+    def item_property(path, name):
+        return call(path, "org.freedesktop.DBus.Properties", "Get",
+                    GLib.Variant("(ss)", ("org.freedesktop.Secret.Item", name)))[0]
+
+    def touch_secret(path):
+        # GNOME Keyring does not advance Modified for an identical payload.
+        secret = get_secret(path)
+        changed = (session, [], list(bytes(secret[2]) + b"\n#advance-modified"), "text/plain")
+        set_secret(path, changed)
+        set_secret(path, secret)
+
+    # An older locked Login duplicate must not prompt or block a newer populated default item.
     unlock()
     attributes = {"service": "com.metrolist.desktop", "schema": "metrolist-settings", "account": "desktop-secrets"}
     stale = b"innerTubeCookie=SAPISID=locked-duplicate\nlastFmSession=locked-lastfm"
@@ -175,7 +186,19 @@ def run_session(classpath, java, root):
         )),
     )
     assert prompt == "/"
+    unlocked, locked = call("/org/freedesktop/secrets", "org.freedesktop.Secret.Service", "SearchItems",
+                            GLib.Variant("(a{ss})", (attributes,)))
+    assert not locked and len(unlocked) == 2
+    default_item = next(path for path in unlocked if path != login_item)
+    touch_secret(login_item)
+    time.sleep(1.1)  # Secret Service timestamps have one-second resolution.
+    touch_secret(default_item)
+    login_modified = item_property(login_item, "Modified")
+    default_modified = item_property(default_item, "Modified")
+    assert 0 < login_modified < default_modified, (login_modified, default_modified)
     lock()
+    assert item_property(login_item, "Locked")
+    assert item_property(login_item, "Modified") == login_modified
     probe("recovered", "lyricsDeepLApiKey=fake-default-keyring")
     probe("duplicate-write", "fake-locked-duplicate")
     probe("recovered", "lyricsDeepLApiKey=fake-locked-duplicate")
@@ -183,6 +206,39 @@ def run_session(classpath, java, root):
                 GLib.Variant("(ss)", ("org.freedesktop.Secret.Collection", "Locked")))[0]
     unlock()
     assert bytes(get_secret(login_item)[2]) == stale
+    saved = get_secret(default_item)
+
+    # A header-only default must not hide populated Login credentials, even if it is newer.
+    header = (session, [], list(b"#Metrolist desktop secrets\n"), "text/plain")
+    set_secret(default_item, header)
+    lock()
+    probe("unreadable-duplicates")
+    probe("unreadable-duplicates")  # Restart and a visitor-data write must leave both items intact.
+    unlock()
+    assert get_secret(default_item) == header
+    assert bytes(get_secret(login_item)[2]) == stale
+    probe("recovered", "innerTubeCookie=SAPISID=locked-duplicate", "lastFmSession=locked-lastfm",
+          "visitorData=visitor-while-unreadable")
+    assert get_secret(default_item) == header
+
+    # A newer locked Login item must block an older populated default until unlock.
+    set_secret(default_item, saved)
+    current_login = get_secret(login_item)
+    time.sleep(1.1)
+    touch_secret(login_item)
+    login_modified = item_property(login_item, "Modified")
+    assert login_modified > item_property(default_item, "Modified")
+    lock()
+    assert item_property(login_item, "Locked")
+    assert item_property(login_item, "Modified") == login_modified
+    probe("unreadable-duplicates")
+    probe("unreadable-duplicates")
+    unlock()
+    assert get_secret(default_item) == saved
+    assert get_secret(login_item) == current_login
+    probe("recovered", "innerTubeCookie=SAPISID=locked-duplicate", "lastFmSession=locked-lastfm",
+          "visitorData=visitor-while-unreadable")
+    assert get_secret(default_item) == saved
 
     # A malformed duplicate must remain untouched when another record can be read and updated.
     malformed = (session, [], list(b"innerTubeCookie=\\uXYZW"), "text/plain")
@@ -193,10 +249,6 @@ def run_session(classpath, java, root):
     assert get_secret(login_item) == malformed
 
     # With no readable match, neither recovery nor a direct store may overwrite either item.
-    unlocked, locked = call("/org/freedesktop/secrets", "org.freedesktop.Secret.Service", "SearchItems",
-                            GLib.Variant("(a{ss})", (attributes,)))
-    assert not locked and len(unlocked) == 2
-    default_item = next(path for path in unlocked if path != login_item)
     saved = get_secret(default_item)
     set_secret(default_item, malformed)
     probe("unreadable-duplicates")
@@ -205,7 +257,7 @@ def run_session(classpath, java, root):
     set_secret(default_item, saved)
     probe("recovered", "lyricsDeepLApiKey=fake-malformed-duplicate", "visitorData=visitor-while-unreadable")
     assert get_secret(login_item) == malformed
-    print("PASS isolated Secret Service: late startup, locked startup, missing tool, concurrent login, large writes, interrupted save, duplicate keyrings, locked and malformed duplicates, unreadable writes, default collection, and restarts")
+    print("PASS isolated Secret Service: late startup, locked startup, missing tool, concurrent login, large writes, interrupted save, duplicate keyrings, older and newer locked duplicates, header-only default with populated locked Login, malformed duplicates, unreadable writes, default collection, and restarts")
 
 
 def main():

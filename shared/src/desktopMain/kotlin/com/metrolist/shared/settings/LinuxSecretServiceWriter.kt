@@ -23,6 +23,41 @@ internal data class LinuxCredentialRecord(
 internal fun selectLinuxCredentialRecord(records: Collection<LinuxCredentialRecord>): LinuxCredentialRecord? =
     records.maxWithOrNull(compareBy<LinuxCredentialRecord> { it.hasValues }.thenBy { it.modified }.thenBy { it.path })
 
+internal data class LinuxLockedCredentialItem(
+    val modified: Long,
+    val path: String,
+)
+
+internal sealed interface LinuxCredentialSelection {
+    data class Ready(
+        val record: LinuxCredentialRecord?,
+    ) : LinuxCredentialSelection
+
+    data object Unlock : LinuxCredentialSelection
+
+    data object Unreadable : LinuxCredentialSelection
+}
+
+internal fun resolveLinuxCredentialSelection(
+    records: Collection<LinuxCredentialRecord>,
+    lockedItems: Collection<LinuxLockedCredentialItem>,
+    hasMatches: Boolean,
+    unlockAttempted: Boolean,
+): LinuxCredentialSelection {
+    val record = selectLinuxCredentialRecord(records)
+    val possiblyOutranked =
+        lockedItems.any { item ->
+            // A locked payload may be populated; a zero timestamp cannot prove it is older.
+            record == null || !record.hasValues || item.modified <= 0 || record.modified <= 0 ||
+                item.modified > record.modified || (item.modified == record.modified && item.path > record.path)
+        }
+    return when {
+        possiblyOutranked -> if (unlockAttempted) LinuxCredentialSelection.Unreadable else LinuxCredentialSelection.Unlock
+        record == null && hasMatches -> LinuxCredentialSelection.Unreadable
+        else -> LinuxCredentialSelection.Ready(record)
+    }
+}
+
 internal fun parseLinuxCredentialRecord(
     payload: String?,
     modified: Long,
@@ -79,6 +114,8 @@ private object LinuxSecretServiceWriter {
         fun secret_value_unref(value: Pointer)
 
         fun secret_item_get_secret(item: Pointer): Pointer?
+
+        fun secret_item_get_locked(item: Pointer): Int
 
         fun secret_item_get_modified(item: Pointer): Long
 
@@ -171,7 +208,7 @@ private object LinuxSecretServiceWriter {
                 glib.g_hash_table_insert(table, glib.g_strdup(key), glib.g_strdup(value))
             }
             var readable = emptyMap<LinuxCredentialRecord, Pointer>()
-            // Only prompt to unlock when no matching record is readable.
+            var selection: LinuxCredentialSelection = LinuxCredentialSelection.Unreadable
             for (flags in listOf(SEARCH_ALL or SEARCH_LOAD_SECRETS, SEARCH_ALL or SEARCH_UNLOCK or SEARCH_LOAD_SECRETS)) {
                 itemPointers.forEach(gobject::g_object_unref)
                 itemPointers.clear()
@@ -184,26 +221,43 @@ private object LinuxSecretServiceWriter {
                     node = node.getPointer(Native.POINTER_SIZE.toLong())
                 }
                 if (error.value != null) return CredentialCommandResult(1, "", "")
+                val lockedItems = mutableListOf<LinuxLockedCredentialItem>()
                 readable =
                     itemPointers
                         .mapNotNull { pointer ->
+                            val modified = secret.secret_item_get_modified(pointer)
+                            val path = gio.g_dbus_proxy_get_object_path(pointer)
+                            if (secret.secret_item_get_locked(pointer) != 0) {
+                                lockedItems += LinuxLockedCredentialItem(modified, path)
+                                return@mapNotNull null
+                            }
                             val stored = secret.secret_item_get_secret(pointer) ?: return@mapNotNull null
                             try {
                                 val record =
                                     parseLinuxCredentialRecord(
                                         secret.secret_value_get_text(stored),
-                                        secret.secret_item_get_modified(pointer),
-                                        gio.g_dbus_proxy_get_object_path(pointer),
+                                        modified,
+                                        path,
                                     ) ?: return@mapNotNull null
                                 record to pointer
                             } finally {
                                 secret.secret_value_unref(stored)
                             }
                         }.toMap()
-                if (readable.isNotEmpty() || itemPointers.isEmpty()) break
+                selection =
+                    resolveLinuxCredentialSelection(
+                        readable.keys,
+                        lockedItems,
+                        itemPointers.isNotEmpty(),
+                        flags and SEARCH_UNLOCK != 0,
+                    )
+                if (selection != LinuxCredentialSelection.Unlock) break
             }
-            val record = selectLinuxCredentialRecord(readable.keys)
-            if (record == null && itemPointers.isNotEmpty()) return CredentialCommandResult(1, "", "Credential items are unreadable")
+            val record =
+                when (val resolved = selection) {
+                    is LinuxCredentialSelection.Ready -> resolved.record
+                    else -> return CredentialCommandResult(1, "", "Credential items are unreadable")
+                }
             if (payload == null) return CredentialCommandResult(if (record == null) 1 else 0, record?.payload.orEmpty(), "")
             val saved =
                 if (record != null) {

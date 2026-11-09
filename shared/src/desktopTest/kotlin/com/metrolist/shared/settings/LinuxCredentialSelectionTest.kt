@@ -39,15 +39,15 @@ class LinuxCredentialSelectionTest {
     }
 
     @Test
-    fun unreadableDuplicatesDoNotHideAValidRecord() {
+    fun malformedUnlockedDuplicateDoesNotBlockAValidRecord() {
         val stored = parseLinuxCredentialRecord("innerTubeCookie=SAPISID=saved", 1, "/default/1")
         val malformed = parseLinuxCredentialRecord("innerTubeCookie=\\uXYZW", 3, "/login/1")
-        val locked = parseLinuxCredentialRecord(null, 2, "/login/2")
         assertNotNull(stored)
         assertNull(malformed)
-        assertNull(locked)
-        assertEquals(stored, selectLinuxCredentialRecord(listOfNotNull(malformed, stored, locked)))
-        assertEquals(stored, selectLinuxCredentialRecord(listOfNotNull(locked, stored, malformed)))
+        assertEquals(
+            LinuxCredentialSelection.Ready(stored),
+            resolveLinuxCredentialSelection(listOfNotNull(malformed, stored), emptyList(), true, false),
+        )
     }
 
     @Test
@@ -57,6 +57,79 @@ class LinuxCredentialSelectionTest {
                 parseLinuxCredentialRecord("innerTubeCookie=\\u12", 1, "/login/1"),
                 parseLinuxCredentialRecord(null, 2, "/login/2"),
             )
-        assertNull(selectLinuxCredentialRecord(records))
+        assertEquals(LinuxCredentialSelection.Unreadable, resolveLinuxCredentialSelection(records, emptyList(), true, false))
+        assertEquals(LinuxCredentialSelection.Ready(null), resolveLinuxCredentialSelection(records, emptyList(), false, false))
+    }
+
+    @Test
+    fun headerOnlyDefaultWaitsForLockedPopulatedLoginEvenWhenDefaultIsNewer() {
+        val header = LinuxCredentialRecord("#Metrolist desktop secrets\n", 3, "/default/1")
+        val login = LinuxCredentialRecord("innerTubeCookie=SAPISID=saved", 1, "/login/1")
+        val locked = listOf(LinuxLockedCredentialItem(login.modified, login.path))
+        assertEquals(LinuxCredentialSelection.Unlock, resolveLinuxCredentialSelection(listOf(header), locked, true, false))
+        assertEquals(LinuxCredentialSelection.Unreadable, resolveLinuxCredentialSelection(listOf(header), locked, true, true))
+        assertEquals(
+            LinuxCredentialSelection.Ready(login),
+            resolveLinuxCredentialSelection(listOf(header, login), emptyList(), true, true),
+        )
+    }
+
+    @Test
+    fun newerLockedLoginPreventsReadingOrUpdatingAnOlderDefault() {
+        val old = LinuxCredentialRecord("innerTubeCookie=SAPISID=old", 1, "/default/1")
+        val login = LinuxCredentialRecord("innerTubeCookie=SAPISID=saved", 3, "/login/1")
+        val locked = listOf(LinuxLockedCredentialItem(login.modified, login.path))
+        assertEquals(LinuxCredentialSelection.Unlock, resolveLinuxCredentialSelection(listOf(old), locked, true, false))
+        assertEquals(LinuxCredentialSelection.Unreadable, resolveLinuxCredentialSelection(listOf(old), locked, true, true))
+        assertEquals(
+            LinuxCredentialSelection.Ready(login),
+            resolveLinuxCredentialSelection(listOf(old, login), emptyList(), true, true),
+        )
+    }
+
+    @Test
+    fun olderLockedDuplicateDoesNotPromptOrBlockPopulatedOrClearedRecords() {
+        for (payload in listOf("innerTubeCookie=SAPISID=saved", "__metrolist_clear__=true")) {
+            val current = LinuxCredentialRecord(payload, 3, "/default/1")
+            val locked = listOf(LinuxLockedCredentialItem(1, "/login/1"))
+            for (unlockAttempted in listOf(false, true)) {
+                assertEquals(
+                    LinuxCredentialSelection.Ready(current),
+                    resolveLinuxCredentialSelection(listOf(current), locked, true, unlockAttempted),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun lockedItemsWithUnknownTimestampsCannotBeIgnored() {
+        for ((modified, lockedModified) in listOf(3L to 0L, 0L to 1L)) {
+            val current = LinuxCredentialRecord("innerTubeCookie=SAPISID=saved", modified, "/default/1")
+            val locked = listOf(LinuxLockedCredentialItem(lockedModified, "/login/1"))
+            assertEquals(LinuxCredentialSelection.Unlock, resolveLinuxCredentialSelection(listOf(current), locked, true, false))
+            assertEquals(LinuxCredentialSelection.Unreadable, resolveLinuxCredentialSelection(listOf(current), locked, true, true))
+        }
+    }
+
+    @Test
+    fun tiedLockedItemsUseTheSamePathOrderAsReadableRecords() {
+        val current = LinuxCredentialRecord("innerTubeCookie=SAPISID=saved", 3, "/login/2")
+        val lower = LinuxLockedCredentialItem(3, "/login/1")
+        val higher = LinuxLockedCredentialItem(3, "/login/3")
+        assertEquals(
+            LinuxCredentialSelection.Ready(current),
+            resolveLinuxCredentialSelection(listOf(current), listOf(lower), true, false),
+        )
+        for (locked in listOf(listOf(lower, higher), listOf(higher, lower))) {
+            assertEquals(LinuxCredentialSelection.Unlock, resolveLinuxCredentialSelection(listOf(current), locked, true, false))
+            assertEquals(LinuxCredentialSelection.Unreadable, resolveLinuxCredentialSelection(listOf(current), locked, true, true))
+        }
+    }
+
+    @Test
+    fun onlyLockedMatchesRequireUnlockAndFailIfTheyStayLocked() {
+        val locked = listOf(LinuxLockedCredentialItem(1, "/login/1"))
+        assertEquals(LinuxCredentialSelection.Unlock, resolveLinuxCredentialSelection(emptyList(), locked, true, false))
+        assertEquals(LinuxCredentialSelection.Unreadable, resolveLinuxCredentialSelection(emptyList(), locked, true, true))
     }
 }
