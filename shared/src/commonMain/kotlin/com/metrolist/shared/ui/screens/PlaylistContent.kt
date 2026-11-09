@@ -76,6 +76,7 @@ import com.metrolist.shared.ui.components.mediumCollectionArtworkSize
 import com.metrolist.shared.ui.components.rememberScrollingFabState
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
+import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.selection.SelectionToolbarLayout
@@ -756,6 +757,9 @@ private fun LazyItemScope.PlaylistSongItem(
             )
         }
     } else {
+        val isTv = LocalIsTv.current
+        val moveMenuExpanded = remember { mutableStateOf(false) }
+        val openMoveMenu = { moveMenuExpanded.value = true }
         ReorderableItem(
             state = reorderableState,
             key = key,
@@ -777,12 +781,12 @@ private fun LazyItemScope.PlaylistSongItem(
                     isDownloaded = isDownloaded,
                     onClick = onClick,
                     onShowMenu = onShowMenu,
-                    onLongClick = onLongClick,
+                    onLongClick = if (isTv) openMoveMenu else onLongClick,
                     onArtistClick = onArtistClick,
                     trailingContent = trailingContent,
                     modifier =
-                        modifier.longPressDraggableHandle(
-                            enabled = !LocalIsTv.current,
+                        modifier.then(if (isTv) Modifier.artworkMenuActions(openMoveMenu) else Modifier).longPressDraggableHandle(
+                            enabled = !isTv,
                             onDragStarted = { _ ->
                                 haptics.perform(HapticEvent.DRAG_START)
                                 onReorderDragStarted()
@@ -790,14 +794,15 @@ private fun LazyItemScope.PlaylistSongItem(
                         ),
                     showThumbnail = true,
                     clickableMetadata = isDesktop,
-                    longClickEnabled = false,
+                    longClickEnabled = isTv,
                     leadingContent = {
                         ReorderMenu(
                             onMoveUp = onMoveUp,
                             onMoveDown = onMoveDown,
                             onMoveToTop = onMoveToTop,
                             onMoveToBottom = onMoveToBottom,
-                            dragHandleModifier = if (LocalIsTv.current) Modifier else dragHandleModifier,
+                            dragHandleModifier = if (isTv) Modifier else dragHandleModifier,
+                            expandedState = moveMenuExpanded,
                         )
                     },
                 )

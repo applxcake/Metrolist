@@ -31,7 +31,7 @@ Song, queue and player menus share the confirmed Delete upload action for signed
 | Episode and library-only menus | Desktop has saved-episode and compact library management actions with no matching mobile menu. Their existing model composition stays in the desktop host. |
 | Native actions | Download permissions, storage deletion/confirmation, native sharing, clipboard modifiers, file export and system equalizer launch remain platform callbacks. |
 
-The Swift iOS host does not define separate media context menus. It mounts `MobileApp`, whose item and player menus already live in common code. TV queue controls also remain in common code with their remote-control interaction model. Lyrics editors, artwork-card overflow entry points and account menus are separate from this consolidation.
+The Swift iOS host does not define separate media context menus. It mounts `MobileApp`, whose item and player menus already live in common code. TV queue controls also remain in common code with their remote-control interaction model. In TV playlist reorder mode, holding a song row or pressing Menu opens that row's Move actions. Touch long-press dragging and the TV queue's song menu and move mode keep their existing behavior. Lyrics editors, artwork-card overflow entry points and account menus are separate from this consolidation.
 
 Android and iOS song, queue and player menus use the shared player session for dislikes. Adding a dislike to the current song invokes the existing Next command, including its room restrictions and remote playback routing. Removing a dislike or disliking another song does not advance playback. Existing queue occurrences remain in place.
 

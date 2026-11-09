@@ -15,6 +15,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,8 +43,9 @@ internal fun ReorderMenu(
     onMoveToTop: (() -> Unit)? = null,
     onMoveToBottom: (() -> Unit)? = null,
     invertIconColors: Boolean = false,
+    expandedState: MutableState<Boolean> = remember { mutableStateOf(false) },
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by expandedState
     Box(modifier) {
         IconButton(
             onClick = { expanded = true },
