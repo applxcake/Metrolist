@@ -27,6 +27,45 @@ import kotlin.time.Instant
 
 class MusicVideoResolverTest {
     @Test
+    fun cachedAudioSwitchRestoresTheSelectedVideoAndItsTimingOnDisk() =
+        runBlocking {
+            val settings = Settings(MapSettings())
+            val track = song("TRACK", "Title", "Artist", "MUSIC_VIDEO_TYPE_ATV")
+            val firstVideo = track.copy(id = "VIDEO_1", musicVideoType = "MUSIC_VIDEO_TYPE_OMV")
+            val secondVideo = firstVideo.copy(id = "VIDEO_2")
+            val firstMap = CounterpartPositionMap(listOf(CounterpartSegment(4_000L, 0L, 120_000L)))
+            val secondMap = CounterpartPositionMap(listOf(CounterpartSegment(9_000L, 0L, 120_000L)))
+            var lookups = 0
+
+            fun resolver() =
+                MusicVideoResolver(
+                    counterpartLookup = { video ->
+                        lookups++
+                        MusicVideoCounterpart(
+                            video.id,
+                            track.id,
+                            track.musicVideoType,
+                            if (video.id == firstVideo.id) firstMap else secondMap,
+                        )
+                    },
+                    songLookup = { track },
+                    search = { _, _ -> error("Known counterpart should not search") },
+                    settings = settings,
+                )
+
+            val resolver = resolver()
+            val firstAudio = resolver.resolveMusicTrack(firstVideo)
+            resolver.resolveMusicTrack(secondVideo)
+            assertEquals(MusicVideoResult.Found(secondVideo.id, secondMap.reversed()), resolver.resolveMusicVideo(track))
+
+            assertEquals(firstAudio, resolver.resolveMusicTrack(firstVideo))
+            val expected = MusicVideoResult.Found(firstVideo.id, firstMap.reversed())
+            assertEquals(expected, resolver.resolveMusicVideo(track))
+            assertEquals(expected, resolver().resolveMusicVideo(track))
+            assertEquals(2, lookups)
+        }
+
+    @Test
     fun audioSwitchRetainsUgcVideoWhenNextAndVideoSearchHaveNoCounterpart() =
         runBlocking {
             val settings = Settings(MapSettings())

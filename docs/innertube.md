@@ -131,7 +131,7 @@ Artist radio uses the header's `startRadioButton` endpoint, including its playli
 
 Audio counterpart lookups share pending work and cache successful track metadata for five minutes, up to 200 entries per resolver. Keys include source matching metadata, account identity and content locale. Misses and errors remain retryable. Clearing the cache or refetching either song invalidates the result.
 
-A successful video-to-audio lookup also saves the original video in the persistent music-video cache, with the timing map reversed. Switching back can then restore that video even when `/next` has no counterpart wrapper and video search omits the UGC upload. Refetching either side removes the saved link.
+A successful video-to-audio lookup also saves the original video in the persistent music-video cache, with the timing map reversed. Cached audio results refresh that link so two videos sharing one audio track return to the most recently selected video. Switching back can then restore that video even when `/next` has no counterpart wrapper and video search omits the UGC upload. Refetching either side removes the saved link.
 
 ## Audio quality and client availability
 

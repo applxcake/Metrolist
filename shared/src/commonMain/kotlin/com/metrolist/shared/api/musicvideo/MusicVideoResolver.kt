@@ -257,12 +257,12 @@ class MusicVideoResolver(
         while (true) {
             val key = TrackLookupKey(video.id, video.title, video.artists, video.duration, video.endpointParams, trackSession())
             val request = CompletableDeferred<MusicTrackResult>()
-            val (pending, generation) =
+            val (cached, pending, generation) =
                 cacheMutex.withLock {
                     val now = clock.nowMs()
                     trackCache.entries.removeAll { now - it.value.first >= TRACK_CACHE_TTL_MS || it.key.session != key.session }
-                    trackCache[key]?.let { return it.second }
-                    trackInFlight.getOrPut(key) { request } to cacheGeneration
+                    val cached = trackCache[key]?.second
+                    Triple(cached, if (cached != null) request else trackInFlight.getOrPut(key) { request }, cacheGeneration)
                 }
             if (pending !== request) {
                 try {
@@ -274,12 +274,12 @@ class MusicVideoResolver(
                 }
             }
             return try {
-                val result = resolveMusicTrackUncoalesced(video, generation)
+                val result = cached ?: resolveMusicTrackUncoalesced(video, generation)
                 val current =
                     cacheMutex.withLock {
                         val current = if (generation == cacheGeneration && key.session == trackSession()) result else MusicTrackResult.Error
                         if (current is MusicTrackResult.Found) {
-                            trackCache[key] = clock.nowMs() to current
+                            if (cached == null) trackCache[key] = clock.nowMs() to current
                             while (trackCache.size > CACHE_MAX_ENTRIES) {
                                 trackCache.minByOrNull { it.value.first }?.key?.let(trackCache::remove)
                             }
