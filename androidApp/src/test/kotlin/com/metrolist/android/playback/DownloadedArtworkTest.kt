@@ -28,6 +28,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.ByteString.Companion.encodeUtf8
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -132,6 +133,46 @@ class DownloadedArtworkTest {
             assertEquals(8, BitmapFactory.decodeByteArray(bytes, 0, bytes.size).width)
             assertEquals(1, imageRequests)
         }
+
+    @Test
+    fun legacyVideoCoverRemainsReachableOfflineAndSurvivesPruning() {
+        val videoUrl = "https://i.ytimg.com/vi/downloaded/mqdefault.jpg"
+        val legacy = File(context.filesDir, "downloaded-artwork/${videoUrl.encodeUtf8().sha256().hex()}.png")
+        legacy.parentFile!!.mkdirs()
+        legacy.outputStream().use { output ->
+            Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, output)
+        }
+        loader.memoryCache?.clear()
+        failArtwork = true
+        artwork.prune(listOf(videoUrl))
+        assertEquals(legacy, artwork.file(videoUrl))
+        assertTrue(legacy.exists())
+        val provider = MediaArtworkProvider()
+        provider.attachInfo(context, ProviderInfo().apply { authority = "${context.packageName}.media-artwork" })
+        val bytes =
+            ParcelFileDescriptor
+                .AutoCloseInputStream(
+                    provider.openFile(mediaArtworkUri(context, videoUrl)!!, "r"),
+                ).use { it.readBytes() }
+        assertEquals(8, BitmapFactory.decodeByteArray(bytes, 0, bytes.size).width)
+        assertEquals(0, imageRequests)
+    }
+
+    @Test
+    fun coversRetainedUnderThePromotedVideoKeyAlsoSurvivePruning() {
+        val videoUrl = "https://i.ytimg.com/vi/downloaded/mqdefault.jpg"
+        val promotedUrl = videoUrl.replace("mqdefault", "maxresdefault")
+        val promoted = File(context.filesDir, "downloaded-artwork/${promotedUrl.encodeUtf8().sha256().hex()}.png")
+        promoted.parentFile!!.mkdirs()
+        promoted.writeBytes(byteArrayOf(1))
+        val legacy = File(context.filesDir, "downloaded-artwork/${videoUrl.encodeUtf8().sha256().hex()}.png")
+        legacy.writeBytes(byteArrayOf(2))
+        artwork.prune(listOf(videoUrl))
+        assertEquals(promoted, artwork.file(videoUrl))
+        assertTrue(promoted.exists())
+        assertFalse(legacy.exists())
+        assertEquals(0, imageRequests)
+    }
 
     @Test
     fun existingDownloadRepairsMissingCoverWithoutTransferringAudioAgain() =

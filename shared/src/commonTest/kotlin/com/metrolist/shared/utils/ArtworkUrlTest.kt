@@ -41,6 +41,18 @@ class ArtworkUrlTest {
     }
 
     @Test
+    fun retainedVideoArtworkKeepsItsOriginalRenditionKey() {
+        for ((directory, extension) in listOf("vi" to "jpg", "vi_webp" to "webp")) {
+            val original = "https://i.ytimg.com/$directory/video/mqdefault.$extension"
+            assertEquals(original, persistentArtworkUrl(original))
+            assertEquals("$original#revision", persistentArtworkUrl("$original?sqp=transform#revision"))
+            assertEquals(original.replace("mqdefault", "maxresdefault"), canonicalArtworkUrl(original))
+        }
+        val google = "https://lh3.googleusercontent.com/cover=w544-h544-s-l90-rj"
+        assertEquals(canonicalArtworkUrl(google), persistentArtworkUrl(google))
+    }
+
+    @Test
     fun otherTransformsAndArtworkSourcesKeepTheirBehavior() {
         val base = "https://lh3.googleusercontent.com/cover"
         for (transform in listOf("w544-h544", "s544")) {

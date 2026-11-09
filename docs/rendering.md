@@ -143,6 +143,8 @@ The blurred-artwork player background uses a blur radius of 60 and a 50% black o
 
 Prepared player artwork uses the same track-change fades as independently loaded artwork: 500 ms for blurred and fullscreen artwork, and one second for liquid backgrounds. Outgoing artwork layers retain their decoded covers until the fade finishes. Audio crossfades still drive background progress directly. Gradient and solid backgrounds retain their existing palette animations. Check manual skips, automatic advance, rapid reversals, lyrics and both orientations with cached and uncached covers, including disabled system animations.
 
+Retained Android download covers keep their original video rendition key. Lookup and pruning also recognize covers saved under the promoted rendition key. Display sizing does not change the persistent cover identity.
+
 Android media-session and Android Auto artwork use stable content URIs. Metadata queries do not inspect the disk cache; the artwork provider checks retained download covers first, then resolves the original URL and cached size variants on IO when a client opens the URI. Cache misses fetch only approved HTTPS URLs, with a temporary descriptor when image disk caching is disabled.
 
 The current media-session cover retains its authorization separately from the bounded queue and browse approvals. Publishing a large queue must not invalidate the current cover before a background notification loads it. Verify automatic advance and rapid skips with the activity backgrounded, both with cached covers and uncached covers, including queues over 2,000 tracks.

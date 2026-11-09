@@ -50,13 +50,19 @@ private val canonicalUrls = ArtworkUrlCache()
 
 fun canonicalArtworkUrl(url: String): String = canonicalUrls.get(url, null) { canonicalArtworkUrlUncached(url) }
 
-private fun canonicalArtworkUrlUncached(url: String): String {
+// Retained covers keep their identity when display rendition selection changes.
+fun persistentArtworkUrl(url: String): String = canonicalArtworkUrlUncached(url, promoteVideoArtwork = false)
+
+private fun canonicalArtworkUrlUncached(
+    url: String,
+    promoteVideoArtwork: Boolean = true,
+): String {
     val requestedSize =
         GoogleArtworkSizeSuffix
             .find(url)
             ?.let { it.groupValues[1].ifEmpty { it.groupValues[2] }.toIntOrNull() }
     val canonicalSize = if ((requestedSize ?: 0) > CANONICAL_ARTWORK_SIZE_PX) MAX_ARTWORK_SIZE_PX else CANONICAL_ARTWORK_SIZE_PX
-    return sizedArtworkUrl(url, canonicalSize)
+    return sizedArtworkUrlUncached(url, canonicalSize, promoteVideoArtwork)
 }
 
 fun bucketedArtworkUrl(
@@ -130,6 +136,7 @@ fun sizedArtworkUrl(
 private fun sizedArtworkUrlUncached(
     url: String,
     requestedSizePx: Int?,
+    promoteVideoArtwork: Boolean = true,
 ): String {
     val host =
         url
@@ -146,7 +153,7 @@ private fun sizedArtworkUrlUncached(
     if (videoPath != null) {
         val fragment = url.substringAfter('#', missingDelimiterValue = "")
         val source = sourcePath + fragment.takeIf { it.isNotEmpty() }?.let { "#$it" }.orEmpty()
-        return if (videoPath.groupValues[2] == "mqdefault" && (requestedSizePx ?: DEFAULT_ARTWORK_SIZE_PX) > 320) {
+        return if (promoteVideoArtwork && videoPath.groupValues[2] == "mqdefault" && (requestedSizePx ?: DEFAULT_ARTWORK_SIZE_PX) > 320) {
             source.replaceRange(videoPath.range, "${videoPath.groupValues[1]}maxresdefault${videoPath.groupValues[3]}")
         } else {
             source

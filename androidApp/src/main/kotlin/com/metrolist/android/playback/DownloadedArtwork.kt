@@ -8,6 +8,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
 import com.metrolist.shared.utils.canonicalArtworkUrl
+import com.metrolist.shared.utils.persistentArtworkUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,7 +22,12 @@ internal class DownloadedArtwork(
 ) {
     private val directory = File(context.filesDir, "downloaded-artwork")
 
-    fun file(url: String): File = File(directory, canonicalArtworkUrl(url).encodeUtf8().sha256().hex() + ".png")
+    fun file(url: String): File {
+        val current = keyedFile(canonicalArtworkUrl(url))
+        return current.takeIf { it.length() > 0 } ?: keyedFile(persistentArtworkUrl(url))
+    }
+
+    private fun keyedFile(url: String): File = File(directory, url.encodeUtf8().sha256().hex() + ".png")
 
     suspend fun retain(url: String?) =
         withContext(Dispatchers.IO) {
