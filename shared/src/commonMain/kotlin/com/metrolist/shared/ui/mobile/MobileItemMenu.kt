@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.db.refreshHistoryPlaylist
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.dismiss
@@ -40,6 +41,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playback.PlayerSession
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -311,6 +313,12 @@ internal fun MobileItemMenu(
                             onPlayNext = playbackActions::playNext,
                             onAddToQueue = playbackActions::addToQueue,
                             onTogglePin = pin.toggle,
+                            onHideFromLibrary =
+                                {
+                                    HiddenLibraryItems.hide(
+                                        item,
+                                    )
+                                }.takeUnless { item.id.startsWith("auto:") || isHistoryPlaylistId(item.id) },
                             onShare =
                                 if (item.id.startsWith("auto:")) {
                                     null

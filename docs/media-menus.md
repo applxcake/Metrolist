@@ -33,6 +33,8 @@ The Swift iOS host does not define separate media context menus. It mounts `Mobi
 
 Android and iOS song, queue and player menus use the shared player session for dislikes. Adding a dislike to the current song invokes the existing Next command, including its room restrictions and remote playback routing. Removing a dislike or disliking another song does not advance playback. Existing queue occurrences remain in place.
 
+The shared mobile playlist menu offers local hiding for remote and stored playlists. Hiding keeps the playlist on YouTube Music and uses the existing hidden-library restore setting. Built-in collections and history playlists keep their existing menus.
+
 On Android phones and the shared mobile host, opening Equalizer slides the player menu closed before opening `MetroEqSheet`. The equalizer has one modal sheet, scrim and drag handle. Tempo and pitch opens inside that sheet with the shared page transition; Back and Done return to Equalizer. Closing the sheet returns to the player. Android's direct Tempo and pitch menu entry animates its existing page in both directions. Desktop and Android TV retain the equalizer dialog.
 
 Built-in collections use the existing Speed Dial pin action and playlist rows. They include Liked songs, Downloaded, My top 100, Cached, Uploaded, New episodes, Episodes for later, History, and the weekly and monthly history playlists. Shortcut IDs resolve to their Library destinations. Tiles resolve their titles from resources and use collection covers or existing icons, including when a collection is empty or the user is signed out. Account playlist aliases share pin state with the corresponding shortcut. Desktop Home keeps these pins in Speed Dial while continuing to exclude library and local sections elsewhere.
