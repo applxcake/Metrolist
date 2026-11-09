@@ -535,6 +535,55 @@ class SearchViewModelTest {
         }"""
 
     @Test
+    fun successfulHistoryRemovalLoadsOlderEntriesAndIgnoresStaleDeletedQueries() =
+        runTest {
+            val initialHistory = (1..10).map { historyResponse("query $it", "token-$it") }
+            var deleted = false
+            var historyAfterDeletion =
+                listOf(historyResponse("QUERY 1", "stale-token")) + initialHistory.drop(1) + historyResponse("older", "older-token")
+            val engine =
+                mockEngine { request ->
+                    val response =
+                        if (request.url.encodedPath.endsWith("feedback")) {
+                            deleted = true
+                            "{}"
+                        } else {
+                            val entries =
+                                if (deleted) {
+                                    historyAfterDeletion
+                                } else {
+                                    initialHistory
+                                }
+                            """{"contents":[${entries.joinToString(",")}]}"""
+                        }
+                    respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            val client = HttpClient(engine) { install(ContentNegotiation) { json() } }
+            try {
+                val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" }
+                val model = SearchViewModel(backgroundScope, YouTubeRepository(tube))
+                model.refreshSearchHistory()
+                model.uiState.first { it.searchHistory.size == 10 }
+
+                model.removeSearchHistoryItem("query 1")
+
+                val refreshed = model.uiState.first { "older" in it.searchHistory }
+                assertEquals((2..10).map { "query $it" } + "older", refreshed.searchHistory)
+                assertFalse("QUERY 1" in refreshed.remoteSearchHistoryFeedbackTokens)
+                assertEquals(1, engine.requestHistory.count { it.url.encodedPath.endsWith("feedback") })
+
+                historyAfterDeletion = listOf(historyResponse("acknowledged", "acknowledged-token"))
+                model.refreshSearchHistory()
+                model.uiState.first { "acknowledged" in it.searchHistory }
+                historyAfterDeletion = listOf(historyResponse("QUERY 1", "new-token"))
+                model.refreshSearchHistory()
+                model.uiState.first { "QUERY 1" in it.remoteSearchHistoryFeedbackTokens }
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
     fun typingLoadsOnlySuggestionsAndSubmittingLoadsOneSummary() =
         runTest {
             val engine =

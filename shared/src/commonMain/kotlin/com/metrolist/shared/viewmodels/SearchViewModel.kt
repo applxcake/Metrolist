@@ -45,6 +45,7 @@ class SearchViewModel(
     private var historyMutationJob: Job? = null
     private val historyMutationMutex = Mutex()
     private val searchHistoryRevisions = mutableMapOf<String, Long>()
+    private val removedRemoteSearchQueries = mutableSetOf<String>()
     private var nextSearchHistoryRevision = 0L
     private var loadingContinuation: String? = null
     private var loadMoreGeneration = 0
@@ -326,6 +327,7 @@ class SearchViewModel(
     fun addSearchHistory(query: String) {
         if (!shouldAddSearchHistory(query, Settings.shared.pauseSearchHistory)) return
         historySyncJob?.cancel()
+        removedRemoteSearchQueries.remove(query.lowercase())
         searchHistoryRevisions[query] = ++nextSearchHistoryRevision
         persistSearchHistory((listOf(query) + localSearchHistory.filterNot { it == query }).take(10))
         _uiState.update { state ->
@@ -355,12 +357,14 @@ class SearchViewModel(
                 pendingMutation?.join()
                 val remoteHistory = repository.getSearchHistory() ?: return@launch
                 if (repository.sessionSnapshot() != session) return@launch
+                val visibleRemoteHistory = remoteHistory.filterNot { it.query.lowercase() in removedRemoteSearchQueries }
+                removedRemoteSearchQueries.retainAll(remoteHistory.map { it.query.lowercase() }.toSet())
                 _uiState.update { state ->
-                    val syncedHistory = (remoteHistory.map { it.query } + localSearchHistory).distinctBy(String::lowercase).take(10)
+                    val syncedHistory = (visibleRemoteHistory.map { it.query } + localSearchHistory).distinctBy(String::lowercase).take(10)
                     state.copy(
                         searchHistory = syncedHistory,
                         remoteSearchHistoryFeedbackTokens =
-                            remoteHistory
+                            visibleRemoteHistory
                                 .mapNotNull { entry ->
                                     entry.feedbackToken?.let { entry.query to it }
                                 }.toMap(),
@@ -379,6 +383,7 @@ class SearchViewModel(
         historySession = session
         historySyncJob?.cancel()
         historyMutationJob?.cancel()
+        removedRemoteSearchQueries.clear()
         _uiState.update {
             it.copy(searchHistory = localSearchHistory, remoteSearchHistoryFeedbackTokens = emptyMap())
         }
@@ -474,6 +479,10 @@ class SearchViewModel(
                                 searchHistoryRevisions[query] == tokenAndRevision.second
                             }.keys
                     removeLocalSearchHistory(unchangedQueries)
+                    if (unchangedQueries.isNotEmpty()) {
+                        removedRemoteSearchQueries.addAll(unchangedQueries.map(String::lowercase))
+                        refreshSearchHistory()
+                    }
                 }
             }
     }
