@@ -19,7 +19,9 @@ internal class DownloadLyricsEnricher(
     private val isDownloaded: (String) -> Boolean,
 ) {
     private val jobs = ConcurrentHashMap<String, Job>()
-    private val semaphore = Semaphore(6)
+
+    // Each backfill walks every lyrics provider; parallel songs on launch trip rate limits (HTTP 429).
+    private val semaphore = Semaphore(1)
 
     suspend fun restore(songs: List<SongItem>) {
         songs.chunked(500).forEach { batch ->

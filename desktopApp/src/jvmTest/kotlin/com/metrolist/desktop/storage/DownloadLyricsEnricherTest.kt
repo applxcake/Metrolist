@@ -101,4 +101,22 @@ class DownloadLyricsEnricherTest {
             runCurrent()
             assertEquals(listOf("pending"), fetched)
         }
+
+    @Test
+    fun backfillFetchesOneSongAtATime() =
+        runTest {
+            val release = CompletableDeferred<Unit>()
+            val started = mutableListOf<String>()
+            val worker =
+                DownloadLyricsEnricher(backgroundScope, { emptySet() }, {
+                    started += it.id
+                    release.await()
+                }, { true })
+            worker.restore(listOf(song("a"), song("b"), song("c")))
+            runCurrent()
+            assertEquals(listOf("a"), started)
+            release.complete(Unit)
+            runCurrent()
+            assertEquals(listOf("a", "b", "c"), started)
+        }
 }
