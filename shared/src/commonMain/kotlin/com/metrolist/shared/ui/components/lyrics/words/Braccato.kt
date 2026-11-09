@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
@@ -298,6 +299,8 @@ private fun braccatoCoverage(
     return area.coerceIn(0f, 1f)
 }
 
+internal fun braccatoExitOpacity(elapsedMs: Float): Float = 1f - BraccatoEase.transform((elapsedMs / FADE_OUT_MS).coerceIn(0f, 1f))
+
 private class BraccatoRuntime {
     var hadActive = false
     var lastPos = 0L
@@ -555,6 +558,7 @@ internal fun BraccatoWordAnimation(
         val glowColorCache = remember { ColorAlphaCache() }
         val glowLayerPaint = remember { Paint() }
         val pastBrushCache = remember { SolidColorCache() }
+        val romanPastBrushCache = remember { SolidColorCache() }
         val unlitBrushCache = remember { SolidColorCache() }
         val inactiveBrushCache = remember { SolidColorCache() }
 
@@ -603,8 +607,7 @@ internal fun BraccatoWordAnimation(
                 val fxRemainingMs = if (started) max(0f, (bst.fxEndMs - exitPos) / speed) else 0f
                 val holdMs = max(finishMs, fxRemainingMs)
                 val elapsed = (wallMs - runtime.exitWall).toFloat()
-                val fadeP = (elapsed / FADE_OUT_MS).coerceIn(0f, 1f)
-                fadeOpacity = 1f - BraccatoEase.transform(fadeP)
+                fadeOpacity = braccatoExitOpacity(elapsed)
                 if (elapsed >= max(holdMs, FADE_OUT_MS)) {
                     runtime.hadActive = false
                 } else if (elapsed < holdMs) {
@@ -894,6 +897,7 @@ internal fun BraccatoWordAnimation(
                         } else {
                             false
                         }
+                    val romanLitColor = lerp(unlitColor, litColor, fadeOpacity)
                     drawRomanizedWordClusters(
                         romanStatics = romanStatics,
                         isActiveLine = true,
@@ -903,9 +907,9 @@ internal fun BraccatoWordAnimation(
                         isActiveSylLastOfLine = isLastOfLine,
                         activeSylProgress = activeSylProgress,
                         gradientWidth = gradientWidth,
-                        pastBrush = pastBrush,
+                        pastBrush = romanPastBrushCache.get(romanLitColor),
                         unlitBrush = unlitBrush,
-                        litColor = litColor,
+                        litColor = romanLitColor,
                         unlitColor = unlitColor,
                         lineColor = Color.Unspecified,
                         curSimpleState = 1f,
