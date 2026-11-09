@@ -1741,6 +1741,7 @@ fun MobileApp(
                     onDeletePlaylist = { playlistEditor.show(it, deleting = true) },
                     database = database,
                     playbackController = playbackController,
+                    playerSession = playerSession,
                     listenTogetherManager = listenTogetherManager,
                     downloadedSongIds = downloadedSongIds,
                     onDownloadSong = { song -> downloadSongs(listOf(song)) },

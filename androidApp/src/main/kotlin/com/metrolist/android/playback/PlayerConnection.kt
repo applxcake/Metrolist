@@ -1455,6 +1455,7 @@ class PlayerConnection(
     }
 
     override fun onSongDisliked(songId: String) {
+        if (currentSong.value?.id == songId) skipToNext()
     }
 
     override fun blockArtist(artistId: String) {

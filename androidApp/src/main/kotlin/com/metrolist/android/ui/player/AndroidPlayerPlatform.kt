@@ -517,7 +517,7 @@ class AndroidPlayerPlatform(
             thumbnailUrl = song.thumbnail,
             isLiked = isLiked,
             isDisliked = SongLikeState.isDisliked(song.id),
-            onDislike = { SongLikeState.toggleDislike(song) },
+            onDislike = { playerConnection.toggleDislike(song) },
             onDismiss = onDismiss,
             onRemoveFromQueue = onRemoveFromQueue,
             onPlayNext = onPlayNext,

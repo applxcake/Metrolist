@@ -38,6 +38,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.playback.PlayerSession
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -100,6 +101,7 @@ internal fun MobileItemMenu(
     onDeletePlaylist: (PlaylistItem) -> Unit,
     database: MusicDatabase,
     playbackController: PlaybackController,
+    playerSession: PlayerSession,
     listenTogetherManager: ListenTogetherManager,
     downloadedSongIds: Set<String>,
     onDownloadSong: (SongItem) -> Unit,
@@ -190,7 +192,7 @@ internal fun MobileItemMenu(
                                     { playbackController.play(song) }
                                 },
                             onLike = { SongLikeState.toggleLike(song) },
-                            onDislike = { SongLikeState.toggleDislike(song) },
+                            onDislike = { playerSession.toggleDislike(song) },
                             onStartRadio = { playbackController.startRadio(song) },
                             onShare = {
                                 (onShareText ?: onCopyText).invoke(ShareUrls.song(song.id, false))

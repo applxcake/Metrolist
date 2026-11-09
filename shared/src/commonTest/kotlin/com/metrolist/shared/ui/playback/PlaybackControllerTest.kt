@@ -6,8 +6,11 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.IndexedQueueItem
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.isRecommendedQueueSource
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.lyrics.LyricsPositionClock
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceTimeBy
@@ -60,6 +63,69 @@ class PlaybackControllerTest {
             artists = emptyList(),
             album = null,
         )
+
+    @Test
+    fun dislikeSkipsOnlyTheCurrentOccurrenceAndUndoDoesNotSkip() =
+        runTest {
+            withLocalVotes {
+                val controller = RecordingPlaybackController()
+                val next = song.copy(id = "next")
+                val queue = listOf(song, next, song)
+                controller.state.value = PlaybackUiState(currentSong = song, queue = queue, currentQueueIndex = 0)
+                controller.onSkipNext = {
+                    controller.state.value = controller.state.value.copy(currentSong = next, currentQueueIndex = 1)
+                }
+                val session = PlaybackControllerPlayerSession(controller, backgroundScope)
+                SongLikeState.addLike(song)
+
+                assertTrue(session.toggleDislike(song))
+                assertTrue(SongLikeState.isDisliked(song.id))
+                assertFalse(SongLikeState.isLiked(song.id))
+                assertEquals(1, controller.nextRequests)
+                assertEquals(next, controller.state.value.currentSong)
+                assertEquals(1, controller.state.value.currentQueueIndex)
+                assertEquals(queue, controller.state.value.queue)
+
+                assertFalse(session.toggleDislike(song))
+                assertFalse(SongLikeState.isDisliked(song.id))
+                assertFalse(SongLikeState.isLiked(song.id))
+                assertEquals(1, controller.nextRequests)
+                assertTrue(session.toggleDislike(song))
+                assertEquals(1, controller.nextRequests)
+            }
+        }
+
+    @Test
+    fun dislikeChecksTheBackendSongBeforeTheSessionCollectorUpdates() =
+        runTest {
+            withLocalVotes {
+                val controller = RecordingPlaybackController()
+                controller.state.value = PlaybackUiState(currentSong = song, queue = listOf(song), currentQueueIndex = 0)
+                val session = PlaybackControllerPlayerSession(controller, backgroundScope)
+                controller.state.value = controller.state.value.copy(currentSong = song.copy(id = "next"))
+
+                assertEquals(song, session.currentSong.value)
+                assertTrue(session.toggleDislike(song))
+                assertEquals(0, controller.nextRequests)
+                controller.state.value = PlaybackUiState()
+                assertTrue(session.toggleDislike(song.copy(id = "unqueued")))
+                assertEquals(0, controller.nextRequests)
+            }
+        }
+
+    private suspend fun withLocalVotes(block: () -> Unit) {
+        val previous = Settings.sharedOverrideForTest()
+        SongLikeState.awaitPersistence()
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        try {
+            SongLikeState.refreshFromSettings()
+            block()
+        } finally {
+            SongLikeState.awaitPersistence()
+            Settings.replaceSharedForTest(previous)
+            if (previous != null) SongLikeState.refreshFromSettings()
+        }
+    }
 
     @Test
     fun playerSessionFollowsRuntimeSpeedAndOnlyExposesTheCurrentSongsResource() =
@@ -388,6 +454,8 @@ private class RecordingPlaybackController : PlaybackController {
     override fun currentPositionMs(): Long = positionReader?.invoke() ?: state.value.positionMs
 
     var requestedSpeed: Float? = null
+    var nextRequests = 0
+    var onSkipNext: () -> Unit = {}
     var playedSong: SongItem? = null
     var nextSongs = emptyList<SongItem>()
     var queuedSongs = emptyList<SongItem>()
@@ -409,7 +477,10 @@ private class RecordingPlaybackController : PlaybackController {
 
     override fun seekTo(positionMs: Long) = Unit
 
-    override fun skipToNext() = Unit
+    override fun skipToNext() {
+        nextRequests++
+        onSkipNext()
+    }
 
     override fun skipToPrevious() = Unit
 

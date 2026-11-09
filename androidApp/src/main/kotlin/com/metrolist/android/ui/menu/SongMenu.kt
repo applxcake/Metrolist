@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
@@ -84,6 +85,7 @@ fun SongMenu(
     val context = LocalContext.current
     val shareSongText = stringResource(Res.string.share_song)
     val database: MusicDatabase = koinInject()
+    val playerConnection: PlayerConnection = koinInject()
     val downloadAction = rememberMediaDownloadAction(song, onDismiss, onDownload)
     val speedDialToggle = rememberSpeedDialToggle(song)
     val addToPlaylist = LocalPlaylistAdder.current
@@ -113,7 +115,7 @@ fun SongMenu(
             onPlay = onPlay,
             onLike = onLike,
             onDislike = {
-                SongLikeState.toggleDislike(song)
+                playerConnection.toggleDislike(song)
                 val isDisliked = SongLikeState.isDisliked(song.id)
                 Toast
                     .makeText(

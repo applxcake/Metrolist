@@ -1353,15 +1353,15 @@ class PlayerViewModel(
 
     fun toggleDislikeCurrentSong() {
         val song = playerConnection.currentSong.value ?: return
-        val disliked = SongLikeState.toggleDislike(song)
-        val isLiked = if (disliked) false else _uiState.value.isLiked
-        if (disliked) {
-            playerConnection.onSongDisliked(song.id)
-        }
+        playerConnection.toggleDislike(song)
+        val isLiked = SongLikeState.isLiked(song.id)
         _uiState.value =
             _uiState.value.copy(
-                isLiked = isLiked,
-                currentSong = _uiState.value.currentSong?.copy(isLiked = isLiked),
+                isLiked = if (_uiState.value.currentSong?.id == song.id) isLiked else _uiState.value.isLiked,
+                currentSong =
+                    _uiState.value.currentSong?.let { current ->
+                        if (current.id == song.id) current.copy(isLiked = isLiked) else current
+                    },
                 queueItems =
                     _uiState.value.queueItems.map { item ->
                         if (item.id == song.id) item.copy(isLiked = isLiked) else item

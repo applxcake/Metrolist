@@ -255,7 +255,10 @@ class PlaybackControllerPlayerSession(
         return true
     }
 
-    override fun onSongDisliked(songId: String) = Unit
+    override fun onSongDisliked(songId: String) {
+        val song = controller.state.value.currentSong
+        if (song?.id == songId) skipToNext()
+    }
 
     override fun blockArtist(artistId: String) = Unit
 

@@ -257,7 +257,7 @@ internal class MobilePlayerPlatform(
                     onSuggestToHost = { listenTogether.suggestTrack(song) },
                     onDismiss = onDismiss,
                     onLike = viewModel::toggleLike,
-                    onDislike = { SongLikeState.toggleDislike(song) },
+                    onDislike = viewModel::toggleDislikeCurrentSong,
                     onBlockArtist =
                         song.artists.firstOrNull { it.id != null }?.let { artist ->
                             { BlockedContent.blockArtist(artist) }
@@ -436,6 +436,7 @@ internal class MobilePlayerPlatform(
         onNavigateToListenTogether: () -> Unit,
     ) {
         val isDownloaded = song.id in downloadedSongIds()
+        val playerSession = LocalPlayerSession.current
         MenuSheet(onDismiss) {
             MediaMenuSheetContent(
                 songMediaMenuModel(
@@ -447,7 +448,7 @@ internal class MobilePlayerPlatform(
                     onSuggestToHost = { listenTogether.suggestTrack(song) },
                     isDisliked = SongLikeState.isDisliked(song.id),
                     onLike = onLike,
-                    onDislike = { SongLikeState.toggleDislike(song) },
+                    onDislike = playerSession?.let { { it.toggleDislike(song) } },
                     onStartRadio = onStartRadio,
                     onShare = onShare,
                     onAltShare = onAltShare,

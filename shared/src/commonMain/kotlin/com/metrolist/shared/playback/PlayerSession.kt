@@ -6,6 +6,7 @@ import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.MusicVideoQuality
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.flow.StateFlow
 
@@ -100,6 +101,12 @@ interface PlayerSession {
     fun reorderQueueEntries(entryKeys: List<Long>): Boolean
 
     fun onSongDisliked(songId: String)
+
+    fun toggleDislike(song: SongItem): Boolean {
+        val disliked = SongLikeState.toggleDislike(song)
+        if (disliked) onSongDisliked(song.id)
+        return disliked
+    }
 
     fun blockArtist(artistId: String)
 
