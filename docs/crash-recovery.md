@@ -2,6 +2,8 @@
 
 Room databases must never be downgraded. Each platform reads SQLite's `user_version` through a read-only connection before constructing Room. This includes pending WAL transactions. A version newer than `DATABASE_VERSION` throws `DatabaseDowngradeException` with the English instruction to reinstall the newer app: downgrades are never supported because they would lose data. Android checks before settings, DI and legacy-install detection too, so an unknown newer Room identity is not offered as a legacy migration. The Android startup boundary records this exception and stops initialization without letting it escape `Application.onCreate`. There is no destructive migration fallback.
 
+Desktop Koin wraps `DatabaseDowngradeException` in `InstanceCreationException` when resolving `MusicDatabase`. Inspect the full cause chain and the event's release before changing migrations. A report with that cause confirms that the guard rejected a newer database. Reinstall a build that supports its schema while keeping the profile, database and SQLite sidecars.
+
 ## Reports and recovery
 
 Crash prompts, recovery screens, the shared Crash logs list/detail and report/export labels always use English on Android, desktop and iOS. Their shared `crash_*` resources and `database_downgrade` use `translatable="false"` and have no locale overrides. Generic actions use separate crash resources so other screens remain translated. The recovery updater uses the same rule. See [strings.md](strings.md#translation-mechanics) for catalog and Weblate requirements. Stored timestamps, version/platform metadata and stack traces are preserved when copying or exporting a report.
