@@ -13,6 +13,11 @@ on:
         required: false
         default: false
         type: boolean
+      linux-pixeldrain:
+        description: Build the Linux x64 AppImage and upload it to Pixeldrain
+        required: false
+        default: false
+        type: boolean
   push:
     branches: [ main ]
     paths:
@@ -69,7 +74,7 @@ concurrency:
 jobs:
   macos:
     name: macOS packages
-    if: github.event_name == 'workflow_dispatch' && !inputs.windows-pixeldrain
+    if: github.event_name == 'workflow_dispatch' && !inputs.windows-pixeldrain && !inputs.linux-pixeldrain
     uses: ./.github/workflows/reusable-desktop-macos.yml
     permissions:
       contents: read
@@ -89,6 +94,23 @@ jobs:
     name: Windows package
     if: github.event_name == 'workflow_dispatch' && inputs.windows-pixeldrain
     uses: ./.github/workflows/reusable-desktop-windows.yml
+    permissions:
+      contents: read
+    with:
+      upload-pixeldrain: true
+      cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+    secrets:
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
+      LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
+
+  linux:
+    name: Linux package
+    if: github.event_name == 'workflow_dispatch' && inputs.linux-pixeldrain
+    uses: ./.github/workflows/reusable-desktop-linux.yml
     permissions:
       contents: read
     with:

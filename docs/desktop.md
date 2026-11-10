@@ -233,6 +233,8 @@ To compare the Intel fallback, add `-f macos-x64-use-intel-runner=true`. The rep
 
 To build the Windows portable ZIP instead of the DMGs, add `-f windows-pixeldrain=true`. The run uploads `metrolist-desktop-windows-x64-<sha>.zip` to Pixeldrain with `PIXELDRAIN_API_KEY`, links it in the job summary and skips the macOS packages.
 
+To build the Linux x64 release AppImage instead of the DMGs, add `-f linux-pixeldrain=true`. The run uploads `metrolist-desktop-linux-x64-<appVersion>.AppImage` with the same `PIXELDRAIN_API_KEY` and checksum verification as Windows. It prints the Pixeldrain URL in the job log and step summary, skips GitHub artifact uploads and macOS packages, and keeps the usual Linux checks. Both Pixeldrain inputs can be enabled in the same run.
+
 ### macOS first launch
 
 Open the downloaded DMG and copy Metrolist to Applications. Try opening the app once. If macOS blocks it because the developer cannot be verified, and you trust the downloaded release, open System Settings → Privacy & Security, scroll to Security, click Open Anyway for Metrolist, then confirm Open. This creates an exception for this app without disabling Gatekeeper. See [Apple's instructions for unsigned apps](https://support.apple.com/en-us/102445).

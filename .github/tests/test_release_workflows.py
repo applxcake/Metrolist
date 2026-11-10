@@ -1,5 +1,6 @@
 """Exercise release asset validation and retry source checks without network access."""
 
+import json
 import os
 from pathlib import Path
 import re
@@ -23,6 +24,53 @@ def step_script(workflow, step):
 
 
 class ReleaseWorkflowsTest(unittest.TestCase):
+    def test_manual_pixeldrain_routes_only_requested_packages(self):
+        text = (ROOT / '.github/workflows/build-desktop.yml').read_text()
+        guards = dict(re.findall(r'^  (\w+):\n    name: [^\n]+\n    if: ([^\n]+)', text, re.MULTILINE))
+        for event in ('push', 'pull_request', 'workflow_dispatch'):
+            for windows in (False, True):
+                for linux in (False, True):
+                    expected = {
+                        'macos': event == 'workflow_dispatch' and not windows and not linux,
+                        'windows': event == 'workflow_dispatch' and windows,
+                        'linux': event == 'workflow_dispatch' and linux,
+                    }
+                    for job, enabled in expected.items():
+                        with self.subTest(event=event, windows=windows, linux=linux, job=job):
+                            guard = guards[job].replace('github.event_name', repr(event)).replace(
+                                'inputs.windows-pixeldrain', '1 == 1' if windows else '1 == 0'
+                            ).replace('inputs.linux-pixeldrain', '1 == 1' if linux else '1 == 0').replace('!', '! ')
+                            result = subprocess.run(['bash', '-c', f'[[ {guard} ]]'], capture_output=True, text=True)
+                            self.assertIn(result.returncode, (0, 1), result.stderr)
+                            self.assertEqual(result.returncode == 0, enabled)
+
+    def test_linux_pixeldrain_skips_artifacts_and_preserves_release_architectures(self):
+        text = (ROOT / '.github/workflows/reusable-desktop-linux.yml').read_text()
+        matrix = re.search(r"fromJSON\(inputs\.upload-pixeldrain\s*&& '([^']+)'\s*\|\| '([^']+)'\)", text)
+        self.assertIsNotNone(matrix)
+        x64 = {'arch': 'x64', 'runner': 'blacksmith-4vcpu-ubuntu-2404'}
+        arm64 = {'arch': 'arm64', 'runner': 'blacksmith-8vcpu-ubuntu-2404-arm'}
+        self.assertEqual([x64], json.loads(matrix[1]))
+        self.assertEqual([x64, arm64], json.loads(matrix[2]))
+
+        artifact = text.split('      - name: Upload Linux artifact\n', 1)[1].split('      - name:', 1)[0]
+        condition = re.search(r'^        if: ([^\n]+)', artifact, re.MULTILINE)[1]
+        for upload_artifact in (False, True):
+            for pixeldrain in (False, True):
+                with self.subTest(upload_artifact=upload_artifact, pixeldrain=pixeldrain):
+                    guard = condition.replace(
+                        'inputs.upload-artifact', '1 == 1' if upload_artifact else '1 == 0'
+                    ).replace('inputs.upload-pixeldrain', '1 == 1' if pixeldrain else '1 == 0').replace('!', '! ')
+                    result = subprocess.run(['bash', '-c', f'[[ {guard} ]]'], capture_output=True, text=True)
+                    self.assertIn(result.returncode, (0, 1), result.stderr)
+                    self.assertEqual(result.returncode == 0, upload_artifact and not pixeldrain)
+
+        upload = text.split('      - name: Upload Linux AppImage to Pixeldrain\n', 1)[1].split('      - name:', 1)[0]
+        self.assertIn('uses: ./.github/actions/upload-pixeldrain', upload)
+        self.assertIn('PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}', upload)
+        self.assertIn('file-path: ${{ steps.package.outputs.path }}', upload)
+        self.assertIn('APPIMAGE_URL: ${{ steps.pixeldrain-appimage.outputs.pixeldrain_url }}', text)
+
     def test_nuget_cache_tracks_sdk_and_dependencies_without_writing_on_pull_requests(self):
         text = (ROOT / '.github/workflows/reusable-desktop-windows.yml').read_text()
         writable = text.split('      - name: Cache NuGet packages\n', 1)[1].split('      - name:', 1)[0]
