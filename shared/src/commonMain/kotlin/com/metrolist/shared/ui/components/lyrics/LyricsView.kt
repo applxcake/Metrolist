@@ -1309,9 +1309,15 @@ fun LyricsView(
                                             is LyricsListItem.Line -> {
                                                 val entry = listItem.entry
                                                 val idx = listItem.index
-                                                val isActive = activeLineIndices.contains(idx)
+                                                val isScrollTarget =
+                                                    isAutoScrollEnabled &&
+                                                        scrollTargetState.value.playbackListIndex == index &&
+                                                        !scrollTargetState.value.isSeek
+                                                val isActive = activeLineIndices.contains(idx) || isScrollTarget
                                                 val signedDistance =
-                                                    if (activeIndicesList.isNotEmpty()) {
+                                                    if (isScrollTarget) {
+                                                        0
+                                                    } else if (activeIndicesList.isNotEmpty()) {
                                                         when {
                                                             idx < activeIndicesList.first() -> idx - activeIndicesList.first()
                                                             idx > activeIndicesList.last() -> idx - activeIndicesList.last()
@@ -1324,7 +1330,11 @@ fun LyricsView(
                                                     }
                                                 val lineDistance = abs(signedDistance)
                                                 val staggerDelayMs =
-                                                    (lineDistance * delayIncrementMs).toLong().coerceAtMost(200L)
+                                                    if (isScrollTarget) {
+                                                        0L
+                                                    } else {
+                                                        (lineDistance * delayIncrementMs).toLong().coerceAtMost(200L)
+                                                    }
                                                 val adjustedEndTimeMs =
                                                     lineEndTimesByIndex.getOrNull(idx)?.takeIf { it >= 0L }
                                                 val isInteractive =

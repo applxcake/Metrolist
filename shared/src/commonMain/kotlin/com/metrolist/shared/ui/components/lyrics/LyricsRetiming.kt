@@ -406,11 +406,23 @@ internal class LyricsSyncEngine(
         currentActiveIndices.clear()
         currentActiveIndices.addAll(rawActiveIndices)
 
+        val upcomingItemIndex =
+            if (searchIdx in 0 until itemsLen && items[searchIdx].startTimeMs > currentTimeMs) {
+                searchIdx
+            } else {
+                -1
+            }
+
         val primaryItemIndex: Int
         if (currentActiveIndices.isNotEmpty()) {
             primaryItemIndex = currentActiveIndices.last()
             lastActiveItemIndex = primaryItemIndex
-            lastActiveGroupEndItemIndex = primaryItemIndex
+            lastActiveGroupEndItemIndex =
+                if (upcomingItemIndex != -1) {
+                    maxOf(primaryItemIndex, upcomingItemIndex)
+                } else {
+                    primaryItemIndex
+                }
         } else {
             if (predictiveTime < items[0].startTimeMs) {
                 lastActiveItemIndex = 0
@@ -433,9 +445,11 @@ internal class LyricsSyncEngine(
         currentPrimaryItemIndex = primaryItemIndex
 
         val primaryItem = items[primaryItemIndex]
+        val scrollItemIndex = if (upcomingItemIndex != -1) upcomingItemIndex else primaryItemIndex
+        val scrollItem = items[scrollItemIndex]
         val playbackListIndex =
             if (shouldFollowPlayback) {
-                primaryItem.listIndex
+                scrollItem.listIndex
             } else {
                 firstLineListIndex
             }

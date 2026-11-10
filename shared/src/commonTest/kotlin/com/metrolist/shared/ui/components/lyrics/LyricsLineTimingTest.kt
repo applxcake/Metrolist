@@ -197,6 +197,18 @@ class LyricsLineTimingTest {
         assertActive(engine, 6000, false, 1)
     }
 
+    @Test
+    fun scrollingAnticipatesTheUpcomingLineWhileTheCurrentLineIsActiveWithoutHighlightingItEarly() {
+        val engine = engine(listOf(line(1000, 4000), line(4000, 7000)))
+        assertActive(engine, 1000, false, 0)
+        assertActive(engine, 3500, false, 0)
+        val approaching = engine.update(3850, true, false, seekGeneration = 0)
+        assertEquals(listOf(0), approaching.activeLineIndices)
+        assertEquals(0, approaching.primaryLineIndex)
+        assertEquals(1, approaching.playbackListIndex)
+        assertActive(engine, 4000, false, 1)
+    }
+
     private fun line(
         start: Long,
         end: Long,
