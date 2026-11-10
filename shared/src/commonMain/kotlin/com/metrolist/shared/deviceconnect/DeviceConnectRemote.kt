@@ -89,6 +89,7 @@ class DeviceConnectRemote(
     @Volatile private var applying = false
 
     @Volatile private var startingDefaultPlayback = false
+
     @Volatile private var defaultPlaybackGeneration = 0L
 
     init {
