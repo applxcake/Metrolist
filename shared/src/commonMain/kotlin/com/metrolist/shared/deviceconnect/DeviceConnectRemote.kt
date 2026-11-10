@@ -89,6 +89,7 @@ class DeviceConnectRemote(
     @Volatile private var applying = false
 
     @Volatile private var startingDefaultPlayback = false
+    @Volatile private var defaultPlaybackGeneration = 0L
 
     init {
         scope.launch {
@@ -119,6 +120,12 @@ class DeviceConnectRemote(
 
     fun reportError(error: DcSyncError) {
         enqueue { _state.value = _state.value.copy(error = error) }
+    }
+
+    /** Cancel a queued default-device start when that device is forgotten. */
+    fun cancelPendingDefaultPlayback() {
+        defaultPlaybackGeneration++
+        startingDefaultPlayback = false
     }
 
     fun attach(playback: DeviceConnectPlaybackPort) {
@@ -166,9 +173,11 @@ class DeviceConnectRemote(
             return false
         }
         val revision = expectedQueueRevision ?: canonical?.queueRevision ?: 0L
+        val defaultPlaybackGeneration = defaultPlaybackGeneration
         if (expectedSession == null) startingDefaultPlayback = true
         val accepted =
             enqueue {
+                if (defaultPlaybackGeneration != this@DeviceConnectRemote.defaultPlaybackGeneration) return@enqueue
                 if (expectedSession != null && expectedSession != state.value.sessionId) return@enqueue
                 if (!isActive) {
                     try {

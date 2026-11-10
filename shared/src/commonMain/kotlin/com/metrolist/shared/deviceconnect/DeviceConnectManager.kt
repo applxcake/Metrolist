@@ -488,6 +488,9 @@ class DeviceConnectManager
         /** Remove every local grant for this device; the remote copy cannot authorize it here. */
         suspend fun forget(deviceId: String) =
             withContext(NonCancellable) {
+                if (settings.deviceConnectDefaultDeviceId == deviceId) {
+                    remote.cancelPendingDefaultPlayback()
+                }
                 // Delete in the realm that produced the visible row, even if the account changed
                 // before a settings surface had a chance to refresh its state.
                 val identity = stateMutex.withLock { accountIdentity ?: identityProvider() }

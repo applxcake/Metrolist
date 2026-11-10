@@ -231,14 +231,14 @@ fun rememberMetrolistSettingsRegistry(
     )
 
     builder.rootGroup(
-        stringResource(Res.string.settings_playback),
-        SettingsPageId.PLAYER,
-        SettingsPageId.LYRICS,
-    )
-    builder.rootGroup(
         stringResource(Res.string.settings_interface),
         SettingsPageId.APPEARANCE,
         SettingsPageId.CONTENT,
+    )
+    builder.rootGroup(
+        stringResource(Res.string.settings_playback),
+        SettingsPageId.PLAYER,
+        SettingsPageId.LYRICS,
     )
     builder.rootGroup(stringResource(Res.string.settings_privacy_security), SettingsPageId.PRIVACY)
     builder.rootGroup(
