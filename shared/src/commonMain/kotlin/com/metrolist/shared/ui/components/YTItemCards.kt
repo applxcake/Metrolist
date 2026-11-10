@@ -1061,6 +1061,7 @@ fun GridCard(
                 isPlaylistArtwork = isPlaylistArtwork,
             )
         }
+        Spacer(Modifier.height(6.dp))
         Text(
             title,
             style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 19.sp),
