@@ -397,7 +397,7 @@ fun WindowScope.TopBarWithPlayer(
                                     shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
-                                        MetrolistIcons.Outlined.Shuffle,
+                                        MetrolistIcons.Rounded.Shuffle,
                                         contentDescription = stringResource(Res.string.shuffle),
                                         tint = if (PlayerState.shuffleEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp),
@@ -509,9 +509,9 @@ fun WindowScope.TopBarWithPlayer(
                                 ) {
                                     Icon(
                                         if (PlayerState.repeatMode == RepeatMode.ONE) {
-                                            MetrolistIcons.Outlined.RepeatOne
+                                            MetrolistIcons.Rounded.RepeatOne
                                         } else {
-                                            MetrolistIcons.Outlined.Repeat
+                                            MetrolistIcons.Rounded.Repeat
                                         },
                                         contentDescription = stringResource(Res.string.repeat),
                                         tint =

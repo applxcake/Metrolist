@@ -311,7 +311,7 @@ private fun HomeSectionActions(
                 modifier = Modifier.weight(1f).tvFocusHighlight(),
                 shapes = ButtonDefaults.shapes(),
             ) {
-                Icon(MetrolistIcons.Default.Shuffle, contentDescription = null)
+                Icon(MetrolistIcons.Rounded.Shuffle, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(Res.string.shuffle))
             }

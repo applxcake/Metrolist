@@ -762,7 +762,7 @@ private fun PlaylistContextMenu(
                             onClick = onPlayPlaylist,
                         ),
                         Material3MenuItemData(
-                            icon = { Icon(MetrolistIcons.Filled.Shuffle, contentDescription = null) },
+                            icon = { Icon(MetrolistIcons.Rounded.Shuffle, contentDescription = null) },
                             title = { Text(stringResource(Res.string.shuffle_playlist)) },
                             onClick = onShufflePlaylist,
                         ),

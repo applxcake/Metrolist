@@ -101,7 +101,7 @@ actual fun PlayerConnectedButtonGroup(
             },
             onShuffleClick?.let {
                 PlayerControlAction(
-                    icon = MetrolistIcons.Default.Shuffle,
+                    icon = MetrolistIcons.Rounded.Shuffle,
                     contentDescription = stringResource(Res.string.shuffle),
                     onClick = it,
                     checked = isShuffled,
@@ -117,7 +117,7 @@ actual fun PlayerConnectedButtonGroup(
             },
             onRepeatClick?.let {
                 PlayerControlAction(
-                    icon = if (repeatMode == RepeatMode.ONE) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
+                    icon = if (repeatMode == RepeatMode.ONE) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
                     contentDescription = repeatContentDescription(repeatMode),
                     onClick = it,
                     checked = repeatMode != RepeatMode.OFF,

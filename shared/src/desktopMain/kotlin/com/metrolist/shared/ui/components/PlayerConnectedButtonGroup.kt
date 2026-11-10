@@ -143,7 +143,7 @@ actual fun PlayerConnectedButtonGroup(
             },
             onShuffleClick?.let {
                 PlayerControlAction(
-                    MetrolistIcons.Outlined.Shuffle,
+                    MetrolistIcons.Rounded.Shuffle,
                     stringResource(Res.string.shuffle),
                     it,
                     isShuffled,
@@ -154,9 +154,9 @@ actual fun PlayerConnectedButtonGroup(
                     if (repeatMode ==
                         RepeatMode.ONE
                     ) {
-                        MetrolistIcons.Outlined.RepeatOne
+                        MetrolistIcons.Rounded.RepeatOne
                     } else {
-                        MetrolistIcons.Outlined.Repeat
+                        MetrolistIcons.Rounded.Repeat
                     },
                     repeatContentDescription(repeatMode),
                     it,

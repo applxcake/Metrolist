@@ -1165,7 +1165,7 @@ private fun ArtistActionRow(
                                         contentPadding = PaddingValues(horizontal = if (showLabel) 12.dp else 0.dp),
                                     ) {
                                         Icon(
-                                            if (index == 0) MetrolistIcons.Outlined.Sensors else MetrolistIcons.Default.Shuffle,
+                                            if (index == 0) MetrolistIcons.Outlined.Sensors else MetrolistIcons.Rounded.Shuffle,
                                             if (showLabel) null else label,
                                             Modifier.size(24.dp),
                                         )

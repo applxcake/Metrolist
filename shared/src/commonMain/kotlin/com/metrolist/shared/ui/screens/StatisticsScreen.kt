@@ -352,7 +352,7 @@ fun StatisticsScreen(
                                                 modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
                                                 shapes = ButtonDefaults.shapes(),
                                             ) {
-                                                Icon(MetrolistIcons.Default.Shuffle, null)
+                                                Icon(MetrolistIcons.Rounded.Shuffle, null)
                                                 Spacer(Modifier.width(8.dp))
                                                 Text(stringResource(Res.string.shuffle), style = MaterialTheme.typography.titleMedium)
                                             }

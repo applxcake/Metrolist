@@ -480,7 +480,7 @@ fun HomeScreen(
                         shape = RoundedCornerShape(12.dp),
                     ) {
                         Icon(
-                            imageVector = MetrolistIcons.Default.Shuffle,
+                            imageVector = MetrolistIcons.Rounded.Shuffle,
                             contentDescription = stringResource(Res.string.shuffle),
                         )
                     }

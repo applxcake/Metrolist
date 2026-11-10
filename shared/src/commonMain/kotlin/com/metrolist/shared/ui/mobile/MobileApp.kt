@@ -1096,7 +1096,7 @@ fun MobileApp(
                                                 shape = RoundedCornerShape(16.dp),
                                             ) {
                                                 Icon(
-                                                    MetrolistIcons.Outlined.Shuffle,
+                                                    MetrolistIcons.Rounded.Shuffle,
                                                     contentDescription = stringResource(Res.string.shuffle),
                                                 )
                                             }

@@ -92,10 +92,10 @@ internal fun HeaderPlaybackButtons(
         if (playFirst) {
             listOf(
                 MetrolistIcons.Default.PlayArrow,
-                MetrolistIcons.Default.Shuffle,
+                MetrolistIcons.Rounded.Shuffle,
             )
         } else {
-            listOf(MetrolistIcons.Default.Shuffle, MetrolistIcons.Default.PlayArrow)
+            listOf(MetrolistIcons.Rounded.Shuffle, MetrolistIcons.Default.PlayArrow)
         }
     val callbacks = if (playFirst) listOf(onPlayAll, onShuffle) else listOf(onShuffle, onPlayAll)
     ButtonGroup(

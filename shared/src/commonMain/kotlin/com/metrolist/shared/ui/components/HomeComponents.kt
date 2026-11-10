@@ -162,7 +162,7 @@ fun SectionTitle(
             }
         } else if (onShuffleClick != null) {
             SectionActionButton(
-                icon = MetrolistIcons.Default.Shuffle,
+                icon = MetrolistIcons.Rounded.Shuffle,
                 contentDescription = shuffleLabel,
                 onClick = onShuffleClick,
                 isWide = isWide,

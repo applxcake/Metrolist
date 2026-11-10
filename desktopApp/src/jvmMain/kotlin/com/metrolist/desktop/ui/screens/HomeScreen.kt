@@ -248,7 +248,7 @@ fun HomeScreen() {
                 title = stringResource(Res.string.shuffle),
                 subtitle = null,
                 thumbnail = null,
-                fallbackIcon = MetrolistIcons.Outlined.Shuffle,
+                fallbackIcon = MetrolistIcons.Rounded.Shuffle,
                 actionGroups =
                     listOf(
                         listOf(

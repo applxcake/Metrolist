@@ -144,14 +144,14 @@ internal fun DesktopMiniPlayerContent(
             ) {
                 IconButton(onClick = player::toggleShuffle, enabled = !isGuest, shapes = IconButtonDefaults.shapes()) {
                     Icon(
-                        MetrolistIcons.Outlined.Shuffle,
+                        MetrolistIcons.Rounded.Shuffle,
                         stringResource(Res.string.shuffle),
                         tint = if (shuffled) MaterialTheme.colorScheme.primary else secondaryContentColor,
                     )
                 }
                 IconButton(onClick = player::cycleRepeatMode, enabled = !isGuest, shapes = IconButtonDefaults.shapes()) {
                     Icon(
-                        if (repeatMode == Player.REPEAT_MODE_ONE) MetrolistIcons.Outlined.RepeatOne else MetrolistIcons.Outlined.Repeat,
+                        if (repeatMode == Player.REPEAT_MODE_ONE) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
                         stringResource(
                             when (repeatMode) {
                                 Player.REPEAT_MODE_ONE -> Res.string.repeat_mode_one

@@ -61,7 +61,7 @@ internal fun songSelectionActions(
             queue.drop(1) +
                 listOfNotNull(
                     onShuffle?.takeUnless { isGuest }?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Shuffle, shuffleLabel, onClick = it)
+                        PlayerMenuAction(MetrolistIcons.Rounded.Shuffle, shuffleLabel, onClick = it)
                     },
                     onLikeAll?.let {
                         PlayerMenuAction(

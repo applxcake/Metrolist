@@ -704,7 +704,7 @@ private fun collectionMediaMenuModel(
             ),
         primaryActions =
             listOfNotNull(
-                onShuffle?.let { action(MetrolistIcons.Outlined.Shuffle, shuffleLabel, onDismiss, it) },
+                onShuffle?.let { action(MetrolistIcons.Rounded.Shuffle, shuffleLabel, onDismiss, it) },
                 onShare?.let { action(MetrolistIcons.Outlined.Share, shareLabel, onDismiss, it) },
             ),
         actionGroups =
@@ -733,7 +733,7 @@ private fun primaryActions(
     val shareLabel = stringResource(Res.string.share)
     return listOfNotNull(
         onPlay?.let { action(MetrolistIcons.Rounded.PlayArrow, playLabel, onDismiss, it) },
-        onShuffle?.let { action(MetrolistIcons.Outlined.Shuffle, shuffleLabel, onDismiss, it) },
+        onShuffle?.let { action(MetrolistIcons.Rounded.Shuffle, shuffleLabel, onDismiss, it) },
         onShare?.let {
             action(
                 icon = MetrolistIcons.Outlined.Share,

@@ -1308,7 +1308,7 @@ private fun TopResultCard(
                                             horizontalArrangement = Arrangement.Center,
                                         ) {
                                             Icon(
-                                                MetrolistIcons.Default.Shuffle,
+                                                MetrolistIcons.Rounded.Shuffle,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(20.dp),
                                             )
