@@ -356,14 +356,14 @@ class DirectCanvasProvider(
     private suspend fun developerToken(storefront: String): String? {
         token?.takeIf { it.second > now() + 300_000 }?.let { return it.first }
         var pageUrl = "https://music.apple.com/$storefront/browse"
-        var home = http.prepareGet(pageUrl) { header("User-Agent", USER_AGENT) }.readTextLimited(2 * 1024 * 1024)
+        var home = http.prepareGet(pageUrl) { header("User-Agent", USER_AGENT) }.readTextLimited(4 * 1024 * 1024)
         var redirects = 0
         while (home.status.value in 300..399 && redirects++ < 2) {
             val location = home.headers[HttpHeaders.Location] ?: return null
             val next = runCatching { URI(pageUrl).resolve(location).toString() }.getOrNull() ?: return null
             if (!trustedHost(next, setOf("music.apple.com")) || Url(next).host != "music.apple.com") return null
             pageUrl = next
-            home = http.prepareGet(pageUrl) { header("User-Agent", USER_AGENT) }.readTextLimited(2 * 1024 * 1024)
+            home = http.prepareGet(pageUrl) { header("User-Agent", USER_AGENT) }.readTextLimited(4 * 1024 * 1024)
         }
         if (!home.status.isSuccess()) return null
         val html = home.body ?: return null

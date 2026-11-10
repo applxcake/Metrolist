@@ -56,7 +56,7 @@ class DirectCanvasProviderTest {
                                 }
 
                                 url == "https://music.apple.com/de/browse" -> {
-                                    """<script type="module" crossorigin src="/assets/index.js"></script>"""
+                                    " ".repeat(3 * 1024 * 1024) + """<script type="module" crossorigin src="/assets/index.js"></script>"""
                                 }
 
                                 url.endsWith("/assets/index.js") -> {
@@ -275,7 +275,7 @@ class DirectCanvasProviderTest {
                                 }
 
                                 url == "https://music.apple.com/jp/new" -> {
-                                    """<script type="module" crossorigin src="/assets/index.js"></script>"""
+                                    " ".repeat(3 * 1024 * 1024) + """<script type="module" crossorigin src="/assets/index.js"></script>"""
                                 }
 
                                 url.endsWith(".js") -> {

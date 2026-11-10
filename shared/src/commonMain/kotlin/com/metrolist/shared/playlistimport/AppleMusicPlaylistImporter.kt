@@ -34,7 +34,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 object AppleMusicPlaylistImporter {
     private const val UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    private const val MAX_HTML_RESPONSE_BYTES = 2 * 1024 * 1024
+    private const val MAX_HTML_RESPONSE_BYTES = 4 * 1024 * 1024
     private const val MAX_SCRIPT_RESPONSE_BYTES = 16 * 1024 * 1024
     private const val MAX_JSON_RESPONSE_BYTES = 8 * 1024 * 1024
 
