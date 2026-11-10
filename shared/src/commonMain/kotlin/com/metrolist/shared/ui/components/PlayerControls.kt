@@ -129,7 +129,7 @@ fun PlayerPrimaryControls(
     buttonHeight: Dp = 96.dp,
     sideButtonHeight: Dp? = null,
     showLabels: Boolean = true,
-    sideButtonContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    sideButtonContainerColor: Color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
     sideButtonContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     centerButtonContainerColor: Color = MaterialTheme.colorScheme.primary,
     centerButtonContentColor: Color = MaterialTheme.colorScheme.onPrimary,
@@ -429,15 +429,15 @@ fun PlayerLikeShareButtons(
 
     val buttonColors =
         ToggleButtonDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (darkTheme) 0.5f else 1f),
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-            checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         )
     val likeButtonColors =
         ToggleButtonDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (darkTheme) 0.5f else 1f),
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             checkedContainerColor = MaterialTheme.colorScheme.primary,
             checkedContentColor = MaterialTheme.colorScheme.onPrimary,
         )
@@ -461,8 +461,8 @@ fun PlayerLikeShareButtons(
                     val shareShape = ButtonGroupDefaults.connectedLeadingButtonShape
                     Surface(
                         shape = shareShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier =
                             Modifier
                                 .size(width = buttonWidth, height = groupHeight)

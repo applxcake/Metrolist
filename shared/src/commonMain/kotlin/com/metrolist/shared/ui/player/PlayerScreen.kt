@@ -949,7 +949,9 @@ fun PlayerScreen(
                     if (isPlayerContentVisible && !isInPipMode && !isFullscreen) {
                         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (queueCoversPlayer) 0f else 1f }) {
                             // Retain the painter and blur renderer when lyrics replace the player content.
-                            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {
+                            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null &&
+                                !(showFullscreenThumbnailBackground && !uiState.isLyricsVisible && !showVideoSurface)
+                            ) {
                                 PlayerBackgroundArtwork(currentSong.displayThumbnail!!, artworkCrossfade) { backgroundUrl ->
                                     PlayerBlurredArtworkBackground(
                                         thumbnailUrl = backgroundUrl,
@@ -978,6 +980,17 @@ fun PlayerScreen(
                             // Canvas overlays are independent of the selected background.
                             if (!uiState.isLyricsVisible) {
                                 if (showFullscreenThumbnailBackground && currentSong?.displayThumbnail != null && !showVideoSurface) {
+                                    val isVideoExpected =
+                                        (currentCanvasLayer != null && renderAnimatedCover) ||
+                                            (
+                                                artworkAllowedOnNetwork &&
+                                                    (
+                                                        currentSong.pendingCanvasSources.isNotEmpty() ||
+                                                            currentSong.appleMusicAnimatedCoverUrl != null ||
+                                                            currentSong.spotifyAnimatedCoverUrl != null ||
+                                                            currentSong.musicVideoCanvas != null
+                                                    )
+                                            )
                                     FullscreenBackgroundBounds(fullscreenTransitionBounds) { transitionBounds ->
                                         FullscreenThumbnailBackground(
                                             thumbnailUrl = currentSong.displayThumbnail!!,
@@ -991,6 +1004,7 @@ fun PlayerScreen(
                                             canvasKey = currentCanvasLayer?.key,
                                             canvasTall = currentCanvasLayer?.tall == true,
                                             artworkCrossfade = artworkCrossfade,
+                                            isVideoExpected = isVideoExpected,
                                             canvasContent =
                                                 if (renderAnimatedCover && !uiState.isLyricsVisible && isArtworkCover) {
                                                     { modifier, onFrame ->

@@ -2,6 +2,7 @@ package com.metrolist.shared.ui.utils
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -12,6 +13,9 @@ import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 
 internal actual val renderEffectBlurSupported: Boolean = true
+
+@Composable
+actual fun rememberBlurredBackdropImage(artwork: ImageBitmap?): ImageBitmap? = artwork
 
 private val desktopProgressiveEffectH by lazy {
     runCatching { RuntimeEffect.makeForShader(PROGRESSIVE_BLUR_H_SKSL) }.getOrNull()
@@ -162,6 +166,8 @@ actual fun Modifier.artworkVerticalProgressiveBlur(
     bottomStartFraction: Float,
     bottomEndFraction: Float,
     maxRadius: Dp,
+    cropTop: Float?,
+    cropBottom: Float?,
     enabled: Boolean,
 ): Modifier {
     if (!enabled) return this
@@ -178,11 +184,13 @@ actual fun Modifier.artworkVerticalProgressiveBlur(
             val topEndY = h * topEndFraction
             val bottomStartY = h * bottomStartFraction
             val bottomEndY = h * bottomEndFraction
+            val cTop = cropTop ?: 0f
+            val cBottom = cropBottom ?: h
 
             val builderH =
                 RuntimeShaderBuilder(effectH).apply {
                     uniform("blurRadius", maxRadiusPx)
-                    uniform("crop", 0f, 0f, w, h)
+                    uniform("crop", 0f, cTop, w, cBottom)
                     uniform("topStartY", topStartY)
                     uniform("topEndY", topEndY)
                     uniform("bottomStartY", bottomStartY)
@@ -199,7 +207,7 @@ actual fun Modifier.artworkVerticalProgressiveBlur(
             val builderV =
                 RuntimeShaderBuilder(effectV).apply {
                     uniform("blurRadius", maxRadiusPx)
-                    uniform("crop", 0f, 0f, w, h)
+                    uniform("crop", 0f, cTop, w, cBottom)
                     uniform("topStartY", topStartY)
                     uniform("topEndY", topEndY)
                     uniform("bottomStartY", bottomStartY)

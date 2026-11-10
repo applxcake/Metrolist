@@ -119,7 +119,7 @@ fun SubtitleOverlay(
                     },
         ) {
             Surface(
-                color = lerp(MaterialTheme.colorScheme.secondaryContainer, Color.Black, 0.25f).copy(alpha = 0.88f),
+                color = lerp(MaterialTheme.colorScheme.secondaryContainer, Color.Black, 0.40f).copy(alpha = 0.12f),
                 shape = MaterialTheme.shapes.large,
                 modifier = Modifier.wrapContentSize(Alignment.Center).widthIn(min = 160.dp, max = 800.dp),
             ) {

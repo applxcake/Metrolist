@@ -1,23 +1,65 @@
 package com.metrolist.shared.ui.utils
 
+import android.graphics.Bitmap
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.blur.BlurRadiusSpec
 import androidx.compose.ui.graphics.blur.BlurStop
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.components.blurArtworkPixels
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 internal actual val renderEffectBlurSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+@Composable
+actual fun rememberBlurredBackdropImage(artwork: ImageBitmap?): ImageBitmap? {
+    if (artwork == null) return null
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        return artwork
+    }
+    var blurred by remember(artwork) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(artwork) {
+        blurred =
+            withContext(Dispatchers.Default) {
+                runCatching {
+                    val androidBmp = artwork.asAndroidBitmap()
+                    val bw = androidBmp.width
+                    val bh = androidBmp.height
+                    if (bw <= 0 || bh <= 0) return@withContext null
+                    val targetW = 128
+                    val targetH = (128f * bh / bw).roundToInt().coerceAtLeast(1)
+                    val scaled = Bitmap.createScaledBitmap(androidBmp, targetW, targetH, true)
+                    val mutable = scaled.copy(Bitmap.Config.ARGB_8888, true)
+                    val pixels = IntArray(targetW * targetH)
+                    mutable.getPixels(pixels, 0, targetW, 0, 0, targetW, targetH)
+                    blurArtworkPixels(pixels, targetW, targetH, 20)
+                    mutable.setPixels(pixels, 0, targetW, 0, 0, targetW, targetH)
+                    mutable.asImageBitmap()
+                }.getOrNull()
+            }
+    }
+    return blurred ?: artwork
+}
 
 @Composable
 actual fun Modifier.queueVerticalBlur(
@@ -198,6 +240,8 @@ actual fun Modifier.artworkVerticalProgressiveBlur(
     bottomStartFraction: Float,
     bottomEndFraction: Float,
     maxRadius: Dp,
+    cropTop: Float?,
+    cropBottom: Float?,
     enabled: Boolean,
 ): Modifier {
     if (!enabled) return this
@@ -209,6 +253,8 @@ actual fun Modifier.artworkVerticalProgressiveBlur(
             bottomStartFraction,
             bottomEndFraction,
             maxRadius,
+            cropTop,
+            cropBottom,
         )
     }
 
@@ -218,6 +264,7 @@ actual fun Modifier.artworkVerticalProgressiveBlur(
             val stops = mutableListOf<BlurStop>()
             if (topEndFraction > topStartFraction) {
                 val topMid = (topStartFraction + topEndFraction) / 2f
+                stops.add(BlurStop(fraction = 0f, radius = maxRadius))
                 stops.add(BlurStop(fraction = topStartFraction, radius = maxRadius))
                 stops.add(BlurStop(fraction = (topStartFraction + topMid) / 2f, radius = maxRadius * 0.65f))
                 stops.add(BlurStop(fraction = topMid, radius = maxRadius * 0.35f))
@@ -230,6 +277,9 @@ actual fun Modifier.artworkVerticalProgressiveBlur(
             stops.add(BlurStop(fraction = (bottomStartFraction + midFraction) / 2f, radius = maxRadius * 0.35f))
             stops.add(BlurStop(fraction = midFraction, radius = maxRadius * 0.65f))
             stops.add(BlurStop(fraction = bottomEndFraction, radius = maxRadius))
+            if (bottomEndFraction < 1f) {
+                stops.add(BlurStop(fraction = 1f, radius = maxRadius))
+            }
 
             blurRadiusSpec = BlurRadiusSpec.verticalGradient(stops = stops)
             edgeTreatment = BlurredEdgeTreatment.Unbounded
@@ -245,6 +295,8 @@ private fun Modifier.artworkVerticalProgressiveBlurTiramisu(
     bottomStartFraction: Float,
     bottomEndFraction: Float,
     maxRadius: Dp,
+    cropTop: Float?,
+    cropBottom: Float?,
 ): Modifier {
     val density = LocalDensity.current
     val shaderH = remember { runCatching { RuntimeShader(PROGRESSIVE_BLUR_VERTICAL_H_SKSL) }.getOrNull() }
@@ -263,9 +315,11 @@ private fun Modifier.artworkVerticalProgressiveBlurTiramisu(
             val topEndY = h * topEndFraction
             val bottomStartY = h * bottomStartFraction
             val bottomEndY = h * bottomEndFraction
+            val cTop = cropTop ?: 0f
+            val cBottom = cropBottom ?: h
 
             shaderH.setFloatUniform("blurRadius", maxRadiusPx)
-            shaderH.setFloatUniform("crop", 0f, 0f, w, h)
+            shaderH.setFloatUniform("crop", 0f, cTop, w, cBottom)
             shaderH.setFloatUniform("topStartY", topStartY)
             shaderH.setFloatUniform("topEndY", topEndY)
             shaderH.setFloatUniform("bottomStartY", bottomStartY)
@@ -274,7 +328,7 @@ private fun Modifier.artworkVerticalProgressiveBlurTiramisu(
             val effectH = RenderEffect.createRuntimeShaderEffect(shaderH, "content")
 
             shaderV.setFloatUniform("blurRadius", maxRadiusPx)
-            shaderV.setFloatUniform("crop", 0f, 0f, w, h)
+            shaderV.setFloatUniform("crop", 0f, cTop, w, cBottom)
             shaderV.setFloatUniform("topStartY", topStartY)
             shaderV.setFloatUniform("topEndY", topEndY)
             shaderV.setFloatUniform("bottomStartY", bottomStartY)
