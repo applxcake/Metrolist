@@ -1332,7 +1332,9 @@ private fun runDesktopApp(args: Array<String>) {
             MiniplayerWindow()
         }
 
-        // ComposeNativeTray is a composable that handles its own state
-        ComposeTrayManager.TrayIcon()
+        // System tray icon (stock Compose Tray on macOS, ComposeNativeTray on Linux/Windows)
+        with(ComposeTrayManager) {
+            TrayIcon()
+        }
     }
 }
