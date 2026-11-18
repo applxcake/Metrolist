@@ -90,7 +90,8 @@ fun PlaybackProgressSlider(
     val focused by interactionSource.collectIsFocusedAsState()
     val isTv = LocalIsTv.current
     val focusColor = MaterialTheme.colorScheme.primary
-    if (style == SliderStyle.DEFAULT) {
+    val isMetroEasterEgg = Settings.shared.metroEasterEggActive
+    if (style == SliderStyle.DEFAULT && !isMetroEasterEgg) {
         if (!showThumb) {
             Slider(
                 state = sliderState,
@@ -130,6 +131,7 @@ fun PlaybackProgressSlider(
     val inactiveColor = activeColor.copy(alpha = activeColor.alpha * (77f / 255f))
     val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
     val motionEnabled = animate && motionScale > 0f
+    val sliderHeight = if (isMetroEasterEgg) 52.dp else 48.dp
 
     Slider(
         state = sliderState,
@@ -137,7 +139,7 @@ fun PlaybackProgressSlider(
             modifier
                 .retainPlaybackKeyFocus()
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(sliderHeight)
                 .then(if (focused && !isTv) Modifier.border(1.dp, activeColor) else Modifier)
                 .drawWithContent {
                     drawContent()
@@ -158,7 +160,16 @@ fun PlaybackProgressSlider(
         interactionSource = interactionSource,
         thumb = { Spacer(Modifier.size(0.dp)) },
         track = { state ->
-            when (style) {
+            if (isMetroEasterEgg) {
+                MetroProgress(
+                    progress = { state.value },
+                    bufferedFraction = bufferedFraction,
+                    color = activeColor,
+                    isPlaying = isPlaying,
+                    isDragging = dragging,
+                    animate = motionEnabled,
+                )
+            } else when (style) {
                 SliderStyle.SQUIGGLY -> {
                     SquigglyProgress(
                         progress = { state.value },

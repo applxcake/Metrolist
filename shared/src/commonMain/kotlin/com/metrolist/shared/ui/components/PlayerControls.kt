@@ -93,6 +93,7 @@ import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.sound.rememberMetroHonk
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -150,6 +151,8 @@ fun PlayerPrimaryControls(
     showLoadingIndicator: Boolean = true,
 ) {
     val haptics = rememberMetrolistHaptics()
+    val metroHonk = rememberMetroHonk()
+    val isMetroActive = Settings.shared.metroEasterEggActive
     val prevInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }
     val playPauseInteractionSource = remember { MutableInteractionSource() }
@@ -257,6 +260,9 @@ fun PlayerPrimaryControls(
 
         FilledTonalButton(
             onClick = {
+                if (isMetroActive) {
+                    metroHonk()
+                }
                 haptics.toggle(!isPlaying)
                 onTogglePlay()
             },

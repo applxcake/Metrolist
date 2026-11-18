@@ -61,6 +61,8 @@ import com.metrolist.shared.constants.DeviceConnectExperimentalEnabledKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
+import com.metrolist.shared.constants.MetroEasterEggActiveKey
+import com.metrolist.shared.constants.MetroEasterEggUnlockedKey
 import com.metrolist.shared.constants.DisableAnimatedArtworkOnMobileDataKey
 import com.metrolist.shared.constants.DiscordPendingAuthSessionKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
@@ -674,6 +676,8 @@ class Settings(
     var playerConfigRemoteSourceUrl by preference(PlayerConfigRemoteSourceUrlKey, "")
     var playerConfigRemoteEtag by preference(PlayerConfigRemoteEtagKey, "")
     var devtoolsUnlocked by preference(DevtoolsUnlockedKey, false)
+    var metroEasterEggActive by preference(MetroEasterEggActiveKey, false)
+    var metroEasterEggUnlocked by preference(MetroEasterEggUnlockedKey, false)
     var devtoolsPlaybackClient by preference(DevtoolsPlaybackClientKey, "AUTO")
     var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey, "")
     var desktopRenderBackend by preference(DesktopRenderBackendKey, "AUTO")
@@ -1328,6 +1332,8 @@ class Settings(
                     "pendingUpdateReleaseJson",
                     "lastUpdateCheckTime",
                     DevtoolsUnlockedKey,
+                    MetroEasterEggActiveKey,
+                    MetroEasterEggUnlockedKey,
                     DevtoolsPlaybackClientKey,
                     DevtoolsBenchmarkClientsKey,
                     DesktopRenderBackendKey,

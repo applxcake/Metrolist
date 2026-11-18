@@ -362,6 +362,19 @@ class SettingsTest {
         }
     }
 
+    @Test
+    fun metroEasterEggDefaultsToDisabledAndPersists() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        assertFalse(settings.metroEasterEggActive)
+        assertFalse(settings.metroEasterEggUnlocked)
+
+        settings.metroEasterEggActive = true
+        settings.metroEasterEggUnlocked = true
+        assertEquals(true, Settings(backing).metroEasterEggActive)
+        assertEquals(true, Settings(backing).metroEasterEggUnlocked)
+    }
+
     private class CountingSettings(
         private val delegate: KmpSettings = MapSettings(),
         private val failWrites: Boolean = false,

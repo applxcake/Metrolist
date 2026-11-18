@@ -82,6 +82,8 @@ import com.metrolist.shared.generated.resources.build_type_debug
 import com.metrolist.shared.generated.resources.build_type_release
 import com.metrolist.shared.generated.resources.devmode_already_active
 import com.metrolist.shared.generated.resources.devtools_enabled
+import com.metrolist.shared.generated.resources.metro_easter_egg_disabled
+import com.metrolist.shared.generated.resources.metro_easter_egg_enabled
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.stands_with_palestine
 import com.metrolist.shared.settings.Settings
@@ -112,12 +114,15 @@ fun AboutScreen(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var logoClickCount by rememberSaveable { mutableIntStateOf(0) }
+    var showClickCount by rememberSaveable { mutableIntStateOf(0) }
     var devtoolsUnlocked by remember { mutableStateOf(Settings.shared.devtoolsUnlocked) }
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val text = rememberAboutScreenText()
     val devtoolsEnabledMessage = stringResource(Res.string.devtools_enabled)
     val devmodeAlreadyActiveMessage = stringResource(Res.string.devmode_already_active)
+    val metroEnabledMessage = stringResource(Res.string.metro_easter_egg_enabled)
+    val metroDisabledMessage = stringResource(Res.string.metro_easter_egg_disabled)
     val playFavoriteMessage = stringResource(Res.string.about_play_favorite_song)
     val playLabel = stringResource(Res.string.play)
     val uriHandler = LocalUriHandler.current
@@ -139,6 +144,19 @@ fun AboutScreen(
                 }
             }
         }
+
+    fun handleShowProfileClick() {
+        if (++showClickCount >= 7) {
+            showClickCount = 0
+            val newState = !Settings.shared.metroEasterEggActive
+            Settings.shared.metroEasterEggActive = newState
+            Settings.shared.metroEasterEggUnlocked = true
+            coroutineScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(if (newState) metroEnabledMessage else metroDisabledMessage)
+            }
+        }
+    }
 
     fun handleLogoClick() {
         if (devtoolsUnlocked) {
@@ -239,7 +257,12 @@ fun AboutScreen(
                 contributors = AboutContributors.collaborators,
                 text = text,
                 colorScheme = colorScheme,
-                onContributorClick = { selectedContributor = it },
+                onContributorClick = { contributor ->
+                    if (contributor.githubHandle.equals("showtc", ignoreCase = true) || contributor.name.equals("Show", ignoreCase = true)) {
+                        handleShowProfileClick()
+                    }
+                    selectedContributor = contributor
+                },
                 onContributorLongClick = onContributorLongClick,
             )
 
@@ -272,6 +295,11 @@ fun AboutScreen(
             colorScheme = colorScheme,
             onDismiss = { selectedContributor = null },
             onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
+            onProfileClick = {
+                if (contributor.githubHandle.equals("showtc", ignoreCase = true) || contributor.name.equals("Show", ignoreCase = true)) {
+                    handleShowProfileClick()
+                }
+            },
         )
     }
 }
